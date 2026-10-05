@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/dzongkhags.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/worker_card.dart';
@@ -14,6 +15,8 @@ import '../widgets/sort_selector.dart';
 
 /// C2 Worker list
 /// Purpose: Show approved workers for a service and location.
+/// Layout: where, the order, and 'Available now' as one row of pills; how
+/// many workers match; then their cards, the trust signals on each.
 /// Backend: worker_services for the category, then worker_directory by dzongkhag.
 /// Done when: Only approved workers appear (admins also see ones awaiting approval).
 class WorkerListScreen extends ConsumerWidget {
@@ -27,6 +30,7 @@ class WorkerListScreen extends ConsumerWidget {
         availableOnly ? results.where((r) => r.worker.isAvailable).toList() : results);
     final everywhere = ref.watch(selectedDzongkhagProvider).valueOrNull == kAllDzongkhags;
     final service = category?.name ?? '';
+    final p = context.palette;
 
     return Scaffold(
       appBar: AppBar(title: Text(category?.name ?? '')),
@@ -35,15 +39,19 @@ class WorkerListScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              padding: const EdgeInsets.fromLTRB(Space.md, Space.xxs, Space.md, Space.sm),
               child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: Space.xs,
+                runSpacing: Space.xs,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   const DzongkhagSelector(),
                   const SortSelector(),
                   FilterChip(
+                    // The green dot of the 'Available' badge on the cards; a tick once on.
+                    avatar: availableOnly
+                        ? null
+                        : Icon(Icons.circle, size: 10, color: p.status(StatusTone.available).foreground),
                     label: const Text(AppStrings.availableNow),
                     selected: availableOnly,
                     onSelected: (on) => ref.read(availableOnlyProvider.notifier).state = on,
@@ -51,6 +59,7 @@ class WorkerListScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            Divider(height: 1, color: p.line),
             Expanded(
               child: AsyncView(
                 value: results,
@@ -76,14 +85,23 @@ class WorkerListScreen extends ConsumerWidget {
                           ),
                         )
                       : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                          itemCount: results.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 12),
-                          itemBuilder: (context, i) => WorkerCard(
-                            worker: results[i].worker,
-                            priceNote: results[i].priceNote,
-                            onTap: () => context.push(Routes.workerDetailsFor(results[i].worker.id)),
-                          ),
+                          padding: const EdgeInsets.fromLTRB(Space.md, 14, Space.md, Space.section),
+                          // The count first, then a card a worker.
+                          itemCount: results.length + 1,
+                          separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 10 : Space.sm),
+                          itemBuilder: (context, i) => i == 0
+                              ? Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    AppStrings.workerCount(results.length),
+                                    style: Theme.of(context).textTheme.labelLarge?.copyWith(color: p.muted),
+                                  ),
+                                )
+                              : WorkerCard(
+                                  worker: results[i - 1].worker,
+                                  priceNote: results[i - 1].priceNote,
+                                  onTap: () => context.push(Routes.workerDetailsFor(results[i - 1].worker.id)),
+                                ),
                         ),
                 ),
               ),

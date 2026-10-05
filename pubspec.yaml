@@ -1,7 +1,7 @@
 name: bhutan_services
 description: Bhutan Local Services Marketplace - version 1
 publish_to: 'none'
-version: 1.0.0+7
+version: 1.0.0+9
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -23,6 +23,8 @@ dependencies:
   google_sign_in: ^7.2.0
   crypto: ^3.0.7
   sign_in_with_apple: ^7.0.1
+  pdf: ^3.12.0
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:
@@ -48,3 +50,9 @@ flutter:
           weight: 700
         - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
           weight: 800
+    # Dzongkha: the Tibetan-script letters of Jomolhari by Christopher J Fynn
+    # (SIL Open Font License, assets/fonts/OFL-Jomolhari.txt), renamed as the
+    # licence asks of a cut-down copy. Every text style falls back to it.
+    - family: KuzuDzongkha
+      fonts:
+        - asset: assets/fonts/KuzuDzongkha-Regular.ttf

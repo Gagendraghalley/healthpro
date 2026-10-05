@@ -6,6 +6,7 @@ import '../../../core/constants/app_images.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/router/start_route.dart';
 import '../../../core/strings/app_strings.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/widgets/error_view.dart';
 import '../providers/auth_providers.dart';
@@ -41,7 +42,7 @@ class SplashScreen extends ConsumerWidget {
     final start = ref.watch(startRouteProvider);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.palette.surface,
       body: start.hasError && !start.isLoading
           ? SafeArea(
               child: Column(

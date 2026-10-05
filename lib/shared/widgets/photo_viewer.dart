@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 
 /// A photo from a link, cropped to fill its box; a broken-image icon when it
 /// can't load. Tap to see it full size (when [expandable]).
@@ -59,5 +59,5 @@ class _Broken extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const ColoredBox(color: AppColors.sand, child: Center(child: Icon(Icons.broken_image_outlined, color: AppColors.muted)));
+      ColoredBox(color: context.palette.surfaceSunken, child: Center(child: Icon(Icons.broken_image_outlined, color: context.palette.muted)));
 }

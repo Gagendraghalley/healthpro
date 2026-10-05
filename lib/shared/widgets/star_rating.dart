@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 
 /// Shows 1–5 stars; when onChanged is given it becomes a picker (C4).
 class StarRating extends StatelessWidget {
@@ -22,7 +22,7 @@ class StarRating extends StatelessWidget {
           : rating >= n - 0.5
               ? Icons.star_half_rounded
               : Icons.star_outline_rounded;
-      return Icon(icon, size: size, color: rating >= n - 0.5 ? AppColors.saffron : empty);
+      return Icon(icon, size: size, color: rating >= n - 0.5 ? context.palette.gold : empty);
     }
 
     if (onChanged == null) {

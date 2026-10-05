@@ -1,24 +1,27 @@
 import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../models/worker_listing.dart';
 
 /// Rating, number of reviews and years of work side by side (C3, B5): in a
-/// white card, or in white text on a BrandPanel when [onBrand].
+/// card, in white text on a BrandPanel when [onBrand], or bare inside another
+/// card when not [framed].
 class WorkerStats extends StatelessWidget {
   final WorkerListing worker;
   final bool onBrand;
+  final bool framed;
 
-  const WorkerStats({super.key, required this.worker, this.onBrand = false});
+  const WorkerStats({super.key, required this.worker, this.onBrand = false, this.framed = true});
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final divider = VerticalDivider(
       width: 1,
       indent: 14,
       endIndent: 14,
-      color: onBrand ? Colors.white.withValues(alpha: 0.22) : AppColors.line,
+      color: onBrand ? Colors.white.withValues(alpha: 0.22) : p.line,
     );
     final row = IntrinsicHeight(
       child: Row(
@@ -27,11 +30,9 @@ class WorkerStats extends StatelessWidget {
           Expanded(
             child: _Stat(
               icon: Icons.star_rounded,
-              iconColor: AppColors.saffron,
+              iconColor: p.gold,
               onBrand: onBrand,
-              value: worker.reviewCount == 0
-                  ? AppStrings.newWorker
-                  : worker.avgRating.toStringAsFixed(1),
+              value: worker.reviewCount == 0 ? AppStrings.newWorker : worker.avgRating.toStringAsFixed(1),
               label: AppStrings.rating,
             ),
           ),
@@ -67,7 +68,7 @@ class WorkerStats extends StatelessWidget {
         child: row,
       );
     }
-    return Card(child: row);
+    return framed ? Card(child: row) : row;
   }
 }
 
@@ -88,17 +89,18 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final text = Theme.of(context).textTheme;
-    final ink = onBrand ? Colors.white : AppColors.ink;
-    final soft = onBrand ? Colors.white.withValues(alpha: 0.85) : AppColors.muted;
+    final ink = onBrand ? Colors.white : p.ink;
+    final soft = onBrand ? Colors.white.withValues(alpha: 0.85) : p.muted;
     return Semantics(
       label: '$label: $value',
       excludeSemantics: true,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: Space.xs),
         child: Column(
           children: [
-            Icon(icon, size: 22, color: iconColor ?? (onBrand ? Colors.white : AppColors.primaryDeep)),
+            Icon(icon, size: 22, color: iconColor ?? (onBrand ? Colors.white : p.brand)),
             const SizedBox(height: 6),
             Text(value, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: ink, height: 1.1)),
             const SizedBox(height: 2),

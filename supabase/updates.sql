@@ -3591,6 +3591,50 @@ begin
 end;
 $$;
 
+-- ---------------------------------------------------------------------
+-- 15. Income: the money a ground has collected
+-- ---------------------------------------------------------------------
+-- The Income page of a ground's manager (and admins): what the venue
+-- collected each day, which the app adds up into a day, a week, a month or
+-- a year. A booking counts at its price, on the Bhutan day it's played:
+--   collected:    marked paid (set_booking_paid), and not rejected or
+--                 cancelled since
+--   not paid yet: confirmed or played, and not marked paid
+-- (GroundBooking.isCollected and isOwed in the app.) Blocked time has no
+-- price, and regular bookings no booking to mark paid, so neither counts.
+
+-- Each Bhutan day from first_day to last_day (up to a year) with money
+-- collected or still to collect at the venue. Nothing for anyone but its
+-- manager and admins.
+create or replace function public.venue_income(venue uuid, first_day date, last_day date)
+returns table (day date, collected_nu bigint, paid_count int, unpaid_nu bigint, unpaid_count int)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (b.starts_at at time zone 'Asia/Thimphu')::date,
+         coalesce(sum(b.price_nu) filter (where b.payment_status = 'paid'), 0),
+         (count(*) filter (where b.payment_status = 'paid'))::int,
+         coalesce(sum(b.price_nu) filter (where b.payment_status <> 'paid'), 0),
+         (count(*) filter (where b.payment_status <> 'paid'))::int
+  from public.ground_bookings b
+  join public.grounds g on g.id = b.ground_id
+  where g.venue_id = venue
+    and public.can_manage_venue(venue)
+    and last_day - first_day between 0 and 366
+    and b.kind in ('customer', 'phone')
+    and ((b.payment_status = 'paid' and b.status not in ('rejected', 'cancelled'))
+         or b.status in ('confirmed', 'completed'))
+    and b.starts_at >= first_day::timestamp at time zone 'Asia/Thimphu'
+    and b.starts_at < (last_day + 1)::timestamp at time zone 'Asia/Thimphu'
+  group by 1
+  order by 1;
+$$;
+
+revoke execute on function public.venue_income(uuid, date, date) from public, anon;
+grant execute on function public.venue_income(uuid, date, date) to authenticated;
+
 
 -- Make the app's API see the new functions now, not in a few minutes.
 notify pgrst, 'reload schema';

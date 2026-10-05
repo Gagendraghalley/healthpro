@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/models/profile.dart';
 
 /// Lets the admin tick the roles [user] has: Customer, Player and Worker
@@ -66,7 +66,7 @@ class _RolesDialogState extends State<_RolesDialog> {
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
               child: Text(
                 _roles.isEmpty ? AppStrings.pickARole : AppStrings.mainRoleNote(UserRole.mainOf(_roles)),
-                style: text.bodyMedium?.copyWith(color: _roles.isEmpty ? AppColors.error : AppColors.muted),
+                style: text.bodyMedium?.copyWith(color: _roles.isEmpty ? context.palette.danger : context.palette.muted),
               ),
             ),
           ],

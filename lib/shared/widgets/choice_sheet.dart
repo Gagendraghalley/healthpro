@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 
 /// Bottom sheet listing [options], with a tick by [selected]. Returns the
 /// option tapped, or null if dismissed (dzongkhag and sort pickers).
@@ -124,7 +124,7 @@ class _ChoiceSheetState<T> extends State<_ChoiceSheet<T>> {
                     ? Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(AppStrings.nothingMatches(_query.trim()),
-                            textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
+                            textAlign: TextAlign.center, style: TextStyle(color: context.palette.muted)),
                       )
                     : ListView(
                         shrinkWrap: true,
@@ -134,7 +134,7 @@ class _ChoiceSheetState<T> extends State<_ChoiceSheet<T>> {
                             ListTile(
                               contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              selectedTileColor: AppColors.peach,
+                              selectedTileColor: context.palette.brandTint,
                               title: Text(widget.labelOf(option)),
                               subtitle: matchedBy == null ? null : Text(matchedBy),
                               selected: option == widget.selected,
@@ -153,29 +153,41 @@ class _ChoiceSheetState<T> extends State<_ChoiceSheet<T>> {
 }
 
 /// Rounded button showing the current choice, e.g. the dzongkhag (C1, C2).
+/// [onBrand] for a BrandPanel: white on a darker see-through fill, which
+/// keeps white text above 4.5:1 on every part of the panel.
 class PillButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
+  final bool onBrand;
 
-  const PillButton({super.key, required this.icon, required this.label, required this.onPressed});
+  const PillButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.onBrand = false,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final ink = onBrand ? Colors.white : p.ink;
     return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         shape: const StadiumBorder(),
         minimumSize: const Size(0, 46),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        backgroundColor: Colors.white,
-        side: const BorderSide(color: AppColors.outline, width: 1.2),
-        foregroundColor: AppColors.ink,
+        backgroundColor: onBrand ? Colors.black.withValues(alpha: 0.2) : p.surface,
+        side: BorderSide(color: onBrand ? Colors.white.withValues(alpha: 0.3) : p.outline, width: 1.2),
+        foregroundColor: ink,
+        disabledForegroundColor: ink.withValues(alpha: 0.6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 19, color: AppColors.primaryDeep),
+          Icon(icon, size: 19, color: onBrand ? Colors.white : p.brand),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
@@ -185,7 +197,11 @@ class PillButton extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          const Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: AppColors.muted),
+          Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 20,
+            color: onBrand ? Colors.white.withValues(alpha: 0.85) : p.muted,
+          ),
         ],
       ),
     );

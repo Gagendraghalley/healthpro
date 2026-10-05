@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../profile/providers/profile_providers.dart';
@@ -27,7 +27,7 @@ class DeactivatedScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Center(child: IconHalo(icon: Icons.block_rounded, color: AppColors.error)),
+                Center(child: IconHalo(icon: Icons.block_rounded, color: context.palette.danger)),
                 const SizedBox(height: 24),
                 Semantics(
                   header: true,
@@ -41,7 +41,7 @@ class DeactivatedScreen extends ConsumerWidget {
                 Text(
                   AppStrings.deactivatedMessage,
                   textAlign: TextAlign.center,
-                  style: text.bodyLarge?.copyWith(color: AppColors.inkSoft),
+                  style: text.bodyLarge?.copyWith(color: context.palette.inkSoft),
                 ),
                 if (reason.isNotEmpty) ...[
                   const SizedBox(height: 24),
@@ -53,7 +53,7 @@ class DeactivatedScreen extends ConsumerWidget {
                         children: [
                           Text(
                             AppStrings.adminNoteLabel,
-                            style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700, color: AppColors.muted),
+                            style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700, color: context.palette.muted),
                           ),
                           const SizedBox(height: 6),
                           Text(reason, style: text.bodyLarge),

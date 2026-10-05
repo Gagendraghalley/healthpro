@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/worker_card.dart';
@@ -36,11 +36,11 @@ class SearchWorkersScreen extends ConsumerWidget {
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppColors.line),
+                borderSide: BorderSide(color: context.palette.line),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppColors.primaryDeep, width: 1.6),
+                borderSide: BorderSide(color: context.palette.brand, width: 1.6),
               ),
             ),
             onChanged: (text) => ref.read(nameSearchProvider.notifier).state = text,

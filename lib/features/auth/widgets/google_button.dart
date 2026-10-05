@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 
 /// 'Continue with Google' (A3): a white button with Google's 'G', the size of
 /// PrimaryButton, as Google's branding guidelines ask. Shows a spinner while
@@ -17,9 +17,9 @@ class GoogleButton extends StatelessWidget {
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(54),
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.ink,
-        side: const BorderSide(color: AppColors.outline, width: 1.2),
+        backgroundColor: context.palette.surface,
+        foregroundColor: context.palette.ink,
+        side: BorderSide(color: context.palette.outline, width: 1.2),
       ),
       onPressed: isLoading ? null : onPressed,
       child: isLoading

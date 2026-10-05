@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/launcher_utils.dart';
 import '../../../shared/models/job_request.dart';
@@ -108,11 +108,11 @@ class _JobTile extends StatelessWidget {
     final muted = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13.5);
     final waiting = asWorker && job.status == JobStatus.pending;
     return Card(
-      color: waiting ? const Color(0xFFFFF8F1) : null,
+      color: waiting ? context.palette.highlight : null,
       shape: waiting
           ? RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              side: BorderSide(color: AppColors.primary.withValues(alpha: 0.35)),
+              side: BorderSide(color: context.palette.accent.withValues(alpha: 0.35)),
             )
           : null,
       child: ListTile(
@@ -126,7 +126,7 @@ class _JobTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 2),
-            Text(job.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.inkSoft)),
+            Text(job.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: context.palette.inkSoft)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -139,7 +139,7 @@ class _JobTile extends StatelessWidget {
             ),
           ],
         ),
-        trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => showModalBottomSheet<void>(
           context: context,
           showDragHandle: true,
@@ -160,15 +160,15 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = switch (status) {
-      JobStatus.accepted => AppColors.verified,
-      JobStatus.completed => AppColors.verified,
-      JobStatus.declined || JobStatus.cancelled => AppColors.unavailable,
-      _ => AppColors.primaryDeep,
+      JobStatus.accepted => context.palette.success,
+      JobStatus.completed => context.palette.success,
+      JobStatus.declined || JobStatus.cancelled => context.palette.disabled,
+      _ => context.palette.brand,
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(color.withValues(alpha: 0.1), Colors.white),
+        color: Color.alphaBlend(color.withValues(alpha: 0.1), context.palette.surface),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
@@ -249,7 +249,7 @@ class _JobDetailsState extends ConsumerState<_JobDetails> {
                   padding: const EdgeInsets.only(top: 5),
                   child: Text.rich(TextSpan(children: [
                     TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    TextSpan(text: value, style: const TextStyle(color: AppColors.inkSoft)),
+                    TextSpan(text: value, style: TextStyle(color: context.palette.inkSoft)),
                   ])),
                 ),
               ),
@@ -282,7 +282,7 @@ class _JobDetailsState extends ConsumerState<_JobDetails> {
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: AppColors.canvas, borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(color: context.palette.canvas, borderRadius: BorderRadius.circular(16)),
               child: Text(job.description, style: text.bodyLarge),
             ),
             const SizedBox(height: 16),
@@ -295,17 +295,17 @@ class _JobDetailsState extends ConsumerState<_JobDetails> {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF8F1),
+                  color: context.palette.highlight,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+                  border: Border.all(color: context.palette.accent.withValues(alpha: 0.25)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(AppStrings.messageFromWorker,
-                        style: text.labelLarge?.copyWith(color: AppColors.primaryDeep, fontWeight: FontWeight.w700)),
+                        style: text.labelLarge?.copyWith(color: context.palette.brand, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
-                    Text(note, style: const TextStyle(color: AppColors.inkSoft)),
+                    Text(note, style: TextStyle(color: context.palette.inkSoft)),
                   ],
                 ),
               ),
@@ -339,7 +339,7 @@ class _JobDetailsState extends ConsumerState<_JobDetails> {
             const SizedBox(width: 12),
             Expanded(
               child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.whatsapp),
+                style: FilledButton.styleFrom(backgroundColor: context.palette.whatsapp),
                 icon: const Icon(Icons.chat),
                 label: const Text(AppStrings.whatsapp),
                 onPressed: () => LauncherUtils.whatsapp(job.contactPhone),
@@ -351,14 +351,14 @@ class _JobDetailsState extends ConsumerState<_JobDetails> {
       ],
       if (asWorker && job.status == JobStatus.pending) ...[
         FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.verified),
+          style: FilledButton.styleFrom(backgroundColor: context.palette.success),
           icon: const Icon(Icons.check),
           label: const Text(AppStrings.acceptJob),
           onPressed: () => _setStatus(JobStatus.accepted),
         ),
         gap,
         OutlinedButton.icon(
-          style: outlined.copyWith(foregroundColor: const WidgetStatePropertyAll(AppColors.error)),
+          style: outlined.copyWith(foregroundColor: WidgetStatePropertyAll(context.palette.danger)),
           icon: const Icon(Icons.close),
           label: const Text(AppStrings.declineJob),
           onPressed: () => _setStatus(JobStatus.declined),
@@ -397,7 +397,7 @@ class _JobDetailsState extends ConsumerState<_JobDetails> {
         if (job.isOpen) ...[
           gap,
           TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            style: TextButton.styleFrom(foregroundColor: context.palette.danger),
             icon: const Icon(Icons.cancel_outlined),
             label: const Text(AppStrings.cancelRequest),
             onPressed: () => _setStatus(JobStatus.cancelled),

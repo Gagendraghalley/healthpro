@@ -5,7 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/theme/theme_mode.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/models/profile.dart';
 import '../../../shared/widgets/async_view.dart';
@@ -165,6 +166,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 28),
+              const SectionHeader(AppStrings.display),
+              const SizedBox(height: 10),
+              const Card(child: _DarkModeSwitch()),
               const SizedBox(height: 16),
               Card(
                 child: _Item(
@@ -182,7 +187,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     icon: Icons.delete_forever_outlined,
                     label: AppStrings.deleteAccount,
                     hint: AppStrings.deleteAccountHint,
-                    color: AppColors.error,
+                    color: context.palette.danger,
                     onTap: _busy ? null : _deleteAccount,
                     showChevron: false,
                   ),
@@ -227,10 +232,10 @@ class _ProfileHeader extends StatelessWidget {
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: AppColors.peach, borderRadius: BorderRadius.circular(20)),
+                    decoration: BoxDecoration(color: context.palette.brandTint, borderRadius: BorderRadius.circular(20)),
                     child: Text(
                       AppStrings.roleLabel(profile.role),
-                      style: const TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.w700, fontSize: 14),
+                      style: TextStyle(color: context.palette.brand, fontWeight: FontWeight.w700, fontSize: 14),
                     ),
                   ),
                 ],
@@ -239,6 +244,23 @@ class _ProfileHeader extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Dark mode on or off, for this phone; the whole app switches at once.
+class _DarkModeSwitch extends ConsumerWidget {
+  const _DarkModeSwitch();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dark = ref.watch(themeModeProvider) == ThemeMode.dark;
+    return SwitchListTile(
+      secondary: IconTile(icon: dark ? Icons.dark_mode_rounded : Icons.dark_mode_outlined),
+      title: const Text(AppStrings.darkMode, style: TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: const Text(AppStrings.darkModeHint),
+      value: dark,
+      onChanged: (on) => ref.read(themeModeProvider.notifier).setDark(on),
     );
   }
 }
@@ -272,10 +294,10 @@ class _Item extends StatelessWidget {
   Widget build(BuildContext context) {
     final hint = this.hint;
     return ListTile(
-      leading: IconTile(icon: icon, color: color ?? AppColors.primaryDeep),
+      leading: IconTile(icon: icon, color: color ?? context.palette.brand),
       title: Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
       subtitle: hint == null ? null : Text(hint),
-      trailing: showChevron ? const Icon(Icons.chevron_right_rounded, color: AppColors.muted) : null,
+      trailing: showChevron ? Icon(Icons.chevron_right_rounded, color: context.palette.muted) : null,
       onTap: onTap,
     );
   }

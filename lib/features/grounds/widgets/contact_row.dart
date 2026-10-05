@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/launcher_utils.dart';
 
 /// Call or WhatsApp someone who booked, side by side.
@@ -24,7 +24,7 @@ class ContactRow extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.whatsapp),
+            style: FilledButton.styleFrom(backgroundColor: context.palette.whatsapp),
             icon: const Icon(Icons.chat),
             label: const Text(AppStrings.whatsapp),
             onPressed: () => LauncherUtils.whatsapp(phone),

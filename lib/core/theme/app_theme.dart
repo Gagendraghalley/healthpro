@@ -1,173 +1,219 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'app_colors.dart';
+import 'app_tokens.dart';
 
 /// Large text and big tap targets for users less comfortable with apps.
 /// White cards with hairline edges on a warm canvas, set in Plus Jakarta Sans
-/// (assets/fonts/): calm, and clearly one brand.
+/// with Jomolhari's letters for Dzongkha (assets/fonts/): calm, and clearly
+/// one brand.
+/// Both modes are built from an [AppPalette]; widgets read it with
+/// `context.palette`.
 class AppTheme {
   static const fontFamily = 'PlusJakartaSans';
 
-  static ThemeData get light {
-    // Logo orange for buttons (the seed alone gives brown); the warm neutrals
-    // in AppColors instead of Material's grey-blue ones.
+  /// Dzongkha (Tibetan script), which Plus Jakarta Sans doesn't have: the
+  /// Bhutanese-style letters of Jomolhari, bundled. Every style falls back to
+  /// it, so Dzongkha looks the same on every phone, old Androids included.
+  /// It has one weight; bold Dzongkha is drawn by the phone from it.
+  static const dzongkhaFont = 'KuzuDzongkha';
+
+  static ThemeData get light => _build(AppPalette.light);
+  static ThemeData get dark => _build(AppPalette.dark);
+
+  /// For text that may be in Dzongkha: its stacked letters reach well above
+  /// and below Latin ones, so lines need more room or they touch.
+  static TextStyle dzongkha(TextStyle? base) => (base ?? const TextStyle()).copyWith(height: 1.75);
+
+  static ThemeData _build(AppPalette p) {
+    final isDark = p.isDark;
     final colors = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
-      primary: AppColors.primaryDeep,
-      onPrimary: Colors.white,
-      primaryContainer: AppColors.peach,
-      onPrimaryContainer: AppColors.maroon,
-      secondaryContainer: AppColors.peach,
-      onSecondaryContainer: AppColors.maroon,
-      surface: Colors.white,
-      onSurface: AppColors.ink,
-      onSurfaceVariant: AppColors.muted,
-      surfaceContainerLowest: Colors.white,
-      surfaceContainerLow: const Color(0xFFFCFAF7),
-      surfaceContainer: const Color(0xFFF9F6F2),
-      surfaceContainerHigh: AppColors.canvas,
-      surfaceContainerHighest: AppColors.sand,
-      outline: AppColors.outline,
-      outlineVariant: AppColors.line,
-      error: AppColors.error,
+      seedColor: p.accent,
+      brightness: p.brightness,
+      primary: p.brand,
+      onPrimary: p.onBrand,
+      primaryContainer: p.brandTint,
+      onPrimaryContainer: p.onBrandTint,
+      secondary: p.heading,
+      secondaryContainer: p.brandTint,
+      onSecondaryContainer: p.onBrandTint,
+      tertiary: p.gold,
+      surface: p.surface,
+      onSurface: p.ink,
+      onSurfaceVariant: p.muted,
+      surfaceContainerLowest: p.surface,
+      surfaceContainerLow: Color.alphaBlend(p.canvas.withValues(alpha: 0.35), p.surface),
+      surfaceContainer: Color.alphaBlend(p.canvas.withValues(alpha: 0.6), p.surface),
+      surfaceContainerHigh: p.canvas,
+      surfaceContainerHighest: p.surfaceSunken,
+      outline: p.outline,
+      outlineVariant: p.line,
+      error: p.danger,
+      onError: p.onDanger,
     );
 
-    final base = ThemeData(useMaterial3: true, colorScheme: colors, fontFamily: fontFamily);
-    final text = _textTheme(base.textTheme);
+    final base = ThemeData(
+      useMaterial3: true,
+      colorScheme: colors,
+      fontFamily: fontFamily,
+      fontFamilyFallback: const [dzongkhaFont],
+      extensions: [p],
+    );
+    final text = _textTheme(base.textTheme, p);
     final button = text.labelLarge!.copyWith(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0.1);
-    final shape16 = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+    final shapeLg = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg));
+    final overlay = isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
 
     return base.copyWith(
       textTheme: text,
-      scaffoldBackgroundColor: AppColors.canvas,
-      canvasColor: Colors.white,
-      dividerColor: AppColors.line,
+      scaffoldBackgroundColor: p.canvas,
+      canvasColor: p.surface,
+      dividerColor: p.line,
+      iconTheme: IconThemeData(color: p.ink),
       // Same colour as the screen, so the bar and the page read as one; a
       // hairline shadow once content scrolls under it.
       appBarTheme: AppBarTheme(
         centerTitle: true,
-        backgroundColor: AppColors.canvas,
-        foregroundColor: AppColors.ink,
+        backgroundColor: p.canvas,
+        foregroundColor: p.ink,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 1,
-        shadowColor: Colors.black.withValues(alpha: 0.12),
+        shadowColor: Colors.black.withValues(alpha: isDark ? 0.5 : 0.12),
         titleTextStyle: text.titleMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.w800),
-        iconTheme: const IconThemeData(color: AppColors.ink),
-        actionsIconTheme: const IconThemeData(color: AppColors.ink),
+        iconTheme: IconThemeData(color: p.ink),
+        actionsIconTheme: IconThemeData(color: p.ink),
         actionsPadding: const EdgeInsets.only(right: 8),
-        systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
+        systemOverlayStyle: overlay.copyWith(statusBarColor: Colors.transparent),
       ),
-      // White cards with a hairline edge; rounded, and clipped so ripples
+      // Flat cards with a hairline edge; rounded, and clipped so ripples
       // stay inside the corners.
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
-        color: Colors.white,
+        color: p.surface,
         surfaceTintColor: Colors.transparent,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.line),
+          borderRadius: BorderRadius.circular(Radii.xl),
+          side: BorderSide(color: p.line),
         ),
       ),
-      dividerTheme: const DividerThemeData(color: AppColors.line, space: 1, thickness: 1),
+      dividerTheme: DividerThemeData(color: p.line, space: 1, thickness: 1),
+      // One filled button per screen: the action that matters most.
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(54),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: shape16,
+          padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+          shape: shapeLg,
           textStyle: button,
           elevation: 0,
+          disabledBackgroundColor: p.surfaceSunken,
+          disabledForegroundColor: p.muted,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 18),
-          shape: shape16,
+          shape: shapeLg,
           textStyle: button,
-          backgroundColor: Colors.white,
-          side: const BorderSide(color: AppColors.outline, width: 1.2),
+          backgroundColor: p.surface,
+          foregroundColor: p.brand,
+          side: BorderSide(color: p.outline, width: 1.2),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           minimumSize: const Size(48, 44),
-          shape: shape16,
+          shape: shapeLg,
+          foregroundColor: p.brand,
           textStyle: button.copyWith(fontSize: 15.5),
         ),
       ),
+      // The soft, tinted button: Retry, and second actions beside a filled one.
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           minimumSize: const Size.fromHeight(52),
-          shape: shape16,
+          shape: shapeLg,
           textStyle: button,
           elevation: 0,
-          backgroundColor: AppColors.peach,
-          foregroundColor: AppColors.primaryDeep,
+          backgroundColor: p.brandTint,
+          foregroundColor: p.onBrandTint,
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: AppColors.primaryDeep,
-        foregroundColor: Colors.white,
+        backgroundColor: p.brand,
+        foregroundColor: p.onBrand,
         elevation: 2,
         highlightElevation: 4,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         extendedTextStyle: button,
       ),
-      // White fields with a soft edge that turns orange while typing.
+      // Filled fields with a soft edge that turns orange while typing.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: WidgetStateColor.resolveWith(
-          (states) => states.contains(WidgetState.disabled) ? AppColors.canvas : Colors.white,
+          (states) => states.contains(WidgetState.disabled) ? p.surfaceSunken : p.surface,
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-        border: _inputBorder(AppColors.outline),
-        enabledBorder: _inputBorder(AppColors.outline),
-        disabledBorder: _inputBorder(AppColors.line),
-        focusedBorder: _inputBorder(AppColors.primaryDeep, width: 1.8),
-        errorBorder: _inputBorder(AppColors.error),
-        focusedErrorBorder: _inputBorder(AppColors.error, width: 1.8),
-        labelStyle: text.bodyLarge!.copyWith(color: AppColors.muted),
+        contentPadding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 18),
+        border: _inputBorder(p.outline),
+        enabledBorder: _inputBorder(p.outline),
+        disabledBorder: _inputBorder(p.line),
+        focusedBorder: _inputBorder(p.brand, width: 1.8),
+        errorBorder: _inputBorder(p.danger),
+        focusedErrorBorder: _inputBorder(p.danger, width: 1.8),
+        labelStyle: text.bodyLarge!.copyWith(color: p.muted),
         floatingLabelStyle: WidgetStateTextStyle.resolveWith(
           (states) => text.bodyLarge!.copyWith(
             fontWeight: FontWeight.w600,
             color: states.contains(WidgetState.error)
-                ? AppColors.error
+                ? p.danger
                 : states.contains(WidgetState.focused)
-                    ? AppColors.primaryDeep
-                    : AppColors.muted,
+                    ? p.brand
+                    : p.muted,
           ),
         ),
-        hintStyle: text.bodyLarge!.copyWith(color: AppColors.muted.withValues(alpha: 0.8)),
-        helperStyle: text.bodySmall!.copyWith(color: AppColors.muted),
-        errorStyle: text.bodySmall!.copyWith(color: AppColors.error, fontWeight: FontWeight.w600),
-        prefixIconColor: AppColors.muted,
-        suffixIconColor: AppColors.muted,
-        prefixStyle: text.bodyLarge!.copyWith(color: AppColors.inkSoft, fontWeight: FontWeight.w600),
+        hintStyle: text.bodyLarge!.copyWith(color: p.muted.withValues(alpha: 0.8)),
+        helperStyle: text.bodySmall!.copyWith(color: p.muted),
+        errorStyle: text.bodySmall!.copyWith(color: p.danger, fontWeight: FontWeight.w600),
+        prefixIconColor: p.muted,
+        suffixIconColor: p.muted,
+        prefixStyle: text.bodyLarge!.copyWith(color: p.inkSoft, fontWeight: FontWeight.w600),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: p.brand,
+        selectionColor: p.accent.withValues(alpha: 0.3),
+        selectionHandleColor: p.brand,
       ),
       // Grey for chevrons and menus; leading icons bring their own colour
       // (IconTile, CategoryIcon).
       listTileTheme: ListTileThemeData(
-        iconColor: AppColors.muted,
+        iconColor: p.muted,
+        textColor: p.ink,
         titleTextStyle: text.bodyLarge!.copyWith(fontWeight: FontWeight.w600, height: 1.3),
-        subtitleTextStyle: text.bodyMedium!.copyWith(fontSize: 14.5, color: AppColors.muted, height: 1.4),
-        leadingAndTrailingTextStyle: text.bodyMedium!.copyWith(fontSize: 14, color: AppColors.muted),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        subtitleTextStyle: text.bodyMedium!.copyWith(fontSize: 14.5, color: p.muted, height: 1.4),
+        leadingAndTrailingTextStyle: text.bodyMedium!.copyWith(fontSize: 14, color: p.muted),
+        contentPadding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 2),
         minVerticalPadding: 12,
         horizontalTitleGap: 14,
-        selectedColor: AppColors.primaryDeep,
+        selectedColor: p.brand,
       ),
+      // Filters: white pills that turn the brand tint, with a checkmark, when on.
       chipTheme: ChipThemeData(
-        backgroundColor: Colors.white,
-        selectedColor: AppColors.peach,
-        checkmarkColor: AppColors.primaryDeep,
-        labelStyle: text.labelLarge!.copyWith(color: AppColors.ink),
+        backgroundColor: p.surface,
+        selectedColor: p.brandTint,
+        checkmarkColor: p.onBrandTint,
+        // Chips resolve only the label's colour by state, not a whole
+        // state-dependent style (that one draws no text at all).
+        labelStyle: text.labelLarge!.copyWith(
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? p.onBrandTint : p.ink,
+          ),
+        ),
         side: WidgetStateBorderSide.resolveWith(
           (states) => BorderSide(
-            color: states.contains(WidgetState.selected) ? AppColors.primaryDeep : AppColors.outline,
+            color: states.contains(WidgetState.selected) ? p.brand : p.outline,
             width: 1.2,
           ),
         ),
@@ -178,74 +224,87 @@ class AppTheme {
         style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
           textStyle: WidgetStatePropertyAll(text.labelLarge!.copyWith(fontWeight: FontWeight.w700)),
-          shape: WidgetStatePropertyAll(shape16),
-          side: const WidgetStatePropertyAll(BorderSide(color: AppColors.outline, width: 1.2)),
+          shape: WidgetStatePropertyAll(shapeLg),
+          side: WidgetStatePropertyAll(BorderSide(color: p.outline, width: 1.2)),
           backgroundColor: WidgetStateColor.resolveWith(
-            (states) => states.contains(WidgetState.selected) ? AppColors.primaryDeep : Colors.white,
+            (states) => states.contains(WidgetState.selected) ? p.brand : p.surface,
           ),
           foregroundColor: WidgetStateColor.resolveWith(
-            (states) => states.contains(WidgetState.selected) ? Colors.white : AppColors.inkSoft,
+            (states) => states.contains(WidgetState.selected) ? p.onBrand : p.inkSoft,
           ),
         ),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateColor.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? Colors.white : AppColors.muted,
+          (states) => states.contains(WidgetState.selected) ? p.onBrand : p.muted,
         ),
         trackOutlineColor: WidgetStateColor.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? Colors.transparent : AppColors.outline,
+          (states) => states.contains(WidgetState.selected) ? Colors.transparent : p.outline,
         ),
       ),
       checkboxTheme: CheckboxThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-        side: const BorderSide(color: AppColors.outline, width: 1.6),
+        side: BorderSide(color: p.outline, width: 1.6),
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: AppColors.primaryDeep,
-        linearTrackColor: AppColors.sand,
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: p.brand,
+        linearTrackColor: p.surfaceSunken,
       ),
       badgeTheme: BadgeThemeData(
-        backgroundColor: AppColors.error,
-        textColor: Colors.white,
+        backgroundColor: p.danger,
+        textColor: p.onDanger,
         textStyle: text.labelSmall!.copyWith(fontWeight: FontWeight.w800),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.xxl)),
         titleTextStyle: text.titleLarge!.copyWith(fontWeight: FontWeight.w800),
-        contentTextStyle: text.bodyLarge!.copyWith(color: AppColors.inkSoft),
-        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        contentTextStyle: text.bodyLarge!.copyWith(color: p.inkSoft),
+        actionsPadding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
-        modalBackgroundColor: Colors.white,
-        modalBarrierColor: Colors.black.withValues(alpha: 0.45),
-        dragHandleColor: AppColors.outline,
+        modalBackgroundColor: p.surface,
+        modalBarrierColor: Colors.black.withValues(alpha: isDark ? 0.6 : 0.45),
+        dragHandleColor: p.outline,
         dragHandleSize: const Size(44, 5),
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xxl))),
       ),
+      // Dark ink in light mode, a raised warm surface in dark mode.
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.ink,
-        contentTextStyle: text.bodyMedium!.copyWith(color: Colors.white, fontWeight: FontWeight.w500),
-        actionTextColor: AppColors.saffron,
+        backgroundColor: isDark ? p.surfaceSunken : p.ink,
+        contentTextStyle: text.bodyMedium!.copyWith(color: isDark ? p.ink : Colors.white, fontWeight: FontWeight.w500),
+        actionTextColor: p.gold,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.md)),
       ),
       tooltipTheme: TooltipThemeData(
-        decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(8)),
-        textStyle: text.bodySmall!.copyWith(color: Colors.white),
+        decoration: BoxDecoration(
+          color: isDark ? p.surfaceSunken : p.ink,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        textStyle: text.bodySmall!.copyWith(color: isDark ? p.ink : Colors.white),
       ),
     );
   }
 
-  /// Tighter, heavier headings and roomy body text, in the brand's ink.
-  static TextTheme _textTheme(TextTheme base) {
+  /// Tighter, heavier headings and roomy body text, in the palette's ink.
+  /// Body sizes stay at 16: many users read at arm's length on mid-range phones.
+  static TextTheme _textTheme(TextTheme base, AppPalette p) {
     TextStyle style(TextStyle? from, double size, FontWeight weight, {double spacing = 0, double? height}) =>
-        from!.copyWith(fontSize: size, fontWeight: weight, letterSpacing: spacing, height: height);
+        from!.copyWith(
+          fontSize: size,
+          fontWeight: weight,
+          letterSpacing: spacing,
+          height: height,
+          // Extra line room splits evenly above and below, so mixed English
+          // and Dzongkha lines stay centred.
+          leadingDistribution: TextLeadingDistribution.even,
+        );
 
     return base
         .copyWith(
@@ -262,11 +321,11 @@ class AppTheme {
           labelMedium: style(base.labelMedium, 13, FontWeight.w600, spacing: 0.1),
           labelSmall: style(base.labelSmall, 12, FontWeight.w600, spacing: 0.2),
         )
-        .apply(bodyColor: AppColors.ink, displayColor: AppColors.ink);
+        .apply(bodyColor: p.ink, displayColor: p.ink);
   }
 
   static OutlineInputBorder _inputBorder(Color color, {double width = 1.2}) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(Radii.lg),
         borderSide: BorderSide(color: color, width: width),
       );
 }

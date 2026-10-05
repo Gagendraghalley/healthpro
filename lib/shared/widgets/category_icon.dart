@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 
 /// Rounded tile with the icon for a service category, chosen by its `icon`
 /// name in service_categories. Material icons until the PNGs in
@@ -22,19 +22,20 @@ class CategoryIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFFFF4EA), Color(0xFFFDE1C7)],
+          colors: [Color.alphaBlend(p.surface.withValues(alpha: 0.55), p.brandTint), p.brandTint],
         ),
         borderRadius: BorderRadius.circular(size * 0.3),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.12)),
+        border: Border.all(color: p.accent.withValues(alpha: 0.14)),
       ),
-      child: Icon(_icons[name] ?? Icons.handyman_rounded, size: size * 0.52, color: AppColors.primaryDeep),
+      child: Icon(_icons[name] ?? Icons.handyman_rounded, size: size * 0.52, color: p.brand),
     );
   }
 }

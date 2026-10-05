@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/models/report.dart';
 import '../../../shared/widgets/async_view.dart';
@@ -97,7 +97,7 @@ class _ReportTile extends StatelessWidget {
           children: [
             Text(
               AppStrings.reportReason(report.reason),
-              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDeep),
+              style: TextStyle(fontWeight: FontWeight.w600, color: context.palette.brand),
             ),
             if (details.isNotEmpty) Text(details, maxLines: 2, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 4),
@@ -190,7 +190,7 @@ class _ReportActionsState extends ConsumerState<_ReportActions> {
               const Center(child: CircularProgressIndicator())
             else if (report.status == ReportStatus.open) ...[
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.verified),
+                style: FilledButton.styleFrom(backgroundColor: context.palette.success),
                 icon: const Icon(Icons.check),
                 label: const Text(AppStrings.markReviewed),
                 onPressed: () => _setStatus(ReportStatus.reviewed),

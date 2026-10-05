@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:bhutan_services/app.dart';
 import 'package:bhutan_services/core/constants/app_constants.dart';
 import 'package:bhutan_services/core/location/location_service.dart';
+import 'package:bhutan_services/core/sharing/file_sharer.dart';
 import 'package:bhutan_services/core/location/my_position.dart';
 import 'package:bhutan_services/core/utils/geo_utils.dart';
 import 'package:bhutan_services/features/admin/data/admin_repository.dart';
@@ -26,6 +27,7 @@ import 'package:bhutan_services/core/utils/bhutan_time.dart';
 import 'package:bhutan_services/shared/models/app_notification.dart';
 import 'package:bhutan_services/shared/models/ground.dart';
 import 'package:bhutan_services/shared/models/ground_booking.dart';
+import 'package:bhutan_services/shared/models/income.dart';
 import 'package:bhutan_services/shared/models/job_request.dart';
 import 'package:bhutan_services/shared/models/profile.dart';
 import 'package:bhutan_services/shared/models/regular_booking.dart';
@@ -1084,6 +1086,15 @@ class FakeSubscriptionRepository implements SubscriptionRepository {
   }
 }
 
+/// The share sheet: every file the app handed it.
+class FakeFileSharer implements FileSharer {
+  final shared = <({Uint8List bytes, String fileName, String mimeType})>[];
+
+  @override
+  Future<void> share(Uint8List bytes, {required String fileName, required String mimeType, Rect? origin}) async =>
+      shared.add((bytes: bytes, fileName: fileName, mimeType: mimeType));
+}
+
 /// The phone's location: [position], once the app may use it ([allowed]).
 /// Asking ([current]) allows it, unless [problem] says what goes wrong.
 /// [links]: short Google Maps links and where they lead; other text is read
@@ -1324,6 +1335,25 @@ class FakeBookingRepository implements BookingRepository {
   @override
   Future<void> setPaid(String bookingId, bool paid) async => _replace(
       bookingId, (b) => b.copyWith(paymentStatus: paid ? PaymentStatus.paid : PaymentStatus.unpaid));
+
+  /// Like venue_income: the venue's bookings added up by the Bhutan day they're played.
+  @override
+  Future<Map<DateTime, Income>> getIncome(String venueId, DateTime firstDay, DateTime lastDay) async {
+    final byDay = <DateTime, List<GroundBooking>>{};
+    for (final b in bookings) {
+      final day = BhutanTime.dayOf(b.startsAt);
+      if (b.venueId == venueId && b.countsAsIncome && !day.isBefore(firstDay) && !day.isAfter(lastDay)) {
+        byDay.putIfAbsent(day, () => []).add(b);
+      }
+    }
+    return {for (final e in byDay.entries) e.key: Income.of(e.value)};
+  }
+
+  @override
+  Future<List<GroundBooking>> getBookingsOn(String venueId, DateTime day) async => bookings
+      .where((b) => b.venueId == venueId && !b.isBlock && BhutanTime.dayOf(b.startsAt) == day)
+      .toList()
+    ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 }
 
 // Test data.
@@ -1475,6 +1505,7 @@ GroundBooking groundBooking({
   String contactName = 'Test',
   String? contactPhone = '+97517999999',
   String status = BookingStatus.pending,
+  String paymentStatus = PaymentStatus.unpaid,
   String? team,
 }) =>
     GroundBooking(
@@ -1489,6 +1520,7 @@ GroundBooking groundBooking({
       teamName: team,
       contactName: contactName,
       contactPhone: contactPhone,
+      paymentStatus: paymentStatus,
       createdAt: DateTime.now().subtract(const Duration(hours: 1)),
       groundName: ground.name,
       venueId: venue.id,
@@ -1527,6 +1559,7 @@ class Fakes {
     required this.bookings,
     required this.subscriptions,
     required this.location,
+    required this.files,
   });
 
   final FakeAuthRepository auth;
@@ -1546,6 +1579,7 @@ class Fakes {
   final FakeBookingRepository bookings;
   final FakeSubscriptionRepository subscriptions;
   final FakeLocationService location;
+  final FakeFileSharer files;
 }
 
 Future<Fakes> pumpApp(
@@ -1626,6 +1660,7 @@ Future<Fakes> pumpApp(
       viewerIsAdmin: role == UserRole.admin,
     ),
     location: FakeLocationService(position: myPosition, allowed: locationAllowed),
+    files: FakeFileSharer(),
   );
   await tester.pumpWidget(ProviderScope(
     overrides: [
@@ -1646,6 +1681,7 @@ Future<Fakes> pumpApp(
       bookingRepositoryProvider.overrideWithValue(fakes.bookings),
       subscriptionRepositoryProvider.overrideWithValue(fakes.subscriptions),
       locationServiceProvider.overrideWithValue(fakes.location),
+      fileSharerProvider.overrideWithValue(fakes.files),
     ],
     child: const BhutanServicesApp(),
   ));

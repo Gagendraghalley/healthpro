@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/theme/app_tokens.dart';
 
 /// Six boxes for the one-time code (A4). A hidden text field on top does the
 /// typing, so pasting and the keyboard's code autofill work.
@@ -42,7 +43,7 @@ class CodeBoxes extends StatelessWidget {
                     margin: const EdgeInsets.symmetric(horizontal: 4),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: i == value.text.length && !hasError ? const Color(0xFFFFF8F1) : Colors.white,
+                      color: i == value.text.length && !hasError ? context.palette.highlight : context.palette.surface,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         width: i == value.text.length || hasError ? 2 : 1.2,

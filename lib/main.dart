@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/config/env.dart';
+import 'core/theme/theme_mode.dart';
 import 'features/notifications/data/push_repository.dart';
 
 Future<void> main() async {
@@ -16,7 +17,12 @@ Future<void> main() async {
   }
   await Supabase.initialize(url: Env.supabaseUrl, publishableKey: Env.supabaseAnonKey);
   await PushRepository.initialize(); // does nothing without Firebase keys in config/dev.json
-  runApp(const ProviderScope(child: BhutanServicesApp()));
+  // Light or dark as chosen in Settings, before the first frame so it doesn't flash.
+  final themeMode = await ThemeModeNotifier.saved();
+  runApp(ProviderScope(
+    overrides: [themeModeProvider.overrideWith(() => ThemeModeNotifier(themeMode))],
+    child: const BhutanServicesApp(),
+  ));
 }
 
 /// For developers: shows a config problem on screen instead of a blank app.

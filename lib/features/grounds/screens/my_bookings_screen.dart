@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/launcher_utils.dart';
 import '../../../core/utils/price_utils.dart';
@@ -18,6 +18,7 @@ import '../../../shared/widgets/text_dialog.dart';
 import '../data/booking_repository.dart';
 import '../providers/booking_providers.dart';
 import '../widgets/fact_row.dart';
+import '../widgets/sport_icon.dart';
 import '../widgets/status_pill.dart';
 
 /// My bookings
@@ -109,14 +110,14 @@ class _BookingTile extends StatelessWidget {
     return Card(
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-        leading: const IconTile(icon: Icons.sports_soccer_rounded, size: 48),
+        leading: IconTile(icon: sportIcon(booking.sport), size: 48),
         title: Text(booking.venueName, style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 2),
             Text(AppStrings.bookingTime(booking.startsAt, booking.endsAt),
-                style: const TextStyle(color: AppColors.inkSoft)),
+                style: TextStyle(color: context.palette.inkSoft)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -129,7 +130,7 @@ class _BookingTile extends StatelessWidget {
             ),
           ],
         ),
-        trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => showModalBottomSheet<void>(
           context: context,
           showDragHandle: true,
@@ -274,7 +275,7 @@ class _BookingDetailsState extends ConsumerState<_BookingDetails> {
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.whatsapp),
+                  style: FilledButton.styleFrom(backgroundColor: context.palette.whatsapp),
                   icon: const Icon(Icons.chat),
                   label: const Text(AppStrings.whatsapp),
                   onPressed: () => LauncherUtils.whatsapp(whatsapp),
@@ -317,7 +318,7 @@ class _BookingDetailsState extends ConsumerState<_BookingDetails> {
       if (booking.isOpen && !booking.hasStarted()) ...[
         gap,
         TextButton.icon(
-          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          style: TextButton.styleFrom(foregroundColor: context.palette.danger),
           icon: const Icon(Icons.cancel_outlined),
           label: const Text(AppStrings.cancelBooking),
           onPressed: _cancel,

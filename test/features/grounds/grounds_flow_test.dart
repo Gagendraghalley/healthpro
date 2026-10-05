@@ -7,6 +7,7 @@ import 'package:bhutan_services/core/utils/bhutan_time.dart';
 import 'package:bhutan_services/core/utils/geo_utils.dart';
 import 'package:bhutan_services/core/utils/price_utils.dart';
 import 'package:bhutan_services/features/customer/screens/customer_home_screen.dart';
+import 'package:bhutan_services/features/grounds/data/income_pdf.dart';
 import 'package:bhutan_services/features/grounds/screens/player_home_screen.dart';
 import 'package:bhutan_services/features/grounds/widgets/day_strip.dart';
 import 'package:bhutan_services/features/grounds/widgets/venue_card.dart';
@@ -14,6 +15,7 @@ import 'package:bhutan_services/shared/widgets/choice_sheet.dart';
 import 'package:bhutan_services/shared/widgets/dzongkhag_field.dart';
 import 'package:bhutan_services/shared/models/ground.dart';
 import 'package:bhutan_services/shared/models/ground_booking.dart';
+import 'package:bhutan_services/shared/models/income.dart';
 import 'package:bhutan_services/shared/models/regular_booking.dart';
 import 'package:bhutan_services/shared/models/venue.dart';
 import 'package:flutter/material.dart';
@@ -458,6 +460,63 @@ void main() {
       await expectBackOnChangli(tester, playerHome: true);
     });
 
+    /// The summary of tomorrow, 8 to 10 pm, at Changli Futsal's prices.
+    final chosenEightToTen = find.text(AppStrings.bookingTime(tomorrowAt(20), tomorrowAt(22)));
+
+    testWidgets('the day and time chosen before logging in are still chosen after it', (tester) async {
+      await openWelcome(tester, role: UserRole.player);
+      await browseToChangli(tester); // tomorrow
+      await tapAndSettle(tester, times(20, 22));
+      expect(chosenEightToTen, findsOneWidget);
+
+      await scrollAndTap(tester, find.text(AppStrings.logInToBook));
+      await enterField(tester, AppStrings.email, FakeAuthRepository.registeredEmail);
+      await enterField(tester, AppStrings.password, FakeAuthRepository.correctPassword);
+      await tester.tap(find.widgetWithText(FilledButton, AppStrings.logIn));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextFormField, AppStrings.jobPhone), findsOneWidget); // the form now
+      expect(chosenEightToTen, findsOneWidget);
+      expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, times(20, 22))).selected, isTrue);
+    });
+
+    testWidgets('and after signing up, setting a password on the way', (tester) async {
+      await openWelcome(tester, hasPassword: false, role: UserRole.player);
+      await browseToChangli(tester);
+      await tapAndSettle(tester, times(20, 22));
+
+      await scrollAndTap(tester, find.text(AppStrings.createAccountToBook));
+      await enterField(tester, AppStrings.name, 'Pema Dorji');
+      await enterField(tester, AppStrings.email, 'pema@example.com');
+      await tapAndSettle(tester, AppStrings.sendCode);
+      await tester.enterText(find.byType(TextField), '123456'); // the code boxes
+      await tester.pumpAndSettle();
+      await enterField(tester, AppStrings.password, 'druk-2026');
+      await enterField(tester, AppStrings.confirmPassword, 'druk-2026');
+      await tapAndSettle(tester, AppStrings.savePassword);
+
+      expect(chosenEightToTen, findsOneWidget);
+    });
+
+    testWidgets('a time someone booked while they logged in is let go, saying so', (tester) async {
+      final fakes = await openWelcome(tester, role: UserRole.player);
+      await browseToChangli(tester);
+      await tapAndSettle(tester, times(20, 22));
+      await scrollAndTap(tester, find.text(AppStrings.logInToBook));
+
+      // Meanwhile, from another phone.
+      fakes.bookings.bookings.add(groundBooking(
+          id: 'booking-2', venue: venue(), ground: ground(), start: tomorrowAt(20), hours: 2, bookedBy: 'karma'));
+      await enterField(tester, AppStrings.email, FakeAuthRepository.registeredEmail);
+      await enterField(tester, AppStrings.password, FakeAuthRepository.correctPassword);
+      await tester.tap(find.widgetWithText(FilledButton, AppStrings.logIn));
+      await tester.pumpAndSettle();
+
+      expect(chosenEightToTen, findsNothing);
+      expect(find.text(AppStrings.chosenTimeTaken), findsOneWidget);
+      expect(find.text(AppStrings.tomorrow), findsOneWidget); // still the day they chose
+    });
+
     testWidgets('a new player signs up from a ground, sets a password and comes back to it', (tester) async {
       final fakes = await openWelcome(tester, hasPassword: false, role: UserRole.player);
       await browseToChangli(tester);
@@ -597,6 +656,8 @@ void main() {
           findsOneWidget);
       // On the new ground: its manager, and its timings to add next.
       expect(find.text('Sonam Choden'), findsOneWidget);
+      await tester.dragUntilVisible(
+          find.text(AppStrings.noTimingsYet), find.byType(Scrollable).first, const Offset(0, -250));
       expect(find.text(AppStrings.noTimingsYet), findsOneWidget);
     });
 
@@ -918,6 +979,87 @@ void main() {
       await tapAndSettle(tester, 'Karma Wangdi');
       expect(find.text(AppStrings.call), findsOneWidget); // to reach them
       expect(find.text(AppStrings.bookingTime(tomorrowAt(18), tomorrowAt(20))), findsOneWidget);
+    });
+
+    testWidgets('income: what came in today, this week, and what is not paid yet', (tester) async {
+      final today = BhutanTime.today();
+      final fakes = await openHome(tester, role: UserRole.groundManager, manager: me, seeds: [
+        (v, g) => groundBooking(
+            venue: v, ground: g, start: BhutanTime.at(today, 8), hours: 2, bookedBy: 'karma',
+            contactName: 'Karma Wangdi', status: BookingStatus.completed, paymentStatus: PaymentStatus.paid),
+        (v, g) => groundBooking(
+            id: 'booking-2', venue: v, ground: g, start: BhutanTime.at(today, 10), bookedBy: me,
+            kind: BookingKind.phone, contactName: 'Dorji', status: BookingStatus.confirmed),
+        // Paid, then cancelled: not counted.
+        (v, g) => groundBooking(
+            id: 'booking-3', venue: v, ground: g, start: BhutanTime.at(today, 12), bookedBy: 'pema',
+            contactName: 'Pema', status: BookingStatus.cancelled, paymentStatus: PaymentStatus.paid),
+      ]);
+      // On the ground's home, under Bookings: what came in today.
+      expect(find.text(AppStrings.collectedToday(2000)), findsOneWidget);
+      await tapAndSettle(tester, AppStrings.income);
+
+      // Today: Nu. 2,000 collected from Karma (8-10 am), Nu. 1,000 still to collect from Dorji.
+      expect(find.text(AppStrings.incomeDates(IncomePeriod.daily, today, today)), findsOneWidget);
+      expect(find.text(PriceUtils.nu(2000)), findsNWidgets(2)); // the total, and Karma's booking
+      expect(find.text(AppStrings.notPaidYet(1)), findsOneWidget);
+      expect(find.text('${AppStrings.hoursRange(8, 10)} · ${AppStrings.paymentStatusLabel(PaymentStatus.paid)}'),
+          findsOneWidget);
+      expect(find.text('Dorji'), findsOneWidget);
+      expect(find.text('Pema'), findsNothing);
+
+      // Downloaded: today's report as a PDF, to save or send from the share sheet.
+      await tester.runAsync(IncomePdf.preloadFonts); // read from the app's assets
+      await tapAndSettle(tester, AppStrings.downloadPdf);
+      final pdf = fakes.files.shared.single;
+      expect((pdf.fileName, pdf.mimeType),
+          (AppStrings.incomeFileName('Changli Futsal', IncomePeriod.daily, today, today), 'application/pdf'));
+      expect(String.fromCharCodes(pdf.bytes.take(5)), '%PDF-');
+
+      // This week: the same, with today among its days.
+      await tapAndSettle(tester, AppStrings.incomePeriodLabel(IncomePeriod.weekly));
+      final monday = IncomePeriod.weekly.startOf(today);
+      expect(
+          find.text(AppStrings.incomeDates(IncomePeriod.weekly, monday, monday.add(const Duration(days: 6)))),
+          findsOneWidget);
+      expect(find.text(AppStrings.byDay), findsOneWidget);
+      expect(find.text(AppStrings.incomeLine(paidCount: 1, unpaidNu: 1000, unpaidCount: 1)), findsOneWidget);
+
+      // Today's row opens today's report; the day before had nothing.
+      await scrollAndTap(tester, find.text(AppStrings.dayLabel(today)));
+      expect(find.text('Karma Wangdi'), findsOneWidget);
+      await tester.tap(find.byTooltip(AppStrings.earlier));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.noIncomeBookings), findsOneWidget);
+      expect(find.text(PriceUtils.nu(0)), findsNWidgets(2)); // collected, and not paid yet
+
+      // Bookings are made up to a week ahead, and no further.
+      final later = find.widgetWithIcon(IconButton, Icons.chevron_right_rounded);
+      for (var i = 0; i <= AppConstants.bookingDaysAhead; i++) {
+        await tester.tap(later);
+        await tester.pumpAndSettle();
+      }
+      final lastDay = today.add(const Duration(days: AppConstants.bookingDaysAhead));
+      expect(find.text(AppStrings.incomeDates(IncomePeriod.daily, lastDay, lastDay)), findsOneWidget);
+      expect(tester.widget<IconButton>(later).onPressed, isNull);
+    });
+
+    testWidgets('marking a booking paid adds it to what came in today', (tester) async {
+      final today = BhutanTime.today();
+      await openHome(tester, role: UserRole.groundManager, manager: me, seeds: [
+        (v, g) => groundBooking(
+            venue: v, ground: g, start: BhutanTime.at(today, 0), bookedBy: 'karma', contactName: 'Karma Wangdi',
+            status: BookingStatus.completed),
+      ]);
+      expect(find.text(AppStrings.collectedToday(0)), findsOneWidget);
+
+      await tapAndSettle(tester, AppStrings.bookings);
+      await tapAndSettle(tester, AppStrings.past);
+      await tapAndSettle(tester, 'Karma Wangdi');
+      await scrollAndTap(tester, find.text(AppStrings.markPaid));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.collectedToday(1000)), findsOneWidget);
     });
 
     testWidgets('a ground manager confirms a booking request with a message', (tester) async {

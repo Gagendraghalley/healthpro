@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/bhutan_time.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../shared/models/subscription.dart';
@@ -161,10 +161,10 @@ class _Grounds extends ConsumerWidget {
                     ),
                     const SizedBox(height: 14),
                     if (shown.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(vertical: 24),
                         child: Text(AppStrings.noGroundsHere,
-                            textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
+                            textAlign: TextAlign.center, style: TextStyle(color: context.palette.muted)),
                       ),
                     for (final venue in shown) ...[
                       _GroundCard(venue: venue, subscription: venue.subscription!),
@@ -196,12 +196,12 @@ class _Summary extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
         child: Row(
           children: [
-            _Stat(value: '$hidden', label: AppStrings.billingHidden, color: AppColors.error),
-            _Stat(value: '$dueSoon', label: AppStrings.billingDueSoon, color: AppColors.primaryDeep),
+            _Stat(value: '$hidden', label: AppStrings.billingHidden, color: context.palette.danger),
+            _Stat(value: '$dueSoon', label: AppStrings.billingDueSoon, color: context.palette.brand),
             _Stat(
               value: received == null ? '–' : PriceUtils.nu(received),
               label: AppStrings.receivedIn(BhutanTime.today()),
-              color: AppColors.verified,
+              color: context.palette.success,
             ),
           ],
         ),
@@ -229,7 +229,7 @@ class _Stat extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(label,
-              textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 13, height: 1.3)),
+              textAlign: TextAlign.center, style: TextStyle(color: context.palette.muted, fontSize: 13, height: 1.3)),
         ],
       ),
     );
@@ -263,7 +263,7 @@ class _GroundCard extends StatelessWidget {
                     child: Text(venue.name,
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                  Icon(Icons.chevron_right_rounded, color: context.palette.muted),
                 ],
               ),
               const SizedBox(height: 2),
@@ -272,7 +272,7 @@ class _GroundCard extends StatelessWidget {
                   if (venue.managerName case final name? when name.trim().isNotEmpty) name,
                   fee == null ? '${AppStrings.monthlyFee}: ${AppStrings.feeNotSet}' : AppStrings.feePerMonth(fee),
                 ].join(' · '),
-                style: const TextStyle(color: AppColors.inkSoft),
+                style: TextStyle(color: context.palette.inkSoft),
               ),
               const SizedBox(height: 10),
               Align(alignment: Alignment.centerLeft, child: SubscriptionPill(subscription: s)),

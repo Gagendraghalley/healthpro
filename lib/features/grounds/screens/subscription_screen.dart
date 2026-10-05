@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/bhutan_time.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/price_utils.dart';
@@ -129,7 +129,7 @@ class _StatusCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(ended ? AppStrings.endedOn(s.lastDay) : AppStrings.listedUntil(s.lastDay),
-                style: const TextStyle(color: AppColors.inkSoft, height: 1.4)),
+                style: TextStyle(color: context.palette.inkSoft, height: 1.4)),
             const SizedBox(height: 8),
             FactRow(
               icon: Icons.payments_outlined,
@@ -140,7 +140,7 @@ class _StatusCard extends StatelessWidget {
               const SizedBox(height: 12),
               InfoNote(
                 icon: ended ? Icons.visibility_off_outlined : Icons.event_busy_outlined,
-                iconColor: ended ? AppColors.error : AppColors.primaryDeep,
+                iconColor: ended ? context.palette.danger : context.palette.brand,
                 text: ended ? AppStrings.payToListAgain(fee) : AppStrings.payNextMonth(fee),
               ),
             ],
@@ -172,10 +172,10 @@ class _AdminCard extends StatelessWidget {
     final s = subscription;
     final canPay = s.canPayNextMonth();
     return Card(
-      color: const Color(0xFFFFF8F1),
+      color: context.palette.highlight,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: AppColors.primary.withValues(alpha: 0.35)),
+        side: BorderSide(color: context.palette.accent.withValues(alpha: 0.35)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -190,7 +190,7 @@ class _AdminCard extends StatelessWidget {
             if (!canPay) ...[
               const SizedBox(height: 8),
               Text(AppStrings.nextPaymentFrom(s.lastDay, s.payableFrom),
-                  style: const TextStyle(color: AppColors.inkSoft, height: 1.4)),
+                  style: TextStyle(color: context.palette.inkSoft, height: 1.4)),
             ],
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -229,7 +229,7 @@ class _HowToPay extends ConsumerWidget {
       AsyncData(value: SubscriptionSettings(paymentInfo: final info?)) when info.trim().isNotEmpty => Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: SelectableText(info, style: const TextStyle(color: AppColors.ink, height: 1.45)),
+            child: SelectableText(info, style: TextStyle(color: context.palette.ink, height: 1.45)),
           ),
         ),
       AsyncData() => const InfoNote(icon: Icons.info_outline_rounded, text: AppStrings.howToPayNotSet),
@@ -327,7 +327,7 @@ class _EmailInvoiceButtonState extends ConsumerState<_EmailInvoiceButton> {
       tooltip: AppStrings.emailInvoice,
       icon: _sending
           ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-          : const Icon(Icons.forward_to_inbox_outlined, color: AppColors.primaryDeep),
+          : Icon(Icons.forward_to_inbox_outlined, color: context.palette.brand),
       onPressed: _sending ? null : _send,
     );
   }
@@ -438,7 +438,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
               const SizedBox(height: 8),
               InfoNote(
                 icon: Icons.event_available_outlined,
-                iconColor: AppColors.verified,
+                iconColor: context.palette.success,
                 text: AppStrings.coversMonth(
                     BhutanTime.dayOf(month.start), VenueSubscription.lastDayBefore(month.end)),
               ),
@@ -566,7 +566,7 @@ class _FreeTimeSheetState extends ConsumerState<_FreeTimeSheet> {
             ),
             const SizedBox(height: 12),
             Text(AppStrings.freeUntil(VenueSubscription.lastDayBefore(until)),
-                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.verified)),
+                style: TextStyle(fontWeight: FontWeight.w700, color: context.palette.success)),
             const SizedBox(height: 16),
             TextField(
               controller: _note,
@@ -667,7 +667,7 @@ class _ShortenFreeTimeSheetState extends ConsumerState<_ShortenFreeTimeSheet> {
             const InfoNote(icon: Icons.event_busy_outlined, text: AppStrings.shortenFreeTimeHint),
             const SizedBox(height: 12),
             Text(AppStrings.freeUntil(widget.subscription.lastDay),
-                style: const TextStyle(color: AppColors.inkSoft, height: 1.4)),
+                style: TextStyle(color: context.palette.inkSoft, height: 1.4)),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               icon: const Icon(Icons.calendar_today_outlined),
@@ -677,7 +677,7 @@ class _ShortenFreeTimeSheetState extends ConsumerState<_ShortenFreeTimeSheet> {
             if (lastDay != null) ...[
               const SizedBox(height: 12),
               Text(AppStrings.listedUntil(lastDay),
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.primaryDeep)),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: context.palette.brand)),
             ],
             const SizedBox(height: 16),
             TextField(

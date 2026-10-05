@@ -7,7 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/phone_utils.dart';
 import '../../../core/utils/text_utils.dart';
@@ -136,14 +136,14 @@ class _JobFormState extends ConsumerState<_JobForm> {
         padding: const EdgeInsets.all(24),
         children: [
           Text(AppStrings.jobRequestIntro(widget.details.worker.fullName),
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.inkSoft)),
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: context.palette.inkSoft)),
           const SizedBox(height: 20),
           if (services.length > 1) ...[
             DropdownButtonFormField<String>(
               initialValue: _categoryId,
               icon: const Icon(Icons.keyboard_arrow_down_rounded),
               borderRadius: BorderRadius.circular(16),
-              dropdownColor: Colors.white,
+              dropdownColor: context.palette.surface,
               decoration: const InputDecoration(labelText: AppStrings.jobService),
               items: [
                 for (final service in services)
@@ -185,6 +185,7 @@ class _JobFormState extends ConsumerState<_JobForm> {
           TextFormField(
             controller: _phone,
             keyboardType: TextInputType.phone,
+            inputFormatters: PhoneUtils.inputFormatters,
             decoration: const InputDecoration(
               labelText: AppStrings.jobPhone,
               hintText: AppStrings.mobileHint,
@@ -201,9 +202,9 @@ class _JobFormState extends ConsumerState<_JobForm> {
                 child: SizedBox.square(
                   dimension: 56,
                   child: photo == null
-                      ? const ColoredBox(
-                          color: AppColors.peach,
-                          child: Icon(Icons.add_a_photo_outlined, color: AppColors.primaryDeep),
+                      ? ColoredBox(
+                          color: context.palette.brandTint,
+                          child: Icon(Icons.add_a_photo_outlined, color: context.palette.brand),
                         )
                       : Image.memory(photo, fit: BoxFit.cover),
                 ),

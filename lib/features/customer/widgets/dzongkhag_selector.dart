@@ -8,9 +8,11 @@ import '../providers/search_providers.dart';
 
 /// Button showing the chosen dzongkhag; opens 'All dzongkhags' and a list of
 /// all 20, narrowed by typing (a name, another spelling or a town).
-/// Remembers the last choice on the phone (C1, C2).
+/// Remembers the last choice on the phone (C1, C2). [onBrand] on a BrandPanel.
 class DzongkhagSelector extends ConsumerWidget {
-  const DzongkhagSelector({super.key});
+  final bool onBrand;
+
+  const DzongkhagSelector({super.key, this.onBrand = false});
 
   static String _label(String dzongkhag) =>
       dzongkhag == kAllDzongkhags ? AppStrings.allDzongkhags : dzongkhag;
@@ -22,6 +24,7 @@ class DzongkhagSelector extends ConsumerWidget {
     return Tooltip(
       message: AppStrings.chooseArea,
       child: PillButton(
+        onBrand: onBrand,
         icon: Icons.location_on_outlined,
         label: selected == null ? '…' : _label(selected),
         onPressed: selected == null

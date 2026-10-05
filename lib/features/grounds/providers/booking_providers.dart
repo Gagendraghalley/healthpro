@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../shared/models/ground_booking.dart';
+import '../../../shared/models/income.dart';
 import '../../../shared/models/regular_booking.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/booking_repository.dart';
@@ -54,6 +55,24 @@ final bookingRecordsProvider = FutureProvider.autoDispose.family<List<BookerReco
     ground == null ? Future.value(const <RegularBooking>[]) : repo.getRegularBookings(ground.id),
   ).wait;
   return BookerRecord.from(bookings, regulars);
+});
+
+/// The bookings at a venue played on one Bhutan day (its manager and admins).
+final dayBookingsProvider = FutureProvider.autoDispose.family<List<GroundBooking>, ({String venueId, DateTime day})>(
+    (ref, q) => ref.watch(bookingRepositoryProvider).getBookingsOn(q.venueId, q.day));
+
+/// The money a venue collected over the day, week, month or year starting
+/// on [start] (its manager and admins). A day's is added up from its
+/// bookings, which its report lists too.
+final incomeReportProvider = FutureProvider.autoDispose
+    .family<IncomeReport, ({String venueId, IncomePeriod period, DateTime start})>((ref, q) async {
+  if (q.period == IncomePeriod.daily) {
+    final bookings = await ref.watch(dayBookingsProvider((venueId: q.venueId, day: q.start)).future);
+    return IncomeReport(period: q.period, start: q.start, days: {q.start: Income.of(bookings)});
+  }
+  final lastDay = q.period.after(q.start).subtract(const Duration(days: 1));
+  final days = await ref.watch(bookingRepositoryProvider).getIncome(q.venueId, q.start, lastDay);
+  return IncomeReport(period: q.period, start: q.start, days: days);
 });
 
 /// The customer has played at this venue, so may review it (as the database checks).

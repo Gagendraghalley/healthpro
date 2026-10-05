@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../shared/models/worker_listing.dart';
@@ -23,6 +23,7 @@ import '../../auth/data/auth_repository.dart';
 import '../../customer/data/directory_repository.dart';
 import '../../customer/data/review_repository.dart';
 import '../../customer/providers/worker_details_providers.dart';
+import '../../grounds/widgets/sport_icon.dart';
 import '../../jobs/providers/job_providers.dart';
 import '../../notifications/widgets/notifications_button.dart';
 import '../../profile/widgets/settings_button.dart';
@@ -87,7 +88,7 @@ class _Dashboard extends ConsumerWidget {
     Widget link(IconData icon, String label, VoidCallback onTap) => ListTile(
           leading: IconTile(icon: icon),
           title: Text(label),
-          trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
           onTap: onTap,
         );
 
@@ -111,14 +112,8 @@ class _Dashboard extends ConsumerWidget {
                           style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: Colors.white),
                         ),
                         const SizedBox(height: 8),
-                        // White behind the badge, so its green reads on the panel.
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.all(Radius.circular(20)),
-                          ),
-                          child: VerifiedBadge(),
-                        ),
+                        // Its own solid fill reads on the panel in both modes.
+                        const VerifiedBadge(),
                       ],
                     ),
                   ),
@@ -154,7 +149,7 @@ class _Dashboard extends ConsumerWidget {
                     PriceUtils.display(service.priceNote) ?? AppStrings.askForPrice,
                     style: service.priceNote == null
                         ? null
-                        : const TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.w600),
+                        : TextStyle(color: context.palette.brand, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -173,7 +168,7 @@ class _Dashboard extends ConsumerWidget {
                   () => context.push(Routes.workerDetailsFor(worker.id))),
               const Divider(indent: 70, endIndent: 16),
               // Workers play too: the same grounds customers book from Customer Home.
-              link(Icons.sports_soccer_rounded, AppStrings.sportsGrounds, () => context.push(Routes.grounds)),
+              link(anySportIcon, AppStrings.sportsGrounds, () => context.push(Routes.grounds)),
             ],
           ),
         ),
@@ -233,11 +228,11 @@ class _JobRequestsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final waiting = ref.watch(newJobCountProvider);
     return Card(
-      color: waiting > 0 ? const Color(0xFFFFF8F1) : null,
+      color: waiting > 0 ? context.palette.highlight : null,
       shape: waiting > 0
           ? RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              side: BorderSide(color: AppColors.primary.withValues(alpha: 0.4)),
+              side: BorderSide(color: context.palette.accent.withValues(alpha: 0.4)),
             )
           : null,
       child: ListTile(
@@ -250,9 +245,9 @@ class _JobRequestsCard extends ConsumerWidget {
         title: const Text(AppStrings.jobRequests, style: TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(
           AppStrings.newJobRequests(waiting),
-          style: waiting > 0 ? const TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.w600) : null,
+          style: waiting > 0 ? TextStyle(color: context.palette.brand, fontWeight: FontWeight.w600) : null,
         ),
-        trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => context.push(Routes.jobs),
       ),
     );

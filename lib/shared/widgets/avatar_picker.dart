@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/strings/app_strings.dart';
 import 'avatar_image.dart';
 import 'photo_picker.dart';
+import '../../core/theme/app_tokens.dart';
 
 /// Big round photo with a camera button (B1, D1). Shows [picked] once a new
 /// photo is chosen, until then the saved one at [currentUrl].
@@ -46,7 +47,7 @@ class AvatarPicker extends StatelessWidget {
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Colors.white,
+                      color: context.palette.surface,
                       boxShadow: [
                         BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 4)),
                       ],
@@ -58,7 +59,7 @@ class AvatarPicker extends StatelessWidget {
               right: 0,
               bottom: 0,
               child: DecoratedBox(
-                decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: context.palette.surface),
                 child: Padding(
                   padding: const EdgeInsets.all(3),
                   child: IconButton.filled(

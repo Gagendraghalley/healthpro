@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/bhutan_time.dart';
 import '../../../shared/models/ground.dart';
 
@@ -24,9 +24,9 @@ class WeekTimings extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: context.palette.line),
       ),
       child: Padding(
         padding: const EdgeInsets.all(4),
@@ -36,7 +36,7 @@ class WeekTimings extends StatelessWidget {
             for (var i = 0; i < week.length; i++) ...[
               // A line between rows, but not around today's tinted one.
               if (i > 0 && !isToday(i) && !isToday(i - 1))
-                const Divider(height: 1, thickness: 1, indent: 10, endIndent: 10, color: AppColors.line),
+                Divider(height: 1, thickness: 1, indent: 10, endIndent: 10, color: context.palette.line),
               _DayRow(
                 label: week.length == 1 ? AppStrings.everyDay : AppStrings.weekdays(week[i].from, week[i].to),
                 slots: week[i].slots,
@@ -62,7 +62,7 @@ class _DayRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
       decoration: isToday
-          ? BoxDecoration(color: AppColors.peach.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(12))
+          ? BoxDecoration(color: context.palette.brandTint.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(12))
           : null,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,7 +79,7 @@ class _DayRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: isToday ? AppColors.primaryDeep : AppColors.ink,
+                      color: isToday ? context.palette.brand : context.palette.ink,
                     ),
                   ),
                   if (isToday) ...[
@@ -93,10 +93,10 @@ class _DayRow extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: slots.isEmpty
-                ? const Padding(
+                ? Padding(
                     padding: EdgeInsets.only(top: 5),
                     child: Text(AppStrings.closed,
-                        style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.muted)),
+                        style: TextStyle(fontWeight: FontWeight.w600, color: context.palette.muted)),
                   )
                 : Wrap(
                     spacing: 6,
@@ -122,16 +122,16 @@ class _TimeChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: isToday ? Colors.white : AppColors.canvas,
+        color: isToday ? context.palette.surface : context.palette.canvas,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isToday ? AppColors.primaryDeep.withValues(alpha: 0.35) : AppColors.line),
+        border: Border.all(color: isToday ? context.palette.brand.withValues(alpha: 0.35) : context.palette.line),
       ),
       child: Text(
         AppStrings.hoursShort(slot.startHour, slot.endHour),
         style: TextStyle(
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
-          color: isToday ? AppColors.primaryDeep : AppColors.inkSoft,
+          color: isToday ? context.palette.brand : context.palette.inkSoft,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
@@ -146,10 +146,10 @@ class _TodayBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(color: AppColors.primaryDeep, borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(color: context.palette.brand, borderRadius: BorderRadius.circular(6)),
       child: Text(
         AppStrings.today.toUpperCase(),
-        style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+        style: TextStyle(color: context.palette.onBrand, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.8),
       ),
     );
   }

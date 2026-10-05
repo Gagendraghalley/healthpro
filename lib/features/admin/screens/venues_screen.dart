@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../grounds/providers/venue_providers.dart';
@@ -69,7 +69,7 @@ class AdminVenuesScreen extends ConsumerWidget {
                             VenueStatusPill(venue: venue),
                             if (venue.subscription case final subscription?) SubscriptionPill(subscription: subscription),
                             if (venue.managerName case final name? when name.trim().isNotEmpty)
-                              Text(name, style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w600)),
+                              Text(name, style: TextStyle(color: context.palette.inkSoft, fontWeight: FontWeight.w600)),
                           ],
                         ),
                         onTap: () => context.push(Routes.venueManageFor(venue.id)),

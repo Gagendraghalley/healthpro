@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/venue_review.dart';
@@ -137,7 +137,7 @@ class _ReviewFormState extends ConsumerState<_ReviewForm> {
                   child: Text(
                     AppStrings.ratingWord(_rating),
                     textAlign: TextAlign.center,
-                    style: text.titleMedium?.copyWith(color: AppColors.primaryDeep),
+                    style: text.titleMedium?.copyWith(color: context.palette.brand),
                   ),
                 ),
               ],

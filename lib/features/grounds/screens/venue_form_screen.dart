@@ -10,7 +10,7 @@ import '../../../core/location/location_service.dart';
 import '../../../core/location/my_position.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/geo_utils.dart';
 import '../../../core/utils/launcher_utils.dart';
@@ -283,6 +283,7 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
             TextFormField(
               controller: _phone,
               keyboardType: TextInputType.phone,
+              inputFormatters: PhoneUtils.inputFormatters,
               decoration: const InputDecoration(
                 labelText: AppStrings.venuePhone,
                 hintText: AppStrings.mobileHint,
@@ -294,6 +295,7 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
             TextFormField(
               controller: _whatsapp,
               keyboardType: TextInputType.phone,
+              inputFormatters: PhoneUtils.inputFormatters,
               decoration: const InputDecoration(
                 labelText: AppStrings.venueWhatsapp,
                 hintText: AppStrings.mobileHint,
@@ -322,7 +324,7 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
               initialValue: _sport,
               icon: const Icon(Icons.keyboard_arrow_down_rounded),
               borderRadius: BorderRadius.circular(16),
-              dropdownColor: Colors.white,
+              dropdownColor: context.palette.surface,
               decoration: const InputDecoration(labelText: AppStrings.sport),
               items: [for (final s in Sport.all) DropdownMenuItem(value: s, child: Text(AppStrings.sportLabel(s)))],
               onChanged: (s) => setState(() => _sport = s ?? Sport.futsal),
@@ -387,7 +389,7 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
                 initialValue: _eveningFrom,
                 icon: const Icon(Icons.keyboard_arrow_down_rounded),
                 borderRadius: BorderRadius.circular(16),
-                dropdownColor: Colors.white,
+                dropdownColor: context.palette.surface,
                 menuMaxHeight: 400,
                 decoration: const InputDecoration(labelText: AppStrings.eveningFrom),
                 items: [
@@ -417,7 +419,7 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
               isExpanded: true, // long choices shorten instead of running off the screen
               icon: const Icon(Icons.keyboard_arrow_down_rounded),
               borderRadius: BorderRadius.circular(16),
-              dropdownColor: Colors.white,
+              dropdownColor: context.palette.surface,
               decoration: const InputDecoration(labelText: AppStrings.freeCancellation),
               items: [
                 for (final hours in _cancelOptions)
@@ -583,7 +585,7 @@ class _MapLocationState extends ConsumerState<_MapLocation> {
           child: ListTile(
             leading: Icon(
               place == null ? Icons.location_off_outlined : Icons.location_on_rounded,
-              color: place == null ? AppColors.muted : AppColors.verified,
+              color: place == null ? context.palette.muted : context.palette.success,
             ),
             title: Text(place == null ? AppStrings.notOnMapYet : AppStrings.onTheMap),
             subtitle: place == null ? null : Text(place.label),
@@ -647,7 +649,7 @@ class _PhotoCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           child: SizedBox.square(
             dimension: 56,
-            child: preview ?? ColoredBox(color: AppColors.peach, child: Icon(icon, color: AppColors.primaryDeep)),
+            child: preview ?? ColoredBox(color: context.palette.brandTint, child: Icon(icon, color: context.palette.brand)),
           ),
         ),
         title: Text(title),

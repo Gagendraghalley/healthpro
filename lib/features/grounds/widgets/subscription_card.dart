@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/models/venue.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import 'status_pill.dart';
@@ -22,10 +22,10 @@ class SubscriptionCard extends StatelessWidget {
     if (s == null) return const SizedBox.shrink();
     final ended = s.isEnded();
     final soon = s.endsSoon();
-    final tint = ended ? AppColors.error : soon ? AppColors.primary : null;
+    final tint = ended ? context.palette.danger : soon ? context.palette.accent : null;
 
     return Card(
-      color: tint == null ? null : Color.alphaBlend(tint.withValues(alpha: 0.06), Colors.white),
+      color: tint == null ? null : Color.alphaBlend(tint.withValues(alpha: 0.06), context.palette.surface),
       shape: tint == null
           ? null
           : RoundedRectangleBorder(
@@ -36,7 +36,7 @@ class SubscriptionCard extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         leading: IconTile(
           icon: ended ? Icons.visibility_off_outlined : Icons.receipt_long_outlined,
-          color: ended ? AppColors.error : AppColors.primaryDeep,
+          color: ended ? context.palette.danger : context.palette.brand,
           size: 44,
         ),
         title: const Text(AppStrings.subscription, style: TextStyle(fontWeight: FontWeight.w700)),
@@ -50,12 +50,12 @@ class SubscriptionCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 ended ? AppStrings.payToListAgain(s.feeNu) : AppStrings.payNextMonth(s.feeNu),
-                style: TextStyle(color: ended ? AppColors.error : AppColors.primaryDeep, fontWeight: FontWeight.w600),
+                style: TextStyle(color: ended ? context.palette.danger : context.palette.brand, fontWeight: FontWeight.w600),
               ),
             ],
           ],
         ),
-        trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => context.push(Routes.venueSubscriptionFor(venue.id)),
       ),
     );

@@ -8,7 +8,7 @@ import '../../../core/location/location_service.dart';
 import '../../../core/location/my_position.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/models/venue.dart';
 import '../../../shared/widgets/empty_state.dart';
@@ -24,6 +24,7 @@ import '../../customer/providers/search_providers.dart';
 import '../../customer/widgets/dzongkhag_selector.dart';
 import '../providers/booking_providers.dart';
 import '../providers/venue_providers.dart';
+import '../widgets/sport_icon.dart';
 import '../widgets/venue_card.dart';
 
 /// Sports grounds, on their own screen (workers, whose home is their
@@ -82,7 +83,7 @@ class SportsGroundsSection extends ConsumerWidget {
         const SizedBox(height: 10),
         Row(
           children: [
-            Text(AppStrings.yourArea, style: text.labelLarge?.copyWith(color: AppColors.muted)),
+            Text(AppStrings.yourArea, style: text.labelLarge?.copyWith(color: context.palette.muted)),
             const SizedBox(width: 12),
             const Flexible(child: DzongkhagSelector()),
           ],
@@ -94,9 +95,9 @@ class SportsGroundsSection extends ConsumerWidget {
           data: (venues) => _VenueResults(venues: venues),
         ),
         const SizedBox(height: 8),
-        const InfoNote(
+        InfoNote(
           icon: Icons.verified_user_outlined,
-          iconColor: AppColors.verified,
+          iconColor: context.palette.success,
           text: AppStrings.venuesCheckedNote,
         ),
       ],
@@ -163,7 +164,7 @@ class _VenueResults extends ConsumerWidget {
                 FilterChip(
                   avatar: position.isLoading
                       ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.near_me_rounded, size: 18, color: AppColors.primaryDeep),
+                      : Icon(Icons.near_me_rounded, size: 18, color: context.palette.brand),
                   showCheckmark: false,
                   label: const Text(AppStrings.nearestFirst),
                   selected: nearestFirst,
@@ -199,7 +200,7 @@ class _VenueResults extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: EmptyState(
-              icon: Icons.sports_soccer_rounded,
+              icon: anySportIcon,
               message: sport != null && venues.isNotEmpty
                   ? AppStrings.noVenuesForSport(sport)
                   : AppStrings.noVenuesYet(everywhere: everywhere),
@@ -231,7 +232,7 @@ class _DistancePrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: AppColors.peach,
+      color: context.palette.brandTint,
       child: InkWell(
         onTap: finding ? null : onTap,
         child: Padding(
@@ -242,22 +243,22 @@ class _DistancePrompt extends StatelessWidget {
                 dimension: 24,
                 child: finding
                     ? const Padding(padding: EdgeInsets.all(3), child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.near_me_rounded, color: AppColors.primaryDeep),
+                    : Icon(Icons.near_me_rounded, color: context.palette.brand),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(AppStrings.distancePrompt, style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
+                    Text(AppStrings.distancePrompt, style: TextStyle(fontWeight: FontWeight.w700, color: context.palette.ink)),
                     SizedBox(height: 2),
-                    Text(AppStrings.distancePromptHint, style: TextStyle(fontSize: 13.5, color: AppColors.inkSoft)),
+                    Text(AppStrings.distancePromptHint, style: TextStyle(fontSize: 13.5, color: context.palette.inkSoft)),
                   ],
                 ),
               ),
               IconButton(
                 tooltip: AppStrings.close,
-                icon: const Icon(Icons.close_rounded, size: 20, color: AppColors.muted),
+                icon: Icon(Icons.close_rounded, size: 20, color: context.palette.muted),
                 onPressed: onClose,
               ),
             ],
@@ -280,12 +281,12 @@ class _MyBookingsCard extends ConsumerWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         leading: Badge(
           isLabelVisible: upcoming > 0,
-          backgroundColor: AppColors.primaryDeep,
+          backgroundColor: context.palette.brand,
           label: Text('$upcoming'),
           child: const IconTile(icon: Icons.event_available_rounded, size: 44),
         ),
         title: const Text(AppStrings.myBookings, style: TextStyle(fontWeight: FontWeight.w700)),
-        trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => context.push(Routes.myBookings),
       ),
     );

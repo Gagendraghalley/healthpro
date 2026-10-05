@@ -1,3 +1,4 @@
+import '../../shared/models/income.dart';
 import '../constants/app_constants.dart';
 import '../location/location_service.dart';
 import '../utils/bhutan_time.dart';
@@ -10,17 +11,25 @@ class AppStrings {
 
   // Welcome (A2)
   static const welcomeTitle = 'Local help you can trust';
-  static const tagline = 'Book verified workers and sports grounds near you, all in one app.';
+  static const tagline = 'Book sports grounds and verified workers near you, all in one app.';
   static const trustVerified = 'Verified';
   static const trustReviews = 'Real reviews';
   static const trustNearby = 'Near you';
   static const whatToDo = 'What would you like to do?';
+  // The two services, each with one plain sentence on what it is, so people
+  // know before they choose. Grounds are for every sport, not only football.
+  static const browseGrounds = 'Book a sports ground';
+  static const browseGroundsInfo =
+      'Futsal, football, basketball, badminton and more. See free times and book by the hour.';
+  static const homeServicesInfo = 'Find verified plumbers, electricians, carpenters and more, or join as a worker.';
+  // Home services, split in two once chosen.
+  static const homeServicesQuestion = 'Are you looking for help, or offering it?';
   static const needService = 'Find a service';
-  static const needServiceHint = 'Plumbers, electricians, carpenters and more';
-  static const browseGrounds = 'Book a ground';
-  static const browseGroundsHint = 'Futsal and football. No account needed to look';
+  static const needServiceWho = 'I need help at home';
+  static const needServiceInfo = 'Compare verified workers near you, then call, WhatsApp or send a job request.';
   static const offerService = 'Offer your services';
-  static const offerServiceHint = 'Join as a worker and get more customers';
+  static const offerServiceWho = 'I am a worker';
+  static const offerServiceInfo = 'Add your services and prices. Once our team checks your CID, customers can find you.';
   static const alreadyHaveAccount = 'Already have an account?';
 
   // Login (A3, A4, A5)
@@ -296,6 +305,7 @@ class AppStrings {
   static const searchDzongkhags = 'Type a dzongkhag or town';
   static String nothingMatches(String typed) => 'Nothing matches "$typed".';
   static const trustNote = 'Every worker is checked by our team before they appear here.';
+  static const tapAService = 'Tap a service to see trusted workers near you.';
   static const noServicesYet = 'No services are listed yet – check back soon.';
 
   // C2 Worker list
@@ -308,6 +318,7 @@ class AppStrings {
   static String reviewCount(int n) => n == 1 ? '1 review' : '$n reviews';
   static String years(int n) => n == 1 ? '1 year' : '$n years';
   static const noReviewsShort = 'No reviews yet';
+  static String workerCount(int n) => n == 1 ? '1 worker' : '$n workers';
 
   // C3 Worker details
   static const rating = 'Rating';
@@ -316,6 +327,8 @@ class AppStrings {
   static const newWorker = 'New';
   static const about = 'About';
   static const services = 'Services';
+  static const servicesAndPrices = 'Services and prices';
+  static const verifiedExplainer = 'Kuzu Help has checked their CID and certificate.';
   static const askForPrice = 'Ask for the price';
   static const editReview = 'Edit your review';
   static const noReviewsYet = 'No reviews yet. Be the first to share how the work went.';
@@ -462,7 +475,7 @@ class AppStrings {
   static const sportsGrounds = 'Sports grounds';
   static const partyDining = 'Party & dining';
   static const comingSoon = 'Soon';
-  static const bookAGround = 'Book a futsal or football ground near you';
+  static const bookAGround = 'Book a ground for any sport near you';
   static const planAParty = 'Plan a farewell, birthday or office party';
   static const partyComingSoon = 'Coming soon: book restaurants and bars for farewells, birthdays, '
       'office parties and more, right here in Kuzu Help.';
@@ -557,6 +570,7 @@ class AppStrings {
   // Sports grounds: booking
   static const bookGround = 'Book a time';
   static const chooseDay = 'Choose a day';
+  static const chosenTimeTaken = 'Someone booked the time you chose while you were logging in. Please choose another.';
   static const bookUpToAWeek = 'You can book up to one week ahead.';
   static const today = 'Today';
   static const tomorrow = 'Tomorrow';
@@ -846,6 +860,70 @@ class AppStrings {
   static const blockOverlaps = 'A booking already has some of this time. Reject or cancel it first.';
   static const blockRemoved = 'Block removed. Customers can book this time again.';
 
+  // Sports grounds: income, for a ground's manager (supabase/updates.sql, section 15)
+  static const income = 'Income';
+  static const incomeCardHint = 'Money collected by day, week, month and year';
+  /// On the ground's home: 'Collected today: Nu. 2,000'.
+  static String collectedToday(int nu) => 'Collected today: ${PriceUtils.nu(nu)}';
+  static String incomePeriodLabel(IncomePeriod period) => switch (period) {
+        IncomePeriod.daily => 'Day',
+        IncomePeriod.weekly => 'Week',
+        IncomePeriod.monthly => 'Month',
+        IncomePeriod.yearly => 'Year',
+      };
+  /// 'Fri 2 Oct 2026', '28 Sep – 4 Oct 2026', 'Oct 2026', '2026'.
+  static String incomeDates(IncomePeriod period, DateTime start, DateTime lastDay) => switch (period) {
+        IncomePeriod.daily => '${dayLabel(start)} ${start.year}',
+        IncomePeriod.weekly => periodDates(start, lastDay),
+        IncomePeriod.monthly => '${monthName(start)} ${start.year}',
+        IncomePeriod.yearly => '${start.year}',
+      };
+  static const earlier = 'Earlier';
+  static const later = 'Later';
+  static const collected = 'Collected';
+  static const paidBookings = 'Paid bookings';
+  static const notPaidYetLabel = 'Not paid yet';
+  /// 'Not paid yet (2)'.
+  static String notPaidYet(int bookings) => '$notPaidYetLabel ($bookings)';
+  /// 'Karma Wangdi · Changzamtog FC', or 'A customer'.
+  static String bookerAndTeam(String name, String? team) =>
+      [bookedBy(name), if (team != null && team.trim().isNotEmpty) team.trim()].join(' · ');
+  static const byDay = 'By day';
+  static const byMonth = 'By month';
+  /// One day or month of a report: '3 paid · Nu. 1,000 not paid yet'.
+  static String incomeLine({required int paidCount, required int unpaidNu, required int unpaidCount}) =>
+      paidCount == 0 && unpaidCount == 0
+          ? 'No bookings'
+          : [
+              if (paidCount > 0) '$paidCount paid',
+              if (unpaidCount > 0) '${PriceUtils.nu(unpaidNu)} not paid yet',
+            ].join(' · ');
+  static const noIncomeDays = 'Nothing collected or to collect this month.';
+  static const noIncomeBookings = 'Nothing collected or to collect on this day.';
+  static const incomeHint = 'A booking counts on the day it is played: as collected once you mark it paid under '
+      "Bookings, and as not paid yet until then. Regular bookings aren't counted.";
+  // The report as a PDF (Download PDF): saved or sent from the share sheet.
+  static const downloadPdf = 'Download PDF';
+  static const incomeReport = 'Income report';
+  static const total = 'Total';
+  static const bookedByLabel = 'Booked by';
+  /// 'Made with Kuzu Help on Fri 2 Oct 2026'.
+  static String reportMadeOn(DateTime day) => 'Made with $appName on ${dayLabel(day)} ${day.year}';
+  static String pageOf(int page, int pages) => 'Page $page of $pages';
+  /// 'Changli Futsal income 2026-10.pdf': the ground, then the period as
+  /// dates, which sort in order. Only letters, digits, spaces, - and _ of
+  /// the ground's name, so every phone can save it.
+  static String incomeFileName(String venue, IncomePeriod period, DateTime start, DateTime lastDay) {
+    final name = venue.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final dates = switch (period) {
+      IncomePeriod.daily => BhutanTime.isoDate(start),
+      IncomePeriod.weekly => '${BhutanTime.isoDate(start)} to ${BhutanTime.isoDate(lastDay)}',
+      IncomePeriod.monthly => BhutanTime.isoDate(start).substring(0, 7),
+      IncomePeriod.yearly => '${start.year}',
+    };
+    return '${name.isEmpty ? '' : '$name '}income $dates.pdf';
+  }
+
   // Admin: sports venues and the people who run them
   static const sportsVenues = 'Sports grounds';
   static const noVenuesAdded = 'No grounds yet. Register a ground together with the person who runs it.';
@@ -1012,6 +1090,9 @@ class AppStrings {
   /// '4 Oct'.
   static String dayMonth(DateTime day) => '${day.day} ${_months[day.month - 1]}';
 
+  /// 'Oct'.
+  static String monthName(DateTime month) => _months[month.month - 1];
+
   /// 'Sat 4 Oct, 6 pm – 8 pm' in Bhutan time; both days when it runs past midnight.
   static String bookingTime(DateTime start, DateTime end) {
     final from = BhutanTime.of(start);
@@ -1026,6 +1107,9 @@ class AppStrings {
   // D1 Settings and edit profile
   static const settings = 'Settings';
   static const account = 'Account';
+  static const display = 'Display';
+  static const darkMode = 'Dark mode';
+  static const darkModeHint = 'Dark colours, easier on the eyes at night.';
   static String roleLabel(String role) => switch (role) {
         UserRole.worker => 'Worker',
         UserRole.admin => 'Admin',

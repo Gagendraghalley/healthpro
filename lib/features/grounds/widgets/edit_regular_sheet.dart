@@ -182,6 +182,7 @@ class _EditRegularSheetState extends ConsumerState<EditRegularSheet> {
               TextFormField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
+                inputFormatters: PhoneUtils.inputFormatters,
                 decoration: const InputDecoration(
                   labelText: AppStrings.callerPhone,
                   hintText: AppStrings.mobileHint,

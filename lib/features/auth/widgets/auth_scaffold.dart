@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/constants/app_images.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import 'dzong_hero.dart';
 
 /// The frame of the log in and password screens (A3–A5): the brand's roof
@@ -10,6 +10,8 @@ import 'dzong_hero.dart';
 /// then [child], the form. The badge shows the logo, or [icon] when given.
 /// The top of the roof holds what an app bar would: Back and [actions].
 /// Everything scrolls together, so small phones and large text still fit.
+/// The roof is lower than on Welcome, so the form and its button come up
+/// before the keyboard on small phones.
 class AuthScaffold extends StatelessWidget {
   final IconData? icon;
   final String? pill;
@@ -47,6 +49,7 @@ class AuthScaffold extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               DzongHero(
+                lift: 30,
                 child: SafeArea(
                   bottom: false,
                   child: Column(
@@ -71,10 +74,10 @@ class AuthScaffold extends StatelessWidget {
                         child: Column(
                           children: [
                             _Badge(icon: icon),
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 14),
                             if (pill != null) ...[
                               _Pill(label: pill),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                             ],
                             if (title != null) ...[
                               Semantics(
@@ -85,7 +88,7 @@ class AuthScaffold extends StatelessWidget {
                                   style: text.headlineSmall?.copyWith(color: Colors.white, fontSize: 26),
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 6),
                             ],
                             Text(
                               subtitle,
@@ -101,7 +104,7 @@ class AuthScaffold extends StatelessWidget {
               ),
               SafeArea(
                 top: false,
-                child: Padding(padding: const EdgeInsets.fromLTRB(24, 4, 24, 24), child: child),
+                child: Padding(padding: const EdgeInsets.fromLTRB(Space.xl, Space.xs, Space.xl, Space.xl), child: child),
               ),
             ],
           ),
@@ -111,7 +114,8 @@ class AuthScaffold extends StatelessWidget {
   }
 }
 
-/// The logo mark, or an icon, on a white tile with a soft halo.
+/// The logo mark, or an icon, on a white tile with a soft halo. The tile is
+/// white in dark mode too, so the icon keeps the light brand orange.
 class _Badge extends StatelessWidget {
   final IconData? icon;
 
@@ -121,25 +125,25 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) {
     final icon = this.icon;
     return Container(
-      padding: const EdgeInsets.all(7),
+      padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(30),
+        borderRadius: BorderRadius.circular(26),
       ),
       child: Container(
-        width: 72,
-        height: 72,
+        width: 62,
+        height: 62,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(23),
+          borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 24, offset: const Offset(0, 10)),
           ],
         ),
         child: icon == null
-            ? Image.asset(AppImages.mark, height: 46, excludeFromSemantics: true)
-            : Icon(icon, size: 34, color: AppColors.primaryDeep),
+            ? Image.asset(AppImages.mark, height: 40, excludeFromSemantics: true)
+            : Icon(icon, size: 30, color: AppPalette.light.brand),
       ),
     );
   }

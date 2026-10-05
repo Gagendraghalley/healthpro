@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import 'empty_state.dart';
 
 /// Friendly error message with a Retry button (required on every screen).
@@ -13,6 +13,7 @@ class ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
@@ -21,12 +22,12 @@ class ErrorView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const IconHalo(icon: Icons.wifi_off_rounded, color: AppColors.muted),
+              IconHalo(icon: Icons.wifi_off_rounded, color: p.muted),
               const SizedBox(height: 24),
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.inkSoft),
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: p.inkSoft),
               ),
               const SizedBox(height: 24),
               ElevatedButton.icon(

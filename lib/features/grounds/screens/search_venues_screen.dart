@@ -5,10 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../../core/location/my_position.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../providers/venue_providers.dart';
+import '../widgets/sport_icon.dart';
 import '../widgets/venue_card.dart';
 
 /// Search grounds (from Customer Home): listed sports venues anywhere in
@@ -39,11 +40,11 @@ class SearchVenuesScreen extends ConsumerWidget {
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppColors.line),
+                borderSide: BorderSide(color: context.palette.line),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppColors.primaryDeep, width: 1.6),
+                borderSide: BorderSide(color: context.palette.brand, width: 1.6),
               ),
             ),
             onChanged: (text) => ref.read(venueSearchProvider.notifier).state = text,
@@ -57,7 +58,7 @@ class SearchVenuesScreen extends ConsumerWidget {
                 value: results,
                 onRetry: () => ref.invalidate(venueSearchResultsProvider),
                 data: (venues) => venues.isEmpty
-                    ? EmptyState(icon: Icons.sports_soccer_rounded, message: AppStrings.noVenuesNamed(query))
+                    ? EmptyState(icon: anySportIcon, message: AppStrings.noVenuesNamed(query))
                     : ListView.separated(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         itemCount: venues.length,

@@ -27,6 +27,12 @@ class BhutanTime {
   static String isoDate(DateTime day) =>
       '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
 
+  /// The Bhutan day of a database date ([isoDate] the other way).
+  static DateTime parseDate(String date) {
+    final d = DateTime.parse(date);
+    return DateTime.utc(d.year, d.month, d.day);
+  }
+
   /// opening_hours.weekday for a Bhutan [day]: 0 = Sunday ... 6 = Saturday.
   static int weekdayOf(DateTime day) => day.weekday % 7;
 }

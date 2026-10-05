@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../shared/models/regular_booking.dart';
 import '../../../shared/widgets/async_view.dart';
@@ -78,7 +78,7 @@ class _RecordTile extends StatelessWidget {
           if (record.bookings.isNotEmpty) AppStrings.timesBooked(record.bookings.length),
           if (last != null) AppStrings.lastBooked(last),
         ].join(' · ')),
-        trailing: record.isRegular ? const StatusPill(label: AppStrings.regular, color: AppColors.verified) : null,
+        trailing: record.isRegular ? StatusPill(label: AppStrings.regular, color: context.palette.success) : null,
         onTap: () => showModalBottomSheet<void>(
           context: context,
           showDragHandle: true,
@@ -122,7 +122,7 @@ class _RecordSheet extends StatelessWidget {
               for (final r in record.regulars)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.event_repeat_rounded, color: AppColors.primaryDeep),
+                  leading: Icon(Icons.event_repeat_rounded, color: context.palette.brand),
                   title: Text(AppStrings.everyWeekday(r.weekday, r.startHour, r.endHour)),
                 ),
             ],

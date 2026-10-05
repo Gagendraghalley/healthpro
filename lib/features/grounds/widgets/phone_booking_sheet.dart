@@ -124,6 +124,7 @@ class _PhoneBookingSheetState extends ConsumerState<PhoneBookingSheet> {
           team: _team.text.orNull,
         );
         ref.invalidate(venueBookingsProvider(widget.venueId));
+        ref.invalidate(dayBookingsProvider); // not paid yet, that day
       }
       ref.invalidate(availabilityProvider(_dayKey));
       ref.invalidate(bookingRecordsProvider(widget.venueId));
@@ -243,6 +244,7 @@ class _PhoneBookingSheetState extends ConsumerState<PhoneBookingSheet> {
               TextFormField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
+                inputFormatters: PhoneUtils.inputFormatters,
                 decoration: const InputDecoration(
                   labelText: AppStrings.callerPhone,
                   hintText: AppStrings.mobileHint,

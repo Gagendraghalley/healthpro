@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/widgets/app_bar_logo.dart';
 import '../../../shared/widgets/async_view.dart';
@@ -114,14 +114,14 @@ class _Checklist extends StatelessWidget {
     Widget step(String label, {required bool done}) => ListTile(
           leading: IconTile(
             icon: done ? Icons.check_rounded : Icons.hourglass_top_rounded,
-            color: done ? AppColors.verified : AppColors.primaryDeep,
+            color: done ? context.palette.success : context.palette.brand,
             size: 36,
           ),
           title: Text(label),
           trailing: Text(
             done ? AppStrings.stepDone : AppStrings.stepWaiting,
             style: TextStyle(
-              color: done ? AppColors.verified : AppColors.primaryDeep,
+              color: done ? context.palette.success : context.palette.brand,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -152,7 +152,7 @@ class _EditLinks extends StatelessWidget {
     Widget link(IconData icon, String label, String route) => ListTile(
           leading: IconTile(icon: icon),
           title: Text(label),
-          trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
           onTap: () => context.push(route),
         );
 

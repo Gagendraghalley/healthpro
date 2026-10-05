@@ -55,6 +55,7 @@ class Routes {
   static const venueBookings = '/venues/:id/bookings';
   static const venueTimings = '/venues/:id/timings';
   static const venueRecords = '/venues/:id/records';
+  static const venueIncome = '/venues/:id/income';
   static const venueSubscription = '/venues/:id/subscription'; // the manager reads it; admins change it
 
   static String venueManageFor(String id) => '/venues/$id';
@@ -62,6 +63,7 @@ class Routes {
   static String venueBookingsFor(String id) => '/venues/$id/bookings';
   static String venueTimingsFor(String venueId) => '/venues/$venueId/timings';
   static String venueRecordsFor(String venueId) => '/venues/$venueId/records';
+  static String venueIncomeFor(String venueId) => '/venues/$venueId/income';
   static String venueSubscriptionFor(String venueId) => '/venues/$venueId/subscription';
 
   // Shared (Part D)

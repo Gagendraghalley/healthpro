@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/error_messages.dart';
 import '../models/review.dart';
 import 'star_rating.dart';
@@ -37,20 +37,20 @@ class ReviewTile extends StatelessWidget {
           ),
           if (comment != null && comment.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(comment, style: text.bodyLarge?.copyWith(color: AppColors.inkSoft)),
+            Text(comment, style: text.bodyLarge?.copyWith(color: context.palette.inkSoft)),
           ],
           if (reply != null && reply.isNotEmpty) ...[
             const SizedBox(height: 12),
             // A quote under the review, marked by a bar in the brand colour.
             Container(
               width: double.infinity,
-              decoration: BoxDecoration(color: AppColors.canvas, borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(color: context.palette.canvas, borderRadius: BorderRadius.circular(14)),
               clipBehavior: Clip.antiAlias,
               child: IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(width: 4, color: AppColors.primary),
+                    Container(width: 4, color: context.palette.accent),
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -58,9 +58,9 @@ class ReviewTile extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(AppStrings.replyFromWorker,
-                                style: text.labelLarge?.copyWith(color: AppColors.primaryDeep, fontWeight: FontWeight.w700)),
+                                style: text.labelLarge?.copyWith(color: context.palette.brand, fontWeight: FontWeight.w700)),
                             const SizedBox(height: 4),
-                            Text(reply, style: const TextStyle(color: AppColors.inkSoft)),
+                            Text(reply, style: TextStyle(color: context.palette.inkSoft)),
                           ],
                         ),
                       ),

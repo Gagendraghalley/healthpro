@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/icon_tile.dart';
 
 /// 'Available for work' on/off switch (B5). [onChanged] is null while saving.
@@ -13,18 +13,18 @@ class AvailabilitySwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = value ? AppColors.verified : AppColors.muted;
+    final color = value ? context.palette.success : context.palette.muted;
 
     return Card(
-      color: value ? Color.alphaBlend(AppColors.verified.withValues(alpha: 0.06), Colors.white) : Colors.white,
+      color: value ? Color.alphaBlend(context.palette.success.withValues(alpha: 0.06), context.palette.surface) : context.palette.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: value ? AppColors.verified.withValues(alpha: 0.35) : AppColors.line),
+        side: BorderSide(color: value ? context.palette.success.withValues(alpha: 0.35) : context.palette.line),
       ),
       child: SwitchListTile(
         value: value,
         onChanged: onChanged,
-        activeTrackColor: AppColors.verified,
+        activeTrackColor: context.palette.success,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         secondary: IconTile(icon: value ? Icons.work_rounded : Icons.work_off_outlined, color: color, size: 48),

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../shared/models/subscription.dart';
 import '../../../shared/widgets/icon_tile.dart';
@@ -29,7 +29,7 @@ class SubscriptionPeriodTile extends StatelessWidget {
       onTap: onTap,
       leading: IconTile(
         icon: paid ? Icons.payments_outlined : Icons.card_giftcard_outlined,
-        color: paid ? AppColors.verified : AppColors.primaryDeep,
+        color: paid ? context.palette.success : context.palette.brand,
       ),
       title: Text(venueName ?? what, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text([
@@ -42,7 +42,7 @@ class SubscriptionPeriodTile extends StatelessWidget {
         ].join(' · '),
         if (p.invoiceNumber case final invoice?) AppStrings.invoiceLabel(invoice, emailed: p.invoiceSentAt != null),
       ].where((line) => line.isNotEmpty).join('\n')),
-      trailing: trailing ?? (onTap == null ? null : const Icon(Icons.chevron_right_rounded, color: AppColors.muted)),
+      trailing: trailing ?? (onTap == null ? null : Icon(Icons.chevron_right_rounded, color: context.palette.muted)),
     );
   }
 }

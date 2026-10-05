@@ -41,6 +41,7 @@ class ManagerFields extends StatelessWidget {
         TextFormField(
           controller: phone,
           keyboardType: TextInputType.phone,
+          inputFormatters: PhoneUtils.inputFormatters,
           decoration: const InputDecoration(
             labelText: AppStrings.managerPhone,
             hintText: AppStrings.mobileHint,

@@ -5,7 +5,8 @@ import '../../../core/strings/app_strings.dart';
 
 /// 'Continue with Apple' (A3, iPhones): black with Apple's logo, the size of
 /// GoogleButton, as Apple's Human Interface Guidelines ask (never smaller than
-/// another sign-in button). Shows a spinner while [isLoading].
+/// another sign-in button); white in dark mode, as they also ask. Shows a
+/// spinner while [isLoading].
 class AppleButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool isLoading;
@@ -14,38 +15,41 @@ class AppleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fill = dark ? Colors.white : Colors.black;
+    final ink = dark ? Colors.black : Colors.white;
     return FilledButton(
       style: FilledButton.styleFrom(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        disabledBackgroundColor: Colors.black.withValues(alpha: 0.6),
-        disabledForegroundColor: Colors.white,
+        backgroundColor: fill,
+        foregroundColor: ink,
+        disabledBackgroundColor: fill.withValues(alpha: 0.6),
+        disabledForegroundColor: ink,
       ),
       onPressed: isLoading ? null : onPressed,
       child: isLoading
-          ? const SizedBox.square(
+          ? SizedBox.square(
               dimension: 24,
               child: CircularProgressIndicator(
                 strokeWidth: 3,
                 strokeCap: StrokeCap.round,
-                color: Colors.white,
+                color: ink,
                 semanticsLabel: AppStrings.continueWithApple,
               ),
             )
-          : const Row(
+          : Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 // Apple's logo sits a little high in its box; nudged down to line up with the text.
                 Padding(
-                  padding: EdgeInsets.only(bottom: 3),
+                  padding: const EdgeInsets.only(bottom: 3),
                   child: SizedBox(
                     width: 16, // the logo's 25:31, as in the package's own button
                     height: 20,
-                    child: CustomPaint(painter: AppleLogoPainter(color: Colors.white)),
+                    child: CustomPaint(painter: AppleLogoPainter(color: ink)),
                   ),
                 ),
-                SizedBox(width: 10),
-                Flexible(child: Text(AppStrings.continueWithApple, overflow: TextOverflow.ellipsis)),
+                const SizedBox(width: 10),
+                const Flexible(child: Text(AppStrings.continueWithApple, overflow: TextOverflow.ellipsis)),
               ],
             ),
     );

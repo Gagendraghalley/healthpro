@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/models/work_photo.dart';
 import '../../../shared/widgets/async_view.dart';
@@ -71,9 +72,9 @@ class _WorkPhotosScreenState extends ConsumerState<WorkPhotosScreen> {
       floatingActionButton: photos.hasValue
           ? FloatingActionButton.extended(
               icon: _busy
-                  ? const SizedBox.square(
+                  ? SizedBox.square(
                       dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: context.palette.onBrand),
                     )
                   : const Icon(Icons.add_a_photo_outlined),
               label: const Text(AppStrings.addPhoto),

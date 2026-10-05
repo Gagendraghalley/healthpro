@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/strings/app_strings.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/models/service_category.dart';
 import '../../../shared/widgets/category_icon.dart';
 
@@ -29,7 +30,7 @@ class ServicePriceTile extends StatelessWidget {
 
     return Card(
       shape: shape,
-      color: selected ? const Color(0xFFFFFBF7) : Colors.white,
+      color: selected ? context.palette.highlight : context.palette.surface,
       child: Column(
         children: [
           CheckboxListTile(

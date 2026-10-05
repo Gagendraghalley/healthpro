@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/models/ground_booking.dart';
 import '../../../shared/models/subscription.dart';
 import '../../../shared/models/venue.dart';
@@ -19,7 +19,7 @@ class StatusPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(color.withValues(alpha: 0.1), Colors.white),
+        color: Color.alphaBlend(color.withValues(alpha: 0.1), context.palette.surface),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
@@ -40,7 +40,7 @@ class BookingStatusChip extends StatelessWidget {
     if (booking.isBlock) {
       return StatusPill(
         label: AppStrings.blockedFor(null),
-        color: booking.isOpen ? AppColors.maroon : AppColors.unavailable,
+        color: booking.isOpen ? context.palette.heading : context.palette.disabled,
       );
     }
     final status = booking.status;
@@ -48,9 +48,9 @@ class BookingStatusChip extends StatelessWidget {
       label: AppStrings.bookingStatusLabel(status,
           expired: status == BookingStatus.cancelled && booking.cancelledBy == null),
       color: switch (status) {
-        BookingStatus.confirmed || BookingStatus.completed => AppColors.verified,
-        BookingStatus.pending => AppColors.primaryDeep,
-        _ => AppColors.unavailable,
+        BookingStatus.confirmed || BookingStatus.completed => context.palette.success,
+        BookingStatus.pending => context.palette.brand,
+        _ => context.palette.disabled,
       },
     );
   }
@@ -70,10 +70,10 @@ class VenueStatusPill extends StatelessWidget {
       label: AppStrings.venueStatusLabel(
           active: venue.isActive, hasManager: venue.hasManager, subscriptionEnded: venue.subscriptionEnded),
       color: !venue.hasManager || venue.subscriptionEnded
-          ? AppColors.error
+          ? context.palette.danger
           : venue.isActive
-              ? AppColors.verified
-              : AppColors.unavailable,
+              ? context.palette.success
+              : context.palette.disabled,
     );
   }
 }
@@ -89,10 +89,10 @@ class SubscriptionPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = subscription;
-    if (s.isEnded()) return const StatusPill(label: AppStrings.subscriptionEnded, color: AppColors.error);
+    if (s.isEnded()) return StatusPill(label: AppStrings.subscriptionEnded, color: context.palette.danger);
     if (s.endsSoon()) {
-      return StatusPill(label: AppStrings.subscriptionDaysLeft(s.kind, s.daysLeft()), color: AppColors.primaryDeep);
+      return StatusPill(label: AppStrings.subscriptionDaysLeft(s.kind, s.daysLeft()), color: context.palette.brand);
     }
-    return StatusPill(label: AppStrings.subscriptionUntil(s.kind, s.lastDay), color: AppColors.verified);
+    return StatusPill(label: AppStrings.subscriptionUntil(s.kind, s.lastDay), color: context.palette.success);
   }
 }

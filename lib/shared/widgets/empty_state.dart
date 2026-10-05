@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 
 /// Friendly message when a list is empty, with an optional button.
 class EmptyState extends StatelessWidget {
@@ -34,7 +34,7 @@ class EmptyState extends StatelessWidget {
                 message,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: AppColors.inkSoft,
+                      color: context.palette.inkSoft,
                       fontWeight: FontWeight.w600,
                       height: 1.45,
                     ),
@@ -61,12 +61,14 @@ class EmptyState extends StatelessWidget {
 /// A large icon inside two soft rings, at the top of empty and error states.
 class IconHalo extends StatelessWidget {
   final IconData icon;
-  final Color color;
+  final Color? color;
 
-  const IconHalo({super.key, required this.icon, this.color = AppColors.primaryDeep});
+  const IconHalo({super.key, required this.icon, this.color});
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final color = this.color ?? p.brand;
     return Container(
       width: 120,
       height: 120,
@@ -77,7 +79,7 @@ class IconHalo extends StatelessWidget {
         height: 88,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.white,
+          color: p.surface,
           border: Border.all(color: color.withValues(alpha: 0.12)),
           boxShadow: [
             BoxShadow(color: color.withValues(alpha: 0.10), blurRadius: 20, offset: const Offset(0, 8)),

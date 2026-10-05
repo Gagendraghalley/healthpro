@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/launcher_utils.dart';
 import '../data/contact_repository.dart';
 import '../providers/worker_details_providers.dart';
@@ -59,7 +59,10 @@ class ContactButtons extends ConsumerWidget {
         const SizedBox(width: 12),
         Expanded(
           child: FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.whatsapp),
+            style: FilledButton.styleFrom(
+              backgroundColor: context.palette.whatsapp,
+              foregroundColor: Colors.white, // in dark mode too: the brand's dark ink fails on teal
+            ),
             icon: const Icon(Icons.chat_rounded),
             label: const Text(AppStrings.whatsapp),
             onPressed: () => _open(context, ref, ContactMethod.whatsapp,

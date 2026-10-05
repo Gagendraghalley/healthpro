@@ -176,7 +176,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.next,
             maxLength: 8,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            inputFormatters: PhoneUtils.inputFormatters,
             autofillHints: const [AutofillHints.telephoneNumberNational],
             validator: (v) => PhoneUtils.isValidMobile(v ?? '') ? null : AppStrings.invalidMobile,
           ),

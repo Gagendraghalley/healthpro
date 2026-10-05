@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/empty_state.dart';
 
 /// Pending / approved / rejected banner with the admin note (B4).
@@ -16,10 +16,10 @@ class StatusBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final (icon, color, title, message) = switch (status) {
       VerificationStatus.approved =>
-        (Icons.verified_rounded, AppColors.verified, AppStrings.approvedTitle, AppStrings.approvedMessage),
+        (Icons.verified_rounded, context.palette.success, AppStrings.approvedTitle, AppStrings.approvedMessage),
       VerificationStatus.rejected =>
-        (Icons.error_outline_rounded, AppColors.error, AppStrings.rejectedTitle, AppStrings.rejectedMessage),
-      _ => (Icons.hourglass_top_rounded, AppColors.primaryDeep, AppStrings.pendingTitle, AppStrings.pendingMessage),
+        (Icons.error_outline_rounded, context.palette.danger, AppStrings.rejectedTitle, AppStrings.rejectedMessage),
+      _ => (Icons.hourglass_top_rounded, context.palette.brand, AppStrings.pendingTitle, AppStrings.pendingMessage),
     };
     final note = adminNote?.trim() ?? '';
     final text = Theme.of(context).textTheme;
@@ -32,7 +32,7 @@ class StatusBanner extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color.alphaBlend(color.withValues(alpha: 0.08), Colors.white), Colors.white],
+          colors: [Color.alphaBlend(color.withValues(alpha: 0.08), context.palette.surface), context.palette.surface],
         ),
       ),
       child: Column(
@@ -44,23 +44,23 @@ class StatusBanner extends StatelessWidget {
             child: Text(title, textAlign: TextAlign.center, style: text.headlineSmall),
           ),
           const SizedBox(height: 8),
-          Text(message, textAlign: TextAlign.center, style: text.bodyLarge?.copyWith(color: AppColors.inkSoft)),
+          Text(message, textAlign: TextAlign.center, style: text.bodyLarge?.copyWith(color: context.palette.inkSoft)),
           if (status == VerificationStatus.rejected && note.isNotEmpty) ...[
             const SizedBox(height: 20),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppColors.canvas,
+                color: context.palette.canvas,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.line),
+                border: Border.all(color: context.palette.line),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     AppStrings.adminNoteLabel,
-                    style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700, color: AppColors.muted),
+                    style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700, color: context.palette.muted),
                   ),
                   const SizedBox(height: 6),
                   Text(note, style: text.bodyLarge),

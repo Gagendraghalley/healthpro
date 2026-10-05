@@ -3,8 +3,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/supabase/supabase_client.dart';
+import '../../../core/utils/bhutan_time.dart';
 import '../../../shared/models/ground.dart';
 import '../../../shared/models/ground_booking.dart';
+import '../../../shared/models/income.dart';
 import '../../../shared/models/regular_booking.dart';
 
 /// Talks to Supabase about ground bookings (supabase/updates.sql, section
@@ -205,6 +207,35 @@ class BookingRepository {
   /// The venue's manager (or an admin) marks the booking paid, or not paid after all.
   Future<void> setPaid(String bookingId, bool paid) async {
     await _db.rpc('set_booking_paid', params: {'booking': bookingId, 'paid': paid});
+  }
+
+  /// The money collected, and still to collect, at [venueId] on each Bhutan
+  /// day from [firstDay] to [lastDay], up to a year (venue_income; its
+  /// manager and admins). Only days with some.
+  Future<Map<DateTime, Income>> getIncome(String venueId, DateTime firstDay, DateTime lastDay) async {
+    final rows = await _db.rpc('venue_income', params: {
+      'venue': venueId,
+      'first_day': BhutanTime.isoDate(firstDay),
+      'last_day': BhutanTime.isoDate(lastDay),
+    }) as List;
+    return {
+      for (final row in rows.cast<Map<String, dynamic>>())
+        BhutanTime.parseDate(row['day'] as String): Income.fromJson(row),
+    };
+  }
+
+  /// The bookings at [venueId] played on the Bhutan [day], in the app or by
+  /// phone, earliest first (its manager and admins).
+  Future<List<GroundBooking>> getBookingsOn(String venueId, DateTime day) async {
+    final rows = await _db
+        .from('ground_booking_list')
+        .select()
+        .eq('venue_id', venueId)
+        .inFilter('kind', [BookingKind.customer, BookingKind.phone])
+        .gte('starts_at', BhutanTime.at(day, 0).toIso8601String())
+        .lt('starts_at', BhutanTime.at(day, 24).toIso8601String())
+        .order('starts_at');
+    return rows.map(GroundBooking.fromJson).toList();
   }
 }
 

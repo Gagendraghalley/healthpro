@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/widgets/form_error.dart';
@@ -80,7 +80,7 @@ class _ReportWorkerScreenState extends ConsumerState<ReportWorkerScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            Text(AppStrings.reportIntro, style: text.bodyLarge?.copyWith(color: AppColors.inkSoft)),
+            Text(AppStrings.reportIntro, style: text.bodyLarge?.copyWith(color: context.palette.inkSoft)),
             const SizedBox(height: 24),
             const SectionHeader(AppStrings.whatHappened),
             const SizedBox(height: 10),

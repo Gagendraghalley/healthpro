@@ -5,12 +5,13 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/email_utils.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/widgets/form_error.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/primary_button.dart';
+import '../../grounds/widgets/sport_icon.dart';
 import '../data/auth_repository.dart';
 import '../providers/auth_providers.dart';
 import '../widgets/apple_button.dart';
@@ -150,7 +151,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       icon: switch (role) {
         null => null,
         UserRole.worker => Icons.handyman_outlined,
-        UserRole.player => Icons.sports_soccer_rounded,
+        UserRole.player => anySportIcon,
         _ => Icons.search_rounded,
       },
       pill: role == null ? null : AppStrings.signingUpAs(role),
@@ -246,7 +247,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: Text.rich(TextSpan(children: [
                     TextSpan(
                       text: '${AppStrings.alreadyHaveAccount} ',
-                      style: const TextStyle(color: AppColors.muted, fontWeight: FontWeight.w500),
+                      style: TextStyle(color: context.palette.muted, fontWeight: FontWeight.w500),
                     ),
                     const TextSpan(text: AppStrings.logIn),
                   ])),
@@ -279,7 +280,7 @@ class _OrDivider extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
             label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.muted),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.muted),
           ),
         ),
         const Expanded(child: Divider()),
@@ -288,7 +289,8 @@ class _OrDivider extends StatelessWidget {
   }
 }
 
-/// Signing up with an email that has an account: what to do instead.
+/// Signing up with an email that has an account: what to do instead, in the
+/// soft brand tint (a tip, not an error).
 class _AlreadyRegistered extends StatelessWidget {
   final bool signingUpAsWorker;
   final VoidCallback onLogIn;
@@ -297,15 +299,16 @@ class _AlreadyRegistered extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final text = Theme.of(context).textTheme;
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Space.md),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF8F1),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+          color: Color.alphaBlend(p.brandTint.withValues(alpha: 0.4), p.surface),
+          borderRadius: BorderRadius.circular(Radii.xl),
+          border: Border.all(color: p.accent.withValues(alpha: 0.35)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -323,10 +326,10 @@ class _AlreadyRegistered extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            const Text(AppStrings.alreadyRegisteredHelp, style: TextStyle(color: AppColors.inkSoft)),
+            Text(AppStrings.alreadyRegisteredHelp, style: TextStyle(color: p.inkSoft)),
             if (signingUpAsWorker) ...[
-              const SizedBox(height: 8),
-              const Text(AppStrings.alreadyRegisteredWorkerTip, style: TextStyle(color: AppColors.inkSoft)),
+              const SizedBox(height: Space.xs),
+              Text(AppStrings.alreadyRegisteredWorkerTip, style: TextStyle(color: p.inkSoft)),
             ],
             const SizedBox(height: 14),
             OutlinedButton(

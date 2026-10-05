@@ -30,16 +30,24 @@ import '../providers/venue_providers.dart';
 import '../widgets/booking_summary.dart';
 import '../widgets/day_strip.dart';
 import '../widgets/slot_picker.dart';
+import '../widgets/sport_icon.dart';
 
 /// Book a time (from a ground's page)
 /// Purpose: Choose a day, then one of the ground's free times, and book it
 /// in a few taps.
 /// Visitors who haven't logged in see the free and taken times too, then
-/// log in to book (and come back here).
+/// log in to book and come back here, with the day and time they chose still
+/// chosen ([chosenBeforeLoginProvider]).
 /// Backend: get_ground_availability for the day's taken times; book_ground,
 /// which works out the price and refuses a time someone else has taken or
 /// that isn't one of the ground's times.
 /// Done when: The venue's manager is notified, and the booking shows under My bookings.
+/// The day and time a visitor chose before logging in or signing up to
+/// book, kept meanwhile (as afterLoginRouteProvider keeps where to come
+/// back to), so the booking form opens with the same choice. Used once.
+final chosenBeforeLoginProvider =
+    StateProvider<({String groundId, DateTime day, TimeSlot? slot})?>((ref) => null);
+
 class BookGroundScreen extends ConsumerWidget {
   final String venueId;
   final String groundId;
@@ -97,9 +105,60 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
   final _note = TextEditingController();
   bool _sending = false;
   String? _error;
+  ProviderSubscription<Object?>? _stillFree;
+  bool _checked = false; // the restored time against what's taken: once
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.loggedIn) _restoreChoice();
+  }
+
+  /// Back from logging in to book: the day and time chosen before, while
+  /// they can still be booked. One someone took meanwhile is let go, saying so.
+  void _restoreChoice() {
+    final chosen = ref.read(chosenBeforeLoginProvider);
+    if (chosen == null || chosen.groundId != widget.ground.id) return;
+    // Used once; not while this frame builds, which other screens may watch.
+    WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(chosenBeforeLoginProvider.notifier).state = null);
+
+    final today = BhutanTime.today();
+    final lastDay = today.add(const Duration(days: AppConstants.bookingDaysAhead - 1));
+    if (chosen.day.isBefore(today) || chosen.day.isAfter(lastDay)) return;
+    _day = chosen.day;
+    final slot = chosen.slot;
+    if (slot == null || !widget.ground.slotsOn(_day).contains(slot)) return;
+    if (!BhutanTime.at(_day, slot.startHour).isAfter(DateTime.now())) return;
+    _slot = slot;
+
+    // Someone may have booked it while they logged in: fetch the day's
+    // times again (what's kept may be from before), and let go of it if so.
+    final key = _dayKey;
+    final start = BhutanTime.at(_day, slot.startHour);
+    final end = BhutanTime.at(_day, slot.endHour);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.invalidate(availabilityProvider(key));
+      final check = ref.listenManual(availabilityProvider(key), (_, next) {
+        // Only fresh times: while fetching, the ones from before still show.
+        final busy = next.valueOrNull;
+        if (next.isLoading || busy == null || _checked) return;
+        _checked = true;
+        final taken = busy.any((b) => b.start.isBefore(end) && b.end.isAfter(start));
+        if (taken && mounted && _slot == slot) {
+          setState(() {
+            _slot = null;
+            _error = AppStrings.chosenTimeTaken;
+          });
+        }
+      }, fireImmediately: true);
+      _stillFree = check; // closed with the screen
+    });
+  }
 
   @override
   void dispose() {
+    _stillFree?.close();
     _team.dispose();
     _players.dispose();
     _phone.dispose();
@@ -173,9 +232,10 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
 
   /// A visitor: straight to signing up as a player ([signUp]; an email that
   /// has an account gets sports grounds added), or to logging in; once
-  /// they're in, the splash brings them back here.
+  /// they're in, the splash brings them back here, to the same day and time.
   void _continueToBook({required bool signUp}) {
     ref.read(afterLoginRouteProvider.notifier).state = Routes.bookGroundFor(widget.venue.id, widget.ground.id);
+    ref.read(chosenBeforeLoginProvider.notifier).state = (groundId: widget.ground.id, day: _day, slot: _slot);
     ref.read(chosenRoleProvider.notifier).state = signUp ? UserRole.player : null;
     context.push(Routes.login);
   }
@@ -222,7 +282,7 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
             Card(
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                leading: const IconTile(icon: Icons.sports_soccer_rounded, size: 48),
+                leading: IconTile(icon: sportIcon(ground.sport), size: 48),
                 title: Text(venue.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: Text(AppStrings.sportLabel(ground.sport)),
               ),
@@ -286,6 +346,7 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
               TextFormField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
+                inputFormatters: PhoneUtils.inputFormatters,
                 decoration: const InputDecoration(
                   labelText: AppStrings.jobPhone,
                   hintText: AppStrings.mobileHint,
@@ -369,7 +430,7 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
                 child: const Text(AppStrings.myBookings),
               )
             else if (widget.loggedIn) ...[
-              const InfoNote(icon: Icons.sports_soccer_rounded, text: AppStrings.addGroundsNote),
+              const InfoNote(icon: anySportIcon, text: AppStrings.addGroundsNote),
               const SizedBox(height: 16),
               PrimaryButton(label: AppStrings.addService(UserRole.player), isLoading: _sending, onPressed: _addGrounds),
             ] else ...[

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/models/app_notification.dart';
 import '../../../shared/widgets/async_view.dart';
@@ -99,16 +99,16 @@ class _NotificationTile extends ConsumerWidget {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Card(
-      color: n.isRead ? null : const Color(0xFFFFF8F1),
+      color: n.isRead ? null : context.palette.highlight,
       shape: n.isRead
           ? null
           : RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              side: BorderSide(color: AppColors.primary.withValues(alpha: 0.28)),
+              side: BorderSide(color: context.palette.accent.withValues(alpha: 0.28)),
             ),
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(16, 8, 14, 8),
-        leading: IconTile(icon: _icon(n.type), size: 44, color: n.isRead ? AppColors.muted : AppColors.primaryDeep),
+        leading: IconTile(icon: _icon(n.type), size: 44, color: n.isRead ? context.palette.muted : context.palette.brand),
         title: Text(
           AppStrings.notificationTitle(n.type, n.data),
           style: TextStyle(fontWeight: n.isRead ? FontWeight.w600 : FontWeight.w800),
@@ -118,7 +118,7 @@ class _NotificationTile extends ConsumerWidget {
           children: [
             if (body.isNotEmpty) ...[
               const SizedBox(height: 2),
-              Text(body, style: const TextStyle(color: AppColors.inkSoft)),
+              Text(body, style: TextStyle(color: context.palette.inkSoft)),
             ],
             const SizedBox(height: 6),
             Text(AppStrings.timeAgo(n.createdAt), style: TextStyle(color: muted, fontSize: 13, fontWeight: FontWeight.w500)),
@@ -130,9 +130,9 @@ class _NotificationTile extends ConsumerWidget {
                 width: 10,
                 height: 10,
                 decoration: BoxDecoration(
-                  color: AppColors.primary,
+                  color: context.palette.accent,
                   shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.4), blurRadius: 6)],
+                  boxShadow: [BoxShadow(color: context.palette.accent.withValues(alpha: 0.4), blurRadius: 6)],
                 ),
               ),
         onTap: () => openNotification(context, ref, n),

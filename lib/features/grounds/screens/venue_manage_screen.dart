@@ -5,11 +5,13 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException, 
 
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/utils/bhutan_time.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/phone_utils.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/ground.dart';
+import '../../../shared/models/income.dart';
 import '../../../shared/models/regular_booking.dart';
 import '../../../shared/models/venue.dart';
 import '../../../shared/widgets/async_view.dart';
@@ -31,14 +33,16 @@ import '../widgets/edit_regular_sheet.dart';
 import '../widgets/fact_row.dart';
 import '../widgets/manager_fields.dart';
 import '../widgets/phone_booking_sheet.dart';
+import '../widgets/sport_icon.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/subscription_card.dart';
 import '../widgets/week_timings.dart';
 
 /// Running a venue: its manager's (their home shows [VenueManagePanel]) and
 /// admins'
-/// Purpose: Bookings, grounds and details of one venue, in one place, with
-/// its subscription. Admins also add, change or remove the person who runs it.
+/// Purpose: Bookings, grounds, income and details of one venue, in one place,
+/// with its subscription. Admins also add, change or remove the person who
+/// runs it.
 /// Backend: Reads venues and grounds; pauses bookings (venues.is_active);
 /// set_venue_manager and the create-venue-manager Edge Function (admins).
 /// Done when: The manager can answer bookings, keep grounds up to date and
@@ -75,6 +79,7 @@ class VenueManagePanel extends ConsumerWidget {
               onRefresh: () => Future.wait([
                 ref.refresh(venueDetailsProvider(venueId).future),
                 ref.refresh(venueBookingsProvider(venueId).future),
+                ref.refresh(dayBookingsProvider((venueId: venueId, day: BhutanTime.today())).future),
               ]),
               child: _Manage(details: details),
             ),
@@ -95,7 +100,7 @@ class _Manage extends ConsumerWidget {
     Widget link(IconData icon, String label, VoidCallback onTap) => ListTile(
           leading: IconTile(icon: icon),
           title: Text(label),
-          trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
           onTap: onTap,
         );
 
@@ -120,6 +125,8 @@ class _Manage extends ConsumerWidget {
         ],
         const SizedBox(height: 12),
         _BookingsCard(venueId: venue.id),
+        const SizedBox(height: 12),
+        _IncomeCard(venueId: venue.id),
         const SizedBox(height: 28),
         const SectionHeader(AppStrings.timings),
         const SizedBox(height: 10),
@@ -172,7 +179,7 @@ class _TimingsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: ground == null
               ? [
-                  const InfoNote(icon: Icons.sports_soccer_rounded, text: AppStrings.typeAndPriceFirst),
+                  const InfoNote(icon: anySportIcon, text: AppStrings.typeAndPriceFirst),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     icon: const Icon(Icons.edit_outlined),
@@ -233,7 +240,7 @@ class _RegularBookingsCard extends ConsumerWidget {
                       title: Text(AppStrings.everyWeekday(r.weekday, r.startHour, r.endHour),
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text([r.name, if (r.teamName case final team?) team].join(' · ')),
-                      trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                      trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
                       onTap: () async {
                         final edit = await showModalBottomSheet<bool>(
                           context: context,
@@ -361,7 +368,7 @@ class _RegularBookingSheetState extends ConsumerState<_RegularBookingSheet> {
               ),
               const SizedBox(height: 4),
               TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                style: TextButton.styleFrom(foregroundColor: context.palette.danger),
                 icon: const Icon(Icons.event_busy_outlined),
                 label: const Text(AppStrings.stopRegular),
                 onPressed: _stop,
@@ -425,7 +432,7 @@ class _StatusCardState extends ConsumerState<_StatusCard> {
                       Text(venue.name, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 4),
                       if (venue.isListed && !widget.canBeBooked)
-                        const StatusPill(label: AppStrings.notVisibleYet, color: AppColors.unavailable)
+                        StatusPill(label: AppStrings.notVisibleYet, color: context.palette.disabled)
                       else
                         VenueStatusPill(venue: venue),
                     ],
@@ -499,10 +506,10 @@ class _ManagerCardState extends ConsumerState<_ManagerCard> {
     final details = [venue.managerEmail, venue.managerPhone].where((part) => part != null && part.isNotEmpty);
 
     return Card(
-      color: const Color(0xFFFFF8F1),
+      color: context.palette.highlight,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: AppColors.primary.withValues(alpha: 0.35)),
+        side: BorderSide(color: context.palette.accent.withValues(alpha: 0.35)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -518,14 +525,14 @@ class _ManagerCardState extends ConsumerState<_ManagerCard> {
             ),
             const SizedBox(height: 10),
             if (!venue.hasManager)
-              const Text(AppStrings.noManagerYet, style: TextStyle(color: AppColors.inkSoft))
+              Text(AppStrings.noManagerYet, style: TextStyle(color: context.palette.inkSoft))
             else ...[
               Wrap(
                 spacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(venue.managerName ?? '', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                  if (!venue.managerActive) const StatusPill(label: AppStrings.deactivated, color: AppColors.error),
+                  if (!venue.managerActive) StatusPill(label: AppStrings.deactivated, color: context.palette.danger),
                 ],
               ),
               if (details.isNotEmpty) Text(details.join(' · '), style: muted),
@@ -547,7 +554,7 @@ class _ManagerCardState extends ConsumerState<_ManagerCard> {
               ),
               if (venue.hasManager)
                 TextButton.icon(
-                  style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                  style: TextButton.styleFrom(foregroundColor: context.palette.danger),
                   icon: const Icon(Icons.person_remove_outlined),
                   label: const Text(AppStrings.removeManager),
                   onPressed: _remove,
@@ -665,11 +672,11 @@ class _BookingsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final waiting = ref.watch(waitingBookingCountProvider(venueId));
     return Card(
-      color: waiting > 0 ? const Color(0xFFFFF8F1) : null,
+      color: waiting > 0 ? context.palette.highlight : null,
       shape: waiting > 0
           ? RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              side: BorderSide(color: AppColors.primary.withValues(alpha: 0.4)),
+              side: BorderSide(color: context.palette.accent.withValues(alpha: 0.4)),
             )
           : null,
       child: ListTile(
@@ -682,10 +689,33 @@ class _BookingsCard extends ConsumerWidget {
         title: const Text(AppStrings.bookings, style: TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(
           AppStrings.requestsToAnswer(waiting),
-          style: waiting > 0 ? const TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.w600) : null,
+          style: waiting > 0 ? TextStyle(color: context.palette.brand, fontWeight: FontWeight.w600) : null,
         ),
-        trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => context.push(Routes.venueBookingsFor(venueId)),
+      ),
+    );
+  }
+}
+
+/// What the venue has collected today, and the way to its income: by day,
+/// week, month and year.
+class _IncomeCard extends ConsumerWidget {
+  final String venueId;
+
+  const _IncomeCard({required this.venueId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = ref.watch(dayBookingsProvider((venueId: venueId, day: BhutanTime.today()))).valueOrNull;
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: const IconTile(icon: Icons.bar_chart_rounded, size: 44),
+        title: const Text(AppStrings.income, style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(today == null ? AppStrings.incomeCardHint : AppStrings.collectedToday(Income.of(today).collectedNu)),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
+        onTap: () => context.push(Routes.venueIncomeFor(venueId)),
       ),
     );
   }

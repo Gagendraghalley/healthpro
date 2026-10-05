@@ -221,7 +221,7 @@ void main() {
 
       await tapAndSettle(tester, AppStrings.logout);
       expect(fakes.auth.isLoggedIn, isFalse);
-      expect(find.text(AppStrings.needService), findsOneWidget);
+      expect(find.text(AppStrings.whatToDo), findsOneWidget); // back on Welcome
     });
 
     testWidgets('deactivation comes before setting a password', (tester) async {

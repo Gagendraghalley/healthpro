@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/bhutan_time.dart';
 
 /// The days that can be booked, from today to a week ahead
@@ -35,15 +35,15 @@ class DayStrip extends StatelessWidget {
               : day == tomorrow
                   ? AppStrings.tomorrow
                   : AppStrings.weekdayName(BhutanTime.weekdayOf(day));
-          final color = isSelected ? Colors.white : AppColors.ink;
+          final color = isSelected ? context.palette.onBrand : context.palette.ink;
           return Semantics(
             selected: isSelected,
             button: true,
             child: Material(
-              color: isSelected ? AppColors.primaryDeep : Colors.white,
+              color: isSelected ? context.palette.brand : context.palette.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: isSelected ? AppColors.primaryDeep : AppColors.outline, width: 1.2),
+                side: BorderSide(color: isSelected ? context.palette.brand : context.palette.outline, width: 1.2),
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
@@ -62,7 +62,7 @@ class DayStrip extends StatelessWidget {
                           width: 6,
                           height: 6,
                           decoration: BoxDecoration(
-                            color: isSelected ? Colors.white : AppColors.primaryDeep,
+                            color: isSelected ? context.palette.onBrand : context.palette.brand,
                             shape: BoxShape.circle,
                           ),
                         ),

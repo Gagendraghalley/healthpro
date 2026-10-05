@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/bhutan_time.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/price_utils.dart';
@@ -26,6 +26,7 @@ import '../providers/venue_providers.dart';
 import '../widgets/contact_row.dart';
 import '../widgets/fact_row.dart';
 import '../widgets/phone_booking_sheet.dart';
+import '../widgets/sport_icon.dart';
 import '../widgets/status_pill.dart';
 
 /// Bookings at a ground (its manager, and admins)
@@ -168,18 +169,18 @@ class _OwnerBookingTile extends StatelessWidget {
     final muted = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13.5);
     final waiting = booking.status == BookingStatus.pending;
     return Card(
-      color: waiting ? const Color(0xFFFFF8F1) : null,
+      color: waiting ? context.palette.highlight : null,
       shape: waiting
           ? RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              side: BorderSide(color: AppColors.primary.withValues(alpha: 0.35)),
+              side: BorderSide(color: context.palette.accent.withValues(alpha: 0.35)),
             )
           : null,
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
         leading: IconTile(
-          icon: booking.isBlock ? Icons.block_rounded : Icons.sports_soccer_rounded,
-          color: booking.isBlock ? AppColors.maroon : AppColors.primaryDeep,
+          icon: booking.isBlock ? Icons.block_rounded : sportIcon(booking.sport),
+          color: booking.isBlock ? context.palette.heading : context.palette.brand,
           size: 48,
         ),
         title: Text(_whoFor(booking), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -188,7 +189,7 @@ class _OwnerBookingTile extends StatelessWidget {
           children: [
             const SizedBox(height: 2),
             Text(AppStrings.bookingTime(booking.startsAt, booking.endsAt),
-                style: const TextStyle(color: AppColors.inkSoft)),
+                style: TextStyle(color: context.palette.inkSoft)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -204,7 +205,7 @@ class _OwnerBookingTile extends StatelessWidget {
             ),
           ],
         ),
-        trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => showModalBottomSheet<void>(
           context: context,
           showDragHandle: true,
@@ -240,6 +241,7 @@ class _OwnerBookingDetailsState extends ConsumerState<_OwnerBookingDetails> {
     try {
       await action(ref.read(bookingRepositoryProvider));
       ref.invalidate(venueBookingsProvider(booking.venueId));
+      ref.invalidate(dayBookingsProvider); // what was collected that day
       ref.invalidate(availabilityProvider((groundId: booking.groundId, day: BhutanTime.dayOf(booking.startsAt))));
       navigator.pop();
       messenger.hideCurrentSnackBar(); // the news now, not after the last message
@@ -417,7 +419,7 @@ class _OwnerBookingDetailsState extends ConsumerState<_OwnerBookingDetails> {
       return [
         if (booking.isOpen && !booking.hasEnded())
           TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            style: TextButton.styleFrom(foregroundColor: context.palette.danger),
             icon: const Icon(Icons.delete_outline),
             label: const Text(AppStrings.removeBlock),
             onPressed: () => _setStatus(BookingStatus.cancelled),
@@ -432,14 +434,14 @@ class _OwnerBookingDetailsState extends ConsumerState<_OwnerBookingDetails> {
       ],
       if (booking.status == BookingStatus.pending && !started) ...[
         FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.verified),
+          style: FilledButton.styleFrom(backgroundColor: context.palette.success),
           icon: const Icon(Icons.check),
           label: const Text(AppStrings.confirmBooking),
           onPressed: () => _setStatus(BookingStatus.confirmed),
         ),
         gap,
         OutlinedButton.icon(
-          style: outlined.copyWith(foregroundColor: const WidgetStatePropertyAll(AppColors.error)),
+          style: outlined.copyWith(foregroundColor: WidgetStatePropertyAll(context.palette.danger)),
           icon: const Icon(Icons.close),
           label: const Text(AppStrings.rejectBooking),
           onPressed: () => _setStatus(BookingStatus.rejected),
@@ -486,7 +488,7 @@ class _OwnerBookingDetailsState extends ConsumerState<_OwnerBookingDetails> {
       ],
       if (booking.status == BookingStatus.confirmed && !started)
         TextButton.icon(
-          style: TextButton.styleFrom(foregroundColor: AppColors.error),
+          style: TextButton.styleFrom(foregroundColor: context.palette.danger),
           icon: const Icon(Icons.cancel_outlined),
           label: const Text(AppStrings.cancelBooking),
           onPressed: () => _setStatus(BookingStatus.cancelled),
@@ -584,7 +586,7 @@ class _BlockTimeSheetState extends ConsumerState<_BlockTimeSheet> {
           initialValue: value,
           icon: const Icon(Icons.keyboard_arrow_down_rounded),
           borderRadius: BorderRadius.circular(16),
-          dropdownColor: Colors.white,
+          dropdownColor: context.palette.surface,
           menuMaxHeight: 400,
           decoration: InputDecoration(labelText: label),
           items: [for (final h in hours) DropdownMenuItem(value: h, child: Text(AppStrings.hourLabel(h)))],
@@ -602,14 +604,14 @@ class _BlockTimeSheetState extends ConsumerState<_BlockTimeSheet> {
           children: [
             const SheetTitle(AppStrings.blockTime),
             const SizedBox(height: 8),
-            const InfoNote(icon: Icons.block_rounded, iconColor: AppColors.maroon, text: AppStrings.blockTimeHint),
+            InfoNote(icon: Icons.block_rounded, iconColor: context.palette.heading, text: AppStrings.blockTimeHint),
             const SizedBox(height: 16),
             Card(
               child: ListTile(
                 leading: const IconTile(icon: Icons.calendar_month_outlined),
                 title: Text(AppStrings.dayLabel(_day)),
                 subtitle: const Text(AppStrings.blockDay),
-                trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
                 onTap: _pickDay,
               ),
             ),

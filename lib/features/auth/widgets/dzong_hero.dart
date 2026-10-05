@@ -1,36 +1,44 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/brand_pattern.dart';
 
-/// The brand's roof over the log in, sign-up and password screens (A3–A5):
-/// the logo's orange-to-maroon gradient under a faint lattice of the diamonds
-/// beneath the logo, and a bottom edge that sweeps up at both ends like a
-/// dzong's eaves, with a gold trim. [child] sits on it; its text is white.
+/// The brand's roof over Welcome and the log in, sign-up and password screens
+/// (A2–A5): the logo's orange-to-maroon gradient under a faint lattice of the
+/// diamonds beneath the logo, and a bottom edge that sweeps up at both ends
+/// like a dzong's eaves, with a gold trim. [child] sits on it; its text is
+/// white. [lift] is how much higher the eaves are than the middle of the
+/// bottom edge: lower on forms, so the fields come up sooner.
 class DzongHero extends StatelessWidget {
   final Widget child;
+  final double lift;
 
-  const DzongHero({super.key, required this.child});
+  const DzongHero({super.key, required this.child, this.lift = eaveLift});
 
-  /// How much higher the eaves are than the middle of the bottom edge.
+  /// The usual lift, for Welcome.
   static const eaveLift = 44.0;
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return CustomPaint(
-      painter: const _DzongPainter(),
-      child: Padding(padding: const EdgeInsets.only(bottom: eaveLift + 24), child: child),
+      painter: _DzongPainter(gradient: p.hero, gold: p.gold, lift: lift),
+      child: Padding(padding: EdgeInsets.only(bottom: lift + 24), child: child),
     );
   }
 }
 
 class _DzongPainter extends CustomPainter {
-  const _DzongPainter();
+  final Gradient gradient;
+  final Color gold;
+  final double lift;
+
+  const _DzongPainter({required this.gradient, required this.gold, required this.lift});
 
   /// The bottom edge, from the right eave to the left one, [raise] higher.
-  static Path _eaves(Size size, {double raise = 0}) {
+  Path _eaves(Size size, {double raise = 0}) {
     final w = size.width;
     final h = size.height - raise;
-    const lift = DzongHero.eaveLift;
     return Path()
       ..moveTo(w, h - lift)
       ..cubicTo(w * 0.86, h - lift * 0.25, w * 0.68, h, w / 2, h)
@@ -40,7 +48,6 @@ class _DzongPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
-    final h = size.height;
     final bounds = Offset.zero & size;
     final roof = Path()
       ..moveTo(0, 0)
@@ -50,7 +57,7 @@ class _DzongPainter extends CustomPainter {
 
     canvas.save();
     canvas.clipPath(roof);
-    canvas.drawRect(bounds, Paint()..shader = AppColors.brandGradient.createShader(bounds));
+    canvas.drawRect(bounds, Paint()..shader = gradient.createShader(bounds));
 
     // Warm light on the top corner.
     final glow = Rect.fromCircle(center: Offset(w * 0.92, 0), radius: w * 0.65);
@@ -58,26 +65,12 @@ class _DzongPainter extends CustomPainter {
       glow,
       Paint()
         ..shader = RadialGradient(
-          colors: [AppColors.saffron.withValues(alpha: 0.26), AppColors.saffron.withValues(alpha: 0)],
+          colors: [gold.withValues(alpha: 0.26), gold.withValues(alpha: 0)],
         ).createShader(glow),
     );
 
     // The diamonds, in staggered rows that fade out towards the eaves.
-    const gap = 28.0;
-    const r = 3.5;
-    for (var row = 0; row * gap / 2 <= h; row++) {
-      final y = row * gap / 2;
-      final diamonds = Path();
-      for (var x = row.isOdd ? gap / 2 : 0.0; x <= w + r; x += gap) {
-        diamonds
-          ..moveTo(x, y - r)
-          ..lineTo(x + r, y)
-          ..lineTo(x, y + r)
-          ..lineTo(x - r, y)
-          ..close();
-      }
-      canvas.drawPath(diamonds, Paint()..color = Colors.white.withValues(alpha: 0.09 * (1 - y / h)));
-    }
+    paintDiamondLattice(canvas, size);
     canvas.restore();
 
     // Gold trim just inside the eaves.
@@ -87,10 +80,11 @@ class _DzongPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
         ..strokeCap = StrokeCap.round
-        ..color = AppColors.saffron.withValues(alpha: 0.9),
+        ..color = gold.withValues(alpha: 0.9),
     );
   }
 
   @override
-  bool shouldRepaint(_DzongPainter oldDelegate) => false;
+  bool shouldRepaint(_DzongPainter oldDelegate) =>
+      oldDelegate.gradient != gradient || oldDelegate.gold != gold || oldDelegate.lift != lift;
 }

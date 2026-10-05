@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/models/worker_listing.dart';
 import '../../../shared/widgets/icon_tile.dart';
@@ -92,10 +92,10 @@ class _AdminReviewCardState extends ConsumerState<AdminReviewCard> {
     final documents = ref.watch(workerDocumentsProvider(worker.id));
 
     return Card(
-      color: const Color(0xFFFFF8F1),
+      color: context.palette.highlight,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: AppColors.primary.withValues(alpha: 0.35)),
+        side: BorderSide(color: context.palette.accent.withValues(alpha: 0.35)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -117,7 +117,7 @@ class _AdminReviewCardState extends ConsumerState<AdminReviewCard> {
                 VerificationStatus.rejected => AppStrings.adminRejectedHint,
                 _ => AppStrings.adminPendingHint,
               },
-              style: const TextStyle(color: AppColors.inkSoft),
+              style: TextStyle(color: context.palette.inkSoft),
             ),
             const SizedBox(height: 16),
             documents.when(
@@ -140,7 +140,7 @@ class _AdminReviewCardState extends ConsumerState<AdminReviewCard> {
               const Center(child: CircularProgressIndicator())
             else if (!worker.isActive)
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.verified),
+                style: FilledButton.styleFrom(backgroundColor: context.palette.success),
                 icon: const Icon(Icons.lock_open),
                 label: const Text(AppStrings.reactivateAccount),
                 onPressed: _reactivate,
@@ -151,7 +151,7 @@ class _AdminReviewCardState extends ConsumerState<AdminReviewCard> {
                   if (status != VerificationStatus.approved)
                     Expanded(
                       child: FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: AppColors.verified),
+                        style: FilledButton.styleFrom(backgroundColor: context.palette.success),
                         icon: const Icon(Icons.check),
                         label: const Text(AppStrings.approve),
                         onPressed: _approve,
@@ -163,8 +163,8 @@ class _AdminReviewCardState extends ConsumerState<AdminReviewCard> {
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(52),
-                          foregroundColor: AppColors.error,
-                          side: const BorderSide(color: AppColors.error),
+                          foregroundColor: context.palette.danger,
+                          side: BorderSide(color: context.palette.danger),
                         ),
                         icon: const Icon(Icons.close),
                         label: const Text(AppStrings.reject),
@@ -175,7 +175,7 @@ class _AdminReviewCardState extends ConsumerState<AdminReviewCard> {
               ),
               const SizedBox(height: 4),
               TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                style: TextButton.styleFrom(foregroundColor: context.palette.danger),
                 icon: const Icon(Icons.block),
                 label: const Text(AppStrings.deactivateAccount),
                 onPressed: _deactivate,
@@ -197,7 +197,7 @@ class _DocumentThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget broken() => const ColoredBox(color: Colors.white, child: Icon(Icons.broken_image_outlined));
+    Widget broken() => ColoredBox(color: context.palette.surfaceSunken, child: const Icon(Icons.broken_image_outlined));
 
     return Column(
       children: [
@@ -228,7 +228,7 @@ class _DocumentThumb extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.line, width: 2),
+              border: Border.all(color: context.palette.line, width: 2),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
@@ -241,7 +241,7 @@ class _DocumentThumb extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Text(label, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: AppColors.inkSoft)),
+        Text(label, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: context.palette.inkSoft)),
       ],
     );
   }

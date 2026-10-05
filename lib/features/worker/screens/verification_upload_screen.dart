@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/models/verification.dart';
 import '../../../shared/widgets/async_view.dart';
@@ -187,7 +187,7 @@ class _DocumentTile extends StatelessWidget {
       shape: done
           ? RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              side: BorderSide(color: AppColors.verified.withValues(alpha: 0.35)),
+              side: BorderSide(color: context.palette.success.withValues(alpha: 0.35)),
             )
           : null,
       child: InkWell(
@@ -206,8 +206,8 @@ class _DocumentTile extends StatelessWidget {
                   child: picked != null
                       ? Image.memory(picked, fit: BoxFit.cover)
                       : ColoredBox(
-                          color: AppColors.peach,
-                          child: Icon(icon, size: 34, color: AppColors.primaryDeep),
+                          color: context.palette.brandTint,
+                          child: Icon(icon, size: 34, color: context.palette.brand),
                         ),
                 ),
               ),
@@ -228,7 +228,7 @@ class _DocumentTile extends StatelessWidget {
                     Text(
                       status,
                       style: TextStyle(
-                        color: done ? AppColors.verified : AppColors.primaryDeep,
+                        color: done ? context.palette.success : context.palette.brand,
                         fontWeight: FontWeight.w600,
                         fontSize: 14.5,
                       ),
@@ -238,7 +238,7 @@ class _DocumentTile extends StatelessWidget {
               ),
               Icon(
                 done ? Icons.check_circle_rounded : Icons.add_a_photo_outlined,
-                color: done ? AppColors.verified : AppColors.primaryDeep,
+                color: done ? context.palette.success : context.palette.brand,
               ),
             ],
           ),

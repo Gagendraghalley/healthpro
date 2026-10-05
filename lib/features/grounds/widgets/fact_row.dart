@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/icon_tile.dart';
 
 /// 'Label: value' beside an icon, in a booking's details.
@@ -25,7 +25,7 @@ class FactRow extends StatelessWidget {
               padding: const EdgeInsets.only(top: 5),
               child: Text.rich(TextSpan(children: [
                 TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w700)),
-                TextSpan(text: value, style: const TextStyle(color: AppColors.inkSoft)),
+                TextSpan(text: value, style: TextStyle(color: context.palette.inkSoft)),
               ])),
             ),
           ),
@@ -47,9 +47,9 @@ class MessageBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF8F1),
+        color: context.palette.highlight,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+        border: Border.all(color: context.palette.accent.withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -58,9 +58,9 @@ class MessageBox extends StatelessWidget {
               style: Theme.of(context)
                   .textTheme
                   .labelLarge
-                  ?.copyWith(color: AppColors.primaryDeep, fontWeight: FontWeight.w700)),
+                  ?.copyWith(color: context.palette.brand, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Text(message, style: const TextStyle(color: AppColors.inkSoft)),
+          Text(message, style: TextStyle(color: context.palette.inkSoft)),
         ],
       ),
     );

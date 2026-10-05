@@ -26,6 +26,7 @@ import '../../features/customer/screens/write_review_screen.dart';
 import '../../features/grounds/screens/book_ground_screen.dart';
 import '../../features/grounds/screens/booking_records_screen.dart';
 import '../../features/grounds/screens/ground_timings_screen.dart';
+import '../../features/grounds/screens/income_screen.dart';
 import '../../features/grounds/screens/my_bookings_screen.dart';
 import '../../features/grounds/screens/player_home_screen.dart';
 import '../../features/grounds/screens/manager_home_screen.dart';
@@ -135,6 +136,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.venueRecords,
         builder: (_, s) => BookingRecordsScreen(venueId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.venueIncome,
+        builder: (_, s) => IncomeScreen(venueId: s.pathParameters['id']!),
       ),
       GoRoute(
         path: Routes.venueSubscription,

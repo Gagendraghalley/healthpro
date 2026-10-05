@@ -6,7 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/models/profile.dart';
 import '../../../shared/widgets/async_view.dart';
@@ -146,10 +146,10 @@ class _RoleTag extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: AppColors.peach, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: context.palette.brandTint, borderRadius: BorderRadius.circular(20)),
       child: Text(
         AppStrings.roleLabel(role),
-        style: const TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.w700, fontSize: 13.5),
+        style: TextStyle(color: context.palette.brand, fontWeight: FontWeight.w700, fontSize: 13.5),
       ),
     );
   }
@@ -271,7 +271,7 @@ class _UserActionsState extends ConsumerState<_UserActions> {
             ),
             if (!user.isActive && reason.isNotEmpty) ...[
               const SizedBox(height: 16),
-              InfoNote(icon: Icons.block, iconColor: AppColors.error, text: reason),
+              InfoNote(icon: Icons.block, iconColor: context.palette.danger, text: reason),
             ],
             const SizedBox(height: 16),
             if (user.role != UserRole.admin)
@@ -303,8 +303,8 @@ class _UserActionsState extends ConsumerState<_UserActions> {
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),
-                  foregroundColor: AppColors.error,
-                  side: const BorderSide(color: AppColors.error),
+                  foregroundColor: context.palette.danger,
+                  side: BorderSide(color: context.palette.danger),
                 ),
                 icon: const Icon(Icons.block),
                 label: const Text(AppStrings.deactivateAccount),
@@ -312,7 +312,7 @@ class _UserActionsState extends ConsumerState<_UserActions> {
               )
             else
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.verified),
+                style: FilledButton.styleFrom(backgroundColor: context.palette.success),
                 icon: const Icon(Icons.lock_open),
                 label: const Text(AppStrings.reactivateAccount),
                 onPressed: () => _setActive(true),
@@ -323,7 +323,7 @@ class _UserActionsState extends ConsumerState<_UserActions> {
               TextButton.icon(
                 style: TextButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
-                  foregroundColor: AppColors.error,
+                  foregroundColor: context.palette.danger,
                 ),
                 icon: const Icon(Icons.delete_outline_rounded),
                 label: const Text(AppStrings.deleteAccount),

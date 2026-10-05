@@ -27,9 +27,20 @@ Future<void> tapLogIn(WidgetTester tester) => scrollAndTap(
     tester,
     find.ancestor(of: find.text(AppStrings.logIn), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton)));
 
+/// A2: Find a service and Offer your services are the two halves of Home
+/// services, chosen in its sheet.
+Future<void> chooseHomeService(WidgetTester tester, String choice) async {
+  for (final label in [AppStrings.homeServices, choice]) {
+    await tester.ensureVisible(find.text(label));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+  }
+}
+
 /// A2 -> A3 -> A4 as a new customer.
 Future<void> signUpUntilCode(WidgetTester tester) async {
-  await tapAndSettle(tester, AppStrings.needService);
+  await chooseHomeService(tester, AppStrings.needService);
   await enterField(tester, AppStrings.name, 'Pema Dorji');
   await enterField(tester, AppStrings.email, 'pema@example.com');
   await tapAndSettle(tester, AppStrings.sendCode);
@@ -44,17 +55,28 @@ void main() {
       (tester) async {
     await pumpApp(tester);
     expect(find.text(AppStrings.whatToDo), findsOneWidget);
-    expect(find.text(AppStrings.needService), findsOneWidget);
-    expect(find.text(AppStrings.offerService), findsOneWidget);
+    // Two services, each saying in a sentence what it is before it's chosen.
+    expect(find.text(AppStrings.browseGrounds), findsOneWidget);
+    expect(find.text(AppStrings.browseGroundsInfo), findsOneWidget);
+    expect(find.text(AppStrings.homeServices), findsOneWidget);
+    expect(find.text(AppStrings.homeServicesInfo), findsOneWidget);
+    expect(find.text(AppStrings.needService), findsNothing); // inside Home services
     expect(find.text(AppStrings.alreadyHaveAccount), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, AppStrings.logIn), findsOneWidget);
+
+    // Home services splits in two: who each half is for, and what it is.
+    await scrollAndTap(tester, find.text(AppStrings.homeServices));
+    expect(find.text(AppStrings.needServiceWho), findsOneWidget);
+    expect(find.text(AppStrings.needServiceInfo), findsOneWidget);
+    expect(find.text(AppStrings.offerServiceWho), findsOneWidget);
+    expect(find.text(AppStrings.offerServiceInfo), findsOneWidget);
   });
 
   group('Continue with Google', () {
     testWidgets('a new customer signs up in one tap: no code, no password', (tester) async {
       final auth = (await pumpApp(tester)).auth; // the database makes Google accounts customers
 
-      await tapAndSettle(tester, AppStrings.needService);
+      await chooseHomeService(tester, AppStrings.needService);
       await tapAndSettle(tester, AppStrings.continueWithGoogle);
 
       expect(auth.googleSignIns, 1);
@@ -67,7 +89,7 @@ void main() {
       final fakes = await pumpApp(tester);
       fakes.profile.isNewAccount = true;
 
-      await tapAndSettle(tester, AppStrings.offerService);
+      await chooseHomeService(tester, AppStrings.offerService);
       await tapAndSettle(tester, AppStrings.continueWithGoogle);
 
       expect(fakes.profile.claimedRoles, [UserRole.worker]);
@@ -79,7 +101,7 @@ void main() {
         (tester) async {
       final fakes = await pumpApp(tester, hasPassword: true); // isNewAccount is false
 
-      await tapAndSettle(tester, AppStrings.offerService);
+      await chooseHomeService(tester, AppStrings.offerService);
       await tapAndSettle(tester, AppStrings.continueWithGoogle);
 
       expect(fakes.profile.profile.role, UserRole.customer);
@@ -115,7 +137,7 @@ void main() {
 
       // Signing up from Welcome instead makes the account, with the role picked.
       await scrollAndTap(tester, find.text(AppStrings.newHereCreateAccount));
-      await tapAndSettle(tester, AppStrings.needService);
+      await chooseHomeService(tester, AppStrings.needService);
       await tapAndSettle(tester, AppStrings.continueWithGoogle);
       expect(auth.isLoggedIn, isTrue);
       expect(customerHome, findsOneWidget);
@@ -142,7 +164,7 @@ void main() {
         ..profile = const Profile(id: me, fullName: '', role: UserRole.customer, roles: [UserRole.customer])
         ..isNewAccount = true;
 
-      await tapAndSettle(tester, AppStrings.offerService);
+      await chooseHomeService(tester, AppStrings.offerService);
       await tapAndSettle(tester, AppStrings.continueWithApple);
 
       expect(auth.appleSignIns, 1);
@@ -207,7 +229,7 @@ void main() {
       (tester) async {
     final auth = (await pumpApp(tester, hasPassword: true)).auth;
 
-    await tapAndSettle(tester, AppStrings.offerService);
+    await chooseHomeService(tester, AppStrings.offerService);
     expect(find.text(AppStrings.signingUpAs(UserRole.worker)), findsOneWidget);
     await enterField(tester, AppStrings.name, 'Dorji');
     await enterField(tester, AppStrings.email, FakeAuthRepository.registeredEmail);
@@ -244,7 +266,7 @@ void main() {
       (tester) async {
     final auth = (await pumpApp(tester)).auth;
 
-    await tapAndSettle(tester, AppStrings.needService);
+    await chooseHomeService(tester, AppStrings.needService);
     expect(find.text(AppStrings.signUpTitle), findsOneWidget);
     expect(find.widgetWithText(TextFormField, AppStrings.password), findsNothing);
 
@@ -267,7 +289,7 @@ void main() {
       (tester) async {
     final auth = (await pumpApp(tester, role: UserRole.worker)).auth;
 
-    await tapAndSettle(tester, AppStrings.offerService);
+    await chooseHomeService(tester, AppStrings.offerService);
     await enterField(tester, AppStrings.name, 'Karma Wangdi');
     await enterField(tester, AppStrings.email, 'karma@example.com');
     await tapAndSettle(tester, AppStrings.sendCode);
@@ -380,7 +402,7 @@ void main() {
   testWidgets('a missing name and a bad email are caught before sending', (tester) async {
     final auth = (await pumpApp(tester)).auth;
 
-    await tapAndSettle(tester, AppStrings.needService);
+    await chooseHomeService(tester, AppStrings.needService);
     await enterField(tester, AppStrings.email, 'not-an-email');
     await tapAndSettle(tester, AppStrings.sendCode);
 

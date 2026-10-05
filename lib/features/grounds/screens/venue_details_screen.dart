@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/constants/app_constants.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/location/my_position.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/launcher_utils.dart';
 import '../../../shared/models/ground.dart';
 import '../../../shared/models/venue.dart';
@@ -24,6 +23,7 @@ import '../../auth/data/auth_repository.dart';
 import '../data/venue_repository.dart';
 import '../providers/booking_providers.dart';
 import '../providers/venue_providers.dart';
+import '../widgets/sport_icon.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/venue_card.dart';
 import '../widgets/week_timings.dart';
@@ -35,6 +35,9 @@ import '../widgets/week_timings.dart';
 /// haven't logged in see all of it too.
 /// Backend: Reads venue_directory (or venues, for its manager and admins),
 /// grounds with their opening hours, and venue_reviews.
+/// Layout: booking comes first: 'Book', with the price beside it, stays
+/// pinned at the foot of the page, Call and WhatsApp under it; a ground that
+/// can't be booked keeps Call and WhatsApp as the main way in.
 /// Done when: 'Book' opens the booking screen for that ground. The venue's
 /// manager sees its page as customers do, without booking; admins also get a
 /// way to run it.
@@ -48,6 +51,15 @@ class VenueDetailsScreen extends ConsumerWidget {
     final details = ref.watch(venueDetailsProvider(venueId));
     final venue = details.valueOrNull?.venue;
     final isManager = venue != null && venue.managerId == ref.watch(authRepositoryProvider).userId;
+    // Its type, price and timings; none until they're added.
+    final ground = details.valueOrNull?.grounds.firstOrNull;
+    // Only customers book, and only listed grounds with timings.
+    final bookable = venue != null &&
+        !isManager &&
+        venue.isListed &&
+        ground != null &&
+        ground.isActive &&
+        ground.slots.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(),
@@ -55,26 +67,11 @@ class VenueDetailsScreen extends ConsumerWidget {
         value: details,
         onRetry: () => ref.invalidate(venueDetailsProvider(venueId)),
         data: (details) => details == null
-            ? const EmptyState(icon: Icons.sports_soccer_rounded, message: AppStrings.venueNotListed)
+            ? const EmptyState(icon: anySportIcon, message: AppStrings.venueNotListed)
             : _VenuePage(details: details, isManager: isManager),
       ),
-      bottomNavigationBar: venue == null || isManager
-          ? null
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 24, offset: const Offset(0, -6)),
-                ],
-              ),
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                  child: _ContactButtons(venue: venue),
-                ),
-              ),
-            ),
+      bottomNavigationBar:
+          venue == null || isManager ? null : _ActionBar(venue: venue, ground: bookable ? ground : null),
     );
   }
 }
@@ -123,7 +120,7 @@ class _VenuePage extends ConsumerWidget {
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(about, style: text.bodyLarge?.copyWith(color: AppColors.inkSoft)),
+                child: Text(about, style: text.bodyLarge?.copyWith(color: context.palette.inkSoft)),
               ),
             ),
           ],
@@ -133,13 +130,7 @@ class _VenuePage extends ConsumerWidget {
           if (ground == null)
             const InfoNote(icon: Icons.schedule_rounded, text: AppStrings.noTimingsYet)
           else
-            _GroundCard(
-              ground: ground,
-              // Only customers book, and only listed grounds with timings.
-              onBook: !isManager && venue.isListed && ground.isActive && ground.slots.isNotEmpty
-                  ? () => context.push(Routes.bookGroundFor(venue.id, ground.id))
-                  : null,
-            ),
+            _GroundCard(ground: ground), // booked from the bar at the foot
           const SizedBox(height: 28),
           const SectionHeader(AppStrings.cancelling),
           const SizedBox(height: 10),
@@ -216,12 +207,12 @@ class _Header extends ConsumerWidget {
                   if (here != null)
                     Row(
                       children: [
-                        const Icon(Icons.near_me_rounded, size: 18, color: AppColors.primaryDeep),
+                        Icon(Icons.near_me_rounded, size: 18, color: context.palette.brand),
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
                             AppStrings.distanceFromYou(here.distanceKm(place)),
-                            style: const TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: context.palette.brand, fontWeight: FontWeight.w600),
                           ),
                         ),
                       ],
@@ -254,7 +245,7 @@ class _Header extends ConsumerWidget {
                     Flexible(
                       child: Text(
                         venue.reviewCount == 0 ? AppStrings.noReviewsShort : AppStrings.reviewCount(venue.reviewCount),
-                        style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.inkSoft),
+                        style: TextStyle(fontWeight: FontWeight.w600, color: context.palette.inkSoft),
                       ),
                     ),
                   ],
@@ -266,7 +257,7 @@ class _Header extends ConsumerWidget {
                     runSpacing: 8,
                     children: [
                       if (showStatus) VenueStatusPill(venue: venue),
-                      if (venue.autoConfirm) const StatusPill(label: AppStrings.instantBooking, color: AppColors.verified),
+                      if (venue.autoConfirm) StatusPill(label: AppStrings.instantBooking, color: context.palette.success),
                     ],
                   ),
                 ],
@@ -282,9 +273,8 @@ class _Header extends ConsumerWidget {
 /// The ground's type and surface, price, the week's timings, and 'Book'.
 class _GroundCard extends StatelessWidget {
   final Ground ground;
-  final VoidCallback? onBook;
 
-  const _GroundCard({required this.ground, required this.onBook});
+  const _GroundCard({required this.ground});
 
   @override
   Widget build(BuildContext context) {
@@ -296,7 +286,6 @@ class _GroundCard extends StatelessWidget {
       ground.isIndoor ? AppStrings.indoor : AppStrings.outdoor,
       if (ground.hasFloodlights) AppStrings.floodlights,
     ];
-    final onBook = this.onBook;
 
     return Card(
       child: Padding(
@@ -307,13 +296,13 @@ class _GroundCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                IconTile(icon: _sportIcon(ground.sport), size: 44),
+                IconTile(icon: sportIcon(ground.sport), size: 44),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(details.join(' · '),
-                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: AppColors.inkSoft)),
+                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: context.palette.inkSoft)),
                 ),
-                if (!ground.isActive) const StatusPill(label: AppStrings.paused, color: AppColors.unavailable),
+                if (!ground.isActive) StatusPill(label: AppStrings.paused, color: context.palette.disabled),
               ],
             ),
             const SizedBox(height: 14),
@@ -338,14 +327,6 @@ class _GroundCard extends StatelessWidget {
               const InfoNote(icon: Icons.schedule_rounded, text: AppStrings.noTimingsYet)
             else
               WeekTimings(ground: ground),
-            if (onBook != null) ...[
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                icon: const Icon(Icons.event_available_rounded),
-                label: const Text(AppStrings.book),
-                onPressed: onBook,
-              ),
-            ],
           ],
         ),
       ),
@@ -367,20 +348,13 @@ class _PriceLine extends StatelessWidget {
       textBaseline: TextBaseline.alphabetic,
       children: [
         Expanded(
-          child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.inkSoft)),
+          child: Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: context.palette.inkSoft)),
         ),
         PricePerHour(price),
       ],
     );
   }
 }
-
-IconData _sportIcon(String sport) => switch (sport) {
-      Sport.basketball => Icons.sports_basketball_rounded,
-      Sport.badminton => Icons.sports_tennis_rounded,
-      Sport.other => Icons.sports_rounded,
-      _ => Icons.sports_soccer_rounded,
-    };
 
 class _Reviews extends ConsumerWidget {
   final Venue venue;
@@ -472,7 +446,7 @@ class _ReviewTile extends StatelessWidget {
           ),
           if (comment.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(comment, style: text.bodyLarge?.copyWith(color: AppColors.inkSoft)),
+            Text(comment, style: text.bodyLarge?.copyWith(color: context.palette.inkSoft)),
           ],
         ],
       ),
@@ -480,11 +454,87 @@ class _ReviewTile extends StatelessWidget {
   }
 }
 
-/// Call the venue, or WhatsApp it when it has a number for that.
+/// Pinned at the foot of the page, always in reach: 'From Nu. 1,000 /hour'
+/// beside a big 'Book' when [ground] can be booked, with Call and WhatsApp
+/// quieter under it; otherwise Call and WhatsApp alone.
+class _ActionBar extends StatelessWidget {
+  final Venue venue;
+  final Ground? ground;
+
+  const _ActionBar({required this.venue, required this.ground});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final ground = this.ground;
+    final fromPrice = ground == null
+        ? null
+        : [ground.pricePerHourNu, if (ground.eveningPriceNu case final night?) night].reduce((a, b) => a < b ? a : b);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.xl + 4)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: p.isDark ? 0.4 : 0.08),
+            blurRadius: 24,
+            offset: const Offset(0, -6),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Space.md, 14, Space.md, Space.sm),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (ground != null && fromPrice != null) ...[
+                Row(
+                  children: [
+                    Semantics(
+                      label: AppStrings.fromPricePerHour(fromPrice),
+                      excludeSemantics: true,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(AppStrings.priceFrom,
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.muted)),
+                          PricePerHour(fromPrice, size: 20),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: Space.md),
+                    Expanded(
+                      child: FilledButton.icon(
+                        icon: const Icon(Icons.event_available_rounded),
+                        label: const Text(AppStrings.book),
+                        onPressed: () => context.push(Routes.bookGroundFor(venue.id, ground.id)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
+              _ContactButtons(venue: venue, quiet: ground != null),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Call the venue, or WhatsApp it when it has a number for that. [quiet]:
+/// outlined, under 'Book'.
 class _ContactButtons extends StatelessWidget {
   final Venue venue;
+  final bool quiet;
 
-  const _ContactButtons({required this.venue});
+  const _ContactButtons({required this.venue, this.quiet = false});
 
   Future<void> _open(BuildContext context, Future<bool> Function() launch, String failMessage) async {
     bool opened;
@@ -500,25 +550,45 @@ class _ContactButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final whatsapp = venue.whatsappNumber;
+    void call() => _open(context, () => LauncherUtils.call(venue.phone), AppStrings.cannotOpenPhone);
+    void message(String number) =>
+        _open(context, () => LauncherUtils.whatsapp(number), AppStrings.cannotOpenWhatsapp);
+    const callIcon = Icon(Icons.call_rounded);
+    const chatIcon = Icon(Icons.chat_rounded);
+
     return Row(
       children: [
         Expanded(
-          child: FilledButton.icon(
-            icon: const Icon(Icons.call_rounded),
-            label: const Text(AppStrings.call),
-            onPressed: () => _open(context, () => LauncherUtils.call(venue.phone), AppStrings.cannotOpenPhone),
-          ),
+          child: quiet
+              ? OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  icon: callIcon,
+                  label: const Text(AppStrings.call),
+                  onPressed: call,
+                )
+              : FilledButton.icon(icon: callIcon, label: const Text(AppStrings.call), onPressed: call),
         ),
         if (whatsapp != null) ...[
-          const SizedBox(width: 12),
+          const SizedBox(width: Space.sm),
           Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: AppColors.whatsapp),
-              icon: const Icon(Icons.chat_rounded),
-              label: const Text(AppStrings.whatsapp),
-              onPressed: () => _open(context, () => LauncherUtils.whatsapp(whatsapp), AppStrings.cannotOpenWhatsapp),
-            ),
+            child: quiet
+                ? OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      foregroundColor: p.isDark ? p.status(StatusTone.approved).foreground : p.whatsapp,
+                    ),
+                    icon: chatIcon,
+                    label: const Text(AppStrings.whatsapp),
+                    onPressed: () => message(whatsapp),
+                  )
+                : FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: p.whatsapp, foregroundColor: Colors.white),
+                    icon: chatIcon,
+                    label: const Text(AppStrings.whatsapp),
+                    onPressed: () => message(whatsapp),
+                  ),
           ),
         ],
       ],

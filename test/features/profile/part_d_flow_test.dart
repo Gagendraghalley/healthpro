@@ -1,5 +1,6 @@
 import 'package:bhutan_services/core/constants/app_constants.dart';
 import 'package:bhutan_services/core/strings/app_strings.dart';
+import 'package:bhutan_services/core/theme/theme_mode.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,6 +28,20 @@ void main() {
     expect(find.text('Test'), findsOneWidget);
     expect(find.text('test@example.com'), findsOneWidget);
     expect(find.text(AppStrings.roleLabel(UserRole.customer)), findsOneWidget);
+  });
+
+  testWidgets('Dark mode switches the whole app, and is remembered on the phone', (tester) async {
+    await openSettings(tester);
+    Brightness brightness() => Theme.of(tester.element(find.text(AppStrings.darkMode))).brightness;
+    expect(brightness(), Brightness.light); // light until someone turns dark on
+
+    await scrollAndTap(tester, find.text(AppStrings.darkMode));
+    expect(brightness(), Brightness.dark);
+    expect(await ThemeModeNotifier.saved(), ThemeMode.dark);
+
+    await tapAndSettle(tester, AppStrings.darkMode);
+    expect(brightness(), Brightness.light);
+    expect(await ThemeModeNotifier.saved(), ThemeMode.light);
   });
 
   testWidgets('D1 edit profile saves the name and location', (tester) async {
@@ -68,7 +83,7 @@ void main() {
     await tapAndSettle(tester, AppStrings.logout);
     await confirmDialog(tester, AppStrings.logout);
     expect(fakes.auth.isLoggedIn, isFalse);
-    expect(find.text(AppStrings.needService), findsOneWidget);
+    expect(find.text(AppStrings.whatToDo), findsOneWidget); // back on Welcome
   });
 
   testWidgets('users cannot reach admin tools', (tester) async {
@@ -93,7 +108,7 @@ void main() {
     expect(fakes.profile.deleted, isTrue);
     expect(fakes.auth.isLoggedIn, isFalse);
     expect(find.text(AppStrings.accountDeleted), findsOneWidget);
-    expect(find.text(AppStrings.needService), findsOneWidget);
+    expect(find.text(AppStrings.whatToDo), findsOneWidget); // back on Welcome
   });
 
   testWidgets('a worker can stop offering services and becomes a customer', (tester) async {

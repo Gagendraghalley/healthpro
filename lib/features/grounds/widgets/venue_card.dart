@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/geo_utils.dart';
 import '../../../core/utils/launcher_utils.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../shared/models/venue.dart';
+import 'sport_icon.dart';
 
-/// A venue's cover photo, or the brand colours with a ball when it has none.
+/// A venue's cover photo, or the brand colours with a stadium when it has none.
 class VenueCover extends StatelessWidget {
   final String? url;
   final double height;
@@ -16,9 +17,9 @@ class VenueCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const placeholder = DecoratedBox(
-      decoration: BoxDecoration(gradient: AppColors.brandGradient),
-      child: Center(child: Icon(Icons.sports_soccer_rounded, size: 52, color: Colors.white70)),
+    final placeholder = DecoratedBox(
+      decoration: BoxDecoration(gradient: context.palette.hero),
+      child: const Center(child: Icon(anySportIcon, size: 52, color: Colors.white70)),
     );
     final url = this.url;
     return SizedBox(
@@ -74,8 +75,8 @@ class VenueCard extends StatelessWidget {
                         const SizedBox(width: 8),
                         Text(
                           AppStrings.distanceAway(distanceKm),
-                          style: const TextStyle(
-                              color: AppColors.primaryDeep, fontWeight: FontWeight.w700, fontSize: 14.5),
+                          style: TextStyle(
+                              color: context.palette.brand, fontWeight: FontWeight.w700, fontSize: 14.5),
                         ),
                       ],
                     ],
@@ -84,15 +85,15 @@ class VenueCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.star_rounded, size: 19, color: AppColors.saffron),
+                        Icon(Icons.star_rounded, size: 19, color: context.palette.gold),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             venue.reviewCount == 0
                                 ? AppStrings.noReviewsShort
                                 : '${venue.avgRating.toStringAsFixed(1)} (${AppStrings.reviewCount(venue.reviewCount)})',
-                            style: const TextStyle(
-                                fontSize: 14.5, fontWeight: FontWeight.w600, color: AppColors.inkSoft),
+                            style: TextStyle(
+                                fontSize: 14.5, fontWeight: FontWeight.w600, color: context.palette.inkSoft),
                           ),
                         ),
                         if (venue.coordinates case final place?) _DirectionsLink(place),
@@ -126,8 +127,8 @@ class VenueCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              const Text(AppStrings.priceFrom,
-                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+                              Text(AppStrings.priceFrom,
+                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: context.palette.muted)),
                               PricePerHour(price),
                             ],
                           ),
@@ -162,11 +163,11 @@ class PricePerHour extends StatelessWidget {
         Text(
           PriceUtils.nu(price),
           style: TextStyle(
-              fontSize: size, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: AppColors.primaryDeep),
+              fontSize: size, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: context.palette.brand),
         ),
         const SizedBox(width: 2),
-        const Text(AppStrings.perHour,
-            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.muted)),
+        Text(AppStrings.perHour,
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: context.palette.muted)),
       ],
     );
   }
@@ -197,21 +198,21 @@ class _DirectionsLink extends StatelessWidget {
     return Tooltip(
       message: AppStrings.directions,
       child: Material(
-        color: Colors.white,
-        shape: const StadiumBorder(side: BorderSide(color: AppColors.primaryDeep)),
+        color: context.palette.surface,
+        shape: StadiumBorder(side: BorderSide(color: context.palette.brand)),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: () => openDirections(context, place),
-          child: const Padding(
+          child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.directions_rounded, size: 17, color: AppColors.primaryDeep),
+                Icon(Icons.directions_rounded, size: 17, color: context.palette.brand),
                 SizedBox(width: 4),
                 Text(
                   AppStrings.directionsShort,
-                  style: TextStyle(color: AppColors.primaryDeep, fontWeight: FontWeight.w700, fontSize: 13.5),
+                  style: TextStyle(color: context.palette.brand, fontWeight: FontWeight.w700, fontSize: 13.5),
                 ),
               ],
             ),
@@ -233,19 +234,19 @@ class _Tag extends StatelessWidget {
     final icon = this.icon;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: AppColors.canvas, borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(color: context.palette.canvas, borderRadius: BorderRadius.circular(10)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 16, color: AppColors.primaryDeep),
+            Icon(icon, size: 16, color: context.palette.brand),
             const SizedBox(width: 2),
           ],
           // Shortens rather than overflows next to the price, with very large text.
           Flexible(
             child: Text(label,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.inkSoft, fontWeight: FontWeight.w600, fontSize: 14)),
+                style: TextStyle(color: context.palette.inkSoft, fontWeight: FontWeight.w600, fontSize: 14)),
           ),
         ],
       ),

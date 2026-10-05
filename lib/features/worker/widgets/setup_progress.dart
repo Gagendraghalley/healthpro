@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 
 /// 'Step 2 of 3' over one bar per step, on B1–B3 during first setup.
 class SetupProgress extends StatelessWidget {
@@ -20,7 +20,7 @@ class SetupProgress extends StatelessWidget {
         Text(
           label,
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: AppColors.primaryDeep,
+                color: context.palette.brand,
                 fontWeight: FontWeight.w800,
               ),
         ),
@@ -34,7 +34,7 @@ class SetupProgress extends StatelessWidget {
                   child: Container(
                     height: 6,
                     decoration: BoxDecoration(
-                      color: i <= step ? AppColors.primaryDeep : AppColors.sand,
+                      color: i <= step ? context.palette.brand : context.palette.surfaceSunken,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),

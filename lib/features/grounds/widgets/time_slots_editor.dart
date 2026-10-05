@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/strings/app_strings.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../shared/models/ground.dart';
 
 /// Each day of the week, Monday first, with the times people can book on it:
@@ -57,7 +57,7 @@ class _DaySlots extends StatelessWidget {
           isDense: true,
           underline: const SizedBox.shrink(),
           borderRadius: BorderRadius.circular(16),
-          dropdownColor: Colors.white,
+          dropdownColor: context.palette.surface,
           menuMaxHeight: 400,
           items: [for (final h in choices) DropdownMenuItem(value: h, child: Text(AppStrings.hourLabel(h)))],
           onChanged: (h) {
@@ -78,7 +78,7 @@ class _DaySlots extends StatelessWidget {
               ),
               Expanded(
                 child: slots.isEmpty
-                    ? const Text(AppStrings.closed, style: TextStyle(color: AppColors.muted))
+                    ? Text(AppStrings.closed, style: TextStyle(color: context.palette.muted))
                     : const SizedBox.shrink(),
               ),
               TextButton.icon(
@@ -112,7 +112,7 @@ class _DaySlots extends StatelessWidget {
                   IconButton(
                     tooltip: AppStrings.removeTime,
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close_rounded, color: AppColors.muted),
+                    icon: Icon(Icons.close_rounded, color: context.palette.muted),
                     onPressed: () => onChanged([...slots]..removeAt(i)),
                   ),
                 ],

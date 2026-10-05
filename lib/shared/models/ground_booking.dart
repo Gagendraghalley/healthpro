@@ -153,6 +153,24 @@ class GroundBooking {
 
   bool get paidAdvanceByTransfer => paymentMethod != PaymentMethod.payAtVenue;
 
+  /// Its money was collected: marked paid, and not rejected or cancelled
+  /// since. Match venue_income in supabase/updates.sql, section 15.
+  bool get isCollected =>
+      !isBlock &&
+      paymentStatus == PaymentStatus.paid &&
+      status != BookingStatus.rejected &&
+      status != BookingStatus.cancelled;
+
+  /// Its money is still to collect: confirmed or played, not marked paid
+  /// (venue_income).
+  bool get isOwed =>
+      !isBlock &&
+      paymentStatus != PaymentStatus.paid &&
+      (status == BookingStatus.confirmed || status == BookingStatus.completed);
+
+  /// Its money counts in income reports, as collected or not paid yet.
+  bool get countsAsIncome => isCollected || isOwed;
+
   /// 'Town, Dzongkhag' of the venue, or whichever of the two is known.
   String get venueLocation =>
       [venueTown, venueDzongkhag].where((part) => part != null && part.trim().isNotEmpty).join(', ');

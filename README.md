@@ -122,7 +122,8 @@ changed.
      days and times every week until they edit or
      remove it; everyone sees it as a regular booking, nobody else can book it); keep 'Booking records' of everyone who
      has booked, with their phone, how often and when last; block time; mark bookings
-     played, no-show or paid; and pause bookings. Admins can do all of that for any ground, and change or remove its
+     played, no-show or paid; see the money collected ('Income', section 15 below); and
+     pause bookings. Admins can do all of that for any ground, and change or remove its
      manager; a ground without an active manager, or without timings, can't be booked.
      Workers' and admins' accounts can't be ground managers. Customers pick a day, then one
      of its times, and book the whole time, up to one week ahead (by phone too), in Bhutan time; the price is
@@ -194,6 +195,18 @@ changed.
      history. **The reminders need pg_cron**: Database → Extensions → turn on pg_cron, then
      run `updates.sql` again (it schedules them every hour). Deploy `send-push` again for
      their push wording.
+   - **Income** (section 15): 'Income' on a ground's page shows its manager (and admins)
+     the money collected in a **day, week, month or year**, with arrows to go back through
+     earlier ones: the total collected, how many bookings paid, and what isn't paid yet.
+     A week lists its days, a month its days with money, a year its months, each with a bar
+     to compare them; tap one to open it. A day lists its bookings, paid or not. A booking
+     counts at its price on the day it's played: as **collected** once the manager marks it
+     paid, as **not paid yet** while it's confirmed or played and not marked paid; rejected
+     and cancelled bookings, blocked time and regular bookings (which have no booking to
+     mark paid) don't count. **Download PDF** makes the report shown into a one-page PDF
+     (the ground, the dates, the totals and the table) and opens the phone's share sheet,
+     to save it (Save to Files, Drive) or send it by WhatsApp or email. The database adds
+     up a week, month or year (`venue_income`), so even a year loads quickly.
 
    **Ground managers' accounts** (Register a venue, and Change manager on a venue): deploy `supabase/functions/create-venue-manager/` the same way as `delete-account`
    below, named `create-venue-manager`. Only admins can call it. It makes the account
