@@ -1,4 +1,6 @@
 import '../../shared/models/income.dart';
+import '../../shared/models/tournament.dart';
+import '../../shared/models/tournament_team.dart';
 import '../constants/app_constants.dart';
 import '../location/location_service.dart';
 import '../utils/bhutan_time.dart';
@@ -1104,6 +1106,719 @@ class AppStrings {
         : '${dayLabel(day)} ${hourLabel(from.hour)} – ${dayLabel(BhutanTime.dayOf(end))} ${hourLabel(to.hour)}';
   }
 
+  // Forms: a field that must be filled in is marked * (RequiredLabel).
+  static String requiredField(String label) => '$label, required';
+  static const fixFieldsMarked = 'Some details are missing or need fixing: see the fields in red above.';
+  static const requiredNote = 'Fields marked * are required; the rest are optional.';
+
+  // Tournaments (supabase/updates.sql, section 16): everyone follows them;
+  // players register teams; a ground's manager (and admins) runs them.
+  static const tournaments = 'Tournaments';
+  static const seeTournaments = 'Football and futsal tournaments';
+  static const tournamentsCardHint = 'Fixtures, tables and results. Register your team.';
+  static const runTournamentsHint = 'Run a football or futsal tournament here';
+  static const noTournaments =
+      'No tournaments yet. When a ground runs one, it shows here with its fixtures and results.';
+  static const noVenueTournaments =
+      'No tournaments here yet. Start one: teams register from its page, and you run it from start to finish.';
+  static const tournamentsOnNow = 'On now';
+  static const tournamentsComingUp = 'Coming up';
+  static const tournamentsFinished = 'Finished';
+  static const tournamentNotFound = "This tournament isn't available.";
+  static String teamsCount(int n) => n == 1 ? '1 team' : '$n teams';
+  static String seasonLabel(String season) => 'Season $season';
+
+  /// 'Sat 7 Nov 2026', or 'Sat 7 Nov – Sun 8 Nov 2026'.
+  static String tournamentDates(DateTime first, DateTime last) =>
+      first == last ? '${dayLabel(first)} ${first.year}' : '${dayLabel(first)} – ${dayLabel(last)} ${last.year}';
+
+  static String tournamentStatusLabel(Tournament t) => switch (t.status) {
+        TournamentStatus.draft => 'Draft',
+        TournamentStatus.cancelled => 'Cancelled',
+        TournamentStatus.completed => 'Finished',
+        _ when t.registrationOpen() => 'Registration open',
+        _ when t.isOn() => 'On now',
+        _ when t.isPast() => 'Finished',
+        _ => 'Coming up',
+      };
+
+  /// What its manager should know about where it stands.
+  static String tournamentStatusHint(Tournament t) => switch (t.status) {
+        TournamentStatus.draft =>
+          'A draft: only you can see it. Publish it so teams can find it and register.',
+        TournamentStatus.completed => 'Finished. Its results and winners stay on its page and in its seasons.',
+        TournamentStatus.cancelled => 'Cancelled. The teams were told.',
+        _ when t.registrationOpen() => 'Published. ${registrationOpenUntil(t.registrationCloses)}.',
+        _ when t.registrationNotYetOpen() => 'Published. ${registrationOpensOn(t.registrationOpensAt!)}.',
+        _ => 'Published. Teams follow its fixtures and results on its page.',
+      };
+
+  static String tournamentStatusSaved(String status) => switch (status) {
+        TournamentStatus.published => 'Published.',
+        TournamentStatus.completed => 'Tournament finished. The teams have been told who won.',
+        TournamentStatus.cancelled => 'Tournament cancelled. The teams have been told.',
+        _ => 'Back to a draft.',
+      };
+
+  // A tournament's page
+  static const overview = 'Overview';
+  static const fixtures = 'Fixtures';
+  static const tables = 'Tables';
+  static const teams = 'Teams';
+  static const stats = 'Stats';
+  static const runTournament = 'Run this tournament';
+  static const draftOnlyYou = "This is a draft: only you can see it. Publish it when it's ready.";
+  static const tournamentCancelledNote = 'This tournament has been cancelled.';
+  static const announcements = 'Announcements';
+  static const howItsPlayed = "How it's played";
+  static const formatLabel = 'Format';
+  static const matchesLabel = 'Matches';
+  static const dailyTimes = 'Each day';
+  static const cardsLabel = 'Cards';
+  static const fees = 'Fees';
+  static const rules = 'Rules';
+  static const termsAndConditions = 'Terms and conditions';
+  static const documents = 'Documents';
+  static const seasons = 'Seasons';
+  static const seasonsHint = 'Past winners, results and stats';
+  static const winners = 'Winners';
+  static const entryFee = 'Entry fee';
+  static String optionalFee(String name) => '$name (optional)';
+  static const feeRequiredNote = "A team's place is confirmed once its fees are paid.";
+  static const howToPay = 'How to pay';
+  static const documentsOnPage = "The rules documents are on the tournament's page.";
+  static const deleteAnnouncementTitle = 'Delete this announcement?';
+  static const delete = 'Delete';
+
+  static String formatSummary(Tournament t) => switch (t.format) {
+        TournamentFormat.league => t.leagueRounds == 2 ? 'League, home and away' : 'League: everyone plays everyone once',
+        TournamentFormat.knockout =>
+          'Knockouts from the first round${t.thirdPlaceMatch ? ', with a third-place match' : ''}',
+        _ => '${groupsCount(t.groupCount)}, the top ${t.advancePerGroup} of each into knockouts'
+            '${t.thirdPlaceMatch ? ', with a third-place match' : ''}',
+      };
+
+  static String matchLengthSummary(Tournament t) => [
+        '2 × ${t.halfMinutes} min${t.halfTimeMinutes > 0 ? ', ${t.halfTimeMinutes} min half-time' : ''}',
+        if (t.hasKnockouts)
+          t.extraTimeMinutes > 0
+              ? 'level knockouts: 2 × ${t.extraTimeMinutes} min extra time, then penalties'
+              : 'level knockouts go to penalties',
+      ].join('; ');
+
+  static String teamsSummary(Tournament t) => 'Up to ${t.maxTeams} teams, squads of ${t.squadMin} to ${t.squadMax} players';
+
+  static String disciplineSummary(Tournament t) => [
+        t.redCardBan == 0
+            ? 'No ban for a red card'
+            : 'A red card misses the next ${t.redCardBan == 1 ? 'match' : '${t.redCardBan} matches'}',
+        if (t.yellowCardLimit > 0) 'every ${t.yellowCardLimit} yellow cards miss a match',
+      ].join('; ');
+
+  /// '9 am', '9:30 am', midnight '12 am': [minute] minutes after midnight.
+  static String minuteOfDay(int minute) {
+    final m = minute % 60;
+    final h = minute ~/ 60;
+    if (m == 0) return hourLabel(h);
+    final h12 = h % 12 == 0 ? 12 : h % 12;
+    return '$h12:${m.toString().padLeft(2, '0')} ${h % 24 < 12 ? 'am' : 'pm'}';
+  }
+
+  /// A kick-off in Bhutan time: '9:30 am'.
+  static String clockTime(DateTime time) {
+    final t = BhutanTime.of(time);
+    return minuteOfDay(t.hour * 60 + t.minute);
+  }
+
+  /// 'Sat 7 Nov, 9:30 am'.
+  static String matchDayTime(DateTime time) => '${dayLabel(BhutanTime.dayOf(time))}, ${clockTime(time)}';
+
+  // Registration, on its page
+  static String registrationOpenUntil(DateTime closes) =>
+      'Registration open until ${dayLabel(BhutanTime.dayOf(closes.subtract(const Duration(seconds: 1))))}';
+  static String registrationOpensOn(DateTime opens) => 'Registration opens on ${dayLabel(BhutanTime.dayOf(opens))}';
+  static const registrationClosed = 'Registration is closed';
+  static String placesTaken(int taken, int places) => '$taken of $places places taken';
+  static String entryFeeLine(int nu) => 'Entry ${PriceUtils.nu(nu)}';
+  static const freeEntry = 'Free to enter';
+  static const registerTeam = 'Register a team';
+  static const registerForWaitlist = 'Register for the waiting list';
+  static String yourTeam(String name) => 'Your team: $name';
+  static String paidOf(int paid, int due) => 'Paid ${PriceUtils.nu(paid)} of ${PriceUtils.nu(due)}';
+
+  static String teamStatusLabel(String status, {bool awaitsPayment = false}) => switch (status) {
+        TeamStatus.approved when awaitsPayment => 'Approved: waiting for payment',
+        TeamStatus.approved => 'Confirmed',
+        TeamStatus.waitlisted => 'On the waiting list',
+        TeamStatus.rejected => 'Not accepted',
+        TeamStatus.withdrawn => 'Withdrawn',
+        _ => 'Waiting for an answer',
+      };
+
+  // Fixtures, tables, teams and stats
+  static const noFixturesYet = 'The fixtures show here once the organiser publishes them.';
+  static const timeToBeConfirmed = 'Time to be confirmed';
+  static const leagueTable = 'League table';
+  static const knockouts = 'Knockouts';
+  static const noTablesYet = 'The tables show here once the fixtures are out.';
+  static const noTeamsYet = 'Confirmed teams show here.';
+  static const noStatsYet = 'Stats show here once matches have been played.';
+  static const matchesPlayed = 'Matches played';
+  static const goals = 'Goals';
+  static const topScorers = 'Top scorers';
+  static const noScorersYet = 'No scorers yet';
+  static const fairPlay = 'Fair play';
+  static const fairPlayHint = 'Card points: 1 for a yellow card, 3 for a red one. Fewest is fairest.';
+  static String cardCount(int yellows, int reds) => yellows == 0 && reds == 0
+      ? 'No cards'
+      : [if (yellows > 0) '$yellows yellow', if (reds > 0) '$reds red'].join(', ');
+  static String pointsShort(int points) => points == 1 ? '1 pt' : '$points pts';
+  static String goalsCount(int n) => n == 1 ? '1 goal' : '$n goals';
+  static const unknownTeam = 'Unknown team';
+  static const toBeDecided = 'To be decided';
+  static String groupName(String name) => 'Group $name';
+  static String matchday(int round) => 'Matchday $round';
+  static const thirdPlaceMatch = 'Third-place match';
+  static String matchNumber(int number) => 'Match $number';
+  static const postponed = 'Postponed';
+  static const versus = 'v';
+  static const fullTime = 'Full time';
+  static const daysLabel = 'Days';
+  static const allDays = 'All days';
+  static const goalsPerMatch = 'Goals a match';
+  static const afterExtraTimeShort = 'After extra time';
+  static String penaltiesShort(int home, int away) => 'Pens $home–$away';
+  static const tbc = 'Time TBC';
+  static const registerNow = 'Register';
+  static const changeTime = 'Change day or time';
+  static String goesThrough(int n) => n == 1 ? 'The top team goes through' : 'The top $n go through';
+  static const tableHeadings = ['P', 'W', 'D', 'L', 'GD', 'Pts'];
+  static const tiedNote = '* Level on everything: the organiser decides this place, e.g. by drawing lots.';
+
+  /// 'Winner Group A', 'Runner-up Group B', '3rd Group C'.
+  static String groupPlaceLabel(int place, String group) => switch (place) {
+        1 => 'Winner Group $group',
+        2 => 'Runner-up Group $group',
+        3 => '3rd Group $group',
+        _ => '${place}th Group $group',
+      };
+
+  static String matchOutcomeLabel(int matchNumber, {required bool winner}) =>
+      winner ? 'Winner of match $matchNumber' : 'Loser of match $matchNumber';
+
+  /// A knockout round by how far it is from the final: 0 the final.
+  static String knockoutRound(int fromFinal) => switch (fromFinal) {
+        <= 0 => 'Final',
+        1 => 'Semi-finals',
+        2 => 'Quarter-finals',
+        _ => 'Round of ${2 << fromFinal}',
+      };
+
+  static String awardLabel(String kind, {String? title}) => switch (kind) {
+        AwardKind.champion => 'Champions',
+        AwardKind.runnerUp => 'Runners-up',
+        AwardKind.thirdPlace => 'Third place',
+        AwardKind.topScorer => 'Top scorer',
+        AwardKind.bestPlayer => 'Best player',
+        AwardKind.bestGoalkeeper => 'Best goalkeeper',
+        AwardKind.fairPlay => 'Fair play',
+        _ => (title ?? '').trim().isEmpty ? 'Award' : title!.trim(),
+      };
+
+  /// 'Karma Dorji (Druk Stars) · 7 goals', or the team alone.
+  static String awardWinner({String? team, String? player, String? note}) => [
+        if ((player ?? '').trim().isNotEmpty) team == null ? player!.trim() : '${player!.trim()} ($team)' else team ?? '',
+        if ((note ?? '').trim().isNotEmpty) note!.trim(),
+      ].where((s) => s.isNotEmpty).join(' · ');
+
+  // A team's page
+  static const teamNotFound = "This team isn't available.";
+  static const suspended = 'Suspended';
+  static String suspensionLine(String name, int matchNumber, {required bool forRed}) =>
+      '$name misses match $matchNumber (${forRed ? 'sent off' : 'yellow cards'})';
+  static String squadCount(int n) => 'Squad ($n)';
+  static String playerCount(int n) => n == 1 ? '1 player' : '$n players';
+  static const noSquadYet = 'No players listed yet.';
+  static const goalkeeperShort = 'GK';
+  static const entry = 'Entry';
+  static const organiserSays = "The organiser's message";
+  static const entryWaitingHint =
+      "The organiser will approve your entry or put it on the waiting list. We'll let you know.";
+  static const captain = 'Captain';
+  static const registeredLabel = 'Registered';
+  static const addedByOrganiser = 'Added by the organiser';
+  static const feeLabel = 'Fees';
+  static String paymentStateLabel(TeamPaymentState state) => switch (state) {
+        TeamPaymentState.noFee => 'Nothing to pay',
+        TeamPaymentState.pending => 'Not paid yet',
+        TeamPaymentState.partial => 'Part paid',
+        TeamPaymentState.paid => 'Paid',
+      };
+  static const removePayment = 'Remove payment';
+  static const removePaymentTitle = 'Remove this payment?';
+  static const answerEntry = 'Answer this entry';
+  static const callCaptain = 'Call the captain';
+  static const changeJournalNumber = 'Change the journal number';
+  static const editEntry = 'Edit entry';
+  static const withdraw = 'Withdraw from the tournament';
+  static const withdrawTitle = 'Withdraw your team?';
+  static const withdrawMessage = "Your place is given up and the organiser is told. This can't be undone.";
+  static const withdrawn = 'Your team has withdrawn.';
+  static const paymentReferenceSaved = 'Saved. The organiser will check your payment.';
+  static String tournamentFull(int teams) =>
+      'The tournament has all its $teams teams. Put this one on the waiting list, or allow more teams.';
+  static const teamNameTaken = 'Another team in this tournament has this name.';
+  static const noteToTeamTitle = 'A message for the team (optional)';
+  static const noteToTeamHint = 'e.g. Welcome! Please pay the entry fee by Friday.';
+  static String teamStatusAction(String status) => switch (status) {
+        TeamStatus.approved => 'Approve',
+        TeamStatus.waitlisted => 'Put on the waiting list',
+        TeamStatus.rejected => 'Reject',
+        TeamStatus.withdrawn => 'Mark as withdrawn',
+        _ => 'Back to waiting',
+      };
+  static String teamStatusHint(String status) => switch (status) {
+        TeamStatus.approved => 'The team is in (once it has paid, if fees come first).',
+        TeamStatus.waitlisted => 'It gets a place if another team drops out.',
+        TeamStatus.rejected => "The team is told it isn't in.",
+        TeamStatus.withdrawn => 'The team pulled out.',
+        _ => 'Decide later.',
+      };
+  static String teamStatusSaved(String status) => '${switch (status) {
+        TeamStatus.approved => 'Approved',
+        TeamStatus.waitlisted => 'On the waiting list',
+        TeamStatus.rejected => 'Rejected',
+        TeamStatus.withdrawn => 'Withdrawn',
+        _ => 'Back to waiting',
+      }}. The team has been told.';
+  static String recordPaymentFor(String team) => 'Record a payment: $team';
+  static const amount = 'Amount';
+  static const noteOptional = 'Note (optional)';
+  static const teamPaymentRecorded = 'Payment recorded. The team has been told.';
+  static String paymentUpTo(int nu) => 'Up to ${PriceUtils.nu(nu)}, what the team still owes';
+  static String paymentTooMuch(int nu) =>
+      'The team owes ${PriceUtils.nu(nu)}. For anything more, tick the extra it is paying for.';
+  static const paymentNothingOwed = 'The team has paid everything it owes. Tick an extra it is paying for.';
+  static const payingForExtras = 'Paying for an extra too?';
+  static const payingForExtrasHint = 'Ticked extras are added to what the team owes.';
+  static String extraFeeChip(String name, int nu) => '$name · ${PriceUtils.nu(nu)}';
+  static const changeTeamLogo = 'Change the team logo';
+  static const teamLogoSaved = 'Team logo saved.';
+  static const wonLabel = 'Won';
+  static const goalsFor = 'Goals for';
+  static const tournamentStatusTitle = 'Tournament status';
+
+  // A match's page
+  static const matchNotFound = "This match isn't available.";
+  static const clearResultTitle = 'Take this result back?';
+  static const clearResultMessage =
+      'The match goes back to not played, without its goals and cards. Knockout places it decided are emptied.';
+  static const clearResult = 'Take the result back';
+  static const resultCleared = 'Result taken back.';
+  static String afterExtraTime({required bool extraTime, int? homePens, int? awayPens}) => [
+        if (extraTime) 'After extra time',
+        if (homePens != null && awayPens != null) 'Penalties $homePens–$awayPens',
+      ].join(' · ');
+  static const officials = 'Officials';
+  static const notesLabel = 'Notes';
+  static const suspendedForThisMatch = 'Suspended for this match:';
+  static const goalsAndCards = 'Goals and cards';
+  static const unknownPlayer = 'Player not named';
+  static String eventKindLabel(String kind) => switch (kind) {
+        MatchEventKind.penaltyGoal => 'Penalty goal',
+        MatchEventKind.ownGoal => 'Own goal',
+        MatchEventKind.yellow => 'Yellow card',
+        MatchEventKind.secondYellow => 'Second yellow',
+        MatchEventKind.red => 'Red card',
+        _ => 'Goal',
+      };
+  static String officialRoleLabel(String role) => switch (role) {
+        OfficialRole.referee => 'Referee',
+        OfficialRole.assistantReferee => 'Assistant referee',
+        OfficialRole.fourthOfficial => 'Fourth official',
+        OfficialRole.matchCommissioner => 'Match commissioner',
+        _ => 'Official',
+      };
+  static const runMatch = 'Run this match';
+  static const editResult = 'Change the result';
+  static const enterResult = 'Enter the result';
+  static const teamsNotKnownYet = "The teams aren't known yet: they're filled in as the earlier matches finish.";
+  static const moveMatch = 'Move or postpone';
+  static const swapMatch = 'Swap with another match';
+  static const matchesSwapped = 'Matches swapped. Their teams have been told.';
+  static const chooseTeams = 'Choose the teams';
+  static const assignOfficials = 'Officials for this match';
+  static const matchPostponed = 'Match postponed. Its teams have been told.';
+  static const matchMoved = 'Match moved. Its teams have been told.';
+  static String moveMatchTitle(int number) => 'Change match $number';
+  static const anotherDay = 'Another day…';
+  static String endsAt(String time) => 'Ends at $time, with half-time (and room for extra time in a knockout).';
+  static const warningsCanSave = 'You can still save it.';
+  // A match moved by hand: what's wrong with its new time (MatchMoveCheck).
+  static String groundTaken(int match) => 'Match $match is on this ground then.';
+  static String teamBusy(String team, int match) => '$team plays match $match then.';
+  static String bookingClash(DateTime start, DateTime end) =>
+      'A booking already has this ground ${bookingTime(start, end)}.';
+  static String shortBreak(int match, int minutes, int breakMinutes) =>
+      'Only $minutes min between this and match $match on the ground (the break set is $breakMinutes min).';
+  static String shortRest(String team, int match, int minutes, int restMinutes) =>
+      '$team would rest only $minutes min around match $match (the rest set is $restMinutes min).';
+  static String outsideHours(int dayStart, int dayEnd) =>
+      "Outside the day's playing hours (${minuteOfDay(dayStart)} – ${minuteOfDay(dayEnd)}).";
+  static const outsideDays = "Not one of the tournament's days.";
+  static String beforeMatchDone(int match) => "Match $match, which its teams come from, isn't over by then.";
+  static String beforeGroupDone(String group) => "${groupName(group)} isn't over by then, so its teams aren't known.";
+  static String laterRoundFirst(int match) => 'Match $match, which takes a team from this one, starts before it ends.';
+  static const inThePast = 'This time has already passed.';
+  static const day = 'Day';
+  static String kickOffAt(int hour, int minute) => 'Kick-off: ${minuteOfDay(hour * 60 + minute)}';
+  static const ground = 'Ground';
+  static const moveMatchSave = 'Move the match';
+  static const postponeNoTime = 'Postpone: no time yet';
+  static String swapWithTitle(int number) => 'Swap match $number with…';
+  static const swapHint = 'They change grounds and kick-off times.';
+  static const sameTeamTwice = 'Choose two different teams.';
+  static const chooseTeamsHint =
+      'When nothing separates two teams in a group, choose who goes through (e.g. after drawing lots).';
+  static const noOfficialsYet = 'Add officials first, from Running the tournament → Officials.';
+
+  // A match's result
+  static const matchResult = 'Result';
+  static const penaltiesNeeded = 'A knockout match needs a winner: enter the penalty shootout.';
+  static const resultSaved = 'Result saved. The tables and the next round are up to date.';
+  static const oneLess = 'One less';
+  static const oneMore = 'One more';
+  static const wentToExtraTime = 'Went to extra time';
+  static const wentToExtraTimeHint = 'The score includes extra time.';
+  static const penaltiesHint = 'Level after the match: enter the penalty shootout.';
+  static String penaltiesFor(String team) => 'Penalties: $team';
+  static const goalsAndCardsHint =
+      'Optional: who scored and who was booked. Suspensions and the top scorers come from these.';
+  static String scorersDontAddUp(int home, int away) =>
+      'The scorers listed add up to $home–$away; the rest of the score has no scorer listed.';
+  static String goalsMoreThanScore(int home, int away) =>
+      'The goals listed add up to $home–$away. The score can\'t be less: take a goal off the list instead.';
+  static String goalsListed(int n) => n == 1 ? '1 goal listed' : '$n goals listed';
+  static const matchNotes = 'Notes (optional)';
+  static const matchNotesHint = 'e.g. Played under protest';
+  static const saveResult = 'Save the result';
+  static const choosePlayer = 'Choose the player, or type a name.';
+  static const ownGoalHint = 'Choose the team of the player who scored it: it counts for the other team.';
+  static const player = 'Player';
+  static const someoneElse = 'Someone else';
+  static const playerName = "Player's name";
+  static const minuteOptional = 'Minute (optional)';
+  static const add = 'Add';
+
+  // Registering a team
+  static String alreadyRegistered(String team) => "You've registered $team for this tournament.";
+  static const alreadyRegisteredShort = "You've already registered a team for this tournament.";
+  static const seeYourTeam = 'See your team';
+  static const logInToRegisterNote =
+      'Teams register with a free Kuzu Help account, so you hear when your team is approved and when it plays.';
+  static const createAccountToRegister = 'Create a free account to register';
+  static const addGroundsToRegister =
+      'Tournaments are part of sports grounds. Add them to this account to register a team.';
+  static String squadSize(int min, int max, int count) =>
+      'Add $min to $max players: ${count == 1 ? '1 is' : '$count are'} filled in.';
+  static const acceptTermsFirst = 'Please accept the terms and conditions.';
+  static const teamAdded = 'Team added.';
+  static const registrationSent = "Registration sent. We'll let you know when the organiser answers.";
+  static const entrySaved = 'Entry saved.';
+  static const registerHint =
+      'Fill in your team. The organiser approves each entry; you hear by notification and email.';
+  static const teamLogo = 'Team logo (optional)';
+  static const teamLogoHint = 'A square picture works best';
+  static const tournamentTeamName = 'Team name';
+  static const enterTeamName = "Please enter the team's name (at least 2 letters)";
+  static const enterCaptainName = "Please enter the captain's name";
+  static const captainName = "Captain's name";
+  static const captainPhone = "Captain's phone";
+  static const captainEmail = "Captain's email";
+  static const captainEmailHint = 'News about the entry and the fixtures goes here too';
+  static String squadOf(int min, int max) => 'Squad: $min to $max players';
+  static const shirtNumberShort = 'No.';
+  static String playerNumbered(int n) => 'Player $n';
+  static const goalkeeper = 'Goalkeeper';
+  static const addPlayer = 'Add a player';
+  static const journalNumberLater = 'If you have paid already; you can add it later';
+  static const acceptTerms = 'I accept the terms and conditions and the rules';
+  static const addTeam = 'Add a team';
+  static const sendRegistration = 'Send registration';
+
+  // Setting up a tournament
+  static const newTournament = 'New tournament';
+  static const editTournament = 'Edit tournament';
+  static const createTournament = 'Create tournament';
+  static const tournamentCreated = "Tournament created as a draft. Publish it when it's ready.";
+  static const tournamentSaved = 'Tournament saved.';
+  static const chooseAGround = 'Choose at least one ground to play on.';
+  static const feeNameNeeded = 'Please say what this fee is for';
+  static const feeAmountNeeded = 'Please enter the amount';
+  static const endBeforeStart = 'The last day is before the first.';
+  static const tooManyDays = 'A tournament is at most 61 days.';
+  static const dayEndsBeforeStart = "The day's last whistle is before its first kick-off.";
+  static const registrationClosesBeforeOpening = 'Registration closes before it opens.';
+  static const clear = 'Clear';
+  static String minutesLabel(int minutes) => minutes == 0 ? 'None' : '$minutes min';
+  static const banner = 'Banner';
+  static const bannerHint = 'A wide picture for the top of its page';
+  static const logo = 'Logo';
+  static const logoHint = 'A square picture for lists';
+  static const tournamentName = 'Tournament name';
+  static const tournamentNameHint = 'e.g. Thimphu Futsal Cup';
+  static const enterTournamentName = "Please enter the tournament's name (at least 2 letters)";
+  static const tournamentAbout = 'About the tournament';
+  static const tournamentAboutHint = 'Prizes, who can play, anything teams should know';
+  static const everyYear = 'Played every year';
+  static const everyYearHint = "Start next year's season with these settings; past seasons keep their winners.";
+  static const seasonName = 'Season';
+  static const seasonNameHint = 'e.g. 2026';
+  static const firstDay = 'First day';
+  static const lastDay = 'Last day';
+  static const firstKickOff = 'First kick-off';
+  static const lastWhistle = 'Last whistle';
+  static String formatLabelOf(String format) => switch (format) {
+        TournamentFormat.league => 'League',
+        TournamentFormat.knockout => 'Knockouts',
+        _ => 'Groups, then knockouts',
+      };
+  static String formatHint(String format) => switch (format) {
+        TournamentFormat.league => 'Everyone plays everyone; the table decides the winner.',
+        TournamentFormat.knockout => "Lose and you're out, from the first round. The top seeds get any byes.",
+        _ => 'Teams play everyone in their group; the best of each group go into the knockouts.',
+      };
+  static const groupsLabel = 'Groups';
+  static const goThroughLabel = 'Go through';
+  static String topOfEachGroup(int n) => 'Top $n of each';
+  static const legsLabel = 'Matches between two teams';
+  static String legsOption(int legs) => legs == 2 ? 'Two: home and away' : 'One';
+  static const thirdPlaceHint = 'The losing semi-finalists play for third place.';
+  static const halfLength = 'Each half';
+  static const halfTime = 'Half-time';
+  static const breakBetween = 'Break between matches';
+  static const teamRest = "A team's rest";
+  static const extraTimeLabel = 'Extra time in knockouts';
+  static String extraTimeOption(int minutes) =>
+      minutes == 0 ? 'None: straight to penalties' : '2 × $minutes min, then penalties';
+  static String matchSlotNote(int matchMinutes, int breakMinutes) =>
+      'Each match takes $matchMinutes minutes, with $breakMinutes minutes before the next one on the same ground.';
+  static const maxTeams = 'Most teams';
+  static const squadMin = 'Smallest squad';
+  static const squadMax = 'Largest squad';
+  static const groundsLabel = 'Grounds';
+  static const groundsHint = "Matches are played on these, and their time is blocked so players can't book it.";
+  static const noGroundsToUse = 'No grounds to use yet.';
+  static const registration = 'Registration';
+  static const registrationOpens = 'Registration opens';
+  static const whenPublished = "When it's published";
+  static const registrationClosesAfter = 'Registration closes after';
+  static const whenFirstDayStarts = 'When the first day starts';
+  static const entryFeePerTeam = 'Entry fee per team';
+  static const freeIfEmpty = 'Leave empty if free';
+  static const feeName = "What it's for";
+  static const optionalFeeSwitch = 'Optional: teams choose it';
+  static const addFee = 'Add another fee';
+  static const feeRequiredSwitch = "Confirm teams once they've paid";
+  static const feeRequiredHint = 'An approved team is only in once its fees are paid.';
+  static const rulesAndTerms = 'Rules and terms';
+  static const rulesHint = 'How matches are played: squads, substitutions, kit…';
+  static const termsHint = 'What teams agree to when they register';
+  static const documentsLater = 'Add rules documents (PDF, photos, links) from Running the tournament, once it is saved.';
+  static const yellowLimit = 'Yellow cards for a ban';
+  static String yellowLimitOption(int n) => n == 0 ? 'No ban' : 'Every $n';
+  static const redBan = 'A red card misses';
+  static String redBanOption(int n) => n == 0 ? 'No ban' : (n == 1 ? '1 match' : '$n matches');
+
+  // Running a tournament
+  static const publishTitle = 'Publish this tournament?';
+  static const publishMessage = 'Everyone can see it, and teams can register from its page on the dates you set.';
+  static const publish = 'Publish';
+  static const reopenTitle = 'Reopen this tournament?';
+  static const reopenMessage = "You can change its results and winners again; the teams aren't told.";
+  static const reopen = 'Reopen';
+  static const finishTitle = 'Finish the tournament?';
+  static const finishMessage = 'The teams are told who won. Its results and winners stay on its page and in its seasons.';
+  static const finishNoWinnerMessage =
+      'No champion is declared yet: declare the winners first (Winners and awards), so the teams hear who won.';
+  static const finish = 'Finish the tournament';
+  static const cancelTitle = 'Cancel this tournament?';
+  static const cancelMessage =
+      'Every team that registered is told, and the time it blocked on your grounds is free again.';
+  static const cancelTournament = 'Cancel the tournament';
+  static const unpublishTitle = 'Back to a draft?';
+  static const unpublishMessage = 'Only you will see it, until you publish it again.';
+  static const unpublish = 'Back to a draft';
+  static const subscriptionEndedPublish =
+      "This ground's subscription has ended, so tournaments can't be published until the next month is paid.";
+  static const deleteDraftTitle = 'Delete this draft?';
+  static const deleteDraftMessage = "It's gone for good.";
+  static const deleteDraft = 'Delete the draft';
+  static const draftDeleted = 'Draft deleted.';
+  static const teamsConfirmed = 'Teams';
+  static const stillOwed = 'Still owed';
+  static const teamsAndEntries = 'Teams and entries';
+  static String entriesWaiting(int n) =>
+      n == 0 ? 'None waiting for an answer' : (n == 1 ? '1 waiting for an answer' : '$n waiting for an answer');
+  static const groupsAndDraw = 'Groups and draw';
+  static const notDrawnYet = 'Not drawn yet';
+  static String groupsCount(int n) => n == 1 ? '1 group' : '$n groups';
+  static const fixturesAndResults = 'Fixtures and results';
+  static const fixturesNotMadeYet = 'Not made yet';
+  static String matchesCount(int n) => n == 1 ? '1 match' : '$n matches';
+  static const winnersAndAwards = 'Winners and awards';
+  static const notDeclaredYet = 'Not declared yet';
+  static String awardsCount(int n) => n == 1 ? '1 award' : '$n awards';
+  static String officialsCount(int n) => n == 0 ? 'None yet' : (n == 1 ? '1 official' : '$n officials');
+  static const post = 'Post';
+  static const noAnnouncementsYet = 'Nothing posted yet. Every team that registered hears each announcement.';
+  static String announcementsCount(int n) => n == 1 ? '1 posted' : '$n posted';
+  static const noTournamentDocuments = 'No documents yet: add the rules as a PDF, photos or a link.';
+  static const removeDocumentTitle = 'Remove this document?';
+  static const export = 'Export';
+  static const exportHint = 'Fixtures, tables and a report as PDF, or everything in Excel';
+  static const seePublicPage = 'See its page';
+  static const nextSeason = 'Next season';
+  static const nextSeasonHint = "Start next year's tournament with these settings";
+  static const postAnnouncement = 'Post an announcement';
+  static const announcementHint = "It shows on the tournament's page, and every team that registered hears it.";
+  static const announcementTitle = 'Title';
+  static const announcementBody = 'Message (optional)';
+  static const announcementTitleNeeded = 'Give it a title.';
+  static const announcementPosted = 'Posted. The teams have been told.';
+  static const addDocument = 'Add a document';
+  static const pdf = 'PDF';
+  static const photo = 'Photo';
+  static const link = 'Link';
+  static const documentTitle = 'Title';
+  static const documentTitleHint = 'e.g. Tournament rules';
+  static const documentTitleNeeded = 'Give it a title.';
+  static const linkNeeded = 'Paste a link starting with https://';
+  static const chooseFileFirst = 'Choose the file first.';
+  static const choosePdf = 'Choose a PDF';
+  static const choosePhoto = 'Choose a photo';
+  static const photoChosen = 'Photo chosen';
+  static const fileTooBig = 'Files can be up to 10 MB.';
+  static const excelWorkbook = 'Excel workbook';
+  static const exportFixturesHint = 'Every match, by day (PDF)';
+  static const exportTablesHint = 'Group and league tables (PDF)';
+  static const exportReportHint = 'Winners, tables, results, scorers, cards and payments (PDF)';
+  static const exportExcelHint = 'Fixtures, tables, teams, scorers and cards, a sheet each';
+  static const tournamentReport = 'Report';
+  static const nextSeasonExplained = 'A new draft with the same settings, grounds, fees, officials and documents. '
+      'Teams register again. This season stays as it is, with its winners.';
+  static const startNextSeason = 'Start the next season';
+
+  // Entries, groups and the draw
+  static String entriesFilter(String status, int n) => '${switch (status) {
+        TeamStatus.pending => 'Waiting',
+        TeamStatus.approved => 'Approved',
+        TeamStatus.waitlisted => 'Waiting list',
+        _ => 'Rejected or withdrawn',
+      }} ($n)';
+  static const noEntriesHere = 'No entries here.';
+  static const drawAgainTitle = 'Draw again?';
+  static const drawAgainMessage = 'The groups are drawn again from scratch. Seeds stay.';
+  static const drawGroups = 'Draw the groups';
+  static const drawAgain = 'Draw again';
+  static String seedLabel(int seed) => 'Seed $seed';
+  static String groupsHint(int groups, int goThrough) =>
+      '${groupsCount(groups)}; the top $goThrough of each go through. Seeded teams go one per group, the rest at '
+      'random. Tap a team to seed it or move it.';
+  static String unpaidNotInDraw(int n) => n == 1
+      ? "1 approved team hasn't paid yet, so it's not in the draw until it does."
+      : "$n approved teams haven't paid yet, so they're not in the draw until they do.";
+  static const groupsLocked = "Group results are in, so the groups can't change.";
+  static const needTwoTeams = 'At least two confirmed teams are needed.';
+  static const emptyGroup = 'No teams';
+  static const notInAGroup = 'Not in a group';
+  static const seedsBeforeDraw = "Seed the strongest teams before the draw, so they're kept apart (optional):";
+  static const saveGroups = 'Save the groups';
+  static const groupsSaved = 'Groups saved.';
+  static const groupsSavedRemake = 'Groups saved. Plan the fixtures again, so they follow the new groups.';
+  static const seed = 'Seed';
+  static const seedHint = 'Seeded teams are kept apart in the draw';
+  static const noSeed = 'Not seeded';
+  static const groupLabel = 'Group';
+  static const done = 'Done';
+
+  // Fixtures
+  static const publishBeforeFixtures = 'Publish the tournament first.';
+  static const drawGroupsFirst = 'Draw the groups first.';
+  static const groupNeedsTwo = 'Every group needs at least two teams.';
+  static const publishFixturesTitle = 'Publish these fixtures?';
+  static const publishFixturesMessage =
+      "The teams are told, and the time is blocked on your grounds so players can't book it.";
+  static const publishFixtures = 'Publish the fixtures';
+  static String fixturesPublished(int n) => 'Fixtures published: ${matchesCount(n)}. The teams have been told.';
+  static String planFixturesHint(int matchMinutes, int breakMinutes, int restMinutes) =>
+      "Plan every match at once: each gets a ground and kick-off on your days, around what's booked already, "
+      'with $breakMinutes minutes between matches and $restMinutes minutes of rest for teams. '
+      'You look it over before publishing.';
+  static const fixturesLockedHint = 'Results are in, so the fixtures stay. Move or swap matches from their pages.';
+  static const fixturesSavedHint = "Published. Change a match's day, time or ground with its calendar button (its "
+      'teams are told), swap matches from their pages, or plan them all again.';
+  static const planEditHint = "Tap a match to change its day, time or ground. Nothing reaches the teams until you publish.";
+  static String publishUntimed(int n) => "${n == 1 ? '1 match has' : '$n matches have'} no time yet: "
+      "${n == 1 ? 'it shows' : 'they show'} as 'Time to be confirmed' until you set one. The rest are published "
+      'and the teams told.';
+  static const fixturesStale = 'The groups changed since these fixtures were made: plan them again.';
+  static const planFixtures = 'Plan the fixtures';
+  static const planAgain = 'Plan them again';
+  static String planSummary(int matches, int days) =>
+      '${matchesCount(matches)} over ${days == 1 ? '1 day' : '$days days'}. Look them over, then publish.';
+  static String planDoesntFit(int n) => "${n == 1 ? "1 match doesn't" : "$n matches don't"} fit in the days and "
+      'times set. Tap ${n == 1 ? 'it' : 'them'} to set a time by hand, or plan again after adding a day or a ground, '
+      'shortening the matches or breaks, or starting earlier.';
+  static const discardPlan = 'Discard this plan';
+
+  // Winners and awards
+  static const awardsHint = 'Declare the winners, then finish the tournament: the teams hear who won.';
+  static const fillInFromResults = 'Fill in from the results';
+  static const individualAwards = 'Individual awards';
+  static const topScorerNote = 'Note';
+  static const topScorerNoteHint = 'e.g. 7 goals';
+  static const otherAwards = 'Other awards';
+  static const otherAwardsHint = 'e.g. Best fans, Young player';
+  static const awardTitle = 'Award';
+  static const noTeam = 'No team';
+  static const awardPerson = 'Player or person (optional)';
+  static const addAward = 'Add an award';
+  static const saveAwards = 'Save winners and awards';
+  static const awardsSaved = 'Saved.';
+  static const awardsSavedFinishNext = 'Saved. Finish the tournament from Running it, so the teams hear who won.';
+  static const notDeclared = 'Not declared';
+
+  // Officials
+  static const officialsHint = "Referees and other officials. Choose each match's officials on its page.";
+  static const officialNameNeeded = "Please enter the official's name";
+  static const officialRole = 'Role';
+  static const addOfficial = 'Add an official';
+  static const saveOfficials = 'Save officials';
+  static const officialsSaved = 'Officials saved.';
+
+  // Exports (PDF and Excel)
+  static const matchShort = 'No.';
+  static const kickOff = 'Kick-off';
+  static const roundLabel = 'Round';
+  static const home = 'Home';
+  static const score = 'Score';
+  static const away = 'Away';
+  static const pensShort = 'pens';
+  static const aetShort = 'aet';
+  static const positionShort = 'Pos';
+  static const pointsHeading = 'Pts';
+  static const statusLabel = 'Status';
+  static const playersHeading = 'Players';
+  static const feeDue = 'Due (Nu.)';
+  static const feePaid = 'Paid (Nu.)';
+  static const feeOwed = 'Owed (Nu.)';
+  static const yellowCards = 'Yellow';
+  static const redCards = 'Red';
+  static const awardHeading = 'Award';
+  static const winnerHeading = 'Winner';
+  static const teamsAndPayments = 'Teams and payments';
+
   // D1 Settings and edit profile
   static const settings = 'Settings';
   static const account = 'Account';
@@ -1212,6 +1927,31 @@ class AppStrings {
       NotificationTypes.subscriptionLapsed => "${text('venue_name', 'A ground')}'s subscription ended",
       NotificationTypes.subscriptionPaid => 'Payment recorded for ${text('venue_name', 'a ground')}',
       NotificationTypes.subscriptionDue => 'Payment due soon: ${text('venue_name', 'a ground')}',
+      NotificationTypes.tournamentRegistration =>
+        '${text('team_name', 'A team')} registered for ${text('tournament_name', 'your tournament')}',
+      NotificationTypes.tournamentTeamWithdrawn =>
+        '${text('team_name', 'A team')} withdrew from ${text('tournament_name', 'your tournament')}',
+      NotificationTypes.tournamentPaymentClaimed => '${text('team_name', 'A team')} says it has paid',
+      NotificationTypes.tournamentTeamStatus => switch (data['status']) {
+          TeamStatus.approved => "${text('team_name', 'Your team')} is in ${text('tournament_name', 'the tournament')}!",
+          TeamStatus.waitlisted => "${text('team_name', 'Your team')} is on the waiting list",
+          TeamStatus.rejected => "${text('team_name', 'Your team')} isn't in ${text('tournament_name', 'the tournament')}",
+          TeamStatus.withdrawn =>
+            "${text('team_name', 'Your team')} was withdrawn from ${text('tournament_name', 'the tournament')}",
+          _ => "${text('team_name', 'Your team')}'s entry is waiting for an answer",
+        },
+      NotificationTypes.tournamentPayment => 'Payment received: ${text('tournament_name', 'tournament')}',
+      NotificationTypes.tournamentFixtures => 'Fixtures are out: ${text('tournament_name', 'your tournament')}',
+      NotificationTypes.tournamentMatchChanged => data['status'] == MatchStatus.postponed
+          ? 'Match ${data['match_number'] ?? ''} is postponed'
+          : 'Match ${data['match_number'] ?? ''} has moved',
+      NotificationTypes.tournamentResult => 'Result: ${text('home_name', 'Home')} '
+          '${data['home_score'] ?? ''}–${data['away_score'] ?? ''} ${text('away_name', 'Away')}',
+      NotificationTypes.tournamentAnnouncement => '${text('tournament_name', 'Tournament')}: ${text('title', 'news')}',
+      NotificationTypes.tournamentCancelled => '${text('tournament_name', 'The tournament')} is cancelled',
+      NotificationTypes.tournamentCompleted => (data['champion'] as String?)?.trim().isNotEmpty ?? false
+          ? '${text('champion', '')} won ${text('tournament_name', 'the tournament')}!'
+          : '${text('tournament_name', 'The tournament')} is over',
       _ => appName,
     };
   }
@@ -1309,6 +2049,42 @@ class AppStrings {
         ].join(' · '),
       NotificationTypes.subscriptionDue => "${lastDay == null ? '' : 'Last day: $lastDay. '}Record the next month's "
           "payment${fee == null ? '' : ' (${PriceUtils.nu(fee)})'} once they pay.",
+      NotificationTypes.tournamentRegistration => 'Tap to approve, waitlist or reject it.',
+      NotificationTypes.tournamentTeamWithdrawn => (data['tournament_name'] as String?) ?? '',
+      NotificationTypes.tournamentPaymentClaimed => [
+          if (data['reference'] case final String reference) 'Journal no. $reference',
+          'Check it, then record the payment.',
+        ].join(' · '),
+      NotificationTypes.tournamentTeamStatus => note.isNotEmpty
+          ? note
+          : switch (data['status']) {
+              TeamStatus.approved => 'Tap to see your entry and its fees.',
+              TeamStatus.waitlisted => 'You get a place if another team drops out.',
+              _ => (data['tournament_name'] as String?) ?? '',
+            },
+      NotificationTypes.tournamentPayment => [
+          if (data['amount_nu'] case final int amount) PriceUtils.nu(amount),
+          if (data['paid_nu'] case final int paid)
+            if (data['due_nu'] case final int due) paidOf(paid, due),
+          if (data['confirmed'] == true) 'Your place is confirmed.',
+        ].join(' · '),
+      NotificationTypes.tournamentFixtures => 'Tap to see when and where your team plays.',
+      NotificationTypes.tournamentMatchChanged => [
+          '${(data['home_name'] as String?) ?? toBeDecided} v ${(data['away_name'] as String?) ?? toBeDecided}',
+          switch (DateTime.tryParse(data['starts_at'] as String? ?? '')) {
+            final start? => matchDayTime(start),
+            null => timeToBeConfirmed,
+          },
+          if (data['ground_name'] case final String ground) ground,
+        ].join(' · '),
+      NotificationTypes.tournamentResult => [
+          (data['tournament_name'] as String?) ?? '',
+          if (data['home_penalties'] case final int home)
+            if (data['away_penalties'] case final int away) 'Penalties $home–$away',
+        ].where((part) => part.isNotEmpty).join(' · '),
+      NotificationTypes.tournamentAnnouncement => (data['body'] as String?) ?? '',
+      NotificationTypes.tournamentCancelled => 'Sorry: the organiser cancelled it.',
+      NotificationTypes.tournamentCompleted => 'Tap to see the results and winners.',
       _ => '',
     };
   }

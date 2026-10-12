@@ -127,6 +127,8 @@ class _Manage extends ConsumerWidget {
         _BookingsCard(venueId: venue.id),
         const SizedBox(height: 12),
         _IncomeCard(venueId: venue.id),
+        const SizedBox(height: 12),
+        _TournamentsCard(venueId: venue.id),
         const SizedBox(height: 28),
         const SectionHeader(AppStrings.timings),
         const SizedBox(height: 10),
@@ -693,6 +695,27 @@ class _BookingsCard extends ConsumerWidget {
         ),
         trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => context.push(Routes.venueBookingsFor(venueId)),
+      ),
+    );
+  }
+}
+
+/// The venue's tournaments: running them, and starting a new one.
+class _TournamentsCard extends StatelessWidget {
+  final String venueId;
+
+  const _TournamentsCard({required this.venueId});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: const IconTile(icon: Icons.emoji_events_outlined, size: 44),
+        title: const Text(AppStrings.tournaments, style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: const Text(AppStrings.runTournamentsHint),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
+        onTap: () => context.push(Routes.venueTournamentsFor(venueId)),
       ),
     );
   }

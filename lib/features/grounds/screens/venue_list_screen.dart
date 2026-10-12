@@ -100,6 +100,9 @@ class SportsGroundsSection extends ConsumerWidget {
           iconColor: context.palette.success,
           text: AppStrings.venuesCheckedNote,
         ),
+        // Below the grounds, so finding a ground stays as it was.
+        const SizedBox(height: 16),
+        const _TournamentsCard(),
       ],
     );
   }
@@ -264,6 +267,26 @@ class _DistancePrompt extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Football and futsal tournaments at the grounds: fixtures, tables, and
+/// registering a team.
+class _TournamentsCard extends StatelessWidget {
+  const _TournamentsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: const IconTile(icon: Icons.emoji_events_outlined, size: 44),
+        title: const Text(AppStrings.tournaments, style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: const Text(AppStrings.tournamentsCardHint),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
+        onTap: () => context.push(Routes.tournaments),
       ),
     );
   }

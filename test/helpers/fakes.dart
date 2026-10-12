@@ -21,6 +21,7 @@ import 'package:bhutan_services/features/jobs/data/job_repository.dart';
 import 'package:bhutan_services/features/notifications/data/notification_repository.dart';
 import 'package:bhutan_services/features/notifications/data/push_repository.dart';
 import 'package:bhutan_services/features/profile/data/profile_repository.dart';
+import 'package:bhutan_services/features/tournaments/data/tournament_repository.dart';
 import 'package:bhutan_services/features/worker/data/work_photo_repository.dart';
 import 'package:bhutan_services/features/worker/data/worker_repository.dart';
 import 'package:bhutan_services/core/utils/bhutan_time.dart';
@@ -35,6 +36,10 @@ import 'package:bhutan_services/shared/models/report.dart';
 import 'package:bhutan_services/shared/models/review.dart';
 import 'package:bhutan_services/shared/models/service_category.dart';
 import 'package:bhutan_services/shared/models/subscription.dart';
+import 'package:bhutan_services/shared/models/tournament.dart';
+import 'package:bhutan_services/shared/models/tournament_extras.dart';
+import 'package:bhutan_services/shared/models/tournament_match.dart';
+import 'package:bhutan_services/shared/models/tournament_team.dart';
 import 'package:bhutan_services/shared/models/venue.dart';
 import 'package:bhutan_services/shared/models/venue_review.dart';
 import 'package:bhutan_services/shared/models/verification.dart';
@@ -1086,6 +1091,748 @@ class FakeSubscriptionRepository implements SubscriptionRepository {
   }
 }
 
+/// Tournaments (supabase/updates.sql, section 16), kept in memory with the
+/// database's rules that the screens rely on: who sees drafts and teams'
+/// contacts, registration dates, one entry per player, squad sizes,
+/// places, fees and confirmation, and knockout places from results.
+class FakeTournamentRepository implements TournamentRepository {
+  FakeTournamentRepository(
+    this.venues, {
+    required this.userId,
+    required this.viewerIsAdmin,
+    List<Tournament> tournaments = const [],
+    List<TournamentTeam> teams = const [],
+    List<TournamentMatch> matches = const [],
+    Map<String, List<TournamentGroup>> groups = const {},
+    List<BusySpan> busy = const [],
+  })  : tournaments = [...tournaments],
+        teams = [...teams],
+        matches = [...matches],
+        groups = {for (final e in groups.entries) e.key: [...e.value]},
+        busy = [...busy];
+
+  final FakeVenueRepository venues;
+  final String? Function() userId; // the logged-in user, if any
+  final bool viewerIsAdmin;
+  final List<Tournament> tournaments;
+  final List<TournamentTeam> teams;
+  final List<TournamentMatch> matches;
+  final Map<String, List<TournamentGroup>> groups;
+  final List<BusySpan> busy;
+  final awards = <String, List<TournamentAward>>{};
+  final announcements = <String, List<TournamentAnnouncement>>{};
+  final documents = <String, List<TournamentDocument>>{};
+  final officials = <String, List<TournamentOfficial>>{};
+  final payments = <TeamPayment>[];
+  final savedDrafts = <TournamentDraft>[];
+  final statusChanges = <({String tournamentId, String status})>[];
+  final teamDrafts = <TeamDraft>[];
+  final answers = <({String teamId, String status, String? note})>[];
+  final savedFixtures = <List<TournamentMatch>>[];
+  final results = <({String matchId, MatchResult result, List<MatchFill> fills})>[];
+  final uploads = <String>[];
+  int _next = 0;
+
+  String _id(String kind) => '$kind-new-${++_next}';
+
+  bool _manages(String tournamentId) {
+    final t = tournaments.where((x) => x.id == tournamentId).firstOrNull;
+    if (t == null || userId() == null) return false;
+    return viewerIsAdmin || venues.venues.any((v) => v.id == t.venueId && v.managerId == userId());
+  }
+
+  Tournament _shown(Tournament t) {
+    final venue = venues.venues.where((v) => v.id == t.venueId).firstOrNull;
+    return tournamentCopy(
+      t,
+      venueName: venue?.name,
+      venueManagerId: venue?.managerId,
+      teamCount: teams.where((x) => x.tournamentId == t.id && x.isConfirmed(t)).length,
+    );
+  }
+
+  bool _visible(Tournament t) => !t.isDraft || _manages(t.id);
+
+  Tournament _tournament(String id) => tournaments.firstWhere((t) => t.id == id);
+
+  void _replaceTeam(String id, TournamentTeam Function(TournamentTeam t) change) {
+    final i = teams.indexWhere((t) => t.id == id);
+    teams[i] = change(teams[i]);
+  }
+
+  void _replaceMatch(String id, TournamentMatch Function(TournamentMatch m) change) {
+    final i = matches.indexWhere((m) => m.id == id);
+    matches[i] = change(matches[i]);
+  }
+
+  void _setTournament(String id, Tournament Function(Tournament t) change) {
+    final i = tournaments.indexWhere((t) => t.id == id);
+    tournaments[i] = change(tournaments[i]);
+  }
+
+  @override
+  Future<List<Tournament>> getTournaments() async =>
+      [for (final t in tournaments) if (!t.isDraft) _shown(t)]..sort((a, b) => b.startsOn.compareTo(a.startsOn));
+
+  @override
+  Future<Tournament?> getTournament(String id) async {
+    final t = tournaments.where((x) => x.id == id).firstOrNull;
+    return t == null || !_visible(t) ? null : _shown(t);
+  }
+
+  @override
+  Future<List<Tournament>> getSeasons(String seriesId) async => [
+        for (final t in tournaments)
+          if ((t.seriesId == seriesId || t.id == seriesId) && _visible(t)) _shown(t),
+      ]..sort((a, b) => b.startsOn.compareTo(a.startsOn));
+
+  @override
+  Future<List<TournamentTeam>> getTeams(String tournamentId) async {
+    final t = _tournament(tournamentId);
+    return [
+      for (final x in teams)
+        if (x.tournamentId == tournamentId &&
+            (x.isConfirmed(t) || matches.any((m) => m.tournamentId == tournamentId && m.involves(x.id))))
+          TournamentTeam(
+            id: x.id,
+            tournamentId: x.tournamentId,
+            name: x.name,
+            logoUrl: x.logoUrl,
+            status: x.status,
+            groupId: x.groupId,
+            seed: x.seed,
+            createdAt: x.createdAt,
+            confirmedFlag: x.isConfirmed(t),
+          ),
+    ];
+  }
+
+  @override
+  Future<List<TournamentPlayer>> getPlayers(String teamId) async =>
+      teams.where((t) => t.id == teamId).firstOrNull?.players ?? const [];
+
+  @override
+  Future<List<TournamentGroup>> getGroups(String tournamentId) async => [...?groups[tournamentId]];
+
+  @override
+  Future<List<TournamentMatch>> getMatches(String tournamentId) async =>
+      [for (final m in matches) if (m.tournamentId == tournamentId) m]..sort(TournamentMatch.byTime);
+
+  @override
+  Future<List<TournamentOfficial>> getOfficials(String tournamentId, {bool withPhones = false}) async => [
+        for (final o in officials[tournamentId] ?? const <TournamentOfficial>[])
+          withPhones ? o : TournamentOfficial(id: o.id, name: o.name, role: o.role),
+      ];
+
+  @override
+  Future<List<TournamentAward>> getAwards(String tournamentId) async => [...?awards[tournamentId]];
+
+  @override
+  Future<List<TournamentAnnouncement>> getAnnouncements(String tournamentId) async =>
+      [...?announcements[tournamentId]];
+
+  @override
+  Future<List<TournamentDocument>> getDocuments(String tournamentId) async => [...?documents[tournamentId]];
+
+  @override
+  Future<TournamentTeam?> getMyTeam(String tournamentId) async {
+    final mine = [for (final t in teams) if (t.tournamentId == tournamentId && t.registeredBy == userId()) t];
+    return mine.isEmpty ? null : mine.last;
+  }
+
+  @override
+  Future<TournamentTeam?> getTeam(String teamId) async {
+    final t = teams.where((x) => x.id == teamId).firstOrNull;
+    if (t == null || userId() == null) return null;
+    return t.registeredBy == userId() || _manages(t.tournamentId) ? t : null;
+  }
+
+  @override
+  Future<List<TeamPayment>> getPayments(String teamId) async => [for (final p in payments) if (p.teamId == teamId) p];
+
+  @override
+  Future<String> saveTeam({String? teamId, required String tournamentId, required TeamDraft draft}) async {
+    teamDrafts.add(draft);
+    final t = _tournament(tournamentId);
+    final manager = _manages(tournamentId);
+    final existing = teamId == null ? null : teams.firstWhere((x) => x.id == teamId);
+    if (!manager) {
+      if (!t.registrationOpen()) {
+        throw const PostgrestException(message: 'Registration for this tournament is closed', code: 'KH423');
+      }
+      if (existing == null && teams.any((x) => x.tournamentId == tournamentId && x.registeredBy == userId() && x.isActive)) {
+        throw const PostgrestException(message: 'You have already registered a team for this tournament', code: '23505');
+      }
+      if (draft.players.length < t.squadMin || draft.players.length > t.squadMax) {
+        throw PostgrestException(message: 'A squad is ${t.squadMin} to ${t.squadMax} players', code: '22023');
+      }
+    }
+    if (teams.any((x) =>
+        x.tournamentId == tournamentId &&
+        x.id != teamId &&
+        x.isActive &&
+        x.name.toLowerCase() == draft.name.trim().toLowerCase())) {
+      throw const PostgrestException(message: 'Another team has this name', code: '23505');
+    }
+    final full = teams.where((x) => x.tournamentId == tournamentId && x.isApproved).length >= t.maxTeams;
+    final id = teamId ?? _id('team');
+    final team = TournamentTeam(
+      id: id,
+      tournamentId: tournamentId,
+      name: draft.name,
+      logoUrl: draft.logoUrl,
+      captainName: draft.captainName,
+      captainPhone: draft.captainPhone,
+      captainEmail: draft.captainEmail,
+      registeredBy: existing?.registeredBy ?? (manager ? null : userId()),
+      status: existing?.status ?? (manager ? (full ? TeamStatus.waitlisted : TeamStatus.approved) : TeamStatus.pending),
+      statusNote: existing?.statusNote,
+      seed: existing?.seed,
+      groupId: existing?.groupId,
+      paymentReference: manager ? existing?.paymentReference : draft.paymentReference,
+      feeDueNu: t.feeFor(draft.feeIds),
+      paidNu: existing?.paidNu ?? 0,
+      createdAt: existing?.createdAt ?? DateTime.now(),
+      players: [
+        for (final (i, p) in draft.players.indexed)
+          TournamentPlayer(
+              id: p.id ?? '$id-player-${i + 1}', teamId: id, name: p.name, shirtNumber: p.shirtNumber, isGoalkeeper: p.isGoalkeeper),
+      ],
+      feeIds: draft.feeIds,
+    );
+    if (existing == null) {
+      teams.add(team);
+    } else {
+      _replaceTeam(id, (_) => team);
+    }
+    return id;
+  }
+
+  @override
+  Future<void> setTeamStatus(String teamId, String status, {String? note}) async {
+    final team = teams.firstWhere((x) => x.id == teamId);
+    final t = _tournament(team.tournamentId);
+    if (status == TeamStatus.approved &&
+        teams.where((x) => x.tournamentId == t.id && x.isApproved && x.id != teamId).length >= t.maxTeams) {
+      throw const PostgrestException(message: 'The tournament has all its teams', code: 'KH409');
+    }
+    answers.add((teamId: teamId, status: status, note: note));
+    _replaceTeam(teamId, (x) => teamCopy(x, status: status, statusNote: (note ?? '').isEmpty ? null : note));
+  }
+
+  @override
+  Future<void> setPaymentReference(String teamId, String? reference) async =>
+      _replaceTeam(teamId, (x) => teamCopy(x, paymentReference: reference));
+
+  @override
+  Future<String> uploadFile(Uint8List bytes, {String extension = 'jpg', String contentType = 'image/jpeg'}) async {
+    final url = 'https://example.com/tournament_${uploads.length + 1}.$extension';
+    uploads.add(url);
+    return url;
+  }
+
+  @override
+  Future<List<Tournament>> getVenueTournaments(String venueId) async =>
+      [for (final t in tournaments) if (t.venueId == venueId && _visible(t)) _shown(t)]
+        ..sort((a, b) => b.startsOn.compareTo(a.startsOn));
+
+  @override
+  Future<List<TournamentTeam>> getManagedTeams(String tournamentId) async =>
+      _manages(tournamentId) ? [for (final t in teams) if (t.tournamentId == tournamentId) t] : const [];
+
+  @override
+  Future<String> saveTournament(String? id, TournamentDraft draft) async {
+    savedDrafts.add(draft);
+    final tid = id ?? _id('tournament');
+    final before = id == null ? null : _tournament(id);
+    final made = tournamentFromDraft(
+      draft,
+      id: tid,
+      status: before?.status ?? TournamentStatus.draft,
+      pitches: [
+        for (final g in draft.pitchIds)
+          TournamentPitch(groundId: g, groundName: venues.grounds.firstWhere((x) => x.id == g).name),
+      ],
+      seriesId: before?.seriesId,
+    );
+    if (before == null) {
+      tournaments.add(made);
+    } else {
+      _setTournament(tid, (_) => made);
+    }
+    return tid;
+  }
+
+  @override
+  Future<void> setStatus(String id, String status) async {
+    statusChanges.add((tournamentId: id, status: status));
+    _setTournament(id, (t) => tournamentCopy(t, status: status));
+  }
+
+  @override
+  Future<void> deleteTournament(String id) async => tournaments.removeWhere((t) => t.id == id);
+
+  @override
+  Future<String> recordPayment(
+    String teamId, {
+    required int amountNu,
+    required String method,
+    String? reference,
+    String? note,
+    Set<String> extraFeeIds = const {},
+  }) async {
+    final team = teams.firstWhere((x) => x.id == teamId);
+    final fees = _tournament(team.tournamentId).fees;
+    final added = {
+      for (final f in fees)
+        if (f.optional && extraFeeIds.contains(f.id) && !team.feeIds.contains(f.id)) f.id!: f.amountNu,
+    };
+    final due = team.feeDueNu + added.values.fold<int>(0, (sum, nu) => sum + nu);
+    if (amountNu > due - team.paidNu) {
+      throw PostgrestException(message: "That's more than the team owes", code: 'KH413');
+    }
+    final id = _id('payment');
+    payments.add(TeamPayment(
+        id: id, teamId: teamId, amountNu: amountNu, method: method, reference: reference, note: note, createdAt: DateTime.now()));
+    _replaceTeam(teamId,
+        (x) => teamCopy(x, paidNu: x.paidNu + amountNu, feeDueNu: due, feeIds: {...x.feeIds, ...added.keys}));
+    return id;
+  }
+
+  @override
+  Future<void> setTeamLogo(String teamId, String? logoUrl) async =>
+      _replaceTeam(teamId, (x) => teamCopy(x, logoUrl: logoUrl, clearLogo: logoUrl == null));
+
+  @override
+  Future<void> removePayment(String paymentId) async {
+    final p = payments.firstWhere((x) => x.id == paymentId);
+    payments.remove(p);
+    _replaceTeam(p.teamId, (x) => teamCopy(x, paidNu: x.paidNu - p.amountNu));
+  }
+
+  @override
+  Future<void> saveGroups(String tournamentId, List<TournamentGroup> groupList, Map<String, int?> seeds) async {
+    final saved = [
+      for (final (i, g) in groupList.indexed) TournamentGroup(id: g.id ?? 'group-${i + 1}', name: g.name, teamIds: g.teamIds),
+    ];
+    groups[tournamentId] = saved;
+    for (final t in [...teams.where((x) => x.tournamentId == tournamentId)]) {
+      final group = saved.where((g) => g.teamIds.contains(t.id)).firstOrNull;
+      _replaceTeam(t.id, (x) => teamCopy(x, groupId: group?.id, clearGroup: group == null, seed: seeds[t.id], clearSeed: seeds[t.id] == null));
+    }
+  }
+
+  @override
+  Future<List<BusySpan>> getBusyTimes(String tournamentId, DateTime firstDay, DateTime lastDay) async => busy;
+
+  @override
+  Future<int> saveFixtures(String tournamentId, List<TournamentMatch> fixtures) async {
+    savedFixtures.add(fixtures);
+    matches.removeWhere((m) => m.tournamentId == tournamentId);
+    for (final m in fixtures) {
+      matches.add(TournamentMatch(
+        id: 'match-${m.number}',
+        tournamentId: tournamentId,
+        number: m.number,
+        stage: m.stage,
+        round: m.round,
+        groupId: m.groupId,
+        homeTeamId: m.homeTeamId,
+        awayTeamId: m.awayTeamId,
+        homeSource: m.homeSource,
+        awaySource: m.awaySource,
+        groundId: m.groundId,
+        startsAt: m.startsAt,
+        endsAt: m.endsAt,
+        status: m.startsAt == null ? MatchStatus.postponed : MatchStatus.scheduled,
+      ));
+    }
+    _setTournament(tournamentId, (t) => tournamentCopy(t, fixturesPublishedAt: DateTime.now()));
+    return fixtures.length;
+  }
+
+  @override
+  Future<void> updateMatch(
+    String matchId, {
+    bool moveTo = false,
+    String? groundId,
+    DateTime? startsAt,
+    DateTime? endsAt,
+    bool setTeams = false,
+    String? homeTeamId,
+    String? awayTeamId,
+    String? notes,
+    List<String>? officialIds,
+  }) async {
+    final m = matches.firstWhere((x) => x.id == matchId);
+    _replaceMatch(
+      matchId,
+      (_) => TournamentMatch(
+        id: m.id,
+        tournamentId: m.tournamentId,
+        number: m.number,
+        stage: m.stage,
+        round: m.round,
+        groupId: m.groupId,
+        homeTeamId: setTeams ? homeTeamId : m.homeTeamId,
+        awayTeamId: setTeams ? awayTeamId : m.awayTeamId,
+        homeSource: m.homeSource,
+        awaySource: m.awaySource,
+        groundId: moveTo ? groundId : m.groundId,
+        startsAt: moveTo ? startsAt : m.startsAt,
+        endsAt: moveTo ? endsAt : m.endsAt,
+        status: m.isCompleted
+            ? m.status
+            : (moveTo ? startsAt : m.startsAt) == null
+                ? MatchStatus.postponed
+                : MatchStatus.scheduled,
+        notes: notes ?? m.notes,
+        officialIds: officialIds ?? m.officialIds,
+      ),
+    );
+  }
+
+  @override
+  Future<void> swapMatches(String a, String b) async {
+    final x = matches.firstWhere((m) => m.id == a), y = matches.firstWhere((m) => m.id == b);
+    _replaceMatch(a, (m) => m.copyWith(groundId: y.groundId, startsAt: y.startsAt, endsAt: y.endsAt));
+    _replaceMatch(b, (m) => m.copyWith(groundId: x.groundId, startsAt: x.startsAt, endsAt: x.endsAt));
+  }
+
+  void _fill(List<MatchFill> fills) {
+    for (final f in fills) {
+      final m = matches.firstWhere((x) => x.id == f.matchId);
+      _replaceMatch(
+        f.matchId,
+        (_) => TournamentMatch(
+          id: m.id,
+          tournamentId: m.tournamentId,
+          number: m.number,
+          stage: m.stage,
+          round: m.round,
+          groupId: m.groupId,
+          homeTeamId: f.setHome ? f.homeTeamId : m.homeTeamId,
+          awayTeamId: f.setAway ? f.awayTeamId : m.awayTeamId,
+          homeSource: m.homeSource,
+          awaySource: m.awaySource,
+          groundId: m.groundId,
+          startsAt: m.startsAt,
+          endsAt: m.endsAt,
+          status: m.status,
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<void> saveResult(String matchId, MatchResult result, {List<MatchFill> fills = const []}) async {
+    // The goals listed are no more than the score (own goals count for the other team).
+    final m = matches.firstWhere((x) => x.id == matchId);
+    var home = 0, away = 0;
+    for (final e in result.events.where((e) => e.isGoal)) {
+      (e.teamId == m.homeTeamId) != (e.kind == MatchEventKind.ownGoal) ? home++ : away++;
+    }
+    if (home > result.homeScore || away > result.awayScore) {
+      throw const PostgrestException(message: 'The goals listed add up to more than the score', code: 'KH422');
+    }
+    results.add((matchId: matchId, result: result, fills: fills));
+    _replaceMatch(
+      matchId,
+      (m) => m.copyWith(
+        status: MatchStatus.completed,
+        homeScore: result.homeScore,
+        awayScore: result.awayScore,
+        extraTime: result.extraTime,
+        homePenalties: result.homePenalties,
+        awayPenalties: result.awayPenalties,
+        events: result.events,
+      ),
+    );
+    _fill(fills);
+  }
+
+  @override
+  Future<void> clearResult(String matchId, {List<MatchFill> fills = const []}) async {
+    _replaceMatch(matchId, (m) => m.copyWith(status: MatchStatus.scheduled, clearResult: true));
+    _fill(fills);
+  }
+
+  @override
+  Future<void> saveOfficials(String tournamentId, List<TournamentOfficial> list) async => officials[tournamentId] = [
+        for (final (i, o) in list.indexed)
+          TournamentOfficial(id: o.id ?? 'official-${i + 1}', name: o.name, phone: o.phone, role: o.role),
+      ];
+
+  @override
+  Future<void> saveAwards(String tournamentId, List<TournamentAward> list) async => awards[tournamentId] = [...list];
+
+  @override
+  Future<void> postAnnouncement(String tournamentId, {required String title, String? body}) async =>
+      (announcements[tournamentId] ??= []).insert(
+          0, TournamentAnnouncement(id: _id('announcement'), title: title, body: body, createdAt: DateTime.now()));
+
+  @override
+  Future<void> deleteAnnouncement(String id) async {
+    for (final list in announcements.values) {
+      list.removeWhere((a) => a.id == id);
+    }
+  }
+
+  @override
+  Future<void> addDocument(String tournamentId, {required String title, required String url, required String fileType}) async =>
+      (documents[tournamentId] ??= [])
+          .add(TournamentDocument(id: _id('document'), title: title, url: url, fileType: fileType));
+
+  @override
+  Future<void> removeDocument(String id) async {
+    for (final list in documents.values) {
+      list.removeWhere((d) => d.id == id);
+    }
+  }
+
+  @override
+  Future<String> startNextSeason(String id, {required DateTime firstDay, required DateTime lastDay, String? season}) async {
+    final t = _tournament(id);
+    final series = t.seriesId ?? t.id;
+    _setTournament(id, (x) => tournamentCopy(x, seriesId: series, isRecurring: true));
+    final next = _id('tournament');
+    tournaments.add(tournamentCopy(t,
+        id: next,
+        seriesId: series,
+        season: season,
+        status: TournamentStatus.draft,
+        startsOn: firstDay,
+        endsOn: lastDay,
+        isRecurring: true));
+    return next;
+  }
+}
+
+/// [t] with some of its fields changed.
+Tournament tournamentCopy(
+  Tournament t, {
+  String? id,
+  String? status,
+  String? venueName,
+  String? venueManagerId,
+  int? teamCount,
+  String? seriesId,
+  String? season,
+  bool? isRecurring,
+  DateTime? startsOn,
+  DateTime? endsOn,
+  DateTime? fixturesPublishedAt,
+}) =>
+    Tournament(
+      id: id ?? t.id,
+      venueId: t.venueId,
+      venueName: venueName ?? t.venueName,
+      venueTown: t.venueTown,
+      venueDzongkhag: t.venueDzongkhag,
+      venueManagerId: venueManagerId ?? t.venueManagerId,
+      seriesId: seriesId ?? t.seriesId,
+      season: season ?? t.season,
+      isRecurring: isRecurring ?? t.isRecurring,
+      name: t.name,
+      sport: t.sport,
+      description: t.description,
+      bannerUrl: t.bannerUrl,
+      logoUrl: t.logoUrl,
+      status: status ?? t.status,
+      format: t.format,
+      startsOn: startsOn ?? t.startsOn,
+      endsOn: endsOn ?? t.endsOn,
+      dayStartMinute: t.dayStartMinute,
+      dayEndMinute: t.dayEndMinute,
+      halfMinutes: t.halfMinutes,
+      halfTimeMinutes: t.halfTimeMinutes,
+      breakMinutes: t.breakMinutes,
+      restMinutes: t.restMinutes,
+      extraTimeMinutes: t.extraTimeMinutes,
+      maxTeams: t.maxTeams,
+      squadMin: t.squadMin,
+      squadMax: t.squadMax,
+      groupCount: t.groupCount,
+      advancePerGroup: t.advancePerGroup,
+      leagueRounds: t.leagueRounds,
+      thirdPlaceMatch: t.thirdPlaceMatch,
+      registrationOpensAt: t.registrationOpensAt,
+      registrationClosesAt: t.registrationClosesAt,
+      entryFeeNu: t.entryFeeNu,
+      feeRequired: t.feeRequired,
+      paymentInfo: t.paymentInfo,
+      terms: t.terms,
+      rules: t.rules,
+      yellowCardLimit: t.yellowCardLimit,
+      redCardBan: t.redCardBan,
+      fixturesPublishedAt: fixturesPublishedAt ?? t.fixturesPublishedAt,
+      teamCount: teamCount ?? t.teamCount,
+      pitches: t.pitches,
+      fees: t.fees,
+    );
+
+/// A tournament made from what its manager filled in.
+Tournament tournamentFromDraft(
+  TournamentDraft d, {
+  required String id,
+  String status = TournamentStatus.draft,
+  List<TournamentPitch> pitches = const [],
+  String? seriesId,
+}) =>
+    Tournament(
+      id: id,
+      venueId: d.venueId,
+      seriesId: seriesId,
+      season: d.season,
+      isRecurring: d.isRecurring,
+      name: d.name,
+      sport: d.sport,
+      description: d.description,
+      bannerUrl: d.bannerUrl,
+      logoUrl: d.logoUrl,
+      status: status,
+      format: d.format,
+      startsOn: d.startsOn,
+      endsOn: d.endsOn,
+      dayStartMinute: d.dayStartMinute,
+      dayEndMinute: d.dayEndMinute,
+      halfMinutes: d.halfMinutes,
+      halfTimeMinutes: d.halfTimeMinutes,
+      breakMinutes: d.breakMinutes,
+      restMinutes: d.restMinutes,
+      extraTimeMinutes: d.extraTimeMinutes,
+      maxTeams: d.maxTeams,
+      squadMin: d.squadMin,
+      squadMax: d.squadMax,
+      groupCount: d.groupCount,
+      advancePerGroup: d.advancePerGroup,
+      leagueRounds: d.leagueRounds,
+      thirdPlaceMatch: d.thirdPlaceMatch,
+      registrationOpensAt: d.registrationOpensAt,
+      registrationClosesAt: d.registrationClosesAt,
+      entryFeeNu: d.entryFeeNu,
+      feeRequired: d.feeRequired,
+      paymentInfo: d.paymentInfo,
+      terms: d.terms,
+      rules: d.rules,
+      yellowCardLimit: d.yellowCardLimit,
+      redCardBan: d.redCardBan,
+      pitches: pitches,
+      fees: [for (final (i, f) in d.fees.indexed) TournamentFee(id: f.id ?? 'fee-${i + 1}', name: f.name, amountNu: f.amountNu, optional: f.optional)],
+    );
+
+/// [t] with some of its fields changed.
+TournamentTeam teamCopy(
+  TournamentTeam t, {
+  String? status,
+  String? statusNote,
+  String? paymentReference,
+  int? paidNu,
+  int? feeDueNu,
+  Set<String>? feeIds,
+  String? logoUrl,
+  bool clearLogo = false,
+  String? groupId,
+  bool clearGroup = false,
+  int? seed,
+  bool clearSeed = false,
+}) =>
+    TournamentTeam(
+      id: t.id,
+      tournamentId: t.tournamentId,
+      name: t.name,
+      logoUrl: clearLogo ? null : logoUrl ?? t.logoUrl,
+      captainName: t.captainName,
+      captainPhone: t.captainPhone,
+      captainEmail: t.captainEmail,
+      registeredBy: t.registeredBy,
+      status: status ?? t.status,
+      statusNote: statusNote ?? (status == null ? t.statusNote : null),
+      seed: clearSeed ? null : seed ?? t.seed,
+      groupId: clearGroup ? null : groupId ?? t.groupId,
+      acceptedTermsAt: t.acceptedTermsAt,
+      paymentReference: paymentReference ?? t.paymentReference,
+      feeDueNu: feeDueNu ?? t.feeDueNu,
+      paidNu: paidNu ?? t.paidNu,
+      createdAt: t.createdAt,
+      players: t.players,
+      feeIds: feeIds ?? t.feeIds,
+    );
+
+/// The Thimphu Futsal Cup at [venue] ('venue-1', run by 'tashi' unless the
+/// test makes [me] its manager), two weeks from now over two days, on its
+/// ground: groups and knockouts, registration open, squads of 2 to 8,
+/// Nu. 1,000 entry plus Nu. 500 for jerseys if a team wants them.
+Tournament cup({
+  String id = 'cup',
+  String name = 'Thimphu Futsal Cup',
+  String status = TournamentStatus.published,
+  String format = TournamentFormat.groupsKnockout,
+  int maxTeams = 8,
+  int groupCount = 2,
+  bool feeRequired = false,
+  DateTime? registrationClosesAt,
+  String? seriesId,
+  bool isRecurring = false,
+  int startsInDays = 14,
+}) =>
+    Tournament(
+      id: id,
+      venueId: 'venue-1',
+      name: name,
+      sport: TournamentSport.futsal,
+      status: status,
+      format: format,
+      seriesId: seriesId,
+      season: '2026',
+      isRecurring: isRecurring,
+      startsOn: BhutanTime.today().add(Duration(days: startsInDays)),
+      endsOn: BhutanTime.today().add(Duration(days: startsInDays + 1)),
+      maxTeams: maxTeams,
+      squadMin: 2,
+      squadMax: 8,
+      groupCount: groupCount,
+      entryFeeNu: 1000,
+      feeRequired: feeRequired,
+      paymentInfo: 'mBoB 200123456',
+      terms: 'Play fair and respect the referee.',
+      registrationClosesAt: registrationClosesAt,
+      pitches: const [TournamentPitch(groundId: 'ground-1', groundName: 'Changli Futsal')],
+      fees: const [TournamentFee(id: 'fee-jerseys', name: 'Jerseys', amountNu: 500, optional: true)],
+    );
+
+/// An approved team in [tournament], with two players, registered by
+/// [registeredBy] (null: added by the manager), paid in full unless [paid] is false.
+TournamentTeam cupTeam(
+  String name, {
+  String? id,
+  String tournament = 'cup',
+  String status = TeamStatus.approved,
+  String? registeredBy,
+  bool paid = true,
+  String? groupId,
+}) {
+  final teamId = id ?? 'team-${name.toLowerCase().replaceAll(' ', '-')}';
+  return TournamentTeam(
+    id: teamId,
+    tournamentId: tournament,
+    name: name,
+    captainName: '$name captain',
+    captainPhone: '+97517222222',
+    captainEmail: 'captain@example.com',
+    registeredBy: registeredBy,
+    status: status,
+    feeDueNu: 1000,
+    paidNu: paid ? 1000 : 0,
+    groupId: groupId,
+    createdAt: DateTime.now().subtract(const Duration(days: 2)),
+    players: [
+      TournamentPlayer(id: '$teamId-p1', teamId: teamId, name: '$name Striker', shirtNumber: 9),
+      TournamentPlayer(id: '$teamId-p2', teamId: teamId, name: '$name Keeper', shirtNumber: 1, isGoalkeeper: true),
+    ],
+  );
+}
+
 /// The share sheet: every file the app handed it.
 class FakeFileSharer implements FileSharer {
   final shared = <({Uint8List bytes, String fileName, String mimeType})>[];
@@ -1560,6 +2307,7 @@ class Fakes {
     required this.subscriptions,
     required this.location,
     required this.files,
+    required this.tournaments,
   });
 
   final FakeAuthRepository auth;
@@ -1580,6 +2328,7 @@ class Fakes {
   final FakeSubscriptionRepository subscriptions;
   final FakeLocationService location;
   final FakeFileSharer files;
+  final FakeTournamentRepository tournaments;
 }
 
 Future<Fakes> pumpApp(
@@ -1611,6 +2360,11 @@ Future<Fakes> pumpApp(
   GeoPoint? myPosition, // where the phone is
   bool locationAllowed = false, // the app may already use it
   bool locationAskedBefore = true, // false: first launch, when the app asks once by itself
+  List<Tournament> tournaments = const [],
+  List<TournamentTeam> tournamentTeams = const [],
+  List<TournamentMatch> tournamentMatches = const [],
+  Map<String, List<TournamentGroup>> tournamentGroups = const {},
+  List<BusySpan> busy = const [], // taken times on tournaments' grounds
 }) async {
   // A phone-sized screen (iPhone 16).
   tester.view.physicalSize = const Size(1179, 2556);
@@ -1622,6 +2376,7 @@ Future<Fakes> pumpApp(
   });
 
   directory ??= FakeDirectoryRepository();
+  final auth = FakeAuthRepository(loggedIn: loggedIn, hasPassword: hasPassword);
   final venueFake = FakeVenueRepository(
     venues: [...venues],
     grounds: [...grounds],
@@ -1630,7 +2385,7 @@ Future<Fakes> pumpApp(
     viewerIsAdmin: role == UserRole.admin,
   );
   final fakes = Fakes(
-    auth: FakeAuthRepository(loggedIn: loggedIn, hasPassword: hasPassword),
+    auth: auth,
     profile: FakeProfileRepository(Profile(
       id: me,
       fullName: 'Test',
@@ -1661,6 +2416,16 @@ Future<Fakes> pumpApp(
     ),
     location: FakeLocationService(position: myPosition, allowed: locationAllowed),
     files: FakeFileSharer(),
+    tournaments: FakeTournamentRepository(
+      venueFake,
+      userId: () => auth.userId,
+      viewerIsAdmin: role == UserRole.admin,
+      tournaments: tournaments,
+      teams: tournamentTeams,
+      matches: tournamentMatches,
+      groups: tournamentGroups,
+      busy: busy,
+    ),
   );
   await tester.pumpWidget(ProviderScope(
     overrides: [
@@ -1682,6 +2447,7 @@ Future<Fakes> pumpApp(
       subscriptionRepositoryProvider.overrideWithValue(fakes.subscriptions),
       locationServiceProvider.overrideWithValue(fakes.location),
       fileSharerProvider.overrideWithValue(fakes.files),
+      tournamentRepositoryProvider.overrideWithValue(fakes.tournaments),
     ],
     child: const BhutanServicesApp(),
   ));

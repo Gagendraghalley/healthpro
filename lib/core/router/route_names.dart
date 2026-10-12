@@ -66,6 +66,42 @@ class Routes {
   static String venueIncomeFor(String venueId) => '/venues/$venueId/income';
   static String venueSubscriptionFor(String venueId) => '/venues/$venueId/subscription';
 
+  // Tournaments: everyone sees published ones (logged in or not); players
+  // register a team; a ground's manager (and admins) runs them from the venue.
+  static const tournaments = '/tournaments';
+  static const tournamentDetails = '/tournaments/:id';
+  static const tournamentSeasons = '/tournaments/:id/seasons';
+  static const tournamentTeam = '/tournaments/:id/teams/:teamId';
+  static const tournamentMatch = '/tournaments/:id/matches/:matchId';
+  static const registerTeam = '/tournaments/:id/register'; // ?team=<id>: change that entry
+  static const venueTournaments = '/venues/:id/tournaments';
+  static const addTournament = '/venues/:id/tournaments/new';
+  static const manageTournament = '/tournaments/:id/manage';
+  static const editTournament = '/tournaments/:id/manage/edit';
+  static const tournamentEntries = '/tournaments/:id/manage/teams';
+  static const tournamentGroups = '/tournaments/:id/manage/groups';
+  static const tournamentFixtures = '/tournaments/:id/manage/fixtures';
+  static const tournamentAwards = '/tournaments/:id/manage/awards';
+  static const tournamentOfficials = '/tournaments/:id/manage/officials';
+  static const matchResult = '/tournaments/:id/matches/:matchId/result';
+
+  static String tournamentFor(String id) => '/tournaments/$id';
+  static String tournamentSeasonsFor(String id) => '/tournaments/$id/seasons';
+  static String tournamentTeamFor(String id, String teamId) => '/tournaments/$id/teams/$teamId';
+  static String tournamentMatchFor(String id, String matchId) => '/tournaments/$id/matches/$matchId';
+  static String registerTeamFor(String id, {String? teamId}) =>
+      teamId == null ? '/tournaments/$id/register' : '/tournaments/$id/register?team=$teamId';
+  static String venueTournamentsFor(String venueId) => '/venues/$venueId/tournaments';
+  static String addTournamentFor(String venueId) => '/venues/$venueId/tournaments/new';
+  static String manageTournamentFor(String id) => '/tournaments/$id/manage';
+  static String editTournamentFor(String id) => '/tournaments/$id/manage/edit';
+  static String tournamentEntriesFor(String id) => '/tournaments/$id/manage/teams';
+  static String tournamentGroupsFor(String id) => '/tournaments/$id/manage/groups';
+  static String tournamentFixturesFor(String id) => '/tournaments/$id/manage/fixtures';
+  static String tournamentAwardsFor(String id) => '/tournaments/$id/manage/awards';
+  static String tournamentOfficialsFor(String id) => '/tournaments/$id/manage/officials';
+  static String matchResultFor(String id, String matchId) => '/tournaments/$id/matches/$matchId/result';
+
   // Shared (Part D)
   static const settings = '/settings';
   static const editProfile = '/settings/edit';

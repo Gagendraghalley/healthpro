@@ -11,6 +11,12 @@ class LauncherUtils {
   /// Google Maps with a pin on [place].
   static Future<bool> showOnMap(GeoPoint place) => launchUrl(place.mapUrl, mode: LaunchMode.externalApplication);
 
+  /// A web page or file (a tournament's rules), in the phone's browser or viewer.
+  static Future<bool> openLink(String url) {
+    final uri = Uri.tryParse(url);
+    return uri == null ? Future.value(false) : launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
   static Future<bool> call(String phone) =>
       launchUrl(Uri(scheme: 'tel', path: phone));
 

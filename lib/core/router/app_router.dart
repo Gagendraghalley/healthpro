@@ -43,6 +43,21 @@ import '../../features/jobs/screens/jobs_screen.dart';
 import '../../features/notifications/screens/notifications_screen.dart';
 import '../../features/profile/screens/edit_profile_screen.dart';
 import '../../features/profile/screens/settings_screen.dart';
+import '../../features/tournaments/screens/match_result_screen.dart';
+import '../../features/tournaments/screens/register_team_screen.dart';
+import '../../features/tournaments/screens/tournament_awards_screen.dart';
+import '../../features/tournaments/screens/tournament_entries_screen.dart';
+import '../../features/tournaments/screens/tournament_fixtures_screen.dart';
+import '../../features/tournaments/screens/tournament_form_screen.dart';
+import '../../features/tournaments/screens/tournament_groups_screen.dart';
+import '../../features/tournaments/screens/tournament_list_screen.dart';
+import '../../features/tournaments/screens/tournament_manage_screen.dart';
+import '../../features/tournaments/screens/tournament_match_screen.dart';
+import '../../features/tournaments/screens/tournament_officials_screen.dart';
+import '../../features/tournaments/screens/tournament_screen.dart';
+import '../../features/tournaments/screens/tournament_seasons_screen.dart';
+import '../../features/tournaments/screens/tournament_team_screen.dart';
+import '../../features/tournaments/screens/venue_tournaments_screen.dart';
 import '../../features/worker/screens/pending_approval_screen.dart';
 import '../../features/worker/screens/profile_setup_screen.dart';
 import '../../features/worker/screens/services_prices_screen.dart';
@@ -146,6 +161,70 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => SubscriptionScreen(venueId: s.pathParameters['id']!),
       ),
 
+      GoRoute(path: Routes.tournaments, builder: (_, __) => const TournamentListScreen()),
+      GoRoute(
+        path: Routes.tournamentDetails,
+        builder: (_, s) => TournamentScreen(tournamentId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.tournamentSeasons,
+        builder: (_, s) => TournamentSeasonsScreen(tournamentId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.tournamentTeam,
+        builder: (_, s) => TournamentTeamScreen(tournamentId: s.pathParameters['id']!, teamId: s.pathParameters['teamId']!),
+      ),
+      GoRoute(
+        path: Routes.tournamentMatch,
+        builder: (_, s) =>
+            TournamentMatchScreen(tournamentId: s.pathParameters['id']!, matchId: s.pathParameters['matchId']!),
+      ),
+      GoRoute(
+        path: Routes.matchResult,
+        builder: (_, s) => MatchResultScreen(tournamentId: s.pathParameters['id']!, matchId: s.pathParameters['matchId']!),
+      ),
+      GoRoute(
+        path: Routes.registerTeam,
+        builder: (_, s) =>
+            RegisterTeamScreen(tournamentId: s.pathParameters['id']!, teamId: s.uri.queryParameters['team']),
+      ),
+      GoRoute(
+        path: Routes.venueTournaments,
+        builder: (_, s) => VenueTournamentsScreen(venueId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.addTournament,
+        builder: (_, s) => TournamentFormScreen(venueId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.manageTournament,
+        builder: (_, s) => TournamentManageScreen(tournamentId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.editTournament,
+        builder: (_, s) => TournamentFormScreen(tournamentId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.tournamentEntries,
+        builder: (_, s) => TournamentEntriesScreen(tournamentId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.tournamentGroups,
+        builder: (_, s) => TournamentGroupsScreen(tournamentId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.tournamentFixtures,
+        builder: (_, s) => TournamentFixturesScreen(tournamentId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.tournamentAwards,
+        builder: (_, s) => TournamentAwardsScreen(tournamentId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.tournamentOfficials,
+        builder: (_, s) => TournamentOfficialsScreen(tournamentId: s.pathParameters['id']!),
+      ),
+
       GoRoute(path: Routes.settings, builder: (_, __) => const SettingsScreen()),
       GoRoute(path: Routes.editProfile, builder: (_, __) => const EditProfileScreen()),
       GoRoute(path: Routes.notifications, builder: (_, __) => const NotificationsScreen()),
@@ -161,9 +240,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
 const _loggedOutRoutes = {Routes.welcome, Routes.login, Routes.verifyOtp};
 
-/// Sports grounds, for everyone: logged-out visitors look at and search
-/// venues and their free times, then log in to book.
-const _publicRoutes = {Routes.grounds, Routes.searchGrounds, Routes.venueDetails, Routes.bookGround};
+/// Sports grounds and tournaments, for everyone: logged-out visitors look
+/// at and search venues and their free times, then log in to book; they
+/// follow tournaments, then log in to register a team.
+const _publicRoutes = {
+  Routes.grounds,
+  Routes.searchGrounds,
+  Routes.venueDetails,
+  Routes.bookGround,
+  Routes.tournaments,
+  Routes.tournamentDetails,
+  Routes.tournamentSeasons,
+  Routes.tournamentTeam,
+  Routes.tournamentMatch,
+  Routes.registerTeam,
+};
 
 /// The splash screen (A1) picks each user's first screen itself (A5 set
 /// password comes first when needed). Logged-out users see Welcome, login and

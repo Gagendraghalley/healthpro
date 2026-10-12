@@ -3635,6 +3635,2149 @@ $$;
 revoke execute on function public.venue_income(uuid, date, date) from public, anon;
 grant execute on function public.venue_income(uuid, date, date) to authenticated;
 
+-- ---------------------------------------------------------------------
+-- 16. Tournaments
+-- ---------------------------------------------------------------------
+-- A ground's manager (and admins) runs football and futsal tournaments at
+-- their grounds, from start to finish:
+--   setting up:  the tournament, the grounds its matches are played on
+--                (tournament_pitches), its fees, terms, rules and documents
+--                (save_tournament, 16d)
+--   publishing:  set_tournament_status: its page is then public, like the
+--                grounds, for visitors too. Registration opens and closes by
+--                itself on the dates set (until the first day, if no date).
+--   teams:       players register a team from its page and accept its terms
+--                (save_team); the manager approves, waitlists or rejects
+--                each one (set_team_status), adds teams by hand, and records
+--                what each team pays (record_team_payment). A team whose fee
+--                must be paid first is confirmed once it has paid.
+--   groups:      save_groups, after a draw the app makes (with seeding)
+--   fixtures:    the app plans them (lib/features/tournaments/logic) around
+--                the times its grounds are booked already
+--                (tournament_busy_times); save_fixtures saves them and blocks
+--                that time on the grounds, so players can't book it.
+--                update_match and swap_matches move matches later.
+--   results:     save_match_result: the score, extra time, penalties, scorers
+--                and cards. The app works out the tables (with tiebreakers),
+--                suspensions and who goes through to the knockouts, and fills
+--                those in with the result.
+--   winners:     save_awards, then set_tournament_status 'completed'
+--   and:         officials, announcements, documents, and the next season
+--                of a tournament played every year (start_next_season)
+-- Teams hear about each step: in the bell and by push (the player who
+-- registered the team), and by email to the captain once tournament emails
+-- are set up (README, 'Tournament emails'). Times are Bhutan time.
+-- Only the functions in 16d change any of it.
+
+-- 16a. Tables.
+
+-- [venue_id]: the venue whose manager runs it. Seasons of a tournament
+-- played every year share [series_id], the first season's id (null: a
+-- one-off so far). A match lasts two halves and half-time; a knockout match
+-- that ends level goes to extra time ([extra_time_minutes] each half; 0:
+-- straight to penalties). The day's matches are played between
+-- [day_start_minute] and [day_end_minute] (minutes after midnight).
+create table if not exists public.tournaments (
+  id                      uuid primary key default gen_random_uuid(),
+  venue_id                uuid not null references public.venues (id) on delete cascade,
+  series_id               uuid,
+  season                  text check (char_length(season) <= 20),
+  is_recurring            boolean not null default false,
+  name                    text not null check (char_length(trim(name)) between 2 and 80),
+  sport                   text not null default 'football' check (sport in ('football', 'futsal')),
+  description             text check (char_length(description) <= 2000),
+  banner_url              text,                          -- public tournament-files bucket
+  logo_url                text,
+  status                  text not null default 'draft'
+                          check (status in ('draft', 'published', 'completed', 'cancelled')),
+  format                  text not null default 'groups_knockout'
+                          check (format in ('groups_knockout', 'league', 'knockout')),
+  starts_on               date not null,
+  ends_on                 date not null,
+  day_start_minute        smallint not null default 540 check (day_start_minute between 0 and 1439),
+  day_end_minute          smallint not null default 1080 check (day_end_minute between 1 and 1440),
+  half_minutes            smallint not null default 20 check (half_minutes between 5 and 60),
+  half_time_minutes       smallint not null default 5 check (half_time_minutes between 0 and 30),
+  break_minutes           smallint not null default 10 check (break_minutes between 0 and 120),
+  rest_minutes            smallint not null default 60 check (rest_minutes between 0 and 1440),
+  extra_time_minutes      smallint not null default 0 check (extra_time_minutes between 0 and 30),
+  max_teams               smallint not null default 16 check (max_teams between 2 and 64),
+  squad_min               smallint not null default 5 check (squad_min between 1 and 40),
+  squad_max               smallint not null default 15 check (squad_max between 1 and 40),
+  group_count             smallint not null default 4 check (group_count between 1 and 16),
+  advance_per_group       smallint not null default 2 check (advance_per_group between 1 and 8),
+  league_rounds           smallint not null default 1 check (league_rounds in (1, 2)),
+  third_place_match       boolean not null default false,
+  registration_opens_at   timestamptz,                   -- null: as soon as it's published
+  registration_closes_at  timestamptz,                   -- null: when the first day starts
+  entry_fee_nu            int not null default 0 check (entry_fee_nu between 0 and 1000000),
+  fee_required            boolean not null default false, -- true: a team is confirmed once it has paid
+  payment_info            text check (char_length(payment_info) <= 300),
+  terms                   text check (char_length(terms) <= 5000),
+  rules                   text check (char_length(rules) <= 5000),
+  yellow_card_limit       smallint not null default 2 check (yellow_card_limit between 0 and 10), -- yellows for a one-match ban; 0: none
+  red_card_ban            smallint not null default 1 check (red_card_ban between 0 and 10),      -- matches missed after a red card
+  fixtures_published_at   timestamptz,
+  created_by              uuid references public.profiles (id) on delete set null,
+  created_at              timestamptz not null default now(),
+  updated_at              timestamptz not null default now(),
+  check (ends_on >= starts_on and ends_on - starts_on <= 60),
+  check (day_end_minute > day_start_minute),
+  check (squad_max >= squad_min),
+  check (registration_closes_at > registration_opens_at)
+);
+create index if not exists tournaments_venue_idx on public.tournaments (venue_id, starts_on desc);
+create index if not exists tournaments_series_idx on public.tournaments (series_id);
+create index if not exists tournaments_public_idx on public.tournaments (starts_on desc) where status <> 'draft';
+
+drop trigger if exists tournaments_updated_at on public.tournaments;
+create trigger tournaments_updated_at before update on public.tournaments
+  for each row execute function public.set_updated_at();
+
+-- The grounds its matches are played on: grounds its manager runs.
+create table if not exists public.tournament_pitches (
+  tournament_id  uuid not null references public.tournaments (id) on delete cascade,
+  ground_id      uuid not null references public.grounds (id) on delete cascade,
+  position       smallint not null default 0,
+  primary key (tournament_id, ground_id)
+);
+
+-- Fees besides the entry fee: every team pays those that aren't [optional];
+-- a team chooses the optional ones (tournament_team_fees).
+create table if not exists public.tournament_fees (
+  id             uuid primary key default gen_random_uuid(),
+  tournament_id  uuid not null references public.tournaments (id) on delete cascade,
+  name           text not null check (char_length(trim(name)) between 1 and 60),
+  amount_nu      int not null check (amount_nu between 1 and 1000000),
+  optional       boolean not null default false,
+  position       smallint not null default 0
+);
+create index if not exists tournament_fees_tournament_idx on public.tournament_fees (tournament_id);
+
+create table if not exists public.tournament_groups (
+  id             uuid primary key default gen_random_uuid(),
+  tournament_id  uuid not null references public.tournaments (id) on delete cascade,
+  name           text not null check (char_length(trim(name)) between 1 and 20),
+  position       smallint not null default 0
+);
+create index if not exists tournament_groups_tournament_idx on public.tournament_groups (tournament_id);
+
+-- A team: registered by a player ([registered_by]), or added by the
+-- manager (null). [fee_due_nu] (the entry fee and the team's other fees)
+-- and [paid_nu] (its payments) are kept up to date by refresh_team_money.
+create table if not exists public.tournament_teams (
+  id                 uuid primary key default gen_random_uuid(),
+  tournament_id      uuid not null references public.tournaments (id) on delete cascade,
+  name               text not null check (char_length(trim(name)) between 2 and 60),
+  logo_url           text,
+  captain_name       text not null check (char_length(trim(captain_name)) between 1 and 100),
+  captain_phone      text check (captain_phone ~ '^\+[0-9]{8,15}$'),
+  captain_email      text check (char_length(captain_email) <= 200),
+  registered_by      uuid references public.profiles (id) on delete set null,
+  status             text not null default 'pending'
+                     check (status in ('pending', 'approved', 'waitlisted', 'rejected', 'withdrawn')),
+  status_note        text check (char_length(status_note) <= 500), -- the manager's message to the team
+  seed               smallint check (seed between 1 and 64),
+  group_id           uuid references public.tournament_groups (id) on delete set null,
+  accepted_terms_at  timestamptz,
+  payment_reference  text check (char_length(payment_reference) <= 60), -- the journal number the team gave
+  fee_due_nu         int not null default 0,
+  paid_nu            int not null default 0,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+create index if not exists tournament_teams_tournament_idx on public.tournament_teams (tournament_id, created_at);
+create index if not exists tournament_teams_registered_by_idx on public.tournament_teams (registered_by);
+create unique index if not exists tournament_teams_name_key
+  on public.tournament_teams (tournament_id, lower(trim(name))) where status not in ('rejected', 'withdrawn');
+
+drop trigger if exists tournament_teams_updated_at on public.tournament_teams;
+create trigger tournament_teams_updated_at before update on public.tournament_teams
+  for each row execute function public.set_updated_at();
+
+create table if not exists public.tournament_team_fees (
+  team_id  uuid not null references public.tournament_teams (id) on delete cascade,
+  fee_id   uuid not null references public.tournament_fees (id) on delete cascade,
+  primary key (team_id, fee_id)
+);
+
+create table if not exists public.tournament_players (
+  id             uuid primary key default gen_random_uuid(),
+  team_id        uuid not null references public.tournament_teams (id) on delete cascade,
+  name           text not null check (char_length(trim(name)) between 1 and 80),
+  shirt_number   smallint check (shirt_number between 0 and 99),
+  is_goalkeeper  boolean not null default false,
+  position       smallint not null default 0
+);
+create index if not exists tournament_players_team_idx on public.tournament_players (team_id, position);
+
+-- What a team paid, recorded by the manager. [method] is a BillingMethod.
+create table if not exists public.tournament_payments (
+  id           uuid primary key default gen_random_uuid(),
+  team_id      uuid not null references public.tournament_teams (id) on delete cascade,
+  amount_nu    int not null check (amount_nu between 1 and 1000000),
+  method       text not null check (method in ('mbob_transfer', 'mpay_transfer', 'bank_transfer', 'cash', 'other')),
+  reference    text check (char_length(reference) <= 60),
+  note         text check (char_length(note) <= 300),
+  recorded_by  uuid references public.profiles (id) on delete set null,
+  created_at   timestamptz not null default now()
+);
+create index if not exists tournament_payments_team_idx on public.tournament_payments (team_id, created_at);
+
+-- A match. Group and league matches have their teams from the start;
+-- knockout ones say where theirs come from until they're known
+-- ([home_source], [away_source]): 'group:<group id>:<place>', or
+-- 'winner:<match number>' / 'loser:<match number>'. No time
+-- ([starts_at] null): not scheduled (postponed). Two matches can't be on
+-- one ground at once, in any tournament.
+create table if not exists public.tournament_matches (
+  id              uuid primary key default gen_random_uuid(),
+  tournament_id   uuid not null references public.tournaments (id) on delete cascade,
+  number          smallint not null check (number between 1 and 999),
+  stage           text not null check (stage in ('group', 'league', 'knockout', 'third_place')),
+  round           smallint not null default 1 check (round between 1 and 99),
+  group_id        uuid references public.tournament_groups (id) on delete set null,
+  home_team_id    uuid references public.tournament_teams (id) on delete set null,
+  away_team_id    uuid references public.tournament_teams (id) on delete set null,
+  home_source     text check (char_length(home_source) <= 80),
+  away_source     text check (char_length(away_source) <= 80),
+  ground_id       uuid references public.grounds (id) on delete set null,
+  starts_at       timestamptz,
+  ends_at         timestamptz,
+  status          text not null default 'scheduled' check (status in ('scheduled', 'completed', 'postponed')),
+  home_score      smallint check (home_score between 0 and 99),
+  away_score      smallint check (away_score between 0 and 99),
+  extra_time      boolean not null default false,
+  home_penalties  smallint check (home_penalties between 0 and 99),
+  away_penalties  smallint check (away_penalties between 0 and 99),
+  notes           text check (char_length(notes) <= 500),
+  updated_at      timestamptz not null default now(),
+  unique (tournament_id, number),
+  check ((starts_at is null) = (ends_at is null)),
+  check (ends_at > starts_at),
+  check (home_team_id <> away_team_id),
+  constraint tournament_matches_no_overlap exclude using gist (
+    ground_id with =,
+    tstzrange(starts_at, ends_at, '[)') with &&
+  ) where (ground_id is not null and starts_at is not null)
+);
+create index if not exists tournament_matches_tournament_idx on public.tournament_matches (tournament_id, starts_at);
+create index if not exists tournament_matches_home_idx on public.tournament_matches (home_team_id);
+create index if not exists tournament_matches_away_idx on public.tournament_matches (away_team_id);
+
+-- Goals and cards. [team_id] is the player's own team, also for an own goal
+-- (which counts for the other team). A second yellow sends a player off.
+create table if not exists public.tournament_match_events (
+  id             uuid primary key default gen_random_uuid(),
+  match_id       uuid not null references public.tournament_matches (id) on delete cascade,
+  tournament_id  uuid not null references public.tournaments (id) on delete cascade,
+  team_id        uuid not null references public.tournament_teams (id) on delete cascade,
+  player_id      uuid references public.tournament_players (id) on delete set null,
+  player_name    text not null default '' check (char_length(player_name) <= 80),
+  kind           text not null check (kind in ('goal', 'penalty_goal', 'own_goal', 'yellow', 'second_yellow', 'red')),
+  minute         smallint check (minute between 0 and 150),
+  created_at     timestamptz not null default now()
+);
+create index if not exists tournament_match_events_match_idx on public.tournament_match_events (match_id);
+create index if not exists tournament_match_events_tournament_idx on public.tournament_match_events (tournament_id);
+
+-- Referees and other officials. Everyone sees their names and roles; only
+-- the manager sees their phone numbers (get_tournament_officials).
+create table if not exists public.tournament_officials (
+  id             uuid primary key default gen_random_uuid(),
+  tournament_id  uuid not null references public.tournaments (id) on delete cascade,
+  name           text not null check (char_length(trim(name)) between 1 and 80),
+  phone          text check (phone ~ '^\+[0-9]{8,15}$'),
+  role           text not null default 'referee'
+                 check (role in ('referee', 'assistant_referee', 'fourth_official', 'match_commissioner', 'other')),
+  created_at     timestamptz not null default now()
+);
+create index if not exists tournament_officials_tournament_idx on public.tournament_officials (tournament_id);
+
+create table if not exists public.tournament_match_officials (
+  match_id       uuid not null references public.tournament_matches (id) on delete cascade,
+  official_id    uuid not null references public.tournament_officials (id) on delete cascade,
+  tournament_id  uuid not null references public.tournaments (id) on delete cascade,
+  primary key (match_id, official_id)
+);
+
+-- Winners and individual awards, as the manager declares them. 'other' has
+-- its own [title].
+create table if not exists public.tournament_awards (
+  id             uuid primary key default gen_random_uuid(),
+  tournament_id  uuid not null references public.tournaments (id) on delete cascade,
+  kind           text not null check (kind in ('champion', 'runner_up', 'third_place', 'top_scorer', 'best_player',
+                                                'best_goalkeeper', 'fair_play', 'other')),
+  title          text check (char_length(title) <= 60),
+  team_id        uuid references public.tournament_teams (id) on delete set null,
+  player_id      uuid references public.tournament_players (id) on delete set null,
+  player_name    text check (char_length(player_name) <= 80),
+  note           text check (char_length(note) <= 200),
+  position       smallint not null default 0
+);
+create index if not exists tournament_awards_tournament_idx on public.tournament_awards (tournament_id);
+
+create table if not exists public.tournament_announcements (
+  id             uuid primary key default gen_random_uuid(),
+  tournament_id  uuid not null references public.tournaments (id) on delete cascade,
+  title          text not null check (char_length(trim(title)) between 1 and 100),
+  body           text check (char_length(body) <= 2000),
+  created_by     uuid references public.profiles (id) on delete set null,
+  created_at     timestamptz not null default now()
+);
+create index if not exists tournament_announcements_tournament_idx
+  on public.tournament_announcements (tournament_id, created_at desc);
+
+-- Rules and other documents: a PDF or photo in tournament-files, or a link.
+create table if not exists public.tournament_documents (
+  id             uuid primary key default gen_random_uuid(),
+  tournament_id  uuid not null references public.tournaments (id) on delete cascade,
+  title          text not null check (char_length(trim(title)) between 1 and 100),
+  url            text not null check (url ~ '^https://' and char_length(url) <= 2000),
+  file_type      text not null default 'pdf' check (file_type in ('pdf', 'image', 'link')),
+  created_at     timestamptz not null default now()
+);
+create index if not exists tournament_documents_tournament_idx on public.tournament_documents (tournament_id);
+
+-- The time a tournament's matches block on its grounds (section 13's
+-- 'owner_block' bookings), so players can't book it: made again by
+-- sync_tournament_blocks whenever matches move.
+alter table public.ground_bookings
+  add column if not exists tournament_id uuid references public.tournaments (id) on delete cascade;
+create index if not exists ground_bookings_tournament_idx
+  on public.ground_bookings (tournament_id) where tournament_id is not null;
+
+-- 16b. Helpers for the rules and functions below.
+
+-- The tournament's ground manager, or an admin.
+create or replace function public.can_manage_tournament(tournament uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.is_admin()
+      or exists (
+        select 1 from public.tournaments t join public.venues v on v.id = t.venue_id
+        where t.id = tournament and v.manager_id = (select auth.uid())
+      );
+$$;
+
+-- Everyone sees a tournament once it's published (and after it has finished
+-- or been cancelled); its manager and admins see it as a draft too.
+create or replace function public.can_see_tournament(tournament uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.tournaments where id = tournament and status <> 'draft')
+      or public.can_manage_tournament(tournament);
+$$;
+
+-- The player who registered the team.
+create or replace function public.is_team_registrant(team uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.tournament_teams where id = team and registered_by = (select auth.uid())
+  );
+$$;
+
+create or replace function public.can_manage_team(team uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.can_manage_tournament((select tournament_id from public.tournament_teams where id = team));
+$$;
+
+-- In the tournament: approved, and paid if its fee must be paid first.
+create or replace function public.team_is_confirmed(team uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.tournament_teams tt join public.tournaments t on t.id = tt.tournament_id
+    where tt.id = team and tt.status = 'approved' and (not t.fee_required or tt.paid_nu >= tt.fee_due_nu)
+  );
+$$;
+
+-- A team's squad: everyone sees confirmed teams' (and those already in a
+-- match) once the tournament is published; the team and the manager, any.
+create or replace function public.can_see_team(team uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+           select 1 from public.tournament_teams tt join public.tournaments t on t.id = tt.tournament_id
+           where tt.id = team and t.status <> 'draft'
+             and (public.team_is_confirmed(tt.id)
+                  or exists (select 1 from public.tournament_matches m
+                             where tt.id in (m.home_team_id, m.away_team_id)))
+         )
+      or public.is_team_registrant(team)
+      or public.can_manage_team(team);
+$$;
+
+-- Teams can register (or change their entry) now: it's published, and
+-- it's between the opening and closing dates (until the first day starts,
+-- if there's no closing date).
+create or replace function public.tournament_registration_open(t public.tournaments)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select t.status = 'published'
+     and (t.registration_opens_at is null or t.registration_opens_at <= now())
+     and now() < coalesce(t.registration_closes_at, t.starts_on::timestamp at time zone 'Asia/Thimphu');
+$$;
+
+-- Each team's fees due (the entry fee, the fees every team pays, and the
+-- optional ones it chose) and what it has paid: one team, or every team
+-- of the tournament.
+create or replace function public.refresh_team_money(tournament uuid, team uuid default null)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.tournament_teams tt
+  set fee_due_nu = t.entry_fee_nu + coalesce((
+        select sum(f.amount_nu) from public.tournament_fees f
+        where f.tournament_id = tt.tournament_id
+          and (not f.optional
+               or exists (select 1 from public.tournament_team_fees x where x.team_id = tt.id and x.fee_id = f.id))
+      ), 0),
+      paid_nu = coalesce((select sum(p.amount_nu) from public.tournament_payments p where p.team_id = tt.id), 0)
+  from public.tournaments t
+  where t.id = tt.tournament_id
+    and tt.tournament_id = refresh_team_money.tournament
+    and (refresh_team_money.team is null or tt.id = refresh_team_money.team);
+$$;
+
+-- What every tournament notification says it's about, with [extra].
+create or replace function public.tournament_notice(tournament uuid, extra jsonb default '{}')
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object('tournament_id', t.id, 'tournament_name', t.name) || coalesce(extra, '{}')
+  from public.tournaments t where t.id = tournament;
+$$;
+
+-- A match's notifications: its number, teams, ground, time and score.
+create or replace function public.match_notice(m public.tournament_matches)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.tournament_notice(m.tournament_id, jsonb_build_object(
+    'match_id', m.id,
+    'match_number', m.number,
+    'starts_at', m.starts_at,
+    'status', m.status,
+    'ground_name', (select g.name from public.grounds g where g.id = m.ground_id),
+    'home_name', (select x.name from public.tournament_teams x where x.id = m.home_team_id),
+    'away_name', (select x.name from public.tournament_teams x where x.id = m.away_team_id),
+    'home_score', m.home_score,
+    'away_score', m.away_score,
+    'home_penalties', m.home_penalties,
+    'away_penalties', m.away_penalties));
+$$;
+
+-- Asks the send-tournament-email Edge Function to email [team]'s captain
+-- about [kind] (a notification type), as request_invoice_email does for
+-- invoices (section 14). Without the setup (README, 'Tournament emails')
+-- nothing is sent, and a problem here is only logged, so an email can
+-- never stop what the manager is doing. Returns null once it has asked,
+-- else why it didn't.
+create or replace function public.request_tournament_email(team uuid, kind text, details jsonb default '{}')
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  project_url text;
+  push_secret text;
+begin
+  if not exists (select 1 from public.tournament_teams where id = team and coalesce(captain_email, '') <> '') then
+    return 'The team has no email';
+  end if;
+  if not exists (select 1 from pg_catalog.pg_extension where extname = 'pg_net')
+     or pg_catalog.to_regclass('vault.decrypted_secrets') is null then
+    return 'pg_net or Vault is off';
+  end if;
+  select decrypted_secret into project_url from vault.decrypted_secrets where name = 'kuzu_project_url';
+  select decrypted_secret into push_secret from vault.decrypted_secrets where name = 'kuzu_push_secret';
+  if project_url is null or push_secret is null then
+    return 'Vault has no kuzu_project_url or kuzu_push_secret';
+  end if;
+  perform net.http_post(
+    url := rtrim(project_url, '/') || '/functions/v1/send-tournament-email',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', push_secret),
+    body := jsonb_build_object('team_id', team, 'kind', kind, 'data', coalesce(details, '{}'))
+  );
+  return null;
+exception when others then
+  raise warning 'Tournament email not sent: %', sqlerrm;
+  return sqlerrm;
+end;
+$$;
+
+-- A team's news: to the player who registered it (unless they did it
+-- themselves), and with [email] to its captain's email.
+create or replace function public.notify_team(team uuid, kind text, details jsonb, actor uuid default null,
+                                              email boolean default true)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  tt public.tournament_teams;
+begin
+  select * into tt from public.tournament_teams where id = team;
+  if not found then
+    return;
+  end if;
+  if tt.registered_by is distinct from actor then
+    perform public.add_notification(tt.registered_by, kind,
+      details || jsonb_build_object('team_id', tt.id, 'team_name', tt.name), actor);
+  end if;
+  if email then
+    perform public.request_tournament_email(team, kind, details);
+  end if;
+end;
+$$;
+
+-- The same news to every team of the tournament with one of [statuses].
+create or replace function public.notify_tournament_teams(tournament uuid, kind text, details jsonb, actor uuid,
+                                                          statuses text[] default array['approved'],
+                                                          email boolean default true)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  team uuid;
+begin
+  for team in
+    select id from public.tournament_teams
+    where tournament_id = notify_tournament_teams.tournament and status = any(statuses)
+  loop
+    perform public.notify_team(team, kind, details, actor, email);
+  end loop;
+end;
+$$;
+
+-- The manager of the tournament's venue, unless they did it themselves.
+create or replace function public.notify_tournament_manager(tournament uuid, kind text, details jsonb, actor uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  select public.add_notification(v.manager_id, kind, details, actor)
+  from public.tournaments t join public.venues v on v.id = t.venue_id
+  where t.id = tournament and v.manager_id is distinct from actor;
+$$;
+
+-- Two of the tournament's matches overlap in time with a team in both.
+create or replace function public.tournament_team_clash(tournament uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.tournament_matches a
+    join public.tournament_matches b on b.tournament_id = a.tournament_id and a.id < b.id
+    where a.tournament_id = tournament
+      and a.starts_at is not null and b.starts_at is not null
+      and a.starts_at < b.ends_at and b.starts_at < a.ends_at
+      and (a.home_team_id in (b.home_team_id, b.away_team_id) or a.away_team_id in (b.home_team_id, b.away_team_id))
+  );
+$$;
+
+-- Blocks the time the tournament's matches take on its grounds, in whole
+-- hours as bookings are (a match from 9:30 to 10:15 blocks 9 to 11 am;
+-- matches one after another make one block), replacing the blocks it had.
+-- Nothing is blocked for a draft or a cancelled tournament. Postgres error
+-- 23P01 when a booking already has some of that time.
+create or replace function public.sync_tournament_blocks(tournament uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  t public.tournaments;
+  g uuid;
+begin
+  select * into t from public.tournaments where id = tournament;
+  delete from public.ground_bookings where tournament_id = tournament;
+  if t.id is null or t.status not in ('published', 'completed') then
+    return;
+  end if;
+  for g in
+    select distinct m.ground_id from public.tournament_matches m
+    where m.tournament_id = tournament and m.ground_id is not null and m.starts_at is not null
+  loop
+    perform public.expire_stale_ground_bookings(g);
+  end loop;
+
+  insert into public.ground_bookings (ground_id, booked_by, kind, starts_at, ends_at, status, contact_name, owner_note,
+                                      tournament_id)
+  select b.ground_id, coalesce(me, t.created_by), 'owner_block', lower(b.span), upper(b.span), 'confirmed',
+         coalesce((select full_name from public.profiles where id = coalesce(me, t.created_by)), ''),
+         left(t.name, 500), tournament
+  from (
+    select x.ground_id, unnest(range_agg(x.span)) as span
+    from (
+      select m.ground_id,
+             tstzrange(date_trunc('hour', m.starts_at, 'Asia/Thimphu'),
+                       case when date_trunc('hour', m.ends_at, 'Asia/Thimphu') = m.ends_at then m.ends_at
+                            else date_trunc('hour', m.ends_at, 'Asia/Thimphu') + interval '1 hour' end,
+                       '[)') as span
+      from public.tournament_matches m
+      where m.tournament_id = tournament and m.ground_id is not null and m.starts_at is not null
+    ) x
+    group by x.ground_id
+  ) b;
+exception when exclusion_violation then
+  raise exception 'A booking already has some of this time on the ground. Move the match, or cancel that booking first'
+    using errcode = '23P01';
+end;
+$$;
+
+-- For save_match_result and clear_match_result: the teams the app worked
+-- out for knockout matches not played yet ([fills]: match_id, and
+-- home_team_id and/or away_team_id, null to empty a place).
+create or replace function public.apply_match_fills(tournament uuid, fills jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  f jsonb;
+  home uuid;
+  away uuid;
+begin
+  for f in select value from jsonb_array_elements(coalesce(fills, '[]')) loop
+    home := nullif(f ->> 'home_team_id', '')::uuid;
+    away := nullif(f ->> 'away_team_id', '')::uuid;
+    if exists (
+      select 1 from unnest(array[home, away]) x(team)
+      where x.team is not null and not exists (
+        select 1 from public.tournament_teams tt
+        where tt.id = x.team and tt.tournament_id = apply_match_fills.tournament and tt.status = 'approved')
+    ) then
+      raise exception 'A team in the knockouts is not in this tournament' using errcode = '22023';
+    end if;
+    update public.tournament_matches m
+    set home_team_id = case when f ? 'home_team_id' then home else m.home_team_id end,
+        away_team_id = case when f ? 'away_team_id' then away else m.away_team_id end,
+        updated_at = now()
+    where m.id = (f ->> 'match_id')::uuid
+      and m.tournament_id = apply_match_fills.tournament
+      and m.status <> 'completed';
+  end loop;
+end;
+$$;
+
+revoke execute on function
+  public.refresh_team_money(uuid, uuid),
+  public.tournament_notice(uuid, jsonb),
+  public.match_notice(public.tournament_matches),
+  public.request_tournament_email(uuid, text, jsonb),
+  public.notify_team(uuid, text, jsonb, uuid, boolean),
+  public.notify_tournament_teams(uuid, text, jsonb, uuid, text[], boolean),
+  public.notify_tournament_manager(uuid, text, jsonb, uuid),
+  public.tournament_team_clash(uuid),
+  public.sync_tournament_blocks(uuid),
+  public.apply_match_fills(uuid, jsonb)
+  from public, anon, authenticated;
+revoke execute on function public.can_manage_tournament(uuid), public.can_see_tournament(uuid),
+  public.is_team_registrant(uuid), public.can_manage_team(uuid), public.team_is_confirmed(uuid),
+  public.can_see_team(uuid), public.tournament_registration_open(public.tournaments)
+  from public;
+-- The rules below call these, for visitors too.
+grant execute on function public.can_manage_tournament(uuid), public.can_see_tournament(uuid),
+  public.is_team_registrant(uuid), public.can_manage_team(uuid), public.team_is_confirmed(uuid),
+  public.can_see_team(uuid), public.tournament_registration_open(public.tournaments)
+  to anon, authenticated;
+
+-- Teams as everyone sees them: confirmed teams, and any already in a match,
+-- of published tournaments, without their contacts. Like venue_directory,
+-- it runs with the owner's rights on purpose (13b). [confirmed] false: the
+-- team was in a match and has since left.
+create or replace view public.tournament_team_directory with (security_invoker = false) as
+select
+  tt.id,
+  tt.tournament_id,
+  tt.name,
+  tt.logo_url,
+  tt.group_id,
+  tt.seed,
+  tt.status,
+  (tt.status = 'approved' and (not t.fee_required or tt.paid_nu >= tt.fee_due_nu)) as confirmed,
+  tt.created_at
+from public.tournament_teams tt
+join public.tournaments t on t.id = tt.tournament_id
+where t.status <> 'draft'
+  and ((tt.status = 'approved' and (not t.fee_required or tt.paid_nu >= tt.fee_due_nu))
+       or exists (select 1 from public.tournament_matches m where tt.id in (m.home_team_id, m.away_team_id)));
+
+-- tournament_list: tournaments as the app reads them, with their venue's
+-- name and place and how many teams are confirmed: published ones for
+-- everyone, drafts too for their manager and admins. The venue shows even
+-- once its subscription has ended (venue_directory hides it then), so a
+-- tournament's page stays whole. Adding a column to tournaments means
+-- dropping this view first (t.* is fixed when it's made).
+create or replace view public.tournament_list with (security_invoker = false) as
+select
+  t.*,
+  v.name       as venue_name,
+  v.town       as venue_town,
+  v.dzongkhag  as venue_dzongkhag,
+  v.manager_id as venue_manager_id,
+  (select count(*) from public.tournament_teams tt
+   where tt.tournament_id = t.id and tt.status = 'approved'
+     and (not t.fee_required or tt.paid_nu >= tt.fee_due_nu))::int as team_count
+from public.tournaments t
+join public.venues v on v.id = t.venue_id
+where t.status <> 'draft' or public.can_manage_tournament(t.id);
+
+-- tournament_pitch_list: the grounds a tournament is played on, by name,
+-- for whoever sees it (as tournament_list).
+create or replace view public.tournament_pitch_list with (security_invoker = false) as
+select
+  p.tournament_id,
+  p.ground_id,
+  p.position,
+  g.name as ground_name,
+  v.id   as venue_id,
+  v.name as venue_name
+from public.tournament_pitches p
+join public.tournaments t on t.id = p.tournament_id
+join public.grounds g on g.id = p.ground_id
+join public.venues v on v.id = g.venue_id
+where t.status <> 'draft' or public.can_manage_tournament(t.id);
+
+-- 16c. Who can do what. Everyone, logged in or not, reads published
+-- tournaments and everything on their pages; teams' contacts, fees and
+-- payments only the team and the manager. Nobody changes anything except
+-- through the functions in 16d.
+alter table public.tournaments                enable row level security;
+alter table public.tournament_pitches         enable row level security;
+alter table public.tournament_fees            enable row level security;
+alter table public.tournament_groups          enable row level security;
+alter table public.tournament_teams           enable row level security;
+alter table public.tournament_team_fees       enable row level security;
+alter table public.tournament_players         enable row level security;
+alter table public.tournament_payments        enable row level security;
+alter table public.tournament_matches         enable row level security;
+alter table public.tournament_match_events    enable row level security;
+alter table public.tournament_officials       enable row level security;
+alter table public.tournament_match_officials enable row level security;
+alter table public.tournament_awards          enable row level security;
+alter table public.tournament_announcements   enable row level security;
+alter table public.tournament_documents       enable row level security;
+
+revoke all on public.tournaments, public.tournament_pitches, public.tournament_fees, public.tournament_groups,
+  public.tournament_teams, public.tournament_team_fees, public.tournament_players, public.tournament_payments,
+  public.tournament_matches, public.tournament_match_events, public.tournament_officials,
+  public.tournament_match_officials, public.tournament_awards, public.tournament_announcements,
+  public.tournament_documents, public.tournament_team_directory, public.tournament_list,
+  public.tournament_pitch_list
+  from anon, authenticated;
+
+grant select on public.tournaments, public.tournament_pitches, public.tournament_fees, public.tournament_groups,
+  public.tournament_players, public.tournament_matches, public.tournament_match_events,
+  public.tournament_match_officials, public.tournament_awards, public.tournament_announcements,
+  public.tournament_documents, public.tournament_team_directory, public.tournament_list,
+  public.tournament_pitch_list
+  to anon, authenticated;
+grant select (id, tournament_id, name, role, created_at) on public.tournament_officials to anon, authenticated;
+grant select on public.tournament_teams, public.tournament_team_fees, public.tournament_payments to authenticated;
+
+drop policy if exists "tournaments: visitors read published ones" on public.tournaments;
+create policy "tournaments: visitors read published ones"
+  on public.tournaments for select to anon
+  using (status <> 'draft');
+
+drop policy if exists "tournaments: published ones, and the manager's" on public.tournaments;
+create policy "tournaments: published ones, and the manager's"
+  on public.tournaments for select to authenticated
+  using (status <> 'draft' or public.can_manage_venue(venue_id));
+
+do $$
+declare
+  tbl text;
+begin
+  foreach tbl in array array['tournament_pitches', 'tournament_fees', 'tournament_groups', 'tournament_matches',
+                             'tournament_match_events', 'tournament_officials', 'tournament_match_officials',
+                             'tournament_awards', 'tournament_announcements', 'tournament_documents']
+  loop
+    execute format('drop policy if exists %I on public.%I', tbl || ': whoever sees the tournament reads', tbl);
+    execute format('create policy %I on public.%I for select to anon, authenticated '
+                   'using (public.can_see_tournament(tournament_id))',
+                   tbl || ': whoever sees the tournament reads', tbl);
+  end loop;
+end;
+$$;
+
+drop policy if exists "tournament_teams: the team and the manager read" on public.tournament_teams;
+create policy "tournament_teams: the team and the manager read"
+  on public.tournament_teams for select to authenticated
+  using (registered_by = (select auth.uid()) or public.can_manage_tournament(tournament_id));
+
+drop policy if exists "tournament_players: whoever sees the team reads" on public.tournament_players;
+create policy "tournament_players: whoever sees the team reads"
+  on public.tournament_players for select to anon, authenticated
+  using (public.can_see_team(team_id));
+
+drop policy if exists "tournament_team_fees: the team and the manager read" on public.tournament_team_fees;
+create policy "tournament_team_fees: the team and the manager read"
+  on public.tournament_team_fees for select to authenticated
+  using (public.is_team_registrant(team_id) or public.can_manage_team(team_id));
+
+drop policy if exists "tournament_payments: the team and the manager read" on public.tournament_payments;
+create policy "tournament_payments: the team and the manager read"
+  on public.tournament_payments for select to authenticated
+  using (public.is_team_registrant(team_id) or public.can_manage_team(team_id));
+
+-- 16d. Functions the app calls. Each checks who is calling: the
+-- tournament's manager (or an admin), or for a team the player who
+-- registered it. Postgres errors besides the usual ones: KH402, the
+-- ground's subscription has ended; KH409, not now (results are in, the
+-- tournament is full); KH423, registration is closed.
+
+-- A new tournament at [details.venue_id] ([tournament] null), or changes
+-- to one. [details] has every tournaments column the manager sets, its
+-- 'pitches' (ground IDs, in order: grounds they run) and its 'fees'
+-- (id for one it has, name, amount_nu, optional). Returns its ID.
+create or replace function public.save_tournament(tournament uuid, details jsonb)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  d public.tournaments := jsonb_populate_record(null::public.tournaments, details);
+  pitches uuid[];
+  venue uuid;
+  tid uuid := tournament;
+  r record;
+  fee_id uuid;
+begin
+  if me is null or not public.is_active_profile(me) then
+    raise exception 'This account can''t run tournaments' using errcode = '42501';
+  end if;
+  if tournament is null then
+    venue := d.venue_id;
+    if venue is null or not public.can_manage_venue(venue) then
+      raise exception 'Only the ground''s manager can add tournaments' using errcode = '42501';
+    end if;
+  else
+    select venue_id into venue from public.tournaments where id = tournament for update;
+    if not found or not public.can_manage_tournament(tournament) then
+      raise exception 'No tournament with this ID' using errcode = 'P0002';
+    end if;
+  end if;
+
+  select coalesce(array_agg((e.value #>> '{}')::uuid order by e.ordinality), '{}') into pitches
+  from jsonb_array_elements(coalesce(details -> 'pitches', '[]')) with ordinality e;
+  if cardinality(pitches) = 0 then
+    raise exception 'Choose at least one ground to play on' using errcode = '22023';
+  end if;
+  if exists (select 1 from unnest(pitches) p(ground) where not public.can_manage_ground(p.ground)) then
+    raise exception 'Matches can only be on grounds you run' using errcode = '42501';
+  end if;
+  if char_length(trim(coalesce(d.name, ''))) < 2 then
+    raise exception 'Enter the tournament''s name' using errcode = '22023';
+  end if;
+
+  if tournament is null then
+    insert into public.tournaments (
+      venue_id, created_by, name, sport, description, banner_url, logo_url, format, starts_on, ends_on,
+      day_start_minute, day_end_minute, half_minutes, half_time_minutes, break_minutes, rest_minutes,
+      extra_time_minutes, max_teams, squad_min, squad_max, group_count, advance_per_group, league_rounds,
+      third_place_match, registration_opens_at, registration_closes_at, entry_fee_nu, fee_required, payment_info,
+      terms, rules, yellow_card_limit, red_card_ban, is_recurring, season
+    )
+    values (
+      venue, me, trim(d.name), d.sport, nullif(trim(d.description), ''), d.banner_url, d.logo_url, d.format,
+      d.starts_on, d.ends_on, d.day_start_minute, d.day_end_minute, d.half_minutes, d.half_time_minutes,
+      d.break_minutes, d.rest_minutes, d.extra_time_minutes, d.max_teams, d.squad_min, d.squad_max, d.group_count,
+      d.advance_per_group, d.league_rounds, d.third_place_match, d.registration_opens_at, d.registration_closes_at,
+      d.entry_fee_nu, d.fee_required, nullif(trim(d.payment_info), ''), nullif(trim(d.terms), ''),
+      nullif(trim(d.rules), ''), d.yellow_card_limit, d.red_card_ban, d.is_recurring, nullif(trim(d.season), '')
+    )
+    returning id into tid;
+  else
+    -- A ground that matches are still on can't be taken out.
+    if exists (
+      select 1 from public.tournament_matches m
+      where m.tournament_id = tournament and m.ground_id is not null and m.starts_at is not null
+        and not (m.ground_id = any(pitches))
+    ) then
+      raise exception 'Matches are still on a ground you took out: move them first' using errcode = 'KH409';
+    end if;
+    update public.tournaments
+    set name = trim(d.name), sport = d.sport, description = nullif(trim(d.description), ''),
+        banner_url = d.banner_url, logo_url = d.logo_url, format = d.format, starts_on = d.starts_on,
+        ends_on = d.ends_on, day_start_minute = d.day_start_minute, day_end_minute = d.day_end_minute,
+        half_minutes = d.half_minutes, half_time_minutes = d.half_time_minutes, break_minutes = d.break_minutes,
+        rest_minutes = d.rest_minutes, extra_time_minutes = d.extra_time_minutes, max_teams = d.max_teams,
+        squad_min = d.squad_min, squad_max = d.squad_max, group_count = d.group_count,
+        advance_per_group = d.advance_per_group, league_rounds = d.league_rounds,
+        third_place_match = d.third_place_match, registration_opens_at = d.registration_opens_at,
+        registration_closes_at = d.registration_closes_at, entry_fee_nu = d.entry_fee_nu,
+        fee_required = d.fee_required, payment_info = nullif(trim(d.payment_info), ''),
+        terms = nullif(trim(d.terms), ''), rules = nullif(trim(d.rules), ''),
+        yellow_card_limit = d.yellow_card_limit, red_card_ban = d.red_card_ban, is_recurring = d.is_recurring,
+        season = nullif(trim(d.season), '')
+    where id = tournament;
+  end if;
+
+  delete from public.tournament_pitches where tournament_id = tid and not (ground_id = any(pitches));
+  insert into public.tournament_pitches (tournament_id, ground_id, position)
+  select tid, p.ground, p.n from unnest(pitches) with ordinality p(ground, n)
+  on conflict (tournament_id, ground_id) do update set position = excluded.position;
+
+  delete from public.tournament_fees f
+  where f.tournament_id = tid
+    and not exists (
+      select 1 from jsonb_array_elements(coalesce(details -> 'fees', '[]')) e
+      where nullif(e.value ->> 'id', '')::uuid = f.id
+    );
+  for r in select e.value as fee, e.ordinality as n from jsonb_array_elements(coalesce(details -> 'fees', '[]')) with ordinality e
+  loop
+    fee_id := nullif(r.fee ->> 'id', '')::uuid;
+    if fee_id is not null and exists (select 1 from public.tournament_fees where id = fee_id and tournament_id = tid) then
+      update public.tournament_fees
+      set name = trim(r.fee ->> 'name'), amount_nu = (r.fee ->> 'amount_nu')::int,
+          optional = coalesce((r.fee ->> 'optional')::boolean, false), position = r.n
+      where id = fee_id;
+    else
+      insert into public.tournament_fees (tournament_id, name, amount_nu, optional, position)
+      values (tid, trim(r.fee ->> 'name'), (r.fee ->> 'amount_nu')::int, coalesce((r.fee ->> 'optional')::boolean, false),
+              r.n);
+    end if;
+  end loop;
+
+  perform public.refresh_team_money(tid);
+  return tid;
+end;
+$$;
+
+-- Publishing, finishing, cancelling:
+--   draft -> published:      its page goes public (the ground's
+--                            subscription must not have ended; KH402)
+--   published -> draft:      only before any team registered (KH409)
+--   published -> completed:  the teams hear who won (save_awards first)
+--   completed -> published:  to change something after all
+--   draft or published -> cancelled: the teams hear; its grounds are free again
+create or replace function public.set_tournament_status(tournament uuid, new_status text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  t public.tournaments;
+  champion text;
+begin
+  select * into t from public.tournaments where id = tournament for update;
+  if not found or not public.can_manage_tournament(tournament) then
+    raise exception 'No tournament with this ID' using errcode = 'P0002';
+  end if;
+  if not public.is_active_profile(me) then
+    raise exception 'This account is deactivated' using errcode = '42501';
+  end if;
+  if new_status = t.status then
+    return;
+  end if;
+  if not (
+    (t.status = 'draft' and new_status in ('published', 'cancelled'))
+    or (t.status = 'published' and new_status in ('draft', 'completed', 'cancelled'))
+    or (t.status = 'completed' and new_status = 'published')
+  ) then
+    raise exception 'A % tournament cannot become %', t.status, new_status using errcode = '22023';
+  end if;
+  if new_status = 'published' and t.status = 'draft' and not public.is_admin()
+     and not exists (select 1 from public.venues v where v.id = t.venue_id and v.subscription_ends_at > now()) then
+    raise exception 'This ground''s subscription has ended' using errcode = 'KH402';
+  end if;
+  if new_status = 'draft' and exists (
+    select 1 from public.tournament_teams
+    where tournament_id = tournament and registered_by is not null and status in ('pending', 'approved', 'waitlisted')
+  ) then
+    raise exception 'Teams have registered, so it stays published: cancel it instead' using errcode = 'KH409';
+  end if;
+
+  update public.tournaments set status = new_status where id = tournament;
+
+  if new_status = 'cancelled' then
+    delete from public.ground_bookings where tournament_id = tournament and ends_at > now();
+    perform public.notify_tournament_teams(tournament, 'tournament_cancelled', public.tournament_notice(tournament),
+      me, array['pending', 'approved', 'waitlisted']);
+  elsif new_status in ('draft', 'published') then
+    perform public.sync_tournament_blocks(tournament);
+  elsif new_status = 'completed' then
+    select tt.name into champion
+    from public.tournament_awards a join public.tournament_teams tt on tt.id = a.team_id
+    where a.tournament_id = tournament and a.kind = 'champion'
+    order by a.position limit 1;
+    perform public.notify_tournament_teams(tournament, 'tournament_completed',
+      public.tournament_notice(tournament, jsonb_build_object('champion', champion)), me, array['approved'], false);
+  end if;
+end;
+$$;
+
+-- Only drafts are deleted; published ones are cancelled instead.
+create or replace function public.delete_tournament(tournament uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.can_manage_tournament(tournament) or not public.is_active_profile((select auth.uid())) then
+    raise exception 'No tournament with this ID' using errcode = 'P0002';
+  end if;
+  if exists (select 1 from public.tournaments where id = tournament and status <> 'draft') then
+    raise exception 'Only a draft can be deleted: cancel it instead' using errcode = 'KH409';
+  end if;
+  delete from public.tournaments where id = tournament;
+end;
+$$;
+
+-- A team's entry: a new one ([team] null) for [tournament], or changes to
+-- [team]. [details]: name, logo_url, captain_name, captain_phone,
+-- captain_email, players (id for one it has, name, shirt_number,
+-- is_goalkeeper), fee_ids (the optional fees it chose), accept_terms and
+-- payment_reference (players only).
+--   players:  register once per tournament while registration is open,
+--             accepting its terms; the entry waits for the manager. They
+--             change it while registration is open.
+--   manager:  adds teams (approved at once, or waitlisted when it's full)
+--             and changes any.
+-- Returns the team's ID.
+create or replace function public.save_team(team uuid, tournament uuid, details jsonb)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  t public.tournaments;
+  tt public.tournament_teams;
+  is_manager boolean;
+  tid uuid := team;
+  team_name text := trim(coalesce(details ->> 'name', ''));
+  captain text := trim(coalesce(details ->> 'captain_name', ''));
+  player_count int := jsonb_array_length(coalesce(details -> 'players', '[]'));
+  ref text := left(nullif(trim(details ->> 'payment_reference'), ''), 60);
+  new_status text;
+  r record;
+  pid uuid;
+  kept uuid[] := '{}';
+begin
+  if me is null or not public.is_active_profile(me) then
+    raise exception 'This account can''t register teams' using errcode = '42501';
+  end if;
+  if team is not null then
+    select * into tt from public.tournament_teams where id = team for update;
+    if not found then
+      raise exception 'No team with this ID' using errcode = 'P0002';
+    end if;
+    tournament := tt.tournament_id;
+  end if;
+  -- One entry at a time per tournament, so two can't take its last place.
+  select * into t from public.tournaments where id = tournament for update;
+  if not found or not public.can_see_tournament(tournament) then
+    raise exception 'No tournament with this ID' using errcode = 'P0002';
+  end if;
+  is_manager := public.can_manage_tournament(tournament);
+  if team is not null and not is_manager and tt.registered_by is distinct from me then
+    raise exception 'No team with this ID' using errcode = 'P0002';
+  end if;
+
+  if not is_manager then
+    if not public.has_role('player') then
+      raise exception 'Add sports grounds to this account first (add_my_role)' using errcode = '42501';
+    end if;
+    if not public.tournament_registration_open(t) then
+      raise exception 'Registration for this tournament is closed' using errcode = 'KH423';
+    end if;
+    if team is not null and tt.status not in ('pending', 'approved', 'waitlisted') then
+      raise exception 'This entry can''t be changed any more' using errcode = '22023';
+    end if;
+    if team is null and not coalesce((details ->> 'accept_terms')::boolean, false) then
+      raise exception 'Accept the terms and conditions first' using errcode = '22023';
+    end if;
+    if team is null and exists (
+      select 1 from public.tournament_teams x
+      where x.tournament_id = tournament and x.registered_by = me and x.status in ('pending', 'approved', 'waitlisted')
+    ) then
+      raise exception 'You have already registered a team for this tournament' using errcode = '23505';
+    end if;
+    if player_count not between t.squad_min and t.squad_max then
+      raise exception 'A squad is % to % players', t.squad_min, t.squad_max using errcode = '22023';
+    end if;
+  elsif player_count > t.squad_max then
+    raise exception 'A squad is at most % players', t.squad_max using errcode = '22023';
+  end if;
+  if char_length(team_name) < 2 then
+    raise exception 'Enter the team''s name' using errcode = '22023';
+  end if;
+  if captain = '' then
+    raise exception 'Enter the captain''s name' using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from public.tournament_teams x
+    where x.tournament_id = tournament and lower(trim(x.name)) = lower(team_name)
+      and x.status not in ('rejected', 'withdrawn') and x.id is distinct from team
+  ) then
+    raise exception 'Another team has this name' using errcode = '23505';
+  end if;
+
+  if team is null then
+    new_status := 'pending';
+    if is_manager then
+      new_status := case
+        when (select count(*) from public.tournament_teams x
+              where x.tournament_id = tournament and x.status = 'approved') >= t.max_teams then 'waitlisted'
+        else 'approved' end;
+    end if;
+    insert into public.tournament_teams (tournament_id, name, logo_url, captain_name, captain_phone, captain_email,
+                                         registered_by, status, accepted_terms_at, payment_reference)
+    values (tournament, team_name, nullif(details ->> 'logo_url', ''), captain,
+            nullif(trim(details ->> 'captain_phone'), ''), nullif(lower(trim(details ->> 'captain_email')), ''),
+            case when is_manager then null else me end, new_status,
+            case when is_manager then null else now() end, case when is_manager then null else ref end)
+    returning id into tid;
+  else
+    update public.tournament_teams
+    set name = team_name,
+        logo_url = nullif(details ->> 'logo_url', ''),
+        captain_name = captain,
+        captain_phone = nullif(trim(details ->> 'captain_phone'), ''),
+        captain_email = nullif(lower(trim(details ->> 'captain_email')), ''),
+        payment_reference = case when tt.registered_by = me and details ? 'payment_reference' then ref
+                                 else payment_reference end
+    where id = team;
+  end if;
+
+  for r in
+    select e.value as p, e.ordinality as n from jsonb_array_elements(coalesce(details -> 'players', '[]')) with ordinality e
+  loop
+    pid := nullif(r.p ->> 'id', '')::uuid;
+    if pid is not null and exists (select 1 from public.tournament_players where id = pid and team_id = tid) then
+      update public.tournament_players
+      set name = trim(r.p ->> 'name'), shirt_number = nullif(r.p ->> 'shirt_number', '')::smallint,
+          is_goalkeeper = coalesce((r.p ->> 'is_goalkeeper')::boolean, false), position = r.n
+      where id = pid;
+    else
+      insert into public.tournament_players (team_id, name, shirt_number, is_goalkeeper, position)
+      values (tid, trim(r.p ->> 'name'), nullif(r.p ->> 'shirt_number', '')::smallint,
+              coalesce((r.p ->> 'is_goalkeeper')::boolean, false), r.n)
+      returning id into pid;
+    end if;
+    kept := kept || pid;
+  end loop;
+  delete from public.tournament_players where team_id = tid and not (id = any(kept));
+
+  if details ? 'fee_ids' then
+    delete from public.tournament_team_fees where team_id = tid;
+    insert into public.tournament_team_fees (team_id, fee_id)
+    select tid, f.id from public.tournament_fees f
+    where f.tournament_id = tournament and f.optional
+      and f.id in (select (e.value #>> '{}')::uuid from jsonb_array_elements(details -> 'fee_ids') e);
+  end if;
+  perform public.refresh_team_money(tournament, tid);
+
+  if team is null and not is_manager then
+    perform public.notify_tournament_manager(tournament, 'tournament_registration',
+      public.tournament_notice(tournament, jsonb_build_object('team_id', tid, 'team_name', team_name)), me);
+  end if;
+  if not is_manager and ref is not null and ref is distinct from tt.payment_reference then
+    perform public.notify_tournament_manager(tournament, 'tournament_payment_claimed',
+      public.tournament_notice(tournament, jsonb_build_object('team_id', tid, 'team_name', team_name,
+        'reference', ref)), me);
+  end if;
+  return tid;
+end;
+$$;
+
+-- The manager answers an entry: approved (while there's room; KH409),
+-- waitlisted, rejected, or back to waiting; [note] is shown to the team.
+-- The player who registered it can withdraw it. A team that isn't
+-- approved any more leaves its group.
+create or replace function public.set_team_status(team uuid, new_status text, note text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  tt public.tournament_teams;
+  t public.tournaments;
+  is_manager boolean;
+begin
+  select * into tt from public.tournament_teams where id = team for update;
+  if not found then
+    raise exception 'No team with this ID' using errcode = 'P0002';
+  end if;
+  select * into t from public.tournaments where id = tt.tournament_id for update;
+  is_manager := public.can_manage_tournament(t.id);
+  if not is_manager and tt.registered_by is distinct from me then
+    raise exception 'No team with this ID' using errcode = 'P0002';
+  end if;
+  if not public.is_active_profile(me) then
+    raise exception 'This account is deactivated' using errcode = '42501';
+  end if;
+  if new_status not in ('pending', 'approved', 'waitlisted', 'rejected', 'withdrawn') then
+    raise exception 'Unknown status: %', new_status using errcode = '22023';
+  end if;
+  if not is_manager and not (new_status = 'withdrawn' and tt.status in ('pending', 'approved', 'waitlisted')) then
+    raise exception 'A % entry cannot become %', tt.status, new_status using errcode = '22023';
+  end if;
+  if new_status = tt.status then
+    return;
+  end if;
+  if new_status = 'approved' and (
+    select count(*) from public.tournament_teams x
+    where x.tournament_id = t.id and x.status = 'approved' and x.id <> team
+  ) >= t.max_teams then
+    raise exception 'The tournament has all its % teams: waitlist this one, or allow more teams', t.max_teams
+      using errcode = 'KH409';
+  end if;
+  if new_status = 'approved' and exists (
+    select 1 from public.tournament_teams x
+    where x.tournament_id = t.id and lower(trim(x.name)) = lower(trim(tt.name))
+      and x.status not in ('rejected', 'withdrawn') and x.id <> team
+  ) then
+    raise exception 'Another team has this name' using errcode = '23505';
+  end if;
+
+  update public.tournament_teams
+  set status = new_status,
+      status_note = case when is_manager then left(nullif(trim(note), ''), 500) else status_note end,
+      group_id = case when new_status = 'approved' then group_id end,
+      seed = case when new_status = 'approved' then seed end
+  where id = team;
+
+  if is_manager then
+    perform public.notify_team(team, 'tournament_team_status',
+      public.tournament_notice(t.id, jsonb_build_object('status', new_status, 'note', left(nullif(trim(note), ''), 500))),
+      me);
+  else
+    perform public.notify_tournament_manager(t.id, 'tournament_team_withdrawn',
+      public.tournament_notice(t.id, jsonb_build_object('team_id', tt.id, 'team_name', tt.name)), me);
+  end if;
+end;
+$$;
+
+-- The player who registered a team gives the journal number of what they
+-- paid by mBoB or mPay (null: none); the manager is told, to check it.
+create or replace function public.set_team_payment_ref(team uuid, payment_ref text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  ref text := left(nullif(trim(payment_ref), ''), 60);
+  tt public.tournament_teams;
+begin
+  update public.tournament_teams
+  set payment_reference = ref
+  where id = team and registered_by = me and status in ('pending', 'approved', 'waitlisted')
+    and public.is_active_profile(me)
+  returning * into tt;
+  if not found then
+    raise exception 'Only the team can add its payment' using errcode = '42501';
+  end if;
+  if ref is not null then
+    perform public.notify_tournament_manager(tt.tournament_id, 'tournament_payment_claimed',
+      public.tournament_notice(tt.tournament_id, jsonb_build_object('team_id', tt.id, 'team_name', tt.name,
+        'reference', ref)), me);
+  end if;
+end;
+$$;
+
+-- The manager records what a team paid; the team hears, with what's left.
+-- [method] is a BillingMethod value. Returns the payment's ID.
+-- [extras]: optional fees the team takes as it pays (jerseys bought at the
+-- desk, say), added to what it owes first. A payment is no more than the
+-- team still owes, the fees the manager set plus the extras it chose
+-- (KH413): money for anything else is an extra to add, not an overpayment.
+drop function if exists public.record_team_payment(uuid, int, text, text, text);
+create or replace function public.record_team_payment(team uuid, amount int, method text, reference text default null,
+                                                      note text default null, extras uuid[] default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  tt public.tournament_teams;
+  payment uuid;
+begin
+  if not public.can_manage_team(team) or not public.is_active_profile(me) then
+    raise exception 'Only the tournament''s manager records payments' using errcode = '42501';
+  end if;
+  if amount is null or amount not between 1 and 1000000 then
+    raise exception 'The amount is 1 to 1,000,000 Ngultrum' using errcode = '22023';
+  end if;
+  if method is null or method not in ('mbob_transfer', 'mpay_transfer', 'bank_transfer', 'cash', 'other') then
+    raise exception 'Say how it was paid' using errcode = '22023';
+  end if;
+  -- One payment at a time per team, so two can't both take what's owed.
+  select * into tt from public.tournament_teams where id = team for update;
+  if coalesce(cardinality(extras), 0) > 0 then
+    insert into public.tournament_team_fees (team_id, fee_id)
+    select team, f.id from public.tournament_fees f
+    where f.tournament_id = tt.tournament_id and f.optional and f.id = any(extras)
+    on conflict do nothing;
+    perform public.refresh_team_money(tt.tournament_id, team);
+    select * into tt from public.tournament_teams where id = team;
+  end if;
+  if amount > tt.fee_due_nu - tt.paid_nu then
+    raise exception 'That''s more than the team owes (Nu. %)', greatest(tt.fee_due_nu - tt.paid_nu, 0)
+      using errcode = 'KH413';
+  end if;
+  insert into public.tournament_payments (team_id, amount_nu, method, reference, note, recorded_by)
+  values (team, amount, method, left(nullif(trim(reference), ''), 60), left(nullif(trim(note), ''), 300), me)
+  returning id into payment;
+  perform public.refresh_team_money(tt.tournament_id, team);
+  select * into tt from public.tournament_teams where id = team;
+  perform public.notify_team(team, 'tournament_payment',
+    public.tournament_notice(tt.tournament_id, jsonb_build_object(
+      'amount_nu', amount, 'paid_nu', tt.paid_nu, 'due_nu', tt.fee_due_nu,
+      'confirmed', public.team_is_confirmed(team))),
+    me);
+  return payment;
+end;
+$$;
+
+-- A team's logo on its own (the camera on its page): its manager, or the
+-- player who registered it while the entry stands. Null takes it off.
+create or replace function public.set_team_logo(team uuid, logo text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  tt public.tournament_teams;
+begin
+  select * into tt from public.tournament_teams where id = team for update;
+  if not found or me is null or not public.is_active_profile(me)
+     or not (public.can_manage_team(team)
+             or (tt.registered_by = me and tt.status in ('pending', 'approved', 'waitlisted'))) then
+    raise exception 'No team with this ID' using errcode = 'P0002';
+  end if;
+  if nullif(trim(logo), '') is not null and trim(logo) !~ '^https://' then
+    raise exception 'A logo is an uploaded picture' using errcode = '22023';
+  end if;
+  update public.tournament_teams set logo_url = nullif(trim(logo), '') where id = team;
+end;
+$$;
+
+-- A payment recorded by mistake.
+create or replace function public.remove_team_payment(payment uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  p public.tournament_payments;
+  tournament uuid;
+begin
+  select * into p from public.tournament_payments where id = payment for update;
+  if not found or not public.can_manage_team(p.team_id) or not public.is_active_profile((select auth.uid())) then
+    raise exception 'No payment with this ID' using errcode = 'P0002';
+  end if;
+  delete from public.tournament_payments where id = payment;
+  select tournament_id into tournament from public.tournament_teams where id = p.team_id;
+  perform public.refresh_team_money(tournament, p.team_id);
+end;
+$$;
+
+-- The groups and who is in each, replacing what the tournament had:
+-- [group_list] is [{id (one it has), name, team_ids}], in order; [seeds]
+-- {team ID: seed}. Only approved teams go in a group. Not once a group
+-- match has a result (KH409). Fixtures made before need making again.
+create or replace function public.save_groups(tournament uuid, group_list jsonb, seeds jsonb default '{}')
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+  gid uuid;
+begin
+  if not public.can_manage_tournament(tournament) or not public.is_active_profile((select auth.uid())) then
+    raise exception 'Only the tournament''s manager can change its groups' using errcode = '42501';
+  end if;
+  if exists (
+    select 1 from public.tournament_matches
+    where tournament_id = tournament and stage = 'group' and status = 'completed'
+  ) then
+    raise exception 'Group results are in, so the groups can''t change' using errcode = 'KH409';
+  end if;
+
+  delete from public.tournament_groups g
+  where g.tournament_id = tournament
+    and not exists (
+      select 1 from jsonb_array_elements(coalesce(group_list, '[]')) e where nullif(e.value ->> 'id', '')::uuid = g.id
+    );
+  update public.tournament_teams set group_id = null, seed = null where tournament_id = tournament;
+
+  for r in
+    select e.value as g, e.ordinality as n from jsonb_array_elements(coalesce(group_list, '[]')) with ordinality e
+  loop
+    gid := nullif(r.g ->> 'id', '')::uuid;
+    if gid is not null and exists (select 1 from public.tournament_groups where id = gid and tournament_id = tournament) then
+      update public.tournament_groups set name = trim(r.g ->> 'name'), position = r.n where id = gid;
+    else
+      insert into public.tournament_groups (tournament_id, name, position)
+      values (tournament, trim(r.g ->> 'name'), r.n)
+      returning id into gid;
+    end if;
+    update public.tournament_teams
+    set group_id = gid
+    where tournament_id = tournament and status = 'approved'
+      and id in (select (e.value #>> '{}')::uuid from jsonb_array_elements(coalesce(r.g -> 'team_ids', '[]')) e);
+  end loop;
+
+  update public.tournament_teams tt
+  set seed = nullif(seeds ->> tt.id::text, '')::smallint
+  where tt.tournament_id = tournament and tt.status = 'approved' and coalesce(seeds, '{}') ? tt.id::text;
+end;
+$$;
+
+-- The whole fixture list the app planned, replacing the one before (not
+-- once a match has a result: KH409): number, stage, round, group_id,
+-- home_team_id, away_team_id, home_source, away_source, ground_id,
+-- starts_at, ends_at. Blocks the time on the grounds, and tells the
+-- approved teams. Postgres error 23P01: two matches on one ground at once,
+-- a team in two matches at once, or a booking has the time already.
+-- Returns how many matches there are.
+create or replace function public.save_fixtures(tournament uuid, fixtures jsonb)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  t public.tournaments;
+  f jsonb;
+  n int := 0;
+  broken text;
+begin
+  select * into t from public.tournaments where id = tournament for update;
+  if not found or not public.can_manage_tournament(tournament) or not public.is_active_profile(me) then
+    raise exception 'Only the tournament''s manager can make its fixtures' using errcode = '42501';
+  end if;
+  if t.status <> 'published' then
+    raise exception 'Publish the tournament first' using errcode = 'KH409';
+  end if;
+  if exists (select 1 from public.tournament_matches where tournament_id = tournament and status = 'completed') then
+    raise exception 'Results are in, so the fixtures can''t be made again: move matches one at a time'
+      using errcode = 'KH409';
+  end if;
+
+  delete from public.tournament_matches where tournament_id = tournament;
+  for f in select value from jsonb_array_elements(coalesce(fixtures, '[]')) loop
+    if nullif(f ->> 'ground_id', '') is not null and not exists (
+      select 1 from public.tournament_pitches p
+      where p.tournament_id = tournament and p.ground_id = (f ->> 'ground_id')::uuid
+    ) then
+      raise exception 'A match is on a ground the tournament doesn''t use' using errcode = '22023';
+    end if;
+    if exists (
+      select 1 from unnest(array[nullif(f ->> 'home_team_id', '')::uuid, nullif(f ->> 'away_team_id', '')::uuid]) x(team)
+      where x.team is not null and not exists (
+        select 1 from public.tournament_teams tt
+        where tt.id = x.team and tt.tournament_id = tournament and tt.status = 'approved')
+    ) then
+      raise exception 'A match has a team that isn''t approved for this tournament' using errcode = '22023';
+    end if;
+    if nullif(f ->> 'group_id', '') is not null and not exists (
+      select 1 from public.tournament_groups g where g.id = (f ->> 'group_id')::uuid and g.tournament_id = tournament
+    ) then
+      raise exception 'A match is in a group the tournament doesn''t have' using errcode = '22023';
+    end if;
+    insert into public.tournament_matches (tournament_id, number, stage, round, group_id, home_team_id, away_team_id,
+                                           home_source, away_source, ground_id, starts_at, ends_at, status)
+    values (tournament, (f ->> 'number')::smallint, f ->> 'stage', coalesce((f ->> 'round')::smallint, 1),
+            nullif(f ->> 'group_id', '')::uuid, nullif(f ->> 'home_team_id', '')::uuid,
+            nullif(f ->> 'away_team_id', '')::uuid, nullif(f ->> 'home_source', ''), nullif(f ->> 'away_source', ''),
+            nullif(f ->> 'ground_id', '')::uuid, nullif(f ->> 'starts_at', '')::timestamptz,
+            nullif(f ->> 'ends_at', '')::timestamptz,
+            case when nullif(f ->> 'starts_at', '') is null then 'postponed' else 'scheduled' end);
+    n := n + 1;
+  end loop;
+  if public.tournament_team_clash(tournament) then
+    raise exception 'A team would play two matches at the same time' using errcode = '23P01';
+  end if;
+  perform public.sync_tournament_blocks(tournament);
+  update public.tournaments set fixtures_published_at = now() where id = tournament;
+  perform public.notify_tournament_teams(tournament, 'tournament_fixtures',
+    public.tournament_notice(tournament, jsonb_build_object('count', n)), me);
+  return n;
+exception when exclusion_violation then
+  get stacked diagnostics broken = constraint_name;
+  if broken = 'tournament_matches_no_overlap' then
+    raise exception 'Two matches are on the same ground at the same time' using errcode = '23P01';
+  end if;
+  raise;
+end;
+$$;
+
+-- Changes to one match: when and where (starts_at, ends_at, ground_id;
+-- no time: postponed), its teams (home_team_id, away_team_id: for a
+-- knockout place the app can't work out), notes, and its officials
+-- (official_ids). Only the keys given change. Its teams hear when the time,
+-- ground or status changes. A played match keeps its time and teams.
+create or replace function public.update_match(match uuid, details jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  m public.tournament_matches;
+  changed public.tournament_matches;
+  new_start timestamptz;
+  new_end timestamptz;
+  new_ground uuid;
+  new_home uuid;
+  new_away uuid;
+  broken text;
+begin
+  select * into m from public.tournament_matches where id = match for update;
+  if not found or not public.can_manage_tournament(m.tournament_id) or not public.is_active_profile(me) then
+    raise exception 'No match with this ID' using errcode = 'P0002';
+  end if;
+  new_start := case when details ? 'starts_at' then nullif(details ->> 'starts_at', '')::timestamptz else m.starts_at end;
+  new_end := case when details ? 'ends_at' then nullif(details ->> 'ends_at', '')::timestamptz else m.ends_at end;
+  new_ground := case when details ? 'ground_id' then nullif(details ->> 'ground_id', '')::uuid else m.ground_id end;
+  new_home := case when details ? 'home_team_id' then nullif(details ->> 'home_team_id', '')::uuid else m.home_team_id end;
+  new_away := case when details ? 'away_team_id' then nullif(details ->> 'away_team_id', '')::uuid else m.away_team_id end;
+  if m.status = 'completed' and (new_start is distinct from m.starts_at or new_ground is distinct from m.ground_id
+                                 or new_home is distinct from m.home_team_id or new_away is distinct from m.away_team_id) then
+    raise exception 'This match has been played: clear its result first' using errcode = 'KH409';
+  end if;
+  if new_ground is not null and not exists (
+    select 1 from public.tournament_pitches p where p.tournament_id = m.tournament_id and p.ground_id = new_ground
+  ) then
+    raise exception 'The tournament doesn''t use this ground' using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from unnest(array[new_home, new_away]) x(team)
+    where x.team is not null and not exists (
+      select 1 from public.tournament_teams tt
+      where tt.id = x.team and tt.tournament_id = m.tournament_id and tt.status = 'approved')
+  ) then
+    raise exception 'A team that isn''t approved for this tournament' using errcode = '22023';
+  end if;
+
+  update public.tournament_matches
+  set starts_at = new_start, ends_at = new_end, ground_id = new_ground, home_team_id = new_home,
+      away_team_id = new_away,
+      status = case when status = 'completed' then status
+                    when new_start is null then 'postponed' else 'scheduled' end,
+      notes = case when details ? 'notes' then left(nullif(trim(details ->> 'notes'), ''), 500) else notes end,
+      updated_at = now()
+  where id = match
+  returning * into changed;
+
+  if details ? 'official_ids' then
+    delete from public.tournament_match_officials where match_id = match;
+    insert into public.tournament_match_officials (match_id, official_id, tournament_id)
+    select match, o.id, m.tournament_id from public.tournament_officials o
+    where o.tournament_id = m.tournament_id
+      and o.id in (select (e.value #>> '{}')::uuid from jsonb_array_elements(details -> 'official_ids') e);
+  end if;
+  if public.tournament_team_clash(m.tournament_id) then
+    raise exception 'A team would play two matches at the same time' using errcode = '23P01';
+  end if;
+  if changed.starts_at is distinct from m.starts_at or changed.ground_id is distinct from m.ground_id
+     or changed.status is distinct from m.status then
+    perform public.sync_tournament_blocks(m.tournament_id);
+    perform public.notify_team(changed.home_team_id, 'tournament_match_changed', public.match_notice(changed), me);
+    perform public.notify_team(changed.away_team_id, 'tournament_match_changed', public.match_notice(changed), me);
+  end if;
+exception when exclusion_violation then
+  get stacked diagnostics broken = constraint_name;
+  if broken = 'tournament_matches_no_overlap' then
+    raise exception 'Another match is on this ground at that time' using errcode = '23P01';
+  end if;
+  raise;
+end;
+$$;
+
+-- Two matches change places: each takes the other's ground and kick-off,
+-- keeping its own length. Neither may have a result.
+create or replace function public.swap_matches(match_a uuid, match_b uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  a public.tournament_matches;
+  b public.tournament_matches;
+  a_length interval;
+  b_length interval;
+  broken text;
+begin
+  select * into a from public.tournament_matches where id = match_a for update;
+  select * into b from public.tournament_matches where id = match_b for update;
+  if a.id is null or b.id is null or a.tournament_id <> b.tournament_id or a.id = b.id
+     or not public.can_manage_tournament(a.tournament_id) or not public.is_active_profile(me) then
+    raise exception 'No match with this ID' using errcode = 'P0002';
+  end if;
+  if a.status = 'completed' or b.status = 'completed' then
+    raise exception 'This match has been played: clear its result first' using errcode = 'KH409';
+  end if;
+  a_length := coalesce(a.ends_at - a.starts_at, b.ends_at - b.starts_at);
+  b_length := coalesce(b.ends_at - b.starts_at, a.ends_at - a.starts_at);
+
+  update public.tournament_matches set starts_at = null, ends_at = null where id in (a.id, b.id);
+  update public.tournament_matches
+  set ground_id = b.ground_id, starts_at = b.starts_at, ends_at = b.starts_at + a_length,
+      status = case when b.starts_at is null then 'postponed' else 'scheduled' end, updated_at = now()
+  where id = a.id;
+  update public.tournament_matches
+  set ground_id = a.ground_id, starts_at = a.starts_at, ends_at = a.starts_at + b_length,
+      status = case when a.starts_at is null then 'postponed' else 'scheduled' end, updated_at = now()
+  where id = b.id;
+
+  if public.tournament_team_clash(a.tournament_id) then
+    raise exception 'A team would play two matches at the same time' using errcode = '23P01';
+  end if;
+  perform public.sync_tournament_blocks(a.tournament_id);
+  select * into a from public.tournament_matches where id = match_a;
+  select * into b from public.tournament_matches where id = match_b;
+  perform public.notify_team(a.home_team_id, 'tournament_match_changed', public.match_notice(a), me);
+  perform public.notify_team(a.away_team_id, 'tournament_match_changed', public.match_notice(a), me);
+  perform public.notify_team(b.home_team_id, 'tournament_match_changed', public.match_notice(b), me);
+  perform public.notify_team(b.away_team_id, 'tournament_match_changed', public.match_notice(b), me);
+exception when exclusion_violation then
+  get stacked diagnostics broken = constraint_name;
+  if broken = 'tournament_matches_no_overlap' then
+    raise exception 'Another match is on this ground at that time' using errcode = '23P01';
+  end if;
+  raise;
+end;
+$$;
+
+-- A match's result: [result] has home_score, away_score, extra_time,
+-- home_penalties, away_penalties (a knockout match that ends level),
+-- notes, and events (team_id, player_id or player_name, kind, minute),
+-- replacing those it had. [fills]: the knockout places the app worked out
+-- with it (apply_match_fills). Its teams hear the first time.
+create or replace function public.save_match_result(match uuid, result jsonb, fills jsonb default '[]')
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  m public.tournament_matches;
+  saved public.tournament_matches;
+  home_goals int := nullif(result ->> 'home_score', '')::int;
+  away_goals int := nullif(result ->> 'away_score', '')::int;
+  home_pens int := nullif(result ->> 'home_penalties', '')::int;
+  away_pens int := nullif(result ->> 'away_penalties', '')::int;
+  knockout boolean;
+  e jsonb;
+  team_ref uuid;
+  player_ref uuid;
+begin
+  select * into m from public.tournament_matches where id = match for update;
+  if not found or not public.can_manage_tournament(m.tournament_id) or not public.is_active_profile(me) then
+    raise exception 'No match with this ID' using errcode = 'P0002';
+  end if;
+  if m.home_team_id is null or m.away_team_id is null then
+    raise exception 'Both teams are needed before the result' using errcode = '22023';
+  end if;
+  if home_goals is null or away_goals is null or home_goals not between 0 and 99 or away_goals not between 0 and 99 then
+    raise exception 'Enter both scores' using errcode = '22023';
+  end if;
+  knockout := m.stage in ('knockout', 'third_place');
+  if knockout and home_goals = away_goals
+     and (home_pens is null or away_pens is null or home_pens = away_pens) then
+    raise exception 'A knockout match needs a winner: enter the penalty shootout' using errcode = '22023';
+  end if;
+  if not knockout or home_goals <> away_goals then
+    home_pens := null;
+    away_pens := null;
+  end if;
+
+  update public.tournament_matches
+  set status = 'completed', home_score = home_goals, away_score = away_goals,
+      extra_time = knockout and coalesce((result ->> 'extra_time')::boolean, false),
+      home_penalties = home_pens, away_penalties = away_pens,
+      notes = case when result ? 'notes' then left(nullif(trim(result ->> 'notes'), ''), 500) else notes end,
+      updated_at = now()
+  where id = match
+  returning * into saved;
+
+  delete from public.tournament_match_events where match_id = match;
+  for e in select value from jsonb_array_elements(coalesce(result -> 'events', '[]')) loop
+    team_ref := nullif(e ->> 'team_id', '')::uuid;
+    player_ref := nullif(e ->> 'player_id', '')::uuid;
+    if team_ref is null or team_ref not in (m.home_team_id, m.away_team_id) then
+      raise exception 'A goal or card is for a team not in this match' using errcode = '22023';
+    end if;
+    if player_ref is not null and not exists (
+      select 1 from public.tournament_players where id = player_ref and team_id = team_ref
+    ) then
+      raise exception 'A player is not in that team' using errcode = '22023';
+    end if;
+    insert into public.tournament_match_events (match_id, tournament_id, team_id, player_id, player_name, kind, minute)
+    values (match, m.tournament_id, team_ref, player_ref,
+            coalesce((select name from public.tournament_players where id = player_ref),
+                     left(trim(coalesce(e ->> 'player_name', '')), 80)),
+            e ->> 'kind', nullif(e ->> 'minute', '')::smallint);
+  end loop;
+  -- The goals listed (an own goal counts for the other team) are no more
+  -- than the score; fewer is fine, when some scorers aren't known (KH422).
+  if (select count(*) filter (where (x.team_id = m.home_team_id) <> (x.kind = 'own_goal')) > home_goals
+            or count(*) filter (where (x.team_id = m.away_team_id) <> (x.kind = 'own_goal')) > away_goals
+      from public.tournament_match_events x
+      where x.match_id = match and x.kind in ('goal', 'penalty_goal', 'own_goal')) then
+    raise exception 'The goals listed add up to more than the score' using errcode = 'KH422';
+  end if;
+
+  perform public.apply_match_fills(m.tournament_id, fills);
+  if m.status <> 'completed' then
+    perform public.notify_team(saved.home_team_id, 'tournament_result', public.match_notice(saved), me, false);
+    perform public.notify_team(saved.away_team_id, 'tournament_result', public.match_notice(saved), me, false);
+  end if;
+end;
+$$;
+
+-- Takes a result back (entered by mistake): the match is to be played again.
+create or replace function public.clear_match_result(match uuid, fills jsonb default '[]')
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  m public.tournament_matches;
+begin
+  select * into m from public.tournament_matches where id = match for update;
+  if not found or not public.can_manage_tournament(m.tournament_id) or not public.is_active_profile((select auth.uid())) then
+    raise exception 'No match with this ID' using errcode = 'P0002';
+  end if;
+  update public.tournament_matches
+  set status = case when starts_at is null then 'postponed' else 'scheduled' end,
+      home_score = null, away_score = null, extra_time = false, home_penalties = null, away_penalties = null,
+      updated_at = now()
+  where id = match;
+  delete from public.tournament_match_events where match_id = match;
+  perform public.apply_match_fills(m.tournament_id, fills);
+end;
+$$;
+
+-- The tournament's officials, replacing its list: [{id (one it has), name,
+-- phone, role}]. Officials taken off leave their matches.
+create or replace function public.save_officials(tournament uuid, officials jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  o jsonb;
+  oid uuid;
+begin
+  if not public.can_manage_tournament(tournament) or not public.is_active_profile((select auth.uid())) then
+    raise exception 'Only the tournament''s manager can change its officials' using errcode = '42501';
+  end if;
+  delete from public.tournament_officials x
+  where x.tournament_id = tournament
+    and not exists (
+      select 1 from jsonb_array_elements(coalesce(officials, '[]')) e where nullif(e.value ->> 'id', '')::uuid = x.id
+    );
+  for o in select value from jsonb_array_elements(coalesce(officials, '[]')) loop
+    oid := nullif(o ->> 'id', '')::uuid;
+    if oid is not null and exists (select 1 from public.tournament_officials where id = oid and tournament_id = tournament) then
+      update public.tournament_officials
+      set name = trim(o ->> 'name'), phone = nullif(trim(o ->> 'phone'), ''), role = coalesce(o ->> 'role', 'referee')
+      where id = oid;
+    else
+      insert into public.tournament_officials (tournament_id, name, phone, role)
+      values (tournament, trim(o ->> 'name'), nullif(trim(o ->> 'phone'), ''), coalesce(o ->> 'role', 'referee'));
+    end if;
+  end loop;
+end;
+$$;
+
+-- The officials with their phone numbers: the manager only.
+create or replace function public.get_tournament_officials(tournament uuid)
+returns setof public.tournament_officials
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select * from public.tournament_officials o
+  where o.tournament_id = tournament and public.can_manage_tournament(tournament)
+  order by o.created_at;
+$$;
+
+-- The winners and awards, replacing those declared before: [{kind, title,
+-- team_id, player_id, player_name, note}], in order.
+create or replace function public.save_awards(tournament uuid, awards jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+  team_ref uuid;
+  player_ref uuid;
+begin
+  if not public.can_manage_tournament(tournament) or not public.is_active_profile((select auth.uid())) then
+    raise exception 'Only the tournament''s manager can declare its winners' using errcode = '42501';
+  end if;
+  delete from public.tournament_awards where tournament_id = tournament;
+  for r in select e.value as a, e.ordinality as n from jsonb_array_elements(coalesce(awards, '[]')) with ordinality e loop
+    team_ref := nullif(r.a ->> 'team_id', '')::uuid;
+    player_ref := nullif(r.a ->> 'player_id', '')::uuid;
+    if team_ref is not null and not exists (
+      select 1 from public.tournament_teams where id = team_ref and tournament_id = tournament
+    ) then
+      raise exception 'An award is for a team not in this tournament' using errcode = '22023';
+    end if;
+    if player_ref is not null and not exists (
+      select 1 from public.tournament_players p join public.tournament_teams tt on tt.id = p.team_id
+      where p.id = player_ref and tt.tournament_id = tournament
+    ) then
+      raise exception 'An award is for a player not in this tournament' using errcode = '22023';
+    end if;
+    insert into public.tournament_awards (tournament_id, kind, title, team_id, player_id, player_name, note, position)
+    values (tournament, r.a ->> 'kind', left(nullif(trim(r.a ->> 'title'), ''), 60), team_ref, player_ref,
+            coalesce((select name from public.tournament_players where id = player_ref),
+                     left(nullif(trim(r.a ->> 'player_name'), ''), 80)),
+            left(nullif(trim(r.a ->> 'note'), ''), 200), r.n);
+  end loop;
+end;
+$$;
+
+-- An announcement on the tournament's page; every team that registered
+-- hears it. Returns its ID.
+create or replace function public.post_announcement(tournament uuid, title text, body text default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  announcement uuid;
+begin
+  if not public.can_manage_tournament(tournament) or not public.is_active_profile(me) then
+    raise exception 'Only the tournament''s manager can post announcements' using errcode = '42501';
+  end if;
+  if nullif(trim(title), '') is null then
+    raise exception 'Give the announcement a title' using errcode = '22023';
+  end if;
+  insert into public.tournament_announcements (tournament_id, title, body, created_by)
+  values (tournament, left(trim(title), 100), left(nullif(trim(body), ''), 2000), me)
+  returning id into announcement;
+  if exists (select 1 from public.tournaments where id = tournament and status <> 'draft') then
+    perform public.notify_tournament_teams(tournament, 'tournament_announcement',
+      public.tournament_notice(tournament, jsonb_build_object('title', left(trim(title), 100),
+        'body', left(nullif(trim(body), ''), 300))),
+      me, array['pending', 'approved', 'waitlisted']);
+  end if;
+  return announcement;
+end;
+$$;
+
+create or replace function public.delete_announcement(announcement uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.tournament_announcements a
+  where a.id = announcement and public.can_manage_tournament(a.tournament_id)
+    and public.is_active_profile((select auth.uid()));
+  if not found then
+    raise exception 'No announcement with this ID' using errcode = 'P0002';
+  end if;
+end;
+$$;
+
+-- A rules document or other file (uploaded to tournament-files), or a link.
+create or replace function public.add_tournament_document(tournament uuid, title text, url text, file_type text default 'pdf')
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  document uuid;
+begin
+  if not public.can_manage_tournament(tournament) or not public.is_active_profile((select auth.uid())) then
+    raise exception 'Only the tournament''s manager can add documents' using errcode = '42501';
+  end if;
+  insert into public.tournament_documents (tournament_id, title, url, file_type)
+  values (tournament, left(trim(title), 100), trim(url), file_type)
+  returning id into document;
+  return document;
+end;
+$$;
+
+create or replace function public.remove_tournament_document(document uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.tournament_documents d
+  where d.id = document and public.can_manage_tournament(d.tournament_id)
+    and public.is_active_profile((select auth.uid()));
+  if not found then
+    raise exception 'No document with this ID' using errcode = 'P0002';
+  end if;
+end;
+$$;
+
+-- The next season of a tournament played every year: a new draft with the
+-- same settings, grounds, fees, officials and documents, from [first_day]
+-- to [last_day] (registration moves with them). Past seasons stay, with
+-- their results and winners. Returns the new season's ID.
+create or replace function public.start_next_season(tournament uuid, first_day date, last_day date,
+                                                    season_name text default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  t public.tournaments;
+  shift interval;
+  series uuid;
+  next_season uuid;
+begin
+  select * into t from public.tournaments where id = tournament for update;
+  if not found or not public.can_manage_tournament(tournament) or not public.is_active_profile(me) then
+    raise exception 'No tournament with this ID' using errcode = 'P0002';
+  end if;
+  if first_day is null or last_day is null or last_day < first_day or last_day - first_day > 60 then
+    raise exception 'A season is 1 to 61 days' using errcode = '22023';
+  end if;
+  shift := make_interval(days => first_day - t.starts_on);
+  series := coalesce(t.series_id, t.id);
+  update public.tournaments set series_id = series, is_recurring = true where id = tournament;
+
+  insert into public.tournaments (
+    venue_id, series_id, season, is_recurring, name, sport, description, banner_url, logo_url, format, starts_on,
+    ends_on, day_start_minute, day_end_minute, half_minutes, half_time_minutes, break_minutes, rest_minutes,
+    extra_time_minutes, max_teams, squad_min, squad_max, group_count, advance_per_group, league_rounds,
+    third_place_match, registration_opens_at, registration_closes_at, entry_fee_nu, fee_required, payment_info,
+    terms, rules, yellow_card_limit, red_card_ban, created_by
+  )
+  values (
+    t.venue_id, series, coalesce(nullif(trim(season_name), ''), extract(year from first_day)::text), true, t.name,
+    t.sport, t.description, t.banner_url, t.logo_url, t.format, first_day, last_day, t.day_start_minute,
+    t.day_end_minute, t.half_minutes, t.half_time_minutes, t.break_minutes, t.rest_minutes, t.extra_time_minutes,
+    t.max_teams, t.squad_min, t.squad_max, t.group_count, t.advance_per_group, t.league_rounds,
+    t.third_place_match, t.registration_opens_at + shift, t.registration_closes_at + shift, t.entry_fee_nu,
+    t.fee_required, t.payment_info, t.terms, t.rules, t.yellow_card_limit, t.red_card_ban, me
+  )
+  returning id into next_season;
+
+  insert into public.tournament_pitches (tournament_id, ground_id, position)
+  select next_season, p.ground_id, p.position from public.tournament_pitches p
+  where p.tournament_id = tournament and public.can_manage_ground(p.ground_id);
+  insert into public.tournament_fees (tournament_id, name, amount_nu, optional, position)
+  select next_season, f.name, f.amount_nu, f.optional, f.position from public.tournament_fees f
+  where f.tournament_id = tournament;
+  insert into public.tournament_officials (tournament_id, name, phone, role)
+  select next_season, o.name, o.phone, o.role from public.tournament_officials o where o.tournament_id = tournament;
+  insert into public.tournament_documents (tournament_id, title, url, file_type)
+  select next_season, d.title, d.url, d.file_type from public.tournament_documents d where d.tournament_id = tournament;
+  return next_season;
+end;
+$$;
+
+-- What already has time on the tournament's grounds from [first_day] to
+-- [last_day] (Bhutan days, up to 62): bookings and blocked time (not its
+-- own), regular bookings, and other tournaments' matches. The app plans
+-- the fixtures around them. The manager only.
+create or replace function public.tournament_busy_times(tournament uuid, first_day date, last_day date)
+returns table (ground_id uuid, start_time timestamptz, end_time timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select b.ground_id, b.starts_at, b.ends_at
+  from public.ground_bookings b
+  join public.tournament_pitches p on p.ground_id = b.ground_id and p.tournament_id = tournament
+  where public.can_manage_tournament(tournament)
+    and last_day - first_day between 0 and 62
+    and b.status in ('pending', 'confirmed')
+    and not (b.status = 'pending' and (b.created_at < now() - interval '12 hours' or b.starts_at <= now()))
+    and b.tournament_id is distinct from tournament
+    and b.starts_at < (last_day + 1)::timestamp at time zone 'Asia/Thimphu'
+    and b.ends_at > first_day::timestamp at time zone 'Asia/Thimphu'
+  union all
+  select r.ground_id,
+         (d.day + make_interval(hours => r.start_hour)) at time zone 'Asia/Thimphu',
+         (d.day + make_interval(hours => r.end_hour)) at time zone 'Asia/Thimphu'
+  from public.ground_regular_bookings r
+  join public.tournament_pitches p on p.ground_id = r.ground_id and p.tournament_id = tournament
+  cross join generate_series(first_day::timestamp, last_day::timestamp, interval '1 day') d(day)
+  where public.can_manage_tournament(tournament)
+    and last_day - first_day between 0 and 62
+    and r.weekday = extract(dow from d.day)::int
+  union all
+  select m.ground_id, m.starts_at, m.ends_at
+  from public.tournament_matches m
+  join public.tournament_pitches p on p.ground_id = m.ground_id and p.tournament_id = tournament
+  where public.can_manage_tournament(tournament)
+    and last_day - first_day between 0 and 62
+    and m.tournament_id <> tournament
+    and m.starts_at < (last_day + 1)::timestamp at time zone 'Asia/Thimphu'
+    and m.ends_at > first_day::timestamp at time zone 'Asia/Thimphu'
+  order by 1, 2;
+$$;
+
+revoke execute on function
+  public.save_tournament(uuid, jsonb),
+  public.set_tournament_status(uuid, text),
+  public.delete_tournament(uuid),
+  public.save_team(uuid, uuid, jsonb),
+  public.set_team_status(uuid, text, text),
+  public.set_team_payment_ref(uuid, text),
+  public.record_team_payment(uuid, int, text, text, text, uuid[]),
+  public.set_team_logo(uuid, text),
+  public.remove_team_payment(uuid),
+  public.save_groups(uuid, jsonb, jsonb),
+  public.save_fixtures(uuid, jsonb),
+  public.update_match(uuid, jsonb),
+  public.swap_matches(uuid, uuid),
+  public.save_match_result(uuid, jsonb, jsonb),
+  public.clear_match_result(uuid, jsonb),
+  public.save_officials(uuid, jsonb),
+  public.get_tournament_officials(uuid),
+  public.save_awards(uuid, jsonb),
+  public.post_announcement(uuid, text, text),
+  public.delete_announcement(uuid),
+  public.add_tournament_document(uuid, text, text, text),
+  public.remove_tournament_document(uuid),
+  public.start_next_season(uuid, date, date, text),
+  public.tournament_busy_times(uuid, date, date)
+  from public, anon;
+grant execute on function
+  public.save_tournament(uuid, jsonb),
+  public.set_tournament_status(uuid, text),
+  public.delete_tournament(uuid),
+  public.save_team(uuid, uuid, jsonb),
+  public.set_team_status(uuid, text, text),
+  public.set_team_payment_ref(uuid, text),
+  public.record_team_payment(uuid, int, text, text, text, uuid[]),
+  public.set_team_logo(uuid, text),
+  public.remove_team_payment(uuid),
+  public.save_groups(uuid, jsonb, jsonb),
+  public.save_fixtures(uuid, jsonb),
+  public.update_match(uuid, jsonb),
+  public.swap_matches(uuid, uuid),
+  public.save_match_result(uuid, jsonb, jsonb),
+  public.clear_match_result(uuid, jsonb),
+  public.save_officials(uuid, jsonb),
+  public.get_tournament_officials(uuid),
+  public.save_awards(uuid, jsonb),
+  public.post_announcement(uuid, text, text),
+  public.delete_announcement(uuid),
+  public.add_tournament_document(uuid, text, text, text),
+  public.remove_tournament_document(uuid),
+  public.start_next_season(uuid, date, date, text),
+  public.tournament_busy_times(uuid, date, date)
+  to authenticated;
+
+-- 16e. Storage: tournament-files (public) for banners, logos, team logos
+-- and rules documents. Managers and admins upload images and PDFs, players
+-- their team's logo (images only), each into their own <user-id>/ folder.
+-- The files belong to the tournament, so deleting the account that
+-- uploaded one keeps it (delete-account).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('tournament-files', 'tournament-files', true, 10485760,
+        array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+on conflict (id) do nothing;
+
+drop policy if exists "storage: tournament files upload into own folder" on storage.objects;
+create policy "storage: tournament files upload into own folder"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'tournament-files'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and (select public.is_active_profile((select auth.uid())))
+    and (
+      (select public.is_admin()) or (select public.is_venue_manager())
+      or ((select public.has_role('player')) and lower(storage.extension(name)) in ('jpg', 'jpeg', 'png', 'webp'))
+    )
+  );
+
 
 -- Make the app's API see the new functions now, not in a few minutes.
 notify pgrst, 'reload schema';

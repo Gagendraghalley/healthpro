@@ -25,6 +25,11 @@ class AppNotification {
   /// The venue it's about (sports grounds), for opening it.
   String? get venueId => data['venue_id'] as String?;
 
+  /// The tournament it's about, and its team or match (tournaments).
+  String? get tournamentId => data['tournament_id'] as String?;
+  String? get teamId => data['team_id'] as String?;
+  String? get matchId => data['match_id'] as String?;
+
   AppNotification markedRead(DateTime at) =>
       AppNotification(id: id, type: type, data: data, createdAt: createdAt, readAt: readAt ?? at);
 

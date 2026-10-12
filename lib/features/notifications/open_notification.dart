@@ -12,6 +12,7 @@ import '../grounds/providers/subscription_providers.dart';
 import '../grounds/providers/venue_providers.dart';
 import '../jobs/providers/job_providers.dart';
 import '../profile/providers/profile_providers.dart';
+import '../tournaments/providers/tournament_providers.dart';
 import 'data/notification_repository.dart';
 
 /// Marks [n] read (if saving fails it stays unread, and opening it again
@@ -83,5 +84,31 @@ void openNotification(BuildContext context, WidgetRef ref, AppNotification n) {
       ref.invalidate(venueDetailsProvider(venueId));
       ref.invalidate(subscriptionPeriodsProvider(venueId));
       context.push(Routes.venueSubscriptionFor(venueId));
+    // Tournaments: an entry or payment opens the team (the manager answers
+    // it there; the team sees where it stands), a match its page, the rest
+    // the tournament. Reloaded, as they have changed.
+    case _ when n.type.startsWith('tournament_') && n.tournamentId != null:
+      final tournamentId = n.tournamentId!;
+      final teamId = n.teamId;
+      final matchId = n.matchId;
+      ref.invalidate(tournamentPageProvider(tournamentId));
+      ref.invalidate(myTeamProvider(tournamentId));
+      if (teamId != null) {
+        ref.invalidate(teamProvider(teamId));
+        ref.invalidate(teamPaymentsProvider(teamId));
+      }
+      switch (n.type) {
+        case NotificationTypes.tournamentMatchChanged || NotificationTypes.tournamentResult when matchId != null:
+          context.push(Routes.tournamentMatchFor(tournamentId, matchId));
+        case NotificationTypes.tournamentRegistration ||
+              NotificationTypes.tournamentTeamWithdrawn ||
+              NotificationTypes.tournamentPaymentClaimed ||
+              NotificationTypes.tournamentTeamStatus ||
+              NotificationTypes.tournamentPayment
+            when teamId != null:
+          context.push(Routes.tournamentTeamFor(tournamentId, teamId));
+        default:
+          context.push(Routes.tournamentFor(tournamentId));
+      }
   }
 }

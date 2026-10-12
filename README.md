@@ -207,6 +207,42 @@ changed.
      (the ground, the dates, the totals and the table) and opens the phone's share sheet,
      to save it (Save to Files, Drive) or send it by WhatsApp or email. The database adds
      up a week, month or year (`venue_income`), so even a year loads quickly.
+   - **Tournaments** (section 16): a ground's manager (and admins) runs football and futsal
+     tournaments at their grounds, from start to finish. On the manager's ground, **Tournaments**
+     → *New tournament*: its name, sport, banner and logo; its days and the times matches are
+     played each day; its format (**groups then knockouts**, a **league**, or **knockouts**), how
+     long each half, half-time, the break between matches and a team's rest are, and extra time
+     in knockouts; how many teams and the squad sizes; which of their grounds it's played on;
+     when registration opens and closes; the entry fee and any other fees (optional ones teams
+     choose), and whether a team is only in once it has paid; its rules, terms, and card bans.
+     A tournament **played every year** starts its next season from *Next season* with the same
+     settings; past seasons keep their results and winners (*Seasons*). It's a **draft** until
+     it's **published** (the ground's subscription must not have ended); then its page is public
+     like the grounds: anyone, logged in or not, sees it from Welcome (*Football and futsal
+     tournaments*) or the Tournaments card under the grounds, with its fixtures, tables,
+     teams, results, stats, announcements, rules documents and winners.
+     **Players register a team** from its page while registration is open (with a player
+     account: visitors sign up or log in first), with its name, logo, captain and squad,
+     accepting its terms; one entry each. The manager approves, waitlists or rejects each entry
+     (*Teams and entries*; approving stops at the number of teams set), adds teams by hand, and
+     records what each team pays: paid, part paid or not yet; teams can give their mBoB or mPay
+     journal number. **Groups**: a random draw with seeded teams kept apart, then teams moved
+     by hand. **Fixtures**: *Plan the fixtures* gives every match a ground and kick-off over the
+     tournament's days and grounds, around what's booked there already, with breaks between
+     matches and rest for each team; knockouts wait for the groups and matches they come from.
+     The manager looks the plan over, then publishes it: the teams are told and the time is
+     **blocked on the grounds** (in whole hours), so players can't book it. Each match can then
+     be moved, postponed or swapped, and given its officials. **Results**: the score, extra
+     time, penalties, scorers and cards; tables (points, goal difference, goals scored, then
+     head to head), top scorers, cards and suspensions follow, and knockout places fill
+     themselves as groups and matches finish (the manager picks a team when nothing separates
+     two). **Winners and awards** (champion, runner-up, third, top scorer, best player and
+     goalkeeper, fair play, and any others), then *Finish the tournament*. **Export**: fixtures,
+     tables or a full report as a PDF, or everything as an Excel workbook. Teams hear about
+     their entry, payments, fixtures, moved matches, results, announcements and a cancelled
+     tournament in the bell and by push, and their captain by email once tournament emails are
+     set up (below). Files go in the public `tournament-files` bucket. Deploy `send-push` again
+     for the tournament notifications' push wording.
 
    **Ground managers' accounts** (Register a venue, and Change manager on a venue): deploy `supabase/functions/create-venue-manager/` the same way as `delete-account`
    below, named `create-venue-manager`. Only admins can call it. It makes the account
@@ -339,6 +375,21 @@ says what's still missing).
 5. Record a payment, or tap the envelope on one: the manager gets the invoice, and the
    payment in the billing history says *emailed* (pull down to refresh). If it doesn't,
    look at Edge Functions → send-invoice → Logs (`535`: the App Password is wrong).
+
+## Tournament emails (optional)
+
+Teams' captains get an email when their entry is approved, waitlisted or rejected, when a
+payment is recorded, when the fixtures are out, when their match moves, for announcements, and
+if the tournament is cancelled, from the same mailbox as invoices. Until this is set up, teams
+still hear in the app.
+
+1. **Invoice emails first** (above): the same SMTP secrets, `PUSH_SECRET` and Vault secrets.
+2. **The send-tournament-email Edge Function**: Supabase → Edge Functions → Deploy a new
+   function → Via Editor, name it `send-tournament-email`, paste in
+   `supabase/functions/send-tournament-email/index.ts`, Deploy, and turn **off** *Enforce JWT
+   verification* in its settings, as for send-invoice. No new secrets.
+3. Run the latest `supabase/updates.sql` (section 16). If emails don't arrive, look at Edge
+   Functions → send-tournament-email → Logs.
 
 ## Sign in with Google (optional; Android and iPhone)
 
@@ -547,11 +598,12 @@ own iPhone and check it, then on the version's page pick the build → *Add for 
 | `lib/features/customer` | C1–C5: home, worker list, details, review, report; search by name, saved workers |
 | `lib/features/jobs` | Job requests: the request form, and the list both sides answer from |
 | `lib/features/grounds` | Sports grounds: venues, booking a ground, My bookings, venue reviews; the ground manager's home, grounds, bookings and blocked time; subscriptions and billing |
+| `lib/features/tournaments` | Tournaments: their public pages, registering a team, and running one (setup, entries and payments, groups and the draw, fixtures, results, winners, officials, exports); `logic/` plans fixtures and works out tables, knockouts, suspensions and stats |
 | `lib/features/profile` | D1: settings, edit profile, change password, logout, delete account |
 | `lib/features/admin` | Workers awaiting approval, Sports venues, Users, Reports, and the 'Admin check' card (approve, reject, deactivate) |
 | `lib/features/notifications` | The bell (unread count) and the Notifications screen |
 | `lib/shared` | Models and reusable widgets |
-| `supabase/` | `schema.sql` (run once), `updates.sql` (run after it; safe to re-run), and the Edge Functions: delete-account (Settings → Delete account), send-push (push notifications), send-invoice (payment invoices by email) and create-venue-manager (ground managers' accounts) |
+| `supabase/` | `schema.sql` (run once), `updates.sql` (run after it; safe to re-run), and the Edge Functions: delete-account (Settings → Delete account), send-push (push notifications), send-invoice (payment invoices by email), send-tournament-email (tournament news to teams' captains) and create-venue-manager (ground managers' accounts) |
 | `scripts/` | `release.sh`: build and upload to both stores in one command; `play_upload.mjs`: its Google Play upload |
 
 Each feature has `screens/` (display only), `providers/` (Riverpod state) and

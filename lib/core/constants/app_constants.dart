@@ -35,6 +35,7 @@ class Buckets {
   static const workPhotos = 'work-photos';             // public
   static const jobPhotos = 'job-photos';               // private: the customer, the job's worker, admins
   static const venuePhotos = 'venue-photos';           // public: venues' cover photos
+  static const tournamentFiles = 'tournament-files';   // public: banners, logos, team logos, rules
 }
 
 /// venues.venue_type values (supabase/updates.sql, section 13).
@@ -110,6 +111,109 @@ class BillingMethod {
   static const all = [mbob, mpay, bank, cash, other];
 }
 
+/// tournaments.sport values (supabase/updates.sql, section 16): the two
+/// grounds.sport values tournaments are for.
+class TournamentSport {
+  static const football = Sport.football;
+  static const futsal = Sport.futsal;
+  static const all = [football, futsal];
+}
+
+/// tournaments.status values. Only set_tournament_status changes them.
+class TournamentStatus {
+  static const draft = 'draft';         // only its manager (and admins) see it
+  static const published = 'published'; // public: teams register, then it's played
+  static const completed = 'completed'; // finished: its winners are declared
+  static const cancelled = 'cancelled';
+}
+
+/// tournaments.format values.
+class TournamentFormat {
+  static const groupsKnockout = 'groups_knockout'; // groups, then the best of each into knockouts
+  static const league = 'league';                  // everyone plays everyone
+  static const knockout = 'knockout';              // knockouts from the first round
+  static const all = [groupsKnockout, league, knockout];
+}
+
+/// tournament_teams.status values. Only save_team and set_team_status change them.
+class TeamStatus {
+  static const pending = 'pending'; // registered, waiting for the manager
+  static const approved = 'approved';
+  static const waitlisted = 'waitlisted';
+  static const rejected = 'rejected';
+  static const withdrawn = 'withdrawn'; // by the team, or the manager
+
+  /// Still in the running: the team can change its entry or withdraw.
+  static bool isActive(String status) => status == pending || status == approved || status == waitlisted;
+}
+
+/// tournament_matches.stage values.
+class MatchStage {
+  static const group = 'group';
+  static const league = 'league';
+  static const knockout = 'knockout';
+  static const thirdPlace = 'third_place';
+
+  /// Ends with a winner: extra time and penalties when it's level.
+  static bool isKnockout(String stage) => stage == knockout || stage == thirdPlace;
+}
+
+/// tournament_matches.status values.
+class MatchStatus {
+  static const scheduled = 'scheduled';
+  static const completed = 'completed';
+  static const postponed = 'postponed'; // no time for now
+}
+
+/// tournament_match_events.kind values.
+class MatchEventKind {
+  static const goal = 'goal';
+  static const penaltyGoal = 'penalty_goal'; // in the match, not the shootout
+  static const ownGoal = 'own_goal';         // counts for the other team
+  static const yellow = 'yellow';
+  static const secondYellow = 'second_yellow'; // sent off
+  static const red = 'red';
+  static const all = [goal, penaltyGoal, ownGoal, yellow, secondYellow, red];
+
+  static bool isGoal(String kind) => kind == goal || kind == penaltyGoal || kind == ownGoal;
+  static bool isCard(String kind) => kind == yellow || kind == secondYellow || kind == red;
+}
+
+/// tournament_officials.role values.
+class OfficialRole {
+  static const referee = 'referee';
+  static const assistantReferee = 'assistant_referee';
+  static const fourthOfficial = 'fourth_official';
+  static const matchCommissioner = 'match_commissioner';
+  static const other = 'other';
+  static const all = [referee, assistantReferee, fourthOfficial, matchCommissioner, other];
+}
+
+/// tournament_awards.kind values, in the order the page shows them.
+class AwardKind {
+  static const champion = 'champion';
+  static const runnerUp = 'runner_up';
+  static const thirdPlace = 'third_place';
+  static const topScorer = 'top_scorer';
+  static const bestPlayer = 'best_player';
+  static const bestGoalkeeper = 'best_goalkeeper';
+  static const fairPlay = 'fair_play';
+  static const other = 'other'; // with its own title
+  static const winners = [champion, runnerUp, thirdPlace];
+  static const individual = [topScorer, bestPlayer, bestGoalkeeper, fairPlay];
+  static const all = [...winners, ...individual, other];
+
+  /// For a team (the rest are for a player).
+  static bool isForTeam(String kind) => winners.contains(kind) || kind == fairPlay;
+}
+
+/// tournament_documents.file_type values.
+class DocumentType {
+  static const pdf = 'pdf';
+  static const image = 'image';
+  static const link = 'link';
+}
+
 /// job_requests.status values (supabase/updates.sql, section 11).
 class JobStatus {
   static const pending = 'pending';
@@ -179,6 +283,19 @@ class NotificationTypes {
   static const subscriptionLapsed = 'subscription_lapsed';   // admins: a ground's subscription ended
   static const subscriptionPaid = 'subscription_paid';       // admins: another admin recorded a payment
   static const subscriptionDue = 'subscription_due';         // admins: 7, 3 and 1 days before a ground's end
+  // Tournaments (supabase/updates.sql, section 16). The team's are for the
+  // player who registered it; the captain gets most of them by email too.
+  static const tournamentRegistration = 'tournament_registration';      // the manager: a team registered
+  static const tournamentTeamWithdrawn = 'tournament_team_withdrawn';   // the manager
+  static const tournamentPaymentClaimed = 'tournament_payment_claimed'; // the manager: a team gave a journal number
+  static const tournamentTeamStatus = 'tournament_team_status';         // the team: approved, waitlisted... ('status')
+  static const tournamentPayment = 'tournament_payment';                // the team: a payment was recorded
+  static const tournamentFixtures = 'tournament_fixtures';              // the team: the fixtures are out
+  static const tournamentMatchChanged = 'tournament_match_changed';     // the team: its match moved
+  static const tournamentResult = 'tournament_result';                  // the team: its match's result
+  static const tournamentAnnouncement = 'tournament_announcement';      // the team
+  static const tournamentCancelled = 'tournament_cancelled';            // the team
+  static const tournamentCompleted = 'tournament_completed';            // the team: who won ('champion')
 }
 
 /// C3: which contact button a customer tapped (record_contact in updates.sql).

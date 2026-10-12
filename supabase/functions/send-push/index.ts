@@ -175,6 +175,16 @@ function bookingTime(data: Data): string {
   return parts.join(" · ");
 }
 
+/** A kick-off, 'Sat 7 Nov, 9:30 am' in Bhutan time, as AppStrings.matchDayTime. */
+function matchDayTime(iso: unknown): string | undefined {
+  const ms = Date.parse(str(iso) ?? "");
+  if (Number.isNaN(ms)) return undefined;
+  const t = bhutan(ms);
+  const h = t.getUTCHours(), m = t.getUTCMinutes();
+  const clock = m === 0 ? hourLabel(h) : `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+  return `${dayLabel(t)}, ${clock}`;
+}
+
 /** 'Nu. 1,500', as PriceUtils.nu. */
 const nu = (amount: number) => `Nu. ${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
 const num = (value: unknown) => (typeof value === "number" ? value : undefined);
@@ -259,6 +269,33 @@ export function pushTitle(type: string, data: Data): string {
     case "subscription_lapsed": return `${text(data, "venue_name", "A ground")}'s subscription ended`;
     case "subscription_paid": return `Payment recorded for ${text(data, "venue_name", "a ground")}`;
     case "subscription_due": return `Payment due soon: ${text(data, "venue_name", "a ground")}`;
+    case "tournament_registration":
+      return `${text(data, "team_name", "A team")} registered for ${text(data, "tournament_name", "your tournament")}`;
+    case "tournament_team_withdrawn":
+      return `${text(data, "team_name", "A team")} withdrew from ${text(data, "tournament_name", "your tournament")}`;
+    case "tournament_payment_claimed": return `${text(data, "team_name", "A team")} says it has paid`;
+    case "tournament_team_status":
+      switch (data.status) {
+        case "approved": return `${text(data, "team_name", "Your team")} is in ${text(data, "tournament_name", "the tournament")}!`;
+        case "waitlisted": return `${text(data, "team_name", "Your team")} is on the waiting list`;
+        case "rejected": return `${text(data, "team_name", "Your team")} isn't in ${text(data, "tournament_name", "the tournament")}`;
+        case "withdrawn": return `${text(data, "team_name", "Your team")} was withdrawn from ${text(data, "tournament_name", "the tournament")}`;
+        default: return `${text(data, "team_name", "Your team")}'s entry is waiting for an answer`;
+      }
+    case "tournament_payment": return `Payment received: ${text(data, "tournament_name", "tournament")}`;
+    case "tournament_fixtures": return `Fixtures are out: ${text(data, "tournament_name", "your tournament")}`;
+    case "tournament_match_changed":
+      return data.status === "postponed"
+        ? `Match ${num(data.match_number) ?? ""} is postponed`
+        : `Match ${num(data.match_number) ?? ""} has moved`;
+    case "tournament_result":
+      return `Result: ${text(data, "home_name", "Home")} ${num(data.home_score) ?? ""}–${num(data.away_score) ?? ""} ${text(data, "away_name", "Away")}`;
+    case "tournament_announcement": return `${text(data, "tournament_name", "Tournament")}: ${text(data, "title", "news")}`;
+    case "tournament_cancelled": return `${text(data, "tournament_name", "The tournament")} is cancelled`;
+    case "tournament_completed":
+      return (str(data.champion) ?? "").trim() !== ""
+        ? `${text(data, "champion", "")} won ${text(data, "tournament_name", "the tournament")}!`
+        : `${text(data, "tournament_name", "The tournament")} is over`;
     default: return "Kuzu Help";
   }
 }
@@ -344,6 +381,42 @@ export function pushBody(type: string, data: Data): string {
       return `${lastDay === undefined ? "" : `Last day: ${lastDay}. `}Record the next month's payment${
         fee === undefined ? "" : ` (${nu(fee)})`
       } once they pay.`;
+    case "tournament_registration": return "Tap to approve, waitlist or reject it.";
+    case "tournament_team_withdrawn": return str(data.tournament_name) ?? "";
+    case "tournament_payment_claimed":
+      return [str(data.reference) === undefined ? undefined : `Journal no. ${str(data.reference)}`, "Check it, then record the payment."]
+        .filter((s) => s !== undefined).join(" · ");
+    case "tournament_team_status":
+      return note || (data.status === "approved"
+        ? "Tap to see your entry and its fees."
+        : data.status === "waitlisted"
+        ? "You get a place if another team drops out."
+        : str(data.tournament_name) ?? "");
+    case "tournament_payment": {
+      const amount = num(data.amount_nu), paid = num(data.paid_nu), due = num(data.due_nu);
+      return [
+        amount === undefined ? undefined : nu(amount),
+        paid === undefined || due === undefined ? undefined : `Paid ${nu(paid)} of ${nu(due)}`,
+        data.confirmed === true ? "Your place is confirmed." : undefined,
+      ].filter((s) => s !== undefined).join(" · ");
+    }
+    case "tournament_fixtures": return "Tap to see when and where your team plays.";
+    case "tournament_match_changed":
+      return [
+        `${text(data, "home_name", "To be decided")} v ${text(data, "away_name", "To be decided")}`,
+        matchDayTime(data.starts_at) ?? "Time to be confirmed",
+        str(data.ground_name),
+      ].filter((s) => s !== undefined && s !== "").join(" · ");
+    case "tournament_result": {
+      const homePens = num(data.home_penalties), awayPens = num(data.away_penalties);
+      return [
+        str(data.tournament_name) ?? "",
+        homePens === undefined || awayPens === undefined ? "" : `Penalties ${homePens}–${awayPens}`,
+      ].filter((s) => s !== "").join(" · ");
+    }
+    case "tournament_announcement": return str(data.body) ?? "";
+    case "tournament_cancelled": return "Sorry: the organiser cancelled it.";
+    case "tournament_completed": return "Tap to see the results and winners.";
     default: return "";
   }
 }

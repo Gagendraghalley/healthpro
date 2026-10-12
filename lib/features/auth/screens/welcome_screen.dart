@@ -146,6 +146,14 @@ class WelcomeScreen extends ConsumerWidget {
                                 onPressed: () => continueAs(null),
                                 child: const Text(AppStrings.logIn),
                               ),
+                              // Tournaments are open to everyone too; registering a team asks
+                              // them to log in. Last, so the choices above keep their places.
+                              const SizedBox(height: Space.xs),
+                              TextButton.icon(
+                                icon: const Icon(Icons.emoji_events_outlined),
+                                label: const Text(AppStrings.seeTournaments),
+                                onPressed: () => context.push(Routes.tournaments),
+                              ),
                             ],
                           ),
                         ),
