@@ -207,6 +207,12 @@ class TournamentMatch {
   bool get isKnockout => MatchStage.isKnockout(stage);
   bool get hasTeams => homeTeamId != null && awayTeamId != null;
 
+  /// It has kicked off by [now] (default: now), so its result can be entered.
+  bool hasStarted([DateTime? now]) {
+    final start = startsAt;
+    return start != null && !isPostponed && !start.isAfter(now ?? DateTime.now());
+  }
+
   bool involves(String teamId) => homeTeamId == teamId || awayTeamId == teamId;
 
   String? opponentOf(String teamId) => homeTeamId == teamId ? awayTeamId : homeTeamId;
@@ -229,6 +235,14 @@ class TournamentMatch {
   String? get loserTeamId {
     final winner = winnerTeamId;
     return winner == null ? null : (winner == homeTeamId ? awayTeamId : homeTeamId);
+  }
+
+  /// How it ended for [teamId]: null until it's played, or for a team not in it.
+  SideResult? resultFor(String? teamId) {
+    if (!isCompleted || teamId == null || !involves(teamId)) return null;
+    final winner = winnerTeamId;
+    if (winner == null) return SideResult.drawn;
+    return winner == teamId ? SideResult.won : SideResult.lost;
   }
 
   /// Goals [teamId] scored here, own goals by the other team included.
@@ -290,6 +304,9 @@ class TournamentMatch {
         officialIds: officialIds ?? this.officialIds,
       );
 }
+
+/// How a played match ended for one of its teams.
+enum SideResult { won, drawn, lost }
 
 /// A match's result as the manager enters it (save_match_result).
 class MatchResult {

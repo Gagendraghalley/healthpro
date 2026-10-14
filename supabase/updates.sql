@@ -3005,11 +3005,13 @@ create index if not exists venue_subscription_periods_venue_idx
   on public.venue_subscription_periods (venue_id, ends_at desc);
 
 -- Each month paid has an invoice, emailed to the ground's manager (the
--- send-invoice Edge Function, below): its number, KH-<year>-<00001 on>, and
--- when it was last emailed (null: not yet, or emailing isn't set up).
+-- send-invoice Edge Function, below): its number, KH-<year>-<00001 on>,
+-- when it was last emailed (null: not yet, or emailing isn't set up), and
+-- when emailing it was last asked for, so it isn't sent again and again.
 alter table public.venue_subscription_periods
   add column if not exists invoice_number text unique,
-  add column if not exists invoice_sent_at timestamptz;
+  add column if not exists invoice_sent_at timestamptz,
+  add column if not exists invoice_requested_at timestamptz;
 create sequence if not exists public.subscription_invoice_seq;
 revoke all on sequence public.subscription_invoice_seq from public, anon, authenticated;
 
@@ -3228,6 +3230,7 @@ begin
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', push_secret),
     body := jsonb_build_object('period_id', period)
   );
+  update public.venue_subscription_periods set invoice_requested_at = now() where id = period;
   return null;
 exception when others then
   raise warning 'Invoice email not sent: %', sqlerrm;
@@ -3462,7 +3465,8 @@ $$;
 -- Admins: email a payment's invoice to its ground's manager (again), e.g.
 -- one they lost, or one recorded before emailing was set up. Postgres error
 -- KH503 when emailing isn't set up, saying what's missing (README, 'Invoice
--- emails'). Returns true once it has asked.
+-- emails'), and KH429 within 10 minutes of the last time it was asked for or
+-- sent, however often it's tapped. Returns true once it has asked.
 create or replace function public.email_subscription_invoice(period uuid)
 returns boolean
 language plpgsql
@@ -3471,12 +3475,19 @@ set search_path = ''
 as $$
 declare
   problem text;
+  last_asked timestamptz;
 begin
   if not public.is_admin() or not public.is_active_profile((select auth.uid())) then
     raise exception 'Only admins email invoices' using errcode = '42501';
   end if;
   if not exists (select 1 from public.venue_subscription_periods p where p.id = period and p.kind = 'paid') then
     raise exception 'No payment with this ID' using errcode = 'P0002';
+  end if;
+  -- Locked, so two requests at the same moment can't both send it.
+  select greatest(p.invoice_requested_at, p.invoice_sent_at) into last_asked
+  from public.venue_subscription_periods p where p.id = period for update;
+  if last_asked > now() - interval '10 minutes' then
+    raise exception 'This invoice was emailed less than 10 minutes ago' using errcode = 'KH429';
   end if;
   problem := public.request_invoice_email(period);
   if problem is not null then
@@ -4603,7 +4614,8 @@ $$;
 --   draft -> published:      its page goes public (the ground's
 --                            subscription must not have ended; KH402)
 --   published -> draft:      only before any team registered (KH409)
---   published -> completed:  the teams hear who won (save_awards first)
+--   published -> completed:  the teams hear who won (save_awards first);
+--                            only once every match has its result (KH426)
 --   completed -> published:  to change something after all
 --   draft or published -> cancelled: the teams hear; its grounds are free again
 create or replace function public.set_tournament_status(tournament uuid, new_status text)
@@ -4643,6 +4655,12 @@ begin
     where tournament_id = tournament and registered_by is not null and status in ('pending', 'approved', 'waitlisted')
   ) then
     raise exception 'Teams have registered, so it stays published: cancel it instead' using errcode = 'KH409';
+  end if;
+  if new_status = 'completed' and (
+    not exists (select 1 from public.tournament_matches where tournament_id = tournament)
+    or exists (select 1 from public.tournament_matches where tournament_id = tournament and status <> 'completed')
+  ) then
+    raise exception 'It can be finished once every match has its result' using errcode = 'KH426';
   end if;
 
   update public.tournaments set status = new_status where id = tournament;
@@ -5321,7 +5339,8 @@ $$;
 -- home_penalties, away_penalties (a knockout match that ends level),
 -- notes, and events (team_id, player_id or player_name, kind, minute),
 -- replacing those it had. [fills]: the knockout places the app worked out
--- with it (apply_match_fills). Its teams hear the first time.
+-- with it (apply_match_fills). Its teams hear the first time. Only once the
+-- match has kicked off (KH425), with no more goals listed than the score (KH422).
 create or replace function public.save_match_result(match uuid, result jsonb, fills jsonb default '[]')
 returns void
 language plpgsql
@@ -5347,6 +5366,10 @@ begin
   end if;
   if m.home_team_id is null or m.away_team_id is null then
     raise exception 'Both teams are needed before the result' using errcode = '22023';
+  end if;
+  -- Only once it has kicked off (KH425).
+  if m.starts_at is null or m.status = 'postponed' or m.starts_at > now() then
+    raise exception 'The match hasn''t kicked off yet: its result can be entered from then' using errcode = 'KH425';
   end if;
   if home_goals is null or away_goals is null or home_goals not between 0 and 99 or away_goals not between 0 and 99 then
     raise exception 'Enter both scores' using errcode = '22023';
@@ -5477,7 +5500,9 @@ as $$
 $$;
 
 -- The winners and awards, replacing those declared before: [{kind, title,
--- team_id, player_id, player_name, note}], in order.
+-- team_id, player_id, player_name, note}], in order. They come from the
+-- results, so only once every match has one (KH426); clearing them is
+-- always allowed.
 create or replace function public.save_awards(tournament uuid, awards jsonb)
 returns void
 language plpgsql
@@ -5491,6 +5516,12 @@ declare
 begin
   if not public.can_manage_tournament(tournament) or not public.is_active_profile((select auth.uid())) then
     raise exception 'Only the tournament''s manager can declare its winners' using errcode = '42501';
+  end if;
+  if jsonb_array_length(coalesce(awards, '[]')) > 0 and (
+    not exists (select 1 from public.tournament_matches where tournament_id = tournament)
+    or exists (select 1 from public.tournament_matches where tournament_id = tournament and status <> 'completed')
+  ) then
+    raise exception 'Winners and awards can be declared once every match has its result' using errcode = 'KH426';
   end if;
   delete from public.tournament_awards where tournament_id = tournament;
   for r in select e.value as a, e.ordinality as n from jsonb_array_elements(coalesce(awards, '[]')) with ordinality e loop

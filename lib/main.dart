@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -6,6 +7,7 @@ import 'app.dart';
 import 'core/config/env.dart';
 import 'core/theme/theme_mode.dart';
 import 'features/notifications/data/push_repository.dart';
+import 'web/web_fonts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,10 +17,13 @@ Future<void> main() async {
     runApp(_ConfigErrorApp(e.message));
     return;
   }
+  // The website's typeface, fetched meanwhile (the phones have theirs).
+  final webFonts = kIsWeb ? WebFonts.load() : null;
   await Supabase.initialize(url: Env.supabaseUrl, publishableKey: Env.supabaseAnonKey);
   await PushRepository.initialize(); // does nothing without Firebase keys in config/dev.json
   // Light or dark as chosen in Settings, before the first frame so it doesn't flash.
   final themeMode = await ThemeModeNotifier.saved();
+  await webFonts;
   runApp(ProviderScope(
     overrides: [themeModeProvider.overrideWith(() => ThemeModeNotifier(themeMode))],
     child: const BhutanServicesApp(),

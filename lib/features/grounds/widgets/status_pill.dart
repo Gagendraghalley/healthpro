@@ -7,7 +7,8 @@ import '../../../shared/models/ground_booking.dart';
 import '../../../shared/models/subscription.dart';
 import '../../../shared/models/venue.dart';
 
-/// A short status in a soft pill of [color]: a booking's, a venue's.
+/// A short status on a small tag of [color], like a scoreboard's FT or
+/// LIVE: a booking's, a venue's.
 class StatusPill extends StatelessWidget {
   final String label;
   final Color color;
@@ -17,13 +18,15 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(color.withValues(alpha: 0.1), context.palette.surface),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
+        color: Color.alphaBlend(color.withValues(alpha: 0.12), context.palette.surface),
+        borderRadius: BorderRadius.circular(4),
       ),
-      child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13)),
+      child: Text(
+        label,
+        style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13),
+      ),
     );
   }
 }

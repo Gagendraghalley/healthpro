@@ -9,6 +9,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/launcher_utils.dart';
 import '../../../shared/models/job_request.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/category_icon.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
@@ -140,7 +141,7 @@ class _JobTile extends StatelessWidget {
           ],
         ),
         trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
-        onTap: () => showModalBottomSheet<void>(
+        onTap: () => showAppSheet<void>(
           context: context,
           showDragHandle: true,
           isScrollControlled: true,

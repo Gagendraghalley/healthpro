@@ -412,6 +412,27 @@ void main() {
       expect(find.text(AppStrings.whatDoYouNeed), playerHome ? findsNothing : findsOneWidget); // no home services
     }
 
+    testWidgets("a sport's tile on Welcome opens the grounds for that sport", (tester) async {
+      await openWelcome(tester); // Changli Futsal only
+      await scrollAndTap(tester, find.text(AppStrings.sportLabel(Sport.basketball)));
+      expect(find.text(AppStrings.noVenuesForSport(Sport.basketball)), findsOneWidget);
+      expect(find.text('Changli Futsal'), findsNothing);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await scrollAndTap(tester, find.text(AppStrings.sportLabel(Sport.futsal)));
+      expect(find.text('Changli Futsal'), findsOneWidget);
+
+      // Book a sports ground shows every sport again.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await scrollAndTap(tester, find.text(AppStrings.sportLabel(Sport.basketball)));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await scrollAndTap(tester, find.text(AppStrings.browseGrounds));
+      expect(find.text('Changli Futsal'), findsOneWidget);
+    });
+
     testWidgets('a visitor searches grounds and opens one', (tester) async {
       await openWelcome(tester);
       await scrollAndTap(tester, find.text(AppStrings.browseGrounds));

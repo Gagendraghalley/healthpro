@@ -22,6 +22,205 @@ const tournamentIcon = Icons.emoji_events_outlined;
 const medalSilver = Color(0xFF8E98A6);
 const medalBronze = Color(0xFFB0703A);
 
+/// A podium place's colour: gold, silver or bronze.
+Color medalColor(BuildContext context, int place) => switch (place) {
+      1 => context.palette.gold,
+      2 => medalSilver,
+      _ => medalBronze,
+    };
+
+/// An award's icon, wherever it shows.
+IconData awardIcon(String kind) => switch (kind) {
+      AwardKind.champion || AwardKind.runnerUp || AwardKind.thirdPlace => Icons.emoji_events_rounded,
+      AwardKind.topScorer => Icons.sports_soccer_rounded,
+      AwardKind.bestGoalkeeper => Icons.sports_handball_rounded,
+      AwardKind.fairPlay => Icons.handshake_outlined,
+      _ => Icons.star_rounded,
+    };
+
+/// A podium place as a medal: its number on a lit gold, silver or bronze disc.
+class MedalBadge extends StatelessWidget {
+  final int place;
+  final double size;
+
+  const MedalBadge({super.key, required this.place, this.size = 30});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = medalColor(context, place);
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(color, Colors.white, 0.35)!, color, Color.lerp(color, Colors.black, 0.18)!],
+        ),
+        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 8, offset: const Offset(0, 3))],
+      ),
+      child: Text(
+        '$place',
+        style: TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w900,
+          fontSize: size * 0.46,
+          shadows: const [Shadow(color: Color(0x55000000), blurRadius: 2, offset: Offset(0, 1))],
+        ),
+      ),
+    );
+  }
+}
+
+/// The champions, runners-up and third on a podium (2nd, 1st, 3rd from the
+/// left). The steps rise in when it first shows, and a place's team fades
+/// over when it changes. [teamIds]: each place's team, by award kind; a place
+/// without one shows as not declared when [showEmpty], and is left out if not.
+class WinnersPodium extends StatelessWidget {
+  final TournamentPage page;
+  final Map<String, String?> teamIds;
+  final bool showEmpty;
+
+  const WinnersPodium({super.key, required this.page, required this.teamIds, this.showEmpty = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = [
+      for (final (kind, place, height) in const [
+        (AwardKind.runnerUp, 2, 52.0),
+        (AwardKind.champion, 1, 76.0),
+        (AwardKind.thirdPlace, 3, 38.0),
+      ])
+        if (showEmpty || teamIds[kind] != null) (kind: kind, place: place, height: height, teamId: teamIds[kind]),
+    ];
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 800),
+      curve: Curves.easeOutCubic,
+      builder: (context, rise, _) => Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final s in steps)
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    switchInCurve: Curves.easeOutBack,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(scale: Tween(begin: 0.8, end: 1.0).animate(animation), child: child),
+                    ),
+                    child: _PodiumTeam(key: ValueKey(s.teamId), page: page, kind: s.kind, place: s.place, teamId: s.teamId),
+                  ),
+                  const SizedBox(height: 10),
+                  // The step's room is kept from the start, so nothing below moves as it rises.
+                  SizedBox(
+                    height: s.height,
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: FractionallySizedBox(
+                        heightFactor: rise,
+                        child: _PodiumStep(place: s.place, numberOpacity: rise),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PodiumTeam extends StatelessWidget {
+  final TournamentPage page;
+  final String kind;
+  final int place;
+  final String? teamId;
+
+  const _PodiumTeam({super.key, required this.page, required this.kind, required this.place, required this.teamId});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final first = place == 1;
+    final team = teamId;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (first) Icon(Icons.workspace_premium_rounded, color: p.gold, size: 22),
+        Container(
+          padding: const EdgeInsets.all(2.5),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: team == null ? p.line : medalColor(context, place), width: 2.5),
+          ),
+          child: TeamLogo(team: page.team(team), size: first ? 56 : 44),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          team == null ? AppStrings.notDeclared : page.teamName(team),
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontWeight: first ? FontWeight.w800 : FontWeight.w700,
+            fontSize: first ? 15 : 13.5,
+            height: 1.2,
+            color: team == null ? p.muted : p.ink,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(AppStrings.awardLabel(kind), style: TextStyle(color: p.muted, fontSize: 12)),
+      ],
+    );
+  }
+}
+
+/// A podium step in its medal's colour, lit from the top, with its place on it.
+class _PodiumStep extends StatelessWidget {
+  final int place;
+  final double numberOpacity;
+
+  const _PodiumStep({required this.place, required this.numberOpacity});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = medalColor(context, place);
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 5),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color.lerp(color, Colors.white, 0.18)!, color, Color.lerp(color, Colors.black, 0.2)!],
+          stops: const [0, 0.35, 1],
+        ),
+        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 4))],
+      ),
+      child: Opacity(
+        opacity: numberOpacity,
+        child: Text(
+          '$place',
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w900,
+            fontSize: 22,
+            shadows: [Shadow(color: Color(0x55000000), blurRadius: 3, offset: Offset(0, 1))],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A tournament's state for everyone: registration open, coming up, on now,
 /// finished, cancelled (and a draft, for its manager).
 class TournamentStatusPill extends StatelessWidget {
@@ -557,6 +756,8 @@ class MatchTile extends StatelessWidget {
   }
 }
 
+/// One side of a [MatchTile]. Once played, the winner is in green with a
+/// ring round its logo, the loser faded with a red Lost, a draw neutral.
 class _Side extends StatelessWidget {
   final TournamentPage page;
   final TournamentMatch match;
@@ -569,29 +770,73 @@ class _Side extends StatelessWidget {
     final m = match;
     final p = context.palette;
     final teamId = home ? m.homeTeamId : m.awayTeamId;
-    final winner = m.winnerTeamId;
-    final lost = m.isCompleted && winner != null && winner != teamId;
+    final result = m.resultFor(teamId);
+    final won = p.status(StatusTone.approved).foreground;
     return Column(
       children: [
-        Opacity(opacity: lost ? 0.6 : 1, child: TeamLogo(team: page.team(teamId), size: 40)),
-        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: result == SideResult.won ? won : Colors.transparent, width: 2),
+          ),
+          child: Opacity(
+            opacity: result == SideResult.lost ? 0.55 : 1,
+            child: TeamLogo(team: page.team(teamId), size: 40),
+          ),
+        ),
+        const SizedBox(height: 6),
         Text(
           page.sideLabel(m, home: home),
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontWeight: winner != null && winner == teamId ? FontWeight.w800 : FontWeight.w600,
+            fontWeight: result == SideResult.won ? FontWeight.w800 : FontWeight.w600,
             fontSize: 14,
             height: 1.25,
-            color: teamId == null
-                ? p.muted
-                : lost
-                    ? p.inkSoft
-                    : p.ink,
+            color: switch (result) {
+              _ when teamId == null => p.muted,
+              SideResult.won => won,
+              SideResult.lost => p.muted,
+              _ => p.ink,
+            },
           ),
         ),
+        if (result != null) ...[
+          const SizedBox(height: 6),
+          ResultTag(result),
+        ],
       ],
+    );
+  }
+}
+
+/// How a played match ended for one side, as a small tag: Won in green, Lost
+/// in red, Draw neutral. The word says it too, not the colour alone.
+class ResultTag extends StatelessWidget {
+  final SideResult result;
+
+  const ResultTag(this.result, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette.status(switch (result) {
+      SideResult.won => StatusTone.approved,
+      SideResult.lost => StatusTone.rejected,
+      SideResult.drawn => StatusTone.unavailable,
+    });
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: c.background,
+        borderRadius: BorderRadius.circular(Radii.pill),
+        border: Border.all(color: c.border),
+      ),
+      child: Text(
+        AppStrings.sideResult(result).toUpperCase(),
+        style: TextStyle(color: c.foreground, fontWeight: FontWeight.w800, fontSize: 10.5, letterSpacing: 0.6),
+      ),
     );
   }
 }

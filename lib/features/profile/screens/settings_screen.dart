@@ -14,6 +14,7 @@ import '../../../shared/widgets/avatar_image.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../../web/web_layout.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../data/profile_repository.dart';
 import '../providers/profile_providers.dart';
@@ -96,24 +97,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 Card(
                   child: Column(
                     children: [
-                      _Item(
-                        icon: Icons.how_to_reg_outlined,
-                        label: AppStrings.workersAwaitingApproval,
-                        onTap: () => context.push(Routes.pendingWorkers),
-                      ),
-                      const _Divider(),
+                      // Workers and their reports are home services, which the website leaves out.
+                      if (!WebLayout.sportsOnly) ...[
+                        _Item(
+                          icon: Icons.how_to_reg_outlined,
+                          label: AppStrings.workersAwaitingApproval,
+                          onTap: () => context.push(Routes.pendingWorkers),
+                        ),
+                        const _Divider(),
+                      ],
                       _Item(
                         icon: Icons.manage_accounts_outlined,
                         label: AppStrings.users,
                         onTap: () => context.push(Routes.users),
                       ),
                       const _Divider(),
-                      _Item(
-                        icon: Icons.flag_outlined,
-                        label: AppStrings.reports,
-                        onTap: () => context.push(Routes.reports),
-                      ),
-                      const _Divider(),
+                      if (!WebLayout.sportsOnly) ...[
+                        _Item(
+                          icon: Icons.flag_outlined,
+                          label: AppStrings.reports,
+                          onTap: () => context.push(Routes.reports),
+                        ),
+                        const _Divider(),
+                      ],
                       _Item(
                         icon: Icons.stadium_outlined,
                         label: AppStrings.sportsVenues,
@@ -138,9 +144,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _Item(
                       icon: Icons.person_outline,
                       label: AppStrings.editProfile,
-                      // Workers edit everything customers see on B1.
+                      // Workers edit everything customers see on B1 (in the phone apps).
                       onTap: () => context.push(
-                        profile?.role == UserRole.worker ? Routes.workerSetup : Routes.editProfile,
+                        profile?.role == UserRole.worker && !WebLayout.sportsOnly
+                            ? Routes.workerSetup
+                            : Routes.editProfile,
                       ),
                     ),
                     const _Divider(),
@@ -149,7 +157,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       label: AppStrings.changePassword,
                       onTap: () => context.push(Routes.setPassword),
                     ),
-                    if (profile?.role == UserRole.worker) ...[
+                    if (profile?.role == UserRole.worker && !WebLayout.sportsOnly) ...[
                       const _Divider(),
                       _Item(
                         icon: Icons.handyman_outlined,

@@ -51,8 +51,9 @@ import 'package:bhutan_services/shared/models/worker_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInAccount;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, PostgrestException;
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, OAuthProvider, PostgrestException;
 
 // The whole app with Supabase replaced by in-memory fakes.
 
@@ -157,6 +158,21 @@ class FakeAuthRepository implements AuthRepository {
     _changes.add(null);
     return true;
   }
+
+  /// The website's ways in; these tests run as the phone apps, which never use them.
+  @override
+  Future<bool> signInOnWeb(OAuthProvider provider) => throw UnsupportedError('Website only');
+
+  @override
+  Future<void> get googleReadyOnWeb => throw UnsupportedError('Website only');
+
+  @override
+  Stream<GoogleSignInAccount> get googleAccountsOnWeb => throw UnsupportedError('Website only');
+
+  @override
+  Future<bool> signInWithGoogleAccount(GoogleSignInAccount account,
+          {Future<void> Function(String? email)? beforeSignIn}) =>
+      throw UnsupportedError('Website only');
 
   @override
   Future<void> signInWithPassword({required String email, required String password}) async {
@@ -630,9 +646,11 @@ class FakeNotificationRepository implements NotificationRepository {
 }
 
 /// Counts registrations; [tap] is the user tapping a push notification.
+/// [iconNumber]: what the iPhone's app icon last showed.
 class FakePushRepository implements PushRepository {
   int registrations = 0;
   int unregistrations = 0;
+  int? iconNumber;
   final _taps = StreamController<Map<String, dynamic>>.broadcast();
 
   void tap(Map<String, dynamic> data) => _taps.add(data);
@@ -642,6 +660,9 @@ class FakePushRepository implements PushRepository {
 
   @override
   Future<void> unregister() async => unregistrations++;
+
+  @override
+  Future<void> showUnread(int count) async => iconNumber = count;
 
   @override
   Stream<Map<String, dynamic>> get openedNotifications => _taps.stream;
@@ -1062,17 +1083,25 @@ class FakeSubscriptionRepository implements SubscriptionRepository {
   /// invoices admins asked to email.
   bool invoiceEmailsOn = true;
   final emailedInvoices = <String>[];
+  final _invoiceRequestedAt = <String, DateTime>{};
 
   @override
   Future<bool> emailInvoice(String periodId) async {
     _adminOnly();
-    if (!periods.any((p) => p.id == periodId && p.kind == SubscriptionKind.paid)) {
+    final period = periods.where((p) => p.id == periodId && p.kind == SubscriptionKind.paid).firstOrNull;
+    if (period == null) {
       throw const PostgrestException(message: 'No payment with this ID', code: 'P0002');
+    }
+    // Not again within 10 minutes of the last time it was asked for or sent.
+    final times = [_invoiceRequestedAt[periodId], period.invoiceSentAt].nonNulls;
+    if (times.any((t) => DateTime.now().difference(t) < const Duration(minutes: 10))) {
+      throw const PostgrestException(message: 'This invoice was emailed less than 10 minutes ago', code: 'KH429');
     }
     if (!invoiceEmailsOn) {
       throw const PostgrestException(
           message: "Invoice emails aren't set up yet: Vault has no kuzu_project_url secret.", code: 'KH503');
     }
+    _invoiceRequestedAt[periodId] = DateTime.now();
     emailedInvoices.add(periodId);
     return true;
   }
@@ -1365,6 +1394,7 @@ class FakeTournamentRepository implements TournamentRepository {
 
   @override
   Future<void> setStatus(String id, String status) async {
+    if (status == TournamentStatus.completed) _checkAllPlayed(id);
     statusChanges.add((tournamentId: id, status: status));
     _setTournament(id, (t) => tournamentCopy(t, status: status));
   }
@@ -1526,8 +1556,11 @@ class FakeTournamentRepository implements TournamentRepository {
 
   @override
   Future<void> saveResult(String matchId, MatchResult result, {List<MatchFill> fills = const []}) async {
-    // The goals listed are no more than the score (own goals count for the other team).
     final m = matches.firstWhere((x) => x.id == matchId);
+    if (!m.hasStarted()) {
+      throw const PostgrestException(message: "The match hasn't kicked off yet", code: 'KH425');
+    }
+    // The goals listed are no more than the score (own goals count for the other team).
     var home = 0, away = 0;
     for (final e in result.events.where((e) => e.isGoal)) {
       (e.teamId == m.homeTeamId) != (e.kind == MatchEventKind.ownGoal) ? home++ : away++;
@@ -1563,8 +1596,19 @@ class FakeTournamentRepository implements TournamentRepository {
           TournamentOfficial(id: o.id ?? 'official-${i + 1}', name: o.name, phone: o.phone, role: o.role),
       ];
 
+  /// Every match of [tournamentId] has its result (KH426 otherwise).
+  void _checkAllPlayed(String tournamentId) {
+    final its = matches.where((m) => m.tournamentId == tournamentId);
+    if (its.isEmpty || its.any((m) => !m.isCompleted)) {
+      throw const PostgrestException(message: 'Not every match has its result', code: 'KH426');
+    }
+  }
+
   @override
-  Future<void> saveAwards(String tournamentId, List<TournamentAward> list) async => awards[tournamentId] = [...list];
+  Future<void> saveAwards(String tournamentId, List<TournamentAward> list) async {
+    if (list.isNotEmpty) _checkAllPlayed(tournamentId);
+    awards[tournamentId] = [...list];
+  }
 
   @override
   Future<void> postAnnouncement(String tournamentId, {required String title, String? body}) async =>

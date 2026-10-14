@@ -102,6 +102,7 @@ class _HubState extends ConsumerState<_Hub> {
         content: Text(switch (e) {
           PostgrestException(code: 'KH402') => AppStrings.subscriptionEndedPublish,
           PostgrestException(code: 'KH409', :final message) => message,
+          PostgrestException(code: 'KH426') => AppStrings.finishNeedsResults,
           _ => ErrorMessages.from(e),
         }),
       ));
@@ -140,7 +141,7 @@ class _HubState extends ConsumerState<_Hub> {
     final waiting = page.teams.where((x) => x.isPending).length;
     final confirmed = page.confirmedTeams.length;
     final owed = page.teams.where((x) => x.isApproved).fold(0, (sum, x) => sum + x.owedNu);
-    final played = page.matches.where((m) => m.isCompleted).length;
+    final played = page.playedCount;
 
     Widget link(IconData icon, String title, String? subtitle, VoidCallback onTap) => ListTile(
           leading: IconTile(icon: icon),
@@ -255,7 +256,12 @@ class _HubState extends ConsumerState<_Hub> {
             _HubTile(
               icon: Icons.emoji_events_rounded,
               title: AppStrings.winnersAndAwards,
-              subtitle: page.awards.isEmpty ? AppStrings.notDeclaredYet : AppStrings.awardsCount(page.awards.length),
+              // Declared from the results, once every match has one.
+              subtitle: !page.allPlayed
+                  ? AppStrings.awardsAfterLastMatch
+                  : page.awards.isEmpty
+                      ? AppStrings.notDeclaredYet
+                      : AppStrings.awardsCount(page.awards.length),
               onTap: () => context.push(Routes.tournamentAwardsFor(t.id)),
             ),
             _HubTile(
@@ -383,11 +389,19 @@ class _HubState extends ConsumerState<_Hub> {
                 ],
                 if (t.isPublished) ...[
                   const SizedBox(height: 12),
+                  // Only once every match has its result (KH426).
                   FilledButton.icon(
                     icon: const Icon(Icons.emoji_events_outlined),
                     label: const Text(AppStrings.finish),
-                    onPressed: _saving ? null : () => _setStatus(TournamentStatus.completed),
+                    onPressed: _saving || !page.allPlayed ? null : () => _setStatus(TournamentStatus.completed),
                   ),
+                  if (!page.allPlayed) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      AppStrings.finishAfterResults(played, page.matches.length),
+                      style: TextStyle(color: p.muted, fontSize: 13),
+                    ),
+                  ],
                   if (!page.teams.any((x) => !x.addedByManager && x.isActive))
                     TextButton(
                       onPressed: _saving ? null : () => _setStatus(TournamentStatus.draft),

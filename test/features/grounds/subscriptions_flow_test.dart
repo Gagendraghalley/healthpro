@@ -333,25 +333,45 @@ void main() {
         amountNu: 1500,
         paymentMethod: BillingMethod.mbob,
         invoiceNumber: 'KH-2026-00001',
-        invoiceSentAt: DateTime.now(),
+        invoiceSentAt: DateTime.now().subtract(const Duration(days: 9)),
         createdAt: DateTime.now().subtract(const Duration(days: 9)),
       );
       final fakes =
           await openGrounds(tester, role: UserRole.admin, manager: 'tashi', subscription: s, periods: [paid]);
       await openChangliSubscription(tester);
-      await scrollAndTap(tester, find.byTooltip(AppStrings.emailInvoice));
       expect(find.textContaining(AppStrings.invoiceLabel('KH-2026-00001', emailed: true)), findsOneWidget);
-      await tester.pumpAndSettle();
-      expect(fakes.subscriptions.emailedInvoices, ['period-paid']);
-      expect(find.text(AppStrings.invoiceEmailing), findsOneWidget);
+      final messenger = ScaffoldMessenger.of(tester.element(find.byTooltip(AppStrings.emailInvoice)));
+
+      // Asked first: cancelling sends nothing.
+      await scrollAndTap(tester, find.byTooltip(AppStrings.emailInvoice));
+      expect(find.text(AppStrings.emailInvoiceMessage('KH-2026-00001')), findsOneWidget);
+      await tapAndSettle(tester, AppStrings.cancel);
+      expect(fakes.subscriptions.emailedInvoices, isEmpty);
 
       // Until emailing is set up, the admin is told what's missing.
       fakes.subscriptions.invoiceEmailsOn = false;
-      ScaffoldMessenger.of(tester.element(find.byTooltip(AppStrings.emailInvoice))).hideCurrentSnackBar();
+      await tester.tap(find.byTooltip(AppStrings.emailInvoice));
+      await tester.pumpAndSettle();
+      await tapAndSettle(tester, AppStrings.emailIt);
+      expect(find.text("Invoice emails aren't set up yet: Vault has no kuzu_project_url secret."), findsOneWidget);
+      expect(fakes.subscriptions.emailedInvoices, isEmpty);
+
+      fakes.subscriptions.invoiceEmailsOn = true;
+      messenger.hideCurrentSnackBar();
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(AppStrings.emailInvoice));
       await tester.pumpAndSettle();
-      expect(find.text("Invoice emails aren't set up yet: Vault has no kuzu_project_url secret."), findsOneWidget);
+      await tapAndSettle(tester, AppStrings.emailIt);
+      expect(fakes.subscriptions.emailedInvoices, ['period-paid']);
+      expect(find.text(AppStrings.invoiceEmailing), findsOneWidget);
+
+      // Tapped again straight away: not sent twice.
+      messenger.hideCurrentSnackBar();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(AppStrings.emailInvoice));
+      await tester.pumpAndSettle();
+      await tapAndSettle(tester, AppStrings.emailIt);
+      expect(find.text(AppStrings.invoiceJustEmailed), findsOneWidget);
       expect(fakes.subscriptions.emailedInvoices, ['period-paid']);
     });
 

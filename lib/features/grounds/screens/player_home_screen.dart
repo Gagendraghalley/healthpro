@@ -5,6 +5,8 @@ import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../shared/widgets/app_bar_logo.dart';
 import '../../../shared/widgets/search_box_button.dart';
+import '../../../web/pages/web_home_page.dart';
+import '../../../web/web_layout.dart';
 import '../../notifications/widgets/notifications_button.dart';
 import '../../profile/widgets/settings_button.dart';
 import 'venue_list_screen.dart';
@@ -20,6 +22,8 @@ class PlayerHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A wide browser window: a dashboard (lib/web/).
+    if (WebLayout.isWide(context)) return const WebPlayerHome();
     return Scaffold(
       appBar: AppBar(title: const AppBarLogo(), actions: const [NotificationsButton(), SettingsButton()]),
       body: SafeArea(

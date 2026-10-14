@@ -11,6 +11,7 @@ import '../../../core/utils/price_utils.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/tournament.dart';
 import '../../../shared/models/tournament_team.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/form_error.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/primary_button.dart';
@@ -29,7 +30,7 @@ Future<String?> showTeamStatusSheet(BuildContext context, {required String curre
     TeamStatus.pending,
     TeamStatus.withdrawn
   ];
-  return showModalBottomSheet<String>(
+  return showAppSheet<String>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -62,7 +63,7 @@ Future<String?> showTeamStatusSheet(BuildContext context, {required String curre
 /// True once it's saved.
 Future<bool?> showRecordPaymentSheet(BuildContext context,
         {required TournamentTeam team, required Tournament tournament}) =>
-    showModalBottomSheet<bool>(
+    showAppSheet<bool>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,

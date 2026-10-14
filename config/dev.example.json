@@ -10,5 +10,7 @@
   "FIREBASE_IOS_API_KEY": "YOUR-IOS-API-KEY",
 
   "GOOGLE_WEB_CLIENT_ID": "YOUR-WEB-CLIENT-ID.apps.googleusercontent.com",
-  "GOOGLE_IOS_CLIENT_ID": "YOUR-IOS-CLIENT-ID.apps.googleusercontent.com"
+  "GOOGLE_IOS_CLIENT_ID": "YOUR-IOS-CLIENT-ID.apps.googleusercontent.com",
+
+  "APPLE_ON_WEB": false
 }

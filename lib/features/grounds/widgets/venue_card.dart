@@ -6,6 +6,7 @@ import '../../../core/utils/geo_utils.dart';
 import '../../../core/utils/launcher_utils.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../shared/models/venue.dart';
+import '../../../web/web_layout.dart';
 import 'sport_icon.dart';
 
 /// A venue's cover photo, or the brand colours with a stadium when it has none.
@@ -17,10 +18,24 @@ class VenueCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final placeholder = DecoratedBox(
-      decoration: BoxDecoration(gradient: context.palette.hero),
-      child: const Center(child: Icon(anySportIcon, size: 52, color: Colors.white70)),
-    );
+    final p = context.palette;
+    // A wide browser window: a soft tint, so a page of grounds without
+    // photos isn't a wall of orange.
+    final placeholder = WebLayout.isWide(context)
+        ? DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [p.brandTint, Color.alphaBlend(p.brand.withValues(alpha: 0.12), p.brandTint)],
+              ),
+            ),
+            child: Center(child: Icon(anySportIcon, size: 44, color: p.brand.withValues(alpha: 0.55))),
+          )
+        : DecoratedBox(
+            decoration: BoxDecoration(gradient: p.hero),
+            child: const Center(child: Icon(anySportIcon, size: 52, color: Colors.white70)),
+          );
     final url = this.url;
     return SizedBox(
       height: height,

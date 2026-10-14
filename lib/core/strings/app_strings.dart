@@ -1,5 +1,6 @@
 import '../../shared/models/income.dart';
 import '../../shared/models/tournament.dart';
+import '../../shared/models/tournament_match.dart';
 import '../../shared/models/tournament_team.dart';
 import '../constants/app_constants.dart';
 import '../location/location_service.dart';
@@ -11,18 +12,20 @@ import '../utils/price_utils.dart';
 class AppStrings {
   static const appName = 'Kuzu Help';
 
-  // Welcome (A2)
-  static const welcomeTitle = 'Local help you can trust';
-  static const tagline = 'Book sports grounds and verified workers near you, all in one app.';
+  // Welcome (A2). Sports lead: grounds and tournaments first, home services after.
+  static const welcomeTitle = 'Book a ground.\nPlay your game.';
+  static const tagline = 'Sports grounds, tournaments and trusted home services, all in one app.';
   static const trustVerified = 'Verified';
   static const trustReviews = 'Real reviews';
   static const trustNearby = 'Near you';
   static const whatToDo = 'What would you like to do?';
-  // The two services, each with one plain sentence on what it is, so people
-  // know before they choose. Grounds are for every sport, not only football.
+  // Each service with one plain sentence on what it is, so people know
+  // before they choose. Grounds are for every sport, not only football.
   static const browseGrounds = 'Book a sports ground';
-  static const browseGroundsInfo =
-      'Futsal, football, basketball, badminton and more. See free times and book by the hour.';
+  static const browseGroundsInfo = 'See free times at grounds near you and book by the hour.';
+  static String sportGrounds(String sport) => '${sportLabel(sport)} grounds';
+  static const tournamentsInfo = 'Football and futsal fixtures, tables and results. Register your team.';
+  static const moreFromKuzuHelp = 'More from Kuzu Help';
   static const homeServicesInfo = 'Find verified plumbers, electricians, carpenters and more, or join as a worker.';
   // Home services, split in two once chosen.
   static const homeServicesQuestion = 'Are you looking for help, or offering it?';
@@ -1056,6 +1059,13 @@ class AppStrings {
   static String invoiceLabel(String number, {required bool emailed}) =>
       'Invoice $number${emailed ? ' · emailed' : ''}';
   static const emailInvoice = 'Email the invoice to the manager';
+  static const emailInvoiceTitle = 'Email the invoice again?';
+  /// 'Invoice KH-2026-00012 goes to the ground manager's email again.'
+  static String emailInvoiceMessage(String? number) =>
+      "${number == null ? 'The invoice' : 'Invoice $number'} goes to the ground manager's email again.";
+  static const emailIt = 'Email it';
+  static const invoiceJustEmailed = "This invoice was emailed less than 10 minutes ago. If the manager still hasn't "
+      'got it, try again a little later.';
   static const invoiceEmailing = "Emailing the invoice to the manager. It shows 'emailed' here once it's sent.";
   static const invoiceEmailsOff = "Invoice emails aren't set up yet: see 'Invoice emails' in the README.";
   // Admins: Billing (Settings -> Billing), every ground's subscription and
@@ -1114,7 +1124,6 @@ class AppStrings {
   // Tournaments (supabase/updates.sql, section 16): everyone follows them;
   // players register teams; a ground's manager (and admins) runs them.
   static const tournaments = 'Tournaments';
-  static const seeTournaments = 'Football and futsal tournaments';
   static const tournamentsCardHint = 'Fixtures, tables and results. Register your team.';
   static const runTournamentsHint = 'Run a football or futsal tournament here';
   static const noTournaments =
@@ -1268,11 +1277,17 @@ class AppStrings {
   static const topScorers = 'Top scorers';
   static const noScorersYet = 'No scorers yet';
   static const fairPlay = 'Fair play';
-  static const fairPlayHint = 'Card points: 1 for a yellow card, 3 for a red one. Fewest is fairest.';
+  static const fairPlayHint = 'Points taken off for cards: −1 for a yellow, −3 for a red. Closest to 0 is fairest.';
+
+  /// A team's fair-play score: its card points, taken off ('−4 pts', '0 pts').
+  static String fairPlayScore(int cardPoints) => switch (cardPoints) {
+        0 => '0 pts',
+        1 => '−1 pt',
+        _ => '−$cardPoints pts',
+      };
   static String cardCount(int yellows, int reds) => yellows == 0 && reds == 0
       ? 'No cards'
       : [if (yellows > 0) '$yellows yellow', if (reds > 0) '$reds red'].join(', ');
-  static String pointsShort(int points) => points == 1 ? '1 pt' : '$points pts';
   static String goalsCount(int n) => n == 1 ? '1 goal' : '$n goals';
   static const unknownTeam = 'Unknown team';
   static const toBeDecided = 'To be decided';
@@ -1288,6 +1303,11 @@ class AppStrings {
   static const goalsPerMatch = 'Goals a match';
   static const afterExtraTimeShort = 'After extra time';
   static String penaltiesShort(int home, int away) => 'Pens $home–$away';
+  static String sideResult(SideResult result) => switch (result) {
+        SideResult.won => 'Won',
+        SideResult.lost => 'Lost',
+        SideResult.drawn => 'Draw',
+      };
   static const tbc = 'Time TBC';
   static const registerNow = 'Register';
   static const changeTime = 'Change day or time';
@@ -1442,6 +1462,10 @@ class AppStrings {
   static const runMatch = 'Run this match';
   static const editResult = 'Change the result';
   static const enterResult = 'Enter the result';
+  static String resultAfterKickOff(DateTime start) =>
+      'The result can be entered once the match kicks off: ${matchDayTime(start)}.';
+  static const resultNeedsTime = 'Give the match a day and time first: its result can be entered once it kicks off.';
+  static const resultBeforeKickOff = "This match hasn't kicked off yet, so its result can't be entered.";
   static const teamsNotKnownYet = "The teams aren't known yet: they're filled in as the earlier matches finish.";
   static const moveMatch = 'Move or postpone';
   static const swapMatch = 'Swap with another match';
@@ -1642,6 +1666,9 @@ class AppStrings {
   static const finishNoWinnerMessage =
       'No champion is declared yet: declare the winners first (Winners and awards), so the teams hear who won.';
   static const finish = 'Finish the tournament';
+  static String finishAfterResults(int played, int total) =>
+      'It can be finished once every match has its result: $played of $total so far.';
+  static const finishNeedsResults = 'Every match needs its result before the tournament can be finished.';
   static const cancelTitle = 'Cancel this tournament?';
   static const cancelMessage =
       'Every team that registered is told, and the time it blocked on your grounds is free again.';
@@ -1773,8 +1800,54 @@ class AppStrings {
   static const discardPlan = 'Discard this plan';
 
   // Winners and awards
-  static const awardsHint = 'Declare the winners, then finish the tournament: the teams hear who won.';
+  static const awardsHint = 'Filled in from the results: check each one and change any you like, then save. '
+      'Finishing the tournament tells the teams who won.';
   static const fillInFromResults = 'Fill in from the results';
+  // Locked until every match has its result (KH426).
+  static const awardsLockedTitle = 'Declared once every match is played';
+  static String awardsLockedBody(int total) => total == 0
+      ? 'Winners and awards are worked out from the results. Make the fixtures and enter every result first.'
+      : 'Winners and awards are worked out from the results, so they open once every match has one.';
+  static String playedOf(int played, int total) => '$played of $total matches played';
+  static const awardsAfterLastMatch = 'Once every match is played';
+  static const awardsNeedResults = 'Every match needs its result before the winners can be declared.';
+  // What the results suggest for each award, and why.
+  static const suggested = 'Suggested';
+  static const podiumPreview = 'How the winners will show';
+  static const podiumPreviewHint = 'Everyone sees this on the tournament page once saved.';
+  static String fromResults(String reason) => 'From the results: $reason';
+  static String suggestedChoice(String name, String reason) => 'Suggested: $name, $reason';
+  static const use = 'Use';
+  static String wonFinal(String score) => 'won the final $score';
+  static String lostFinal(String score) => 'lost the final $score';
+  static String wonThirdPlace(String score) => 'won the third-place match $score';
+  static String leaguePlace(int place, int points, {bool tied = false}) =>
+      '${ordinal(place)} in the league, $points pts${tied ? ' (level on everything with another team)' : ''}';
+  static String topScorerReason(int goals, {int level = 0}) => '${goalsCount(goals)}'
+      '${level == 0 ? '' : level == 1 ? ', level with 1 other player' : ', level with $level other players'}';
+  static String thirdByRecord(int points, int goalDifference, {required bool semiFinals, bool level = false}) =>
+      '${semiFinals ? 'best record of the semi-finals\' losers' : 'best record of the teams not in the final'} '
+      '($points pts, ${goalDifference > 0 ? '+$goalDifference' : goalDifference < 0 ? '−${-goalDifference}' : '0'} goal difference)'
+      '${level ? ', level on everything with another team' : ''}';
+  static String bestPlayerReason(String place, int goals) =>
+      'top scorer of the ${place == AwardKind.champion ? 'champions' : 'runners-up'}, ${goalsCount(goals)}';
+  static String goalkeeperReason(int conceded, int played, int cleanSheets) =>
+      'best defence, $conceded conceded in ${matchesCount(played)}'
+      '${cleanSheets == 0 ? '' : cleanSheets == 1 ? ', 1 clean sheet' : ', $cleanSheets clean sheets'}';
+  static String fairPlayReason(int points, {int level = 0}) => 'best fair-play score (${fairPlayScore(points)})'
+      '${level == 0 ? '' : level == 1 ? ', level with 1 other team' : ', level with $level other teams'}';
+  /// '2–1', or '1–1, 4–3 on penalties', from one team's side.
+  static String scoreLine(int goalsFor, int goalsAgainst, {int? pensFor, int? pensAgainst}) =>
+      pensFor == null || pensAgainst == null
+          ? '$goalsFor–$goalsAgainst'
+          : '$goalsFor–$goalsAgainst, $pensFor–$pensAgainst on penalties';
+  static String ordinal(int n) => switch (n % 100) {
+        11 || 12 || 13 => '${n}th',
+        _ => switch (n % 10) { 1 => '${n}st', 2 => '${n}nd', 3 => '${n}rd', _ => '${n}th' },
+      };
+  // Champions, runners-up and third are three different teams.
+  static String alreadyChosenAs(String kind) => 'Already chosen as ${awardLabel(kind).toLowerCase()}';
+  static const onePlacePerTeam = 'A team can take only one place: champions, runners-up or third.';
   static const individualAwards = 'Individual awards';
   static const topScorerNote = 'Note';
   static const topScorerNoteHint = 'e.g. 7 goals';

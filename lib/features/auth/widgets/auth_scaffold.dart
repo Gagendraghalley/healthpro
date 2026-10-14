@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/constants/app_images.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../web/web_layout.dart';
 import 'dzong_hero.dart';
 
 /// The frame of the log in and password screens (A3–A5): the brand's roof
@@ -38,6 +41,20 @@ class AuthScaffold extends StatelessWidget {
     final pill = this.pill;
     final title = this.title;
     final canGoBack = showBack && (ModalRoute.of(context)?.impliesAppBarDismissal ?? false);
+
+    // A wide browser window: the brand is beside the form (WebAuthFrame), so
+    // the form opens under a plain heading instead of the roof.
+    if (WebLayout.isWide(context)) {
+      return _WideAuthPage(
+        icon: icon,
+        pill: pill,
+        title: title,
+        subtitle: subtitle,
+        canGoBack: canGoBack,
+        actions: actions,
+        child: child,
+      );
+    }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // White status bar icons on the roof.
@@ -107,6 +124,117 @@ class AuthScaffold extends StatelessWidget {
                 child: Padding(padding: const EdgeInsets.fromLTRB(Space.xl, Space.xs, Space.xl, Space.xl), child: child),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// [AuthScaffold] in a wide browser window: Back and the [actions] across
+/// the top; the badge, [pill], [title] and [subtitle] in the page's own
+/// colours; then the form, all in the middle of the window when it fits.
+class _WideAuthPage extends StatelessWidget {
+  final IconData? icon;
+  final String? pill;
+  final String? title;
+  final String subtitle;
+  final bool canGoBack;
+  final List<Widget> actions;
+  final Widget child;
+
+  const _WideAuthPage({
+    required this.icon,
+    required this.pill,
+    required this.title,
+    required this.subtitle,
+    required this.canGoBack,
+    required this.actions,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    final icon = this.icon;
+    final pill = this.pill;
+    final title = this.title;
+
+    return Scaffold(
+      body: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(Space.xs, Space.lg, Space.xs, Space.xxl),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight - Space.lg - Space.xxl),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 48,
+                  child: Row(
+                    children: [
+                      if (canGoBack)
+                        TextButton.icon(
+                          style: TextButton.styleFrom(foregroundColor: p.inkSoft),
+                          onPressed: () => Navigator.maybePop(context),
+                          icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                          label: Text(MaterialLocalizations.of(context).backButtonTooltip),
+                        ),
+                      const Spacer(),
+                      ...actions,
+                    ],
+                  ),
+                ),
+                // Lower on tall windows, so the form sits near the middle.
+                SizedBox(height: max(Space.xxl, constraints.maxHeight * 0.09)),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    width: 60,
+                    height: 60,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.brandTint,
+                      borderRadius: BorderRadius.circular(Radii.xl + 6),
+                      border: Border.all(color: p.brand.withValues(alpha: 0.18)),
+                    ),
+                    child: icon == null
+                        ? Image.asset(AppImages.mark, height: 40, excludeFromSemantics: true)
+                        : Icon(icon, size: 28, color: p.brand),
+                  ),
+                ),
+                const SizedBox(height: Space.lg),
+                if (pill != null) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                      decoration: BoxDecoration(color: p.brandTint, borderRadius: BorderRadius.circular(Radii.pill)),
+                      child: Text(
+                        pill,
+                        style: text.labelLarge?.copyWith(color: p.onBrandTint, fontSize: 13.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: Space.sm),
+                ],
+                if (title != null) ...[
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: text.headlineMedium?.copyWith(fontSize: 32, letterSpacing: -1, height: 1.15),
+                    ),
+                  ),
+                  const SizedBox(height: Space.xs),
+                ],
+                Text(subtitle, style: text.bodyLarge?.copyWith(color: p.muted, fontSize: 16.5)),
+                const SizedBox(height: Space.xxl),
+                child,
+                const SizedBox(height: Space.xxl),
+              ],
+            ),
           ),
         ),
       ),

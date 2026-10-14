@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInAccount;
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, OAuthProvider;
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/router/start_route.dart';
+import '../../../web/web_social_sign_in.dart';
 import '../../notifications/data/push_repository.dart';
 import '../../profile/data/profile_repository.dart';
 import '../../profile/providers/profile_providers.dart';
@@ -69,6 +72,24 @@ final startRouteProvider = FutureProvider.autoDispose<String>((ref) async {
     ref.read(appleNameProvider.notifier).state = null;
     ref.invalidate(myProfileProvider);
     profile = (await profiles.getMyProfile())!;
+  }
+  // Back on the website from Apple's page, reloaded (WebSocialSignIn). The
+  // website is the sports side: signing up there is as a player, below.
+  // Logging in that way can't check first that the account is there, so one
+  // made just now becomes a player too rather than a customer
+  // (claim_signup_role leaves any other account as it is).
+  if (kIsWeb) {
+    final returned = await WebSocialSignIn.take();
+    if (returned != null) {
+      if (returned.back != null) ref.read(afterLoginRouteProvider.notifier).state = returned.back;
+      if (returned.signingUp) {
+        ref.read(socialSignUpRoleProvider.notifier).state = UserRole.player;
+      } else {
+        await profiles.claimSignUpRole(UserRole.player);
+        ref.invalidate(myProfileProvider);
+        profile = (await profiles.getMyProfile())!;
+      }
+    }
   }
   // Signed up with Google or Apple: the database made a new account a
   // customer, so it now takes the role they picked (claim_signup_role). An
@@ -164,10 +185,30 @@ class AuthActions {
   Future<bool> continueWithGoogle() =>
       _continueWith((beforeSignIn) => _repo.signInWithGoogle(beforeSignIn: beforeSignIn));
 
+  /// The website's 'Continue with Google': Google's own button there has
+  /// picked [account] (AuthRepository.googleAccountsOnWeb). Then all is as
+  /// on the phones.
+  Future<bool> continueWithGoogleAccount(GoogleSignInAccount account) =>
+      _continueWith((beforeSignIn) => _repo.signInWithGoogleAccount(account, beforeSignIn: beforeSignIn));
+
   /// A3 'Continue with Apple' (iPhones), the same way with Apple's sheet. The
   /// first time, the splash also gives the account the name Apple shared.
-  Future<bool> continueWithApple() => _continueWith((beforeSignIn) => _repo.signInWithApple(
-      beforeSignIn: beforeSignIn, onName: (name) => _ref.read(appleNameProvider.notifier).state = name));
+  Future<bool> continueWithApple() => kIsWeb
+      ? _continueOnWeb(OAuthProvider.apple)
+      : _continueWith((beforeSignIn) => _repo.signInWithApple(
+          beforeSignIn: beforeSignIn, onName: (name) => _ref.read(appleNameProvider.notifier).state = name));
+
+  /// The website's Apple: off to Apple's page and back, reloaded
+  /// (AuthRepository.signInOnWeb). Whether it's a sign-up and where to go
+  /// back to are kept in the browser for the splash meanwhile.
+  Future<bool> _continueOnWeb(OAuthProvider provider) async {
+    _forgetCodeRequest();
+    await WebSocialSignIn.save(
+      signingUp: _ref.read(chosenRoleProvider) != null,
+      back: _ref.read(afterLoginRouteProvider),
+    );
+    return _repo.signInOnWeb(provider);
+  }
 
   Future<bool> _continueWith(
       Future<bool> Function(Future<void> Function(String? email)? beforeSignIn) signIn) async {

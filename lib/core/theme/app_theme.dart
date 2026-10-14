@@ -4,9 +4,9 @@ import 'package:flutter/services.dart';
 import 'app_tokens.dart';
 
 /// Large text and big tap targets for users less comfortable with apps.
-/// White cards with hairline edges on a warm canvas, set in Plus Jakarta Sans
-/// with Jomolhari's letters for Dzongkha (assets/fonts/): calm, and clearly
-/// one brand.
+/// A scoreboard look: deep maroon bars with a gold rule, white panels with
+/// tight corners on a stadium grey, set in Plus Jakarta Sans with Jomolhari's
+/// letters for Dzongkha (assets/fonts/).
 /// Both modes are built from an [AppPalette]; widgets read it with
 /// `context.palette`.
 class AppTheme {
@@ -21,11 +21,17 @@ class AppTheme {
   static ThemeData get light => _build(AppPalette.light);
   static ThemeData get dark => _build(AppPalette.dark);
 
+  /// The same theme on other colours, and in another typeface [font] that
+  /// falls back to [fallback] (the web's, lib/web/web_theme.dart).
+  static ThemeData fromPalette(AppPalette palette,
+          {String font = fontFamily, List<String> fallback = const [dzongkhaFont]}) =>
+      _build(palette, font: font, fallback: fallback);
+
   /// For text that may be in Dzongkha: its stacked letters reach well above
   /// and below Latin ones, so lines need more room or they touch.
   static TextStyle dzongkha(TextStyle? base) => (base ?? const TextStyle()).copyWith(height: 1.75);
 
-  static ThemeData _build(AppPalette p) {
+  static ThemeData _build(AppPalette p, {String font = fontFamily, List<String> fallback = const [dzongkhaFont]}) {
     final isDark = p.isDark;
     final colors = ColorScheme.fromSeed(
       seedColor: p.accent,
@@ -55,14 +61,13 @@ class AppTheme {
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: colors,
-      fontFamily: fontFamily,
-      fontFamilyFallback: const [dzongkhaFont],
+      fontFamily: font,
+      fontFamilyFallback: fallback,
       extensions: [p],
     );
     final text = _textTheme(base.textTheme, p);
     final button = text.labelLarge!.copyWith(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0.1);
     final shapeLg = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg));
-    final overlay = isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
 
     return base.copyWith(
       textTheme: text,
@@ -70,24 +75,30 @@ class AppTheme {
       canvasColor: p.surface,
       dividerColor: p.line,
       iconTheme: IconThemeData(color: p.ink),
-      // Same colour as the screen, so the bar and the page read as one; a
-      // hairline shadow once content scrolls under it.
+      // Deep maroon bars, bold titles to the left, and a gold
+      // rule under them like the trim under a dzong's roof. White on them,
+      // and white status bar icons.
       appBarTheme: AppBarTheme(
-        centerTitle: true,
-        backgroundColor: p.canvas,
-        foregroundColor: p.ink,
+        centerTitle: false,
+        backgroundColor: p.bar,
+        foregroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        scrolledUnderElevation: 1,
-        shadowColor: Colors.black.withValues(alpha: isDark ? 0.5 : 0.12),
-        titleTextStyle: text.titleMedium!.copyWith(fontSize: 18, fontWeight: FontWeight.w800),
-        iconTheme: IconThemeData(color: p.ink),
-        actionsIconTheme: IconThemeData(color: p.ink),
+        scrolledUnderElevation: 0,
+        shape: Border(bottom: BorderSide(color: p.gold.withValues(alpha: 0.9), width: 2)),
+        titleTextStyle: text.titleMedium!.copyWith(
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.3,
+          color: Colors.white,
+        ),
+        iconTheme: const IconThemeData(color: Colors.white),
+        actionsIconTheme: const IconThemeData(color: Colors.white),
         actionsPadding: const EdgeInsets.only(right: 8),
-        systemOverlayStyle: overlay.copyWith(statusBarColor: Colors.transparent),
+        systemOverlayStyle: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
       ),
-      // Flat cards with a hairline edge; rounded, and clipped so ripples
-      // stay inside the corners.
+      // Flat panels with a hairline edge and tight corners, clipped so
+      // ripples stay inside them.
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
@@ -147,7 +158,7 @@ class AppTheme {
         foregroundColor: p.onBrand,
         elevation: 2,
         highlightElevation: 4,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
         extendedTextStyle: button,
       ),
       // Filled fields with a soft edge that turns orange while typing.
@@ -199,7 +210,8 @@ class AppTheme {
         horizontalTitleGap: 14,
         selectedColor: p.brand,
       ),
-      // Filters: white pills that turn the brand tint, with a checkmark, when on.
+      // Filters: white tabs with tight corners that turn the brand tint, with
+      // a checkmark, when on.
       chipTheme: ChipThemeData(
         backgroundColor: p.surface,
         selectedColor: p.brandTint,
@@ -217,7 +229,7 @@ class AppTheme {
             width: 1.2,
           ),
         ),
-        shape: const StadiumBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.md)),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
@@ -243,7 +255,7 @@ class AppTheme {
         ),
       ),
       checkboxTheme: CheckboxThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         side: BorderSide(color: p.outline, width: 1.6),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(

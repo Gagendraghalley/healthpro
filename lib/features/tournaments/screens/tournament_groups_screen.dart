@@ -8,6 +8,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/models/tournament_extras.dart';
 import '../../../shared/models/tournament_team.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
@@ -98,7 +99,7 @@ class _GroupsEditorState extends ConsumerState<_GroupsEditor> {
   }
 
   Future<void> _edit(TournamentTeam team) async {
-    final choice = await showModalBottomSheet<({int? seed, int? group})>(
+    final choice = await showAppSheet<({int? seed, int? group})>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,

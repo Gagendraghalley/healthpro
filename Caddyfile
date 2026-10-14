@@ -1,0 +1,9 @@
+# Serves the website (build/web) on the port Railway gives it; Railway does the HTTPS.
+:{$PORT:8080} {
+	root * /srv
+	encode zstd gzip
+	# Flutter's files keep the same names between builds, so browsers check for a newer one.
+	header Cache-Control "no-cache"
+	try_files {path} /index.html
+	file_server
+}

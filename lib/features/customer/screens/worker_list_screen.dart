@@ -9,6 +9,9 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/worker_card.dart';
+import '../../../web/web_card_grid.dart';
+import '../../../web/web_layout.dart';
+import '../data/directory_repository.dart';
 import '../providers/search_providers.dart';
 import '../widgets/dzongkhag_selector.dart';
 import '../widgets/sort_selector.dart';
@@ -84,31 +87,64 @@ class WorkerListScreen extends ConsumerWidget {
                             ),
                           ),
                         )
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(Space.md, 14, Space.md, Space.section),
-                          // The count first, then a card a worker.
-                          itemCount: results.length + 1,
-                          separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 10 : Space.sm),
-                          itemBuilder: (context, i) => i == 0
-                              ? Semantics(
-                                  liveRegion: true,
-                                  child: Text(
-                                    AppStrings.workerCount(results.length),
-                                    style: Theme.of(context).textTheme.labelLarge?.copyWith(color: p.muted),
-                                  ),
-                                )
-                              : WorkerCard(
-                                  worker: results[i - 1].worker,
-                                  priceNote: results[i - 1].priceNote,
-                                  onTap: () => context.push(Routes.workerDetailsFor(results[i - 1].worker.id)),
-                                ),
-                        ),
+                      // A wide browser window: the count, then the cards side by side.
+                      : WebLayout.isWide(context)
+                          ? ListView(
+                              padding: const EdgeInsets.fromLTRB(Space.md, 14, Space.md, Space.section),
+                              children: [
+                                _WorkerCount(results.length),
+                                const SizedBox(height: Space.sm),
+                                WebCardGrid(children: [for (final result in results) _ResultCard(result)]),
+                              ],
+                            )
+                          : ListView.separated(
+                              padding: const EdgeInsets.fromLTRB(Space.md, 14, Space.md, Space.section),
+                              // The count first, then a card a worker.
+                              itemCount: results.length + 1,
+                              separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 10 : Space.sm),
+                              itemBuilder: (context, i) =>
+                                  i == 0 ? _WorkerCount(results.length) : _ResultCard(results[i - 1]),
+                            ),
                 ),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// How many workers were found, read out when it changes.
+class _WorkerCount extends StatelessWidget {
+  final int count;
+
+  const _WorkerCount(this.count);
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Text(
+        AppStrings.workerCount(count),
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(color: context.palette.muted),
+      ),
+    );
+  }
+}
+
+/// One worker found, opening their page.
+class _ResultCard extends StatelessWidget {
+  final WorkerResult result;
+
+  const _ResultCard(this.result);
+
+  @override
+  Widget build(BuildContext context) {
+    return WorkerCard(
+      worker: result.worker,
+      priceNote: result.priceNote,
+      onTap: () => context.push(Routes.workerDetailsFor(result.worker.id)),
     );
   }
 }

@@ -28,14 +28,14 @@ class EmptyState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconHalo(icon: icon),
-              const SizedBox(height: 24),
+              IconHalo(icon: icon, color: context.palette.muted),
+              const SizedBox(height: 20),
               Text(
                 message,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: context.palette.inkSoft,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       height: 1.45,
                     ),
               ),
@@ -58,7 +58,8 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// A large icon inside two soft rings, at the top of empty and error states.
+/// A large icon at the top of empty and error states: drawn plainly in
+/// [color], over a short rule, without rings or glows.
 class IconHalo extends StatelessWidget {
   final IconData icon;
   final Color? color;
@@ -69,24 +70,13 @@ class IconHalo extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final color = this.color ?? p.brand;
-    return Container(
-      width: 120,
-      height: 120,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: 0.05)),
-      alignment: Alignment.center,
-      child: Container(
-        width: 88,
-        height: 88,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: p.surface,
-          border: Border.all(color: color.withValues(alpha: 0.12)),
-          boxShadow: [
-            BoxShadow(color: color.withValues(alpha: 0.10), blurRadius: 20, offset: const Offset(0, 8)),
-          ],
-        ),
-        child: Icon(icon, size: 40, color: color),
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 52, color: color),
+        const SizedBox(height: 12),
+        Container(width: 28, height: 3, color: color.withValues(alpha: 0.5)),
+      ],
     );
   }
 }

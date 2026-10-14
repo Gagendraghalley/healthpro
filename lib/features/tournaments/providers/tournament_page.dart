@@ -116,6 +116,13 @@ class TournamentPage {
 
   bool get hasResults => matches.any((m) => m.isCompleted);
 
+  /// How many matches have their result.
+  int get playedCount => matches.where((m) => m.isCompleted).length;
+
+  /// Every match has its result: only then are the winners declared and the
+  /// tournament finished (save_awards and set_tournament_status, KH426).
+  bool get allPlayed => matches.isNotEmpty && matches.every((m) => m.isCompleted);
+
   /// The champion, once declared.
   TournamentAward? award(String kind) => awards.where((a) => a.kind == kind).firstOrNull;
 }

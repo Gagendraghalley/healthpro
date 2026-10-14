@@ -48,6 +48,17 @@ Deno.serve(async (req) => {
   if (!account?.project_id) return json({ error: "FIREBASE_SERVICE_ACCOUNT is not set" }, 500);
   const accessToken = await googleAccessToken(account);
 
+  // The number on the iPhone's app icon: the unread ones among the newest 50,
+  // as on the bell (NotificationRepository._shown): change both. Left as it
+  // is if they can't be counted.
+  const { data: newest } = await db
+    .from("notifications")
+    .select("read_at")
+    .eq("user_id", notification.user_id)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  const badge = newest ? { badge: newest.filter((n) => n.read_at === null).length } : {};
+
   const data: Data = notification.data ?? {};
   const title = pushTitle(notification.type, data);
   const body = pushBody(notification.type, data);
@@ -64,7 +75,7 @@ Deno.serve(async (req) => {
           // (AppNotification.fromPush). FCM data values must be strings.
           data: { notification_id: notification.id, type: notification.type, payload: JSON.stringify(data) },
           android: { priority: "HIGH", notification: { channel_id: "kuzu_help", tag: notification.id } },
-          apns: { payload: { aps: { sound: "default" } } },
+          apns: { payload: { aps: { sound: "default", ...badge } } },
         },
       }),
     });

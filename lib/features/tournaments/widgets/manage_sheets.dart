@@ -13,6 +13,7 @@ import '../../../core/utils/bhutan_time.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/tournament.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/form_error.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/photo_picker.dart';
@@ -26,7 +27,7 @@ import '../providers/tournament_page.dart';
 // The manager's sheets on Running a tournament: an announcement, a
 // document, the exports, and the next season.
 
-Future<T?> _sheet<T>(BuildContext context, Widget child) => showModalBottomSheet<T>(
+Future<T?> _sheet<T>(BuildContext context, Widget child) => showAppSheet<T>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -305,7 +306,7 @@ class _DocumentSheetState extends ConsumerState<_DocumentSheet> {
 
 /// Fixtures, tables or the full report as a PDF, or everything as an Excel
 /// workbook, to the share sheet.
-Future<void> showExportSheet(BuildContext context, {required TournamentPage page}) => showModalBottomSheet<void>(
+Future<void> showExportSheet(BuildContext context, {required TournamentPage page}) => showAppSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,

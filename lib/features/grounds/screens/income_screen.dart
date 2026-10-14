@@ -16,6 +16,7 @@ import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../../web/web_layout.dart';
 import '../data/income_pdf.dart';
 import '../providers/booking_providers.dart';
 import '../providers/venue_providers.dart';
@@ -87,6 +88,11 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
           // Its own context: where the button is, for the share sheet on iPads.
           Builder(
             builder: (context) => TextButton.icon(
+              // White on the maroon bar.
+              style: TextButton.styleFrom(
+                foregroundColor: WebLayout.onBar(context, Colors.white),
+                disabledForegroundColor: WebLayout.onBar(context, Colors.white54),
+              ),
               icon: _downloading
                   ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.download_rounded),

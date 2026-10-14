@@ -1,5 +1,6 @@
 import 'package:archive/archive.dart';
 import 'package:bhutan_services/core/constants/app_constants.dart';
+import 'package:bhutan_services/core/router/route_names.dart';
 import 'package:bhutan_services/core/strings/app_strings.dart';
 import 'package:bhutan_services/core/utils/bhutan_time.dart';
 import 'package:bhutan_services/core/utils/price_utils.dart';
@@ -9,6 +10,7 @@ import 'package:bhutan_services/shared/models/tournament_match.dart';
 import 'package:bhutan_services/shared/models/tournament_team.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../helpers/fakes.dart';
 
@@ -97,7 +99,7 @@ void main() {
         tournaments: [cup(), cup(id: 'draft', name: 'Secret Cup', status: TournamentStatus.draft)],
         tournamentTeams: [cupTeam('Druk Stars'), cupTeam('Pending FC', status: TeamStatus.pending)],
       );
-      await scrollAndTap(tester, find.text(AppStrings.seeTournaments));
+      await scrollAndTap(tester, find.text(AppStrings.tournaments));
       expect(find.text('Thimphu Futsal Cup'), findsOneWidget);
       expect(find.text('Secret Cup'), findsNothing); // drafts are the manager's
       expect(find.text(AppStrings.tournamentsComingUp), findsOneWidget);
@@ -157,7 +159,7 @@ void main() {
           ),
         ],
       );
-      await scrollAndTap(tester, find.text(AppStrings.seeTournaments));
+      await scrollAndTap(tester, find.text(AppStrings.tournaments));
       await tapAndSettle(tester, 'Thimphu Futsal Cup');
 
       await openTab(tester, AppStrings.fixtures);
@@ -533,6 +535,7 @@ void main() {
 
     testWidgets('a result fills the next round', (tester) async {
       final day = BhutanTime.today().add(const Duration(days: 14));
+      final kickedOff = DateTime.now().subtract(const Duration(hours: 1));
       final fakes = await openAsManager(
         tester,
         tournaments: [cup(groupCount: 1)],
@@ -550,8 +553,8 @@ void main() {
             homeTeamId: 'team-druk-stars',
             awayTeamId: 'team-karma-fc',
             groundId: 'ground-1',
-            startsAt: BhutanTime.at(day, 9),
-            endsAt: BhutanTime.at(day, 9).add(const Duration(minutes: 45)),
+            startsAt: kickedOff, // results only once a match has kicked off
+            endsAt: kickedOff.add(const Duration(minutes: 45)),
           ),
           TournamentMatch(
             id: 'm2',
@@ -584,7 +587,7 @@ void main() {
       expect((finalMatch.homeTeamId, finalMatch.awayTeamId), ('team-karma-fc', 'team-druk-stars'));
     });
 
-    testWidgets('the score follows the goals listed, and is never less than them', (tester) async {
+    testWidgets('a result waits for the match to kick off', (tester) async {
       final day = BhutanTime.today().add(const Duration(days: 14));
       final fakes = await openAsManager(
         tester,
@@ -605,6 +608,64 @@ void main() {
             groundId: 'ground-1',
             startsAt: BhutanTime.at(day, 9),
             endsAt: BhutanTime.at(day, 9).add(const Duration(minutes: 45)),
+          ),
+          const TournamentMatch(
+            id: 'm2',
+            tournamentId: 'cup',
+            number: 2,
+            stage: MatchStage.group,
+            groupId: 'A',
+            homeTeamId: 'team-karma-fc',
+            awayTeamId: 'team-druk-stars',
+            status: MatchStatus.postponed,
+          ),
+        ],
+      );
+      await runCup(tester);
+      await tapAndSettle(tester, AppStrings.fixturesAndResults);
+      await tester.tap(find.text('Druk Stars').first);
+      await tester.pumpAndSettle();
+
+      // Two weeks away: the button waits, and says until when.
+      await scrollTo(tester, find.text(AppStrings.resultAfterKickOff(BhutanTime.at(day, 9))));
+      final button = find.ancestor(of: find.text(AppStrings.enterResult), matching: find.bySubtype<ButtonStyleButton>());
+      expect(tester.widget<ButtonStyleButton>(button).enabled, isFalse);
+
+      // Nor does the result page take one, if it's reached some other way.
+      final router = GoRouter.of(tester.element(button));
+      router.push(Routes.matchResultFor('cup', 'm1'));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.resultAfterKickOff(BhutanTime.at(day, 9))), findsOneWidget);
+      expect(find.text(AppStrings.saveResult), findsNothing);
+
+      // No time at all: it needs one first.
+      router.push(Routes.tournamentMatchFor('cup', 'm2'));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.text(AppStrings.resultNeedsTime));
+      expect(fakes.tournaments.results, isEmpty);
+    });
+
+    testWidgets('the score follows the goals listed, and is never less than them', (tester) async {
+      final kickedOff = DateTime.now().subtract(const Duration(hours: 1));
+      final fakes = await openAsManager(
+        tester,
+        tournaments: [cup(groupCount: 1)],
+        teams: [cupTeam('Druk Stars', groupId: 'A'), cupTeam('Karma FC', groupId: 'A')],
+        groups: {
+          'cup': [const TournamentGroup(id: 'A', name: 'A')],
+        },
+        matches: [
+          TournamentMatch(
+            id: 'm1',
+            tournamentId: 'cup',
+            number: 1,
+            stage: MatchStage.group,
+            groupId: 'A',
+            homeTeamId: 'team-druk-stars',
+            awayTeamId: 'team-karma-fc',
+            groundId: 'ground-1',
+            startsAt: kickedOff, // results only once a match has kicked off
+            endsAt: kickedOff.add(const Duration(minutes: 45)),
             // Saved as 2-0 before the score followed its goals, which make 3-1.
             status: MatchStatus.completed,
             homeScore: 2,
@@ -652,6 +713,213 @@ void main() {
       final saved = fakes.tournaments.results.single.result;
       expect((saved.homeScore, saved.awayScore), (4, 0));
       expect([for (final e in saved.events) e.playerName], ['Haaland', 'Pema', 'Kiran', 'Dorji']);
+    });
+
+    group('winners and awards', () {
+      final kickedOff = DateTime.now().subtract(const Duration(days: 1));
+      final teams = [cupTeam('Druk Stars', groupId: 'A'), cupTeam('Karma FC', groupId: 'A')];
+      final groups = {
+        'cup': [const TournamentGroup(id: 'A', name: 'A')],
+      };
+      // Druk Stars beat Karma FC 2-1 in the group, Pema scoring both.
+      final groupMatch = TournamentMatch(
+        id: 'm1',
+        tournamentId: 'cup',
+        number: 1,
+        stage: MatchStage.group,
+        groupId: 'A',
+        homeTeamId: 'team-druk-stars',
+        awayTeamId: 'team-karma-fc',
+        groundId: 'ground-1',
+        startsAt: kickedOff,
+        endsAt: kickedOff.add(const Duration(minutes: 45)),
+        status: MatchStatus.completed,
+        homeScore: 2,
+        awayScore: 1,
+        events: const [
+          MatchEvent(teamId: 'team-druk-stars', playerName: 'Pema', kind: MatchEventKind.goal),
+          MatchEvent(teamId: 'team-druk-stars', playerName: 'Pema', kind: MatchEventKind.goal),
+          MatchEvent(teamId: 'team-karma-fc', playerName: 'Sonam', kind: MatchEventKind.goal),
+        ],
+      );
+      // The final: Karma FC won it on penalties.
+      final finalMatch = TournamentMatch(
+        id: 'm2',
+        tournamentId: 'cup',
+        number: 2,
+        stage: MatchStage.knockout,
+        homeTeamId: 'team-druk-stars',
+        awayTeamId: 'team-karma-fc',
+        groundId: 'ground-1',
+        startsAt: kickedOff.add(const Duration(hours: 2)),
+        endsAt: kickedOff.add(const Duration(hours: 3)),
+        status: MatchStatus.completed,
+        homeScore: 1,
+        awayScore: 1,
+        extraTime: true,
+        homePenalties: 3,
+        awayPenalties: 4,
+      );
+      final finishButton = find.ancestor(of: find.text(AppStrings.finish), matching: find.bySubtype<ButtonStyleButton>());
+
+      testWidgets('wait until every match has its result, and so does finishing', (tester) async {
+        final day = BhutanTime.today().add(const Duration(days: 14));
+        await openAsManager(
+          tester,
+          tournaments: [cup(groupCount: 1)],
+          teams: teams,
+          groups: groups,
+          matches: [
+            groupMatch,
+            TournamentMatch(
+              id: 'm2',
+              tournamentId: 'cup',
+              number: 2,
+              stage: MatchStage.knockout,
+              homeTeamId: 'team-druk-stars',
+              awayTeamId: 'team-karma-fc',
+              groundId: 'ground-1',
+              startsAt: BhutanTime.at(day, 15),
+              endsAt: BhutanTime.at(day, 16),
+            ),
+          ],
+        );
+        await runCup(tester);
+        expect(find.text(AppStrings.awardsAfterLastMatch), findsOneWidget);
+        await scrollTo(tester, find.text(AppStrings.finishAfterResults(1, 2)));
+        expect(tester.widget<ButtonStyleButton>(finishButton).enabled, isFalse);
+
+        // The played match shows who won and who lost.
+        await scrollToAndTap(tester, find.text(AppStrings.fixturesAndResults));
+        expect(find.text(AppStrings.sideResult(SideResult.won).toUpperCase()), findsOneWidget);
+        expect(find.text(AppStrings.sideResult(SideResult.lost).toUpperCase()), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        await scrollToAndTap(tester, find.text(AppStrings.winnersAndAwards));
+        expect(find.text(AppStrings.awardsLockedTitle), findsOneWidget);
+        expect(find.text(AppStrings.playedOf(1, 2)), findsOneWidget);
+        expect(find.text(AppStrings.saveAwards), findsNothing);
+      });
+
+      testWidgets('open filled in from the results; the manager changes any, then finishes', (tester) async {
+        final fakes = await openAsManager(
+          tester,
+          tournaments: [cup(groupCount: 1)],
+          teams: teams,
+          groups: groups,
+          matches: [groupMatch, finalMatch],
+        );
+        await runCup(tester);
+        await scrollAndTap(tester, find.text(AppStrings.winnersAndAwards));
+
+        // The final decides the champions and runners-up; the goals the top
+        // scorer and the best player (the champions' top scorer); the goals
+        // conceded the best goalkeeper (Druk Stars: 2 in 2 matches).
+        await scrollTo(tester, find.text(AppStrings.fromResults(AppStrings.wonFinal('1–1, 4–3 on penalties'))));
+        await scrollTo(tester, find.text(AppStrings.fromResults(AppStrings.lostFinal('1–1, 3–4 on penalties'))));
+        await scrollTo(tester, find.text(AppStrings.fromResults(AppStrings.topScorerReason(2))));
+        await scrollTo(tester, find.text(AppStrings.fromResults(AppStrings.bestPlayerReason(AwardKind.champion, 1))));
+        await scrollTo(tester, find.text(AppStrings.fromResults(AppStrings.goalkeeperReason(2, 2, 0))));
+
+        // Karma FC as runners-up too: one place per team.
+        final runnersUp = find.widgetWithText(DropdownButtonFormField<String?>, AppStrings.awardLabel(AwardKind.runnerUp));
+        await scrollToAndTap(tester, runnersUp);
+        await tester.tap(find.text('Karma FC').last);
+        await tester.pumpAndSettle();
+        expect(find.text(AppStrings.alreadyChosenAs(AwardKind.champion)), findsOneWidget);
+        await scrollAndTap(tester, find.text(AppStrings.saveAwards));
+        expect(find.text(AppStrings.onePlacePerTeam), findsOneWidget);
+        expect(fakes.tournaments.awards['cup'], isNull);
+
+        // One tap takes it back to what the results say.
+        await scrollToAndTap(tester, find.widgetWithText(TextButton, AppStrings.use));
+        expect(find.text(AppStrings.alreadyChosenAs(AwardKind.champion)), findsNothing);
+        await scrollAndTap(tester, find.text(AppStrings.saveAwards));
+        final saved = {for (final a in fakes.tournaments.awards['cup']!) a.kind: a};
+        expect(saved[AwardKind.champion]?.teamId, 'team-karma-fc');
+        expect(saved[AwardKind.runnerUp]?.teamId, 'team-druk-stars');
+        expect((saved[AwardKind.topScorer]?.playerName, saved[AwardKind.topScorer]?.note), ('Pema', '2 goals'));
+        expect(saved[AwardKind.bestPlayer]?.playerName, 'Sonam');
+        expect(saved[AwardKind.bestGoalkeeper]?.playerName, 'Druk Stars Keeper');
+
+        // Every match played: the tournament can be finished.
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await scrollTo(tester, finishButton);
+        expect(tester.widget<ButtonStyleButton>(finishButton).enabled, isTrue);
+        await tester.tap(finishButton);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(AppStrings.finish).last); // in the dialog
+        await tester.pumpAndSettle();
+        expect(fakes.tournaments.statusChanges.single.status, TournamentStatus.completed);
+      });
+
+      testWidgets('choices declared before stay; the awards not declared yet fill in', (tester) async {
+        final fakes = await openAsManager(
+          tester,
+          tournaments: [cup(groupCount: 1)],
+          teams: teams,
+          groups: groups,
+          matches: [groupMatch, finalMatch],
+        );
+        // Declared before: Druk Stars as champions, whatever the final said.
+        fakes.tournaments.awards['cup'] = [const TournamentAward(kind: AwardKind.champion, teamId: 'team-druk-stars')];
+        await runCup(tester);
+        await scrollAndTap(tester, find.text(AppStrings.winnersAndAwards));
+
+        // The results' champions are a tap away; Druk Stars can't be runners-up too.
+        await scrollTo(
+          tester,
+          find.text(AppStrings.suggestedChoice('Karma FC', AppStrings.wonFinal('1–1, 4–3 on penalties'))),
+        );
+        expect(find.text(AppStrings.alreadyChosenAs(AwardKind.champion)), findsNothing);
+        await scrollAndTap(tester, find.text(AppStrings.saveAwards));
+        final saved = {for (final a in fakes.tournaments.awards['cup']!) a.kind: a};
+        expect(saved[AwardKind.champion]?.teamId, 'team-druk-stars');
+        expect(saved[AwardKind.runnerUp], isNull);
+        expect(saved[AwardKind.topScorer]?.playerName, 'Pema');
+        expect(saved[AwardKind.bestGoalkeeper]?.playerName, 'Druk Stars Keeper');
+      });
+
+      testWidgets('without a third-place match, third goes to the better losing semi-finalist', (tester) async {
+        TournamentMatch knockout(int number, int round, String home, String away, int homeGoals, int awayGoals) =>
+            TournamentMatch(
+              id: 'k$number',
+              tournamentId: 'cup',
+              number: number,
+              stage: MatchStage.knockout,
+              round: round,
+              homeTeamId: 'team-${home.toLowerCase().replaceAll(' ', '-')}',
+              awayTeamId: 'team-${away.toLowerCase().replaceAll(' ', '-')}',
+              groundId: 'ground-1',
+              startsAt: kickedOff.add(Duration(hours: number)),
+              endsAt: kickedOff.add(Duration(hours: number, minutes: 45)),
+              status: MatchStatus.completed,
+              homeScore: homeGoals,
+              awayScore: awayGoals,
+            );
+        final fakes = await openAsManager(
+          tester,
+          tournaments: [cup(format: TournamentFormat.knockout, maxTeams: 4)],
+          teams: [for (final name in ['Alpha FC', 'Bravo FC', 'Charlie FC', 'Delta FC']) cupTeam(name)],
+          matches: [
+            knockout(1, 1, 'Alpha FC', 'Bravo FC', 2, 0), // Bravo FC out, 0-2
+            knockout(2, 1, 'Charlie FC', 'Delta FC', 1, 0), // Delta FC out, 0-1: the better
+            knockout(3, 2, 'Alpha FC', 'Charlie FC', 1, 0), // the final
+          ],
+        );
+        await runCup(tester);
+        await scrollAndTap(tester, find.text(AppStrings.winnersAndAwards));
+
+        await scrollTo(tester, find.text(AppStrings.fromResults(AppStrings.thirdByRecord(0, -1, semiFinals: true))));
+        await scrollAndTap(tester, find.text(AppStrings.saveAwards));
+        final saved = {for (final a in fakes.tournaments.awards['cup']!) a.kind: a.teamId};
+        expect(
+          (saved[AwardKind.champion], saved[AwardKind.runnerUp], saved[AwardKind.thirdPlace]),
+          ('team-alpha-fc', 'team-charlie-fc', 'team-delta-fc'),
+        );
+      });
     });
 
     testWidgets('exports: everything as an Excel workbook, and the report as a PDF', (tester) async {

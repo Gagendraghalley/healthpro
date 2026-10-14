@@ -5,14 +5,30 @@ import '../../../shared/models/tournament_match.dart';
 typedef ScorerLine = ({String playerKey, String? playerId, String playerName, String teamId, int goals});
 
 /// A team's cards, and its fair-play points: 1 a yellow card, 3 a red one
-/// or a second yellow. Fewest points is the fairest team.
+/// or a second yellow. Fewest points is the fairest team. They're shown
+/// taken off, as a score below 0 (AppStrings.fairPlayScore).
 typedef TeamCards = ({String teamId, int yellows, int reds, int points});
 
 /// A player's cards.
 typedef PlayerCards = ({String playerKey, String playerName, String teamId, int yellows, int reds});
 
+/// A team's defence: matches played, goals conceded, and those it conceded none in.
+typedef Defence = ({int played, int conceded, int cleanSheets});
+
 /// Numbers from the results, for the Stats tab and the awards.
 class TournamentStats {
+  /// [teamId]'s defence over its played matches (a shootout's goals don't count).
+  static Defence defence(Iterable<TournamentMatch> matches, String teamId) {
+    var played = 0, conceded = 0, cleanSheets = 0;
+    for (final m in matches.where((m) => m.isCompleted && m.involves(teamId))) {
+      final against = m.goalsAgainst(teamId);
+      played++;
+      conceded += against;
+      if (against == 0) cleanSheets++;
+    }
+    return (played: played, conceded: conceded, cleanSheets: cleanSheets);
+  }
+
   /// Most goals first; level players by name.
   static List<ScorerLine> topScorers(Iterable<TournamentMatch> matches) {
     final lines = <String, ScorerLine>{};

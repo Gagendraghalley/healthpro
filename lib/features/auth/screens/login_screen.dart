@@ -1,6 +1,10 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInAccount;
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
@@ -11,6 +15,8 @@ import '../../../core/utils/error_messages.dart';
 import '../../../shared/widgets/form_error.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/primary_button.dart';
+import '../../../web/web_google_button.dart';
+import '../../../web/web_layout.dart';
 import '../../grounds/widgets/sport_icon.dart';
 import '../data/auth_repository.dart';
 import '../providers/auth_providers.dart';
@@ -49,8 +55,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _alreadyRegistered = false;
   String? _error;
 
+  /// The website: the accounts picked with Google's own button there.
+  StreamSubscription<GoogleSignInAccount>? _googleAccounts;
+
+  @override
+  void initState() {
+    super.initState();
+    final auth = ref.read(authRepositoryProvider);
+    if (kIsWeb && auth.canUseGoogle) {
+      _googleAccounts = auth.googleAccountsOnWeb.listen(
+        (account) => _run(google: true, () => ref.read(authActionsProvider).continueWithGoogleAccount(account)),
+        onError: (Object e) {
+          if (mounted) setState(() => _error = ErrorMessages.from(e));
+        },
+      );
+    }
+  }
+
   @override
   void dispose() {
+    _googleAccounts?.cancel();
     _name.dispose();
     _email.dispose();
     _password.dispose();
@@ -132,9 +156,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   /// 'New to Kuzu Help?': back to Welcome to choose how they'll use it; on
-  /// the way to booking a ground, straight to signing up as a player.
+  /// the way to booking a ground, and on the website (sports only), straight
+  /// to signing up as a player.
   void _createAccount() {
-    if (ref.read(afterLoginRouteProvider) != null) return _switchTo(role: UserRole.player);
+    if (WebLayout.sportsOnly || ref.read(afterLoginRouteProvider) != null) return _switchTo(role: UserRole.player);
     context.canPop() ? context.pop() : context.go(Routes.welcome);
   }
 
@@ -169,7 +194,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 SizedBox(height: canUseGoogle ? 12 : 18),
               ],
               if (canUseGoogle) ...[
-                GoogleButton(onPressed: _busy ? null : _continueWithGoogle, isLoading: _usingGoogle),
+                // The website: Google's own button, but the app's while it logs in.
+                if (kIsWeb && !_usingGoogle)
+                  WebGoogleButton(ready: auth.googleReadyOnWeb)
+                else
+                  GoogleButton(onPressed: _busy ? null : _continueWithGoogle, isLoading: _usingGoogle),
                 const SizedBox(height: 18),
               ],
               if (canUseApple || canUseGoogle) ...[

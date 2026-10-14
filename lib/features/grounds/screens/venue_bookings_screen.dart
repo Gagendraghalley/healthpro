@@ -11,6 +11,7 @@ import '../../../core/utils/price_utils.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/ground.dart';
 import '../../../shared/models/ground_booking.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
@@ -20,6 +21,7 @@ import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/sheet_title.dart';
 import '../../../shared/widgets/text_dialog.dart';
+import '../../../web/web_layout.dart';
 import '../data/booking_repository.dart';
 import '../providers/booking_providers.dart';
 import '../providers/venue_providers.dart';
@@ -67,9 +69,11 @@ class _VenueBookingsScreenState extends ConsumerState<VenueBookingsScreen> {
         actions: [
           if (grounds.isNotEmpty)
             TextButton.icon(
+              // White on the maroon bar.
+              style: TextButton.styleFrom(foregroundColor: WebLayout.onBar(context, Colors.white)),
               icon: const Icon(Icons.block_rounded),
               label: const Text(AppStrings.blockTime),
-              onPressed: () => showModalBottomSheet<void>(
+              onPressed: () => showAppSheet<void>(
                 context: context,
                 showDragHandle: true,
                 isScrollControlled: true,
@@ -85,7 +89,7 @@ class _VenueBookingsScreenState extends ConsumerState<VenueBookingsScreen> {
           : FloatingActionButton.extended(
               icon: const Icon(Icons.add_call),
               label: const Text(AppStrings.addBooking),
-              onPressed: () => showModalBottomSheet<void>(
+              onPressed: () => showAppSheet<void>(
                 context: context,
                 showDragHandle: true,
                 isScrollControlled: true,
@@ -206,7 +210,7 @@ class _OwnerBookingTile extends StatelessWidget {
           ],
         ),
         trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
-        onTap: () => showModalBottomSheet<void>(
+        onTap: () => showAppSheet<void>(
           context: context,
           showDragHandle: true,
           isScrollControlled: true,

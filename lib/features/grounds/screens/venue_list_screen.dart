@@ -19,6 +19,8 @@ import '../../../shared/widgets/loading_view.dart';
 import '../../../shared/widgets/location_problem.dart';
 import '../../../shared/widgets/search_box_button.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../../web/web_card_grid.dart';
+import '../../../web/web_layout.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../customer/providers/search_providers.dart';
 import '../../customer/widgets/dzongkhag_selector.dart';
@@ -155,6 +157,12 @@ class _VenueResults extends ConsumerWidget {
 
     void select(String? choice) => ref.read(sportFilterProvider.notifier).state = choice;
 
+    Widget card(Venue venue) => VenueCard(
+          venue: venue,
+          distanceKm: distanceTo(venue),
+          onTap: () => context.push(Routes.venueDetailsFor(venue.id)),
+        );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -209,13 +217,15 @@ class _VenueResults extends ConsumerWidget {
                   : AppStrings.noVenuesYet(everywhere: everywhere),
             ),
           )
+        // A wide browser window: side by side.
+        else if (WebLayout.isWide(context))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: WebCardGrid(children: [for (final venue in shown) card(venue)]),
+          )
         else
           for (final venue in shown) ...[
-            VenueCard(
-              venue: venue,
-              distanceKm: distanceTo(venue),
-              onTap: () => context.push(Routes.venueDetailsFor(venue.id)),
-            ),
+            card(venue),
             const SizedBox(height: 12),
           ],
       ],

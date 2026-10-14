@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    The path the app is served from; `flutter build web --base-href /app/`
+    replaces it. It has to start and end with a slash.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Kuzu Help: book futsal, football, basketball and badminton grounds and follow tournaments across Bhutan.">
+  <meta name="theme-color" content="#5E1A0F">
+
+  <!-- Shared links (WhatsApp, Facebook) -->
+  <meta property="og:title" content="Kuzu Help">
+  <meta property="og:description" content="Sports grounds and tournaments across Bhutan, in one place.">
+  <meta property="og:image" content="icons/Icon-512.png">
+
+  <!-- iOS: added to the home screen -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Kuzu Help">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <link rel="icon" type="image/png" href="favicon.png">
+
+  <title>Kuzu Help · Book sports grounds &amp; follow tournaments in Bhutan</title>
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body { margin: 0; height: 100%; background: #FFFFFF; }
+    /* Until the app has drawn its first frame (flutter_bootstrap.js takes it
+       away): the mark in a turning ring of the brand's orange, a soft glow
+       breathing behind it and a gold light circling, then the name. The app's
+       splash on the web (lib/web/web_splash.dart) draws the same, in the
+       same place, so the hand-over can't be seen. */
+    #kh-loader {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px;
+      background: radial-gradient(60% 50% at 50% 44%, #FFF5EC 0%, #FFFFFF 72%);
+      transition: opacity 360ms ease-out;
+    }
+    #kh-loader.done { opacity: 0; pointer-events: none; }
+    #kh-loader.done .kh-orb { transform: scale(1.06); }
+
+    .kh-orb {
+      position: relative; width: 152px; height: 152px;
+      display: grid; place-items: center;
+      transition: transform 360ms ease-out;
+      animation: kh-rise 640ms cubic-bezier(.2,.8,.2,1) both;
+    }
+    .kh-halo {
+      position: absolute; inset: 10px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(240,138,36,.30) 0%, rgba(240,138,36,0) 70%);
+      animation: kh-breathe-glow 2.4s ease-in-out infinite;
+    }
+    .kh-ring { position: absolute; inset: 0; width: 100%; height: 100%; animation: kh-spin 1.6s linear infinite; }
+    .kh-ring .track { fill: none; stroke: #FBE9DA; stroke-width: 4; }
+    .kh-ring .arc {
+      fill: none; stroke: url(#kh-arc); stroke-width: 4; stroke-linecap: round;
+      stroke-dasharray: 1 440;
+      animation: kh-dash 1.6s ease-in-out infinite;
+    }
+    .kh-orbit { position: absolute; inset: -9px; animation: kh-spin 3.6s linear infinite reverse; }
+    .kh-orbit::before {
+      content: ""; position: absolute; top: 0; left: 50%;
+      width: 8px; height: 8px; margin-left: -4px; border-radius: 50%;
+      background: #F5B82E; box-shadow: 0 0 12px 2px rgba(245,184,46,.7);
+    }
+    .kh-mark {
+      position: relative; width: 84px; height: 84px;
+      filter: drop-shadow(0 10px 14px rgba(94,26,15,.20));
+      animation: kh-breathe 2.4s ease-in-out infinite;
+    }
+    .kh-word { width: 176px; height: auto; animation: kh-rise 700ms 140ms cubic-bezier(.2,.8,.2,1) both; }
+
+    @keyframes kh-spin { to { transform: rotate(360deg); } }
+    /* The arc grows round the ring and shrinks again as it turns. */
+    @keyframes kh-dash {
+      0%   { stroke-dasharray: 1 440;   stroke-dashoffset: 0; }
+      50%  { stroke-dasharray: 250 440; stroke-dashoffset: -60; }
+      100% { stroke-dasharray: 1 440;   stroke-dashoffset: -438; }
+    }
+    @keyframes kh-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+    @keyframes kh-breathe-glow { 0%, 100% { transform: scale(.9); opacity: .7; } 50% { transform: scale(1.12); opacity: 1; } }
+    @keyframes kh-rise { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .kh-ring, .kh-ring .arc, .kh-orbit, .kh-mark, .kh-halo, .kh-orb, .kh-word { animation: none; }
+      .kh-ring .arc { stroke-dasharray: 300 440; }
+    }
+  </style>
+</head>
+<body>
+  <div id="kh-loader" role="progressbar" aria-label="Loading Kuzu Help">
+    <div class="kh-orb">
+      <div class="kh-halo"></div>
+      <svg class="kh-ring" viewBox="0 0 152 152" aria-hidden="true">
+        <defs>
+          <linearGradient id="kh-arc" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#F7A443"/>
+            <stop offset=".55" stop-color="#E2581C"/>
+            <stop offset="1" stop-color="#8A2E14"/>
+          </linearGradient>
+        </defs>
+        <circle class="track" cx="76" cy="76" r="70"/>
+        <circle class="arc" cx="76" cy="76" r="70"/>
+      </svg>
+      <div class="kh-orbit" aria-hidden="true"></div>
+      <img class="kh-mark" src="assets/assets/images/logo_mark.png" alt="">
+    </div>
+    <img class="kh-word" src="assets/assets/images/logo_wordmark.png" alt="Kuzu Help">
+  </div>
+  <noscript>Kuzu Help needs JavaScript turned on in your browser.</noscript>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

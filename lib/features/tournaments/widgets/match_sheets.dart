@@ -8,6 +8,7 @@ import '../../../core/utils/bhutan_time.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/models/tournament_extras.dart';
 import '../../../shared/models/tournament_match.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/form_error.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/primary_button.dart';
@@ -22,7 +23,7 @@ import '../providers/tournament_page.dart';
 // choose its teams, and assign its officials. Each closes with true once
 // saved.
 
-Future<T?> _sheet<T>(BuildContext context, Widget child) => showModalBottomSheet<T>(
+Future<T?> _sheet<T>(BuildContext context, Widget child) => showAppSheet<T>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -271,7 +272,7 @@ class _MoveMatchSheetState extends ConsumerState<_MoveMatchSheet> {
 Future<TournamentMatch?> showSwapMatchSheet(BuildContext context,
     {required TournamentPage page, required TournamentMatch match}) {
   final others = [for (final m in page.matches) if (m.id != match.id && !m.isCompleted) m];
-  return showModalBottomSheet<TournamentMatch>(
+  return showAppSheet<TournamentMatch>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

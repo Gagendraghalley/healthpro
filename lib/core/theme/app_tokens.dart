@@ -16,14 +16,15 @@ abstract final class Space {
   static const section = 28.0;
 }
 
-/// Corner radii. Bigger things are rounder: tags < photos < buttons and
-/// fields < cards < sheets and the hero.
+/// Corner radii: tight, like a scoreboard's panels, not soft bubbles. Bigger
+/// things are a little rounder: tags < photos < buttons and fields < cards <
+/// sheets and the hero.
 abstract final class Radii {
-  static const sm = 10.0; // tags and price pills inside cards
-  static const md = 14.0; // photos, notes
-  static const lg = 16.0; // buttons, fields, search box
-  static const xl = 20.0; // cards
-  static const xxl = 28.0; // bottom sheets, dialogs, the brand panel
+  static const sm = 6.0; // tags and price pills inside cards
+  static const md = 8.0; // photos, notes
+  static const lg = 10.0; // buttons, fields, search box
+  static const xl = 12.0; // cards
+  static const xxl = 18.0; // bottom sheets, dialogs, the brand panel
   static const pill = 999.0;
 }
 
@@ -104,6 +105,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color heading; // maroon accents for headings (light peach in dark)
   final Color gold; // rating stars and the hero's trim
   final Gradient hero; // the orange-to-maroon roof behind white text
+  final Color bar; // the top bars: deep maroon, under white text and icons
 
   // Fixed meanings.
   final Color success; // accept, paid, confirmed: text, icons, and buttons with onBrand text
@@ -134,6 +136,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.heading,
     required this.gold,
     required this.hero,
+    required this.bar,
     required this.success,
     required this.disabled,
     required this.danger,
@@ -147,18 +150,19 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   bool get isDark => brightness == Brightness.dark;
 
-  /// Warm white cards on an off-white canvas, the logo's orange for actions.
+  /// Scoreboard: white panels on a cool stadium grey, near-black type, deep
+  /// maroon bars; the logo's orange only for what to press, gold for winners.
   static const light = AppPalette(
     brightness: Brightness.light,
-    canvas: Color(0xFFF7F3EE),
+    canvas: Color(0xFFF2F3F5),
     surface: Color(0xFFFFFFFF),
-    surfaceSunken: Color(0xFFEFE7DD),
-    highlight: Color(0xFFFFF8F1),
-    line: Color(0xFFEBE3D8),
-    outline: Color(0xFFDCD1C4),
-    ink: Color(0xFF2B1D14),
-    inkSoft: Color(0xFF4E4036),
-    muted: Color(0xFF75685D),
+    surfaceSunken: Color(0xFFE8EAED),
+    highlight: Color(0xFFFFF6EC),
+    line: Color(0xFFE2E4E8),
+    outline: Color(0xFFCBCFD6),
+    ink: Color(0xFF15171C),
+    inkSoft: Color(0xFF3A3F48),
+    muted: Color(0xFF656B76),
     brand: Color(0xFFB8540F),
     onBrand: Color(0xFFFFFFFF),
     brandTint: Color(0xFFFDEBDB),
@@ -172,6 +176,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       colors: [Color(0xFFB8540F), Color(0xFF93391A), Color(0xFF6E1F12)],
       stops: [0, 0.6, 1],
     ),
+    bar: Color(0xFF5E1A0F),
     success: Color(0xFF2E7D32),
     disabled: Color(0xFF9E9E9E),
     danger: Color(0xFFC62828),
@@ -180,7 +185,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     heart: Color(0xFFD64545),
     statuses: {
       StatusTone.available: StatusColors(Color(0xFF17663A), Color(0xFFE6F4EC)),
-      StatusTone.unavailable: StatusColors(Color(0xFF6B5E53), Color(0xFFF1ECE6)),
+      StatusTone.unavailable: StatusColors(Color(0xFF5B616B), Color(0xFFEEF0F3)),
       StatusTone.verified: StatusColors(Color(0xFF1558B0), Color(0xFFE8F1FC)),
       StatusTone.pending: StatusColors(Color(0xFF8A5300), Color(0xFFFFF3D6)),
       StatusTone.approved: StatusColors(Color(0xFF17663A), Color(0xFFE6F4EC)),
@@ -192,19 +197,19 @@ class AppPalette extends ThemeExtension<AppPalette> {
     },
   );
 
-  /// Warm near-black, not grey: the same brand at night. The action orange
-  /// gets lighter and carries dark text.
+  /// Floodlit night: graphite panels on near-black, maroon-black bars. The
+  /// action orange gets lighter and carries dark text.
   static const dark = AppPalette(
     brightness: Brightness.dark,
-    canvas: Color(0xFF15100C),
-    surface: Color(0xFF201913),
-    surfaceSunken: Color(0xFF2C231C),
+    canvas: Color(0xFF0E0F12),
+    surface: Color(0xFF17191E),
+    surfaceSunken: Color(0xFF21242A),
     highlight: Color(0xFF2A1F16),
-    line: Color(0xFF352B23),
-    outline: Color(0xFF54473B),
-    ink: Color(0xFFF5EDE4),
-    inkSoft: Color(0xFFDCCFC2),
-    muted: Color(0xFFAD9E90),
+    line: Color(0xFF2A2D34),
+    outline: Color(0xFF41454E),
+    ink: Color(0xFFF1F2F4),
+    inkSoft: Color(0xFFC8CCD3),
+    muted: Color(0xFF969CA7),
     brand: Color(0xFFF2924B),
     onBrand: Color(0xFF2A1305),
     brandTint: Color(0xFF3B2517),
@@ -218,15 +223,16 @@ class AppPalette extends ThemeExtension<AppPalette> {
       colors: [Color(0xFF8E3F0C), Color(0xFF6B2914), Color(0xFF4A140B)],
       stops: [0, 0.6, 1],
     ),
+    bar: Color(0xFF2A1410),
     success: Color(0xFF6CCB91),
-    disabled: Color(0xFF7A6D62),
+    disabled: Color(0xFF6E737D),
     danger: Color(0xFFFF8A80),
     onDanger: Color(0xFF2A0A08),
     whatsapp: Color(0xFF0E7C6E),
     heart: Color(0xFFFF7A7A),
     statuses: {
       StatusTone.available: StatusColors(Color(0xFF74D69E), Color(0xFF14301F)),
-      StatusTone.unavailable: StatusColors(Color(0xFFB5A799), Color(0xFF2C251F)),
+      StatusTone.unavailable: StatusColors(Color(0xFFB0B6C0), Color(0xFF23262C)),
       StatusTone.verified: StatusColors(Color(0xFF8DBBFF), Color(0xFF15263E)),
       StatusTone.pending: StatusColors(Color(0xFFF3C553), Color(0xFF332606)),
       StatusTone.approved: StatusColors(Color(0xFF74D69E), Color(0xFF14301F)),

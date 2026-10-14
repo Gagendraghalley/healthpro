@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/models/service_category.dart';
 import '../../../shared/widgets/category_icon.dart';
+import '../../../web/web_layout.dart';
 
 /// Grid of service categories with icons (C1). Three tiles a row, so the
 /// usual six fit on the first screen; two, with bigger icons, when the phone
@@ -18,23 +19,25 @@ class CategoryGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final largeText = MediaQuery.textScalerOf(context).scale(16) > 18.5;
     final narrow = MediaQuery.sizeOf(context).width < 340;
-    final perRow = largeText || narrow ? 2 : 3;
-    const gap = 10.0;
+    // A wide browser window: the usual six in one row.
+    final wide = WebLayout.isWide(context);
+    final perRow = wide ? 6 : (largeText || narrow ? 2 : 3);
+    final gap = wide ? 14.0 : 10.0;
 
     return Column(
       children: [
         for (var i = 0; i < categories.length; i += perRow)
           Padding(
-            padding: const EdgeInsets.only(bottom: gap),
+            padding: EdgeInsets.only(bottom: gap),
             child: IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (var j = i; j < i + perRow; j++) ...[
-                    if (j > i) const SizedBox(width: gap),
+                    if (j > i) SizedBox(width: gap),
                     Expanded(
                       child: j < categories.length
-                          ? _CategoryTile(category: categories[j], onTap: onTap, compact: perRow == 3)
+                          ? _CategoryTile(category: categories[j], onTap: onTap, compact: perRow != 2)
                           : const SizedBox.shrink(),
                     ),
                   ],

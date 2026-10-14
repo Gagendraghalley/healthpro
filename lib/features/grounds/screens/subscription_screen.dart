@@ -11,7 +11,9 @@ import '../../../core/utils/price_utils.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/subscription.dart';
 import '../../../shared/models/venue.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
+import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/form_error.dart';
 import '../../../shared/widgets/icon_tile.dart';
@@ -159,7 +161,7 @@ class _AdminCard extends StatelessWidget {
 
   const _AdminCard({required this.venue, required this.subscription});
 
-  Future<void> _open(BuildContext context, Widget sheet) => showModalBottomSheet<void>(
+  Future<void> _open(BuildContext context, Widget sheet) => showAppSheet<void>(
         context: context,
         showDragHandle: true,
         isScrollControlled: true,
@@ -290,8 +292,9 @@ class _History extends ConsumerWidget {
   }
 }
 
-/// Admins: email a payment's invoice to the ground's manager (again). It's
-/// sent in the background; the history says 'emailed' once it has gone.
+/// Admins: email a payment's invoice to the ground's manager (again), once
+/// they've said yes. It's sent in the background; the history says 'emailed'
+/// once it has gone. The database refuses another within 10 minutes.
 class _EmailInvoiceButton extends ConsumerStatefulWidget {
   final SubscriptionPeriod period;
 
@@ -305,6 +308,13 @@ class _EmailInvoiceButtonState extends ConsumerState<_EmailInvoiceButton> {
   bool _sending = false;
 
   Future<void> _send() async {
+    final ok = await confirm(
+      context,
+      title: AppStrings.emailInvoiceTitle,
+      message: AppStrings.emailInvoiceMessage(widget.period.invoiceNumber),
+      confirmLabel: AppStrings.emailIt,
+    );
+    if (!ok || !mounted) return;
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -345,7 +355,7 @@ void _refreshSubscription(WidgetRef ref, String venueId) {
 /// Admins: record the ground's next month, from its Subscription page or
 /// from Billing.
 Future<void> showRecordPaymentSheet(BuildContext context, String venueId, VenueSubscription subscription) =>
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,

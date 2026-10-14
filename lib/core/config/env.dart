@@ -21,6 +21,21 @@ class Env {
   static const _googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
   static const _googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
 
+  /// The website signs in with Google's own button, as the phones do with
+  /// Google's picker: with the Web client, whose Authorized JavaScript
+  /// origins need the website's address (see the README). Null on the
+  /// phones, and when config/dev.json has no Web client ID.
+  static String? get googleWebClientIdOnWeb =>
+      kIsWeb && _googleWebClientId.isNotEmpty && !_googleWebClientId.startsWith('YOUR-') ? _googleWebClientId : null;
+
+  /// Whether the website has 'Continue with Google'. Always false on the phones.
+  static bool get googleOnWeb => googleWebClientIdOnWeb != null;
+
+  /// 'Continue with Apple' on the website: true once Supabase's Apple
+  /// provider has a Services ID and secret key (see the README). Always false
+  /// on the phones, which have Apple's own sheet.
+  static const appleOnWeb = kIsWeb && bool.fromEnvironment('APPLE_ON_WEB');
+
   static void check() {
     if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
       throw StateError(

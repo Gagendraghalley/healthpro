@@ -32,12 +32,25 @@ class AuthRepository {
   bool get hasPassword => _db.auth.currentUser?.userMetadata?[_hasPasswordKey] == true;
 
   /// Whether 'Continue with Google' can be offered: config/dev.json has the
-  /// Google client IDs for this phone (Env.googleClientIds).
-  bool get canUseGoogle => Env.googleClientIds != null;
+  /// Google client IDs for this phone (Env.googleClientIds); on the website,
+  /// the Web client's (Env.googleOnWeb).
+  bool get canUseGoogle => kIsWeb ? Env.googleOnWeb : Env.googleClientIds != null;
 
   /// 'Continue with Apple' is offered on iPhones only: App Review asks for it
-  /// there next to Google (guideline 4.8), and Android has no Apple sheet.
-  bool get canUseApple => defaultTargetPlatform == TargetPlatform.iOS;
+  /// there next to Google (guideline 4.8), and Android has no Apple sheet. On
+  /// the website, once it's set up there (Env.appleOnWeb).
+  bool get canUseApple => kIsWeb ? Env.appleOnWeb : defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// The website's 'Continue with Apple': to Apple's own page, through
+  /// Supabase, and back here, where the page reloads logged in (Supabase
+  /// finds the session in the address as it starts). Apple's sheet isn't
+  /// there in a browser. Supabase's Redirect URLs need the website's address
+  /// (see the README). Returns once the page is leaving. Google has its own
+  /// button there instead ([googleAccountsOnWeb]).
+  Future<bool> signInOnWeb(OAuthProvider provider) => _db.auth.signInWithOAuth(
+        provider,
+        redirectTo: '${Uri.base.origin}${Uri.base.path}',
+      );
 
   /// The logged-in account signs in with Google, so it needn't have a password.
   bool get usesGoogle => _providers.contains('google');
@@ -54,9 +67,15 @@ class AuthRepository {
 
   /// Google Sign-In is set up once per run of the app, with one nonce.
   static final _nonce = _newNonce();
-  Future<void>? _googleReady;
+  static Future<void>? _googleReady;
+  static const _googleScopes = ['email', 'profile'];
 
   Future<void> _setUpGoogle() {
+    if (kIsWeb) {
+      // The website has the Web client only.
+      return _googleReady ??=
+          GoogleSignIn.instance.initialize(clientId: Env.googleWebClientIdOnWeb, nonce: _hash(_nonce));
+    }
     final ids = Env.googleClientIds!;
     return _googleReady ??= GoogleSignIn.instance.initialize(
       clientId: ids.iosClientId,
@@ -65,22 +84,45 @@ class AuthRepository {
     );
   }
 
-  /// Shows Google's account picker, then logs in with the account picked. The
-  /// first time, Supabase makes the account and the database its profile,
-  /// named as on Google (handle_new_user). [beforeSignIn] gets the account's
-  /// email first, and can stop it by throwing: then nothing is made and the
-  /// picker forgets the account. Returns false when the picker is closed. On
-  /// success Supabase saves the session and [authChanges] fires.
+  /// The website's Google: done once Google Sign-In is set up there, for its
+  /// own button (WebGoogleButton).
+  Future<void> get googleReadyOnWeb => _setUpGoogle();
+
+  /// The website's 'Continue with Google': in a browser Google has its own
+  /// button (WebGoogleButton) rather than the phones' picker, which opens
+  /// Google's window. Each account picked there arrives here, for
+  /// [signInWithGoogleAccount]. Closing the window isn't an error.
+  Stream<GoogleSignInAccount> get googleAccountsOnWeb async* {
+    await _setUpGoogle();
+    yield* GoogleSignIn.instance.authenticationEvents
+        .where((event) => event is GoogleSignInAuthenticationEventSignIn)
+        .map((event) => (event as GoogleSignInAuthenticationEventSignIn).user)
+        .handleError((_) {},
+            test: (e) => e is GoogleSignInException && e.code == GoogleSignInExceptionCode.canceled);
+  }
+
+  /// Shows Google's account picker, then logs in with the account picked
+  /// ([signInWithGoogleAccount]). Returns false when the picker is closed.
   Future<bool> signInWithGoogle({Future<void> Function(String? email)? beforeSignIn}) async {
     await _setUpGoogle();
-    const scopes = ['email', 'profile'];
     final GoogleSignInAccount account;
     try {
-      account = await GoogleSignIn.instance.authenticate(scopeHint: scopes);
+      account = await GoogleSignIn.instance.authenticate(scopeHint: _googleScopes);
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) return false;
       rethrow;
     }
+    return signInWithGoogleAccount(account, beforeSignIn: beforeSignIn);
+  }
+
+  /// Logs in with the Google [account] picked, on the phones or the website.
+  /// The first time, Supabase makes the account and the database its profile,
+  /// named as on Google (handle_new_user). [beforeSignIn] gets the account's
+  /// email first, and can stop it by throwing: then nothing is made and the
+  /// picker forgets the account. On success Supabase saves the session and
+  /// [authChanges] fires.
+  Future<bool> signInWithGoogleAccount(GoogleSignInAccount account,
+      {Future<void> Function(String? email)? beforeSignIn}) async {
     final idToken = account.authentication.idToken;
     if (idToken == null) throw const AuthException('Google sent no ID token');
     if (beforeSignIn != null) {
@@ -93,8 +135,9 @@ class AuthRepository {
       }
     }
     // Where the picker granted it already, the access token lets Supabase
-    // check the ID token further. Never asks the user again for it.
-    final authorization = await account.authorizationClient.authorizationForScopes(scopes);
+    // check the ID token further. Never asks the user again for it (on the
+    // website, there is none).
+    final authorization = await account.authorizationClient.authorizationForScopes(_googleScopes);
     await _db.auth.signInWithIdToken(
       provider: OAuthProvider.google,
       idToken: idToken,

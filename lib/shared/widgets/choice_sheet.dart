@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_tokens.dart';
+import 'app_sheet.dart';
 
 /// Bottom sheet listing [options], with a tick by [selected]. Returns the
 /// option tapped, or null if dismissed (dzongkhag and sort pickers).
@@ -17,7 +18,7 @@ Future<T?> showChoiceSheet<T>(
   String? searchHint,
   List<String> Function(T option)? searchTermsOf,
 }) {
-  return showModalBottomSheet<T>(
+  return showAppSheet<T>(
     context: context,
     showDragHandle: true,
     // Tall enough to show most of the 20 dzongkhags at once.

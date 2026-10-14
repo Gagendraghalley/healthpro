@@ -61,8 +61,7 @@ void main() {
     expect(find.text(AppStrings.homeServices), findsOneWidget);
     expect(find.text(AppStrings.homeServicesInfo), findsOneWidget);
     expect(find.text(AppStrings.needService), findsNothing); // inside Home services
-    expect(find.text(AppStrings.alreadyHaveAccount), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, AppStrings.logIn), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, AppStrings.logIn), findsOneWidget); // at the top
 
     // Home services splits in two: who each half is for, and what it is.
     await scrollAndTap(tester, find.text(AppStrings.homeServices));

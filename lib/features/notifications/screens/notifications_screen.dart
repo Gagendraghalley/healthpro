@@ -9,6 +9,7 @@ import '../../../shared/models/app_notification.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/icon_tile.dart';
+import '../../../web/web_layout.dart';
 import '../data/notification_repository.dart';
 import '../open_notification.dart';
 import '../providers/notification_providers.dart';
@@ -42,6 +43,8 @@ class NotificationsScreen extends ConsumerWidget {
         actions: [
           if (unread > 0)
             TextButton(
+              // White on the maroon bar.
+              style: TextButton.styleFrom(foregroundColor: WebLayout.onBar(context, Colors.white)),
               onPressed: () => _markAllRead(context, ref),
               child: const Text(AppStrings.markAllRead),
             ),

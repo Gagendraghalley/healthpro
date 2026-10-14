@@ -198,15 +198,21 @@ class _MatchViewState extends ConsumerState<_MatchView> {
           if (_saving)
             const Center(child: CircularProgressIndicator())
           else ...[
-            if (m.hasTeams)
+            if (!m.hasTeams)
+              const InfoNote(icon: Icons.hourglass_empty_rounded, text: AppStrings.teamsNotKnownYet)
+            else ...[
+              // A result only once the match has kicked off.
               FilledButton.icon(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                 icon: Icon(m.isCompleted ? Icons.edit_outlined : Icons.scoreboard_outlined),
                 label: Text(m.isCompleted ? AppStrings.editResult : AppStrings.enterResult),
-                onPressed: () => context.push(Routes.matchResultFor(t.id, m.id)),
-              )
-            else
-              const InfoNote(icon: Icons.hourglass_empty_rounded, text: AppStrings.teamsNotKnownYet),
+                onPressed: m.hasStarted() ? () => context.push(Routes.matchResultFor(t.id, m.id)) : null,
+              ),
+              if (!m.hasStarted()) ...[
+                const SizedBox(height: 8),
+                InfoNote(icon: Icons.schedule_rounded, text: resultWaitsFor(m)),
+              ],
+            ],
             const SizedBox(height: 10),
             _ToolGrid(
               tools: [
@@ -283,8 +289,9 @@ class _MatchHero extends StatelessWidget {
 
     Widget side(bool home) {
       final teamId = home ? m.homeTeamId : m.awayTeamId;
-      final won = m.winnerTeamId != null && m.winnerTeamId == teamId;
-      final lost = m.winnerTeamId != null && !won;
+      final result = m.resultFor(teamId);
+      final won = result == SideResult.won;
+      final lost = result == SideResult.lost;
       return Expanded(
         child: InkWell(
           borderRadius: BorderRadius.circular(Radii.md),
@@ -315,6 +322,10 @@ class _MatchHero extends StatelessWidget {
                       fontSize: 15,
                     ),
                   ),
+                  if (result != null) ...[
+                    const SizedBox(height: 6),
+                    ResultTag(result),
+                  ],
                 ],
               ),
             ),
@@ -467,3 +478,7 @@ class _ToolGrid extends StatelessWidget {
     );
   }
 }
+
+/// Why a match's result can't be entered yet: it has no time, or hasn't kicked off.
+String resultWaitsFor(TournamentMatch m) =>
+    m.isPostponed ? AppStrings.resultNeedsTime : AppStrings.resultAfterKickOff(m.startsAt!);

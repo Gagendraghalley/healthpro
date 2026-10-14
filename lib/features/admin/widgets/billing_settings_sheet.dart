@@ -7,6 +7,7 @@ import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/subscription.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/form_error.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/sheet_title.dart';
@@ -20,7 +21,7 @@ Future<void> openBillingSettings(BuildContext context, WidgetRef ref) async {
   try {
     final settings = await ref.read(subscriptionSettingsProvider.future);
     if (!context.mounted) return;
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,

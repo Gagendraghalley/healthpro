@@ -13,6 +13,7 @@ import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/tournament_match.dart';
 import '../../../shared/models/tournament_team.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/form_error.dart';
@@ -26,6 +27,7 @@ import '../data/tournament_repository.dart';
 import '../providers/tournament_page.dart';
 import '../providers/tournament_providers.dart';
 import '../widgets/tournament_widgets.dart';
+import 'tournament_match_screen.dart' show resultWaitsFor;
 
 /// A match's result (the manager)
 /// Purpose: The score, extra time and penalties (a knockout needs a
@@ -52,6 +54,9 @@ class MatchResultScreen extends ConsumerWidget {
             final match = page?.match(matchId);
             if (page == null || match == null || !page.canManage || !match.hasTeams) {
               return const EmptyState(icon: Icons.sports_soccer_outlined, message: AppStrings.matchNotFound);
+            }
+            if (!match.hasStarted()) {
+              return EmptyState(icon: Icons.schedule_rounded, message: resultWaitsFor(match));
             }
             return _ResultForm(page: page, match: match);
           },
@@ -150,6 +155,8 @@ class _ResultFormState extends ConsumerState<_ResultForm> {
       if (mounted) {
         setState(() => _error = switch (e) {
               PostgrestException(code: 'KH422') => AppStrings.goalsMoreThanScore(homeGoals, awayGoals),
+              // Its time was changed meanwhile, or this phone's clock is ahead.
+              PostgrestException(code: 'KH425') => AppStrings.resultBeforeKickOff,
               _ => ErrorMessages.from(e),
             });
       }
@@ -159,7 +166,7 @@ class _ResultFormState extends ConsumerState<_ResultForm> {
   }
 
   Future<void> _addEvent(String kind) async {
-    final event = await showModalBottomSheet<MatchEvent>(
+    final event = await showAppSheet<MatchEvent>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,

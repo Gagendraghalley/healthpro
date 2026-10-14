@@ -52,6 +52,8 @@ class ErrorMessages {
     if (error is PostgrestException && error.code == 'KH410') return AppStrings.paidMonthsStay;
     // Invoice emails aren't set up: the database says what's missing (admins only).
     if (error is PostgrestException && error.code == 'KH503') return error.message;
+    // The same invoice was just emailed: not again for 10 minutes.
+    if (error is PostgrestException && error.code == 'KH429') return AppStrings.invoiceJustEmailed;
     // The delete-account Edge Function isn't deployed (see the README).
     if (error is FunctionException && error.status == 404) {
       return AppStrings.accountDeletionNotSetUp;

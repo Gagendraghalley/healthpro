@@ -6,6 +6,7 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../shared/models/regular_booking.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/icon_tile.dart';
@@ -79,7 +80,7 @@ class _RecordTile extends StatelessWidget {
           if (last != null) AppStrings.lastBooked(last),
         ].join(' · ')),
         trailing: record.isRegular ? StatusPill(label: AppStrings.regular, color: context.palette.success) : null,
-        onTap: () => showModalBottomSheet<void>(
+        onTap: () => showAppSheet<void>(
           context: context,
           showDragHandle: true,
           isScrollControlled: true,

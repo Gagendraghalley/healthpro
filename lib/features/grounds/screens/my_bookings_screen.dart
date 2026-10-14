@@ -10,6 +10,7 @@ import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/launcher_utils.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../shared/models/ground_booking.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
@@ -131,7 +132,7 @@ class _BookingTile extends StatelessWidget {
           ],
         ),
         trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
-        onTap: () => showModalBottomSheet<void>(
+        onTap: () => showAppSheet<void>(
           context: context,
           showDragHandle: true,
           isScrollControlled: true,

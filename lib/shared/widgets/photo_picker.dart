@@ -4,12 +4,13 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/strings/app_strings.dart';
 import '../../core/utils/image_utils.dart';
+import 'app_sheet.dart';
 import 'icon_tile.dart';
 
 /// Asks 'Take a photo' or 'Choose from gallery', then returns the compressed
 /// JPEG, or null if the user cancelled (B1, B3, D1).
 Future<Uint8List?> pickPhoto(BuildContext context) async {
-  final source = await showModalBottomSheet<ImageSource>(
+  final source = await showAppSheet<ImageSource>(
     context: context,
     showDragHandle: true,
     builder: (context) => SafeArea(

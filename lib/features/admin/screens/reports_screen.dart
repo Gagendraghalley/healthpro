@@ -8,6 +8,7 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/models/report.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/avatar_image.dart';
 import '../../../shared/widgets/empty_state.dart';
@@ -106,7 +107,7 @@ class _ReportTile extends StatelessWidget {
           ],
         ),
         trailing: const Icon(Icons.more_vert),
-        onTap: () => showModalBottomSheet<void>(
+        onTap: () => showAppSheet<void>(
           context: context,
           showDragHandle: true,
           isScrollControlled: true,

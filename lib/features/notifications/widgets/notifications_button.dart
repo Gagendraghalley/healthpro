@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../shared/models/app_notification.dart';
+import '../../../web/web_shell.dart';
 import '../data/push_repository.dart';
 import '../open_notification.dart';
 import '../providers/notification_providers.dart';
@@ -42,7 +43,17 @@ class _NotificationsButtonState extends ConsumerState<NotificationsButton> {
   @override
   Widget build(BuildContext context) {
     ref.watch(pushRegistrationProvider); // once per login
+    // iPhones: the app icon shows the same number, once the list has loaded.
+    ref.listen(myNotificationsProvider, (_, next) {
+      final notifications = next.valueOrNull;
+      if (notifications != null) {
+        ref.read(pushRepositoryProvider).showUnread(notifications.where((n) => !n.isRead).length).ignore();
+      }
+    });
     final unread = ref.watch(unreadNotificationCountProvider);
+    // A wide browser window: the bell is in the sidebar. This stays, unseen,
+    // for what it does besides.
+    if (WebShellScope.hasShortcutsOf(context)) return const SizedBox.shrink();
     return IconButton(
       tooltip: AppStrings.notifications,
       icon: Badge(

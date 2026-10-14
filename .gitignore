@@ -15,3 +15,7 @@ android/key.properties
 *.jks
 *.keystore
 supabase/.env
+# Apple push keys and Firebase files: they go into the Firebase console, not the app
+*.p8
+google-services.json
+GoogleService-Info.plist

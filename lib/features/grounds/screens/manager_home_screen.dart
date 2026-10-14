@@ -6,7 +6,10 @@ import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../shared/widgets/app_bar_logo.dart';
 import '../../../shared/widgets/async_view.dart';
+import '../../../shared/models/venue.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../web/web_card_grid.dart';
+import '../../../web/web_layout.dart';
 import '../../notifications/widgets/notifications_button.dart';
 import '../../profile/widgets/settings_button.dart';
 import '../providers/venue_providers.dart';
@@ -27,6 +30,19 @@ class ManagerHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final venues = ref.watch(myVenuesProvider);
 
+    Widget card(Venue venue) => VenueCard(
+          venue: venue,
+          status: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              VenueStatusPill(venue: venue),
+              if (venue.subscription case final subscription?) SubscriptionPill(subscription: subscription),
+            ],
+          ),
+          onTap: () => context.push(Routes.venueManageFor(venue.id)),
+        );
+
     return Scaffold(
       appBar: AppBar(title: const AppBarLogo(), actions: const [NotificationsButton(), SettingsButton()]),
       body: SafeArea(
@@ -38,23 +54,18 @@ class ManagerHomeScreen extends ConsumerWidget {
             [final venue] => VenueManagePanel(venueId: venue.id),
             _ => RefreshIndicator(
                 onRefresh: () => ref.refresh(myVenuesProvider.future),
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                  itemCount: venues.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, i) => VenueCard(
-                    venue: venues[i],
-                    status: Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        VenueStatusPill(venue: venues[i]),
-                        if (venues[i].subscription case final subscription?) SubscriptionPill(subscription: subscription),
-                      ],
-                    ),
-                    onTap: () => context.push(Routes.venueManageFor(venues[i].id)),
-                  ),
-                ),
+                // A wide browser window: side by side.
+                child: WebLayout.isWide(context)
+                    ? ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                        children: [WebCardGrid(children: [for (final venue in venues) card(venue)])],
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                        itemCount: venues.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, i) => card(venues[i]),
+                      ),
               ),
           },
         ),

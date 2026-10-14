@@ -14,6 +14,7 @@ import '../../../shared/models/ground.dart';
 import '../../../shared/models/income.dart';
 import '../../../shared/models/regular_booking.dart';
 import '../../../shared/models/venue.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
@@ -244,13 +245,13 @@ class _RegularBookingsCard extends ConsumerWidget {
                       subtitle: Text([r.name, if (r.teamName case final team?) team].join(' · ')),
                       trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
                       onTap: () async {
-                        final edit = await showModalBottomSheet<bool>(
+                        final edit = await showAppSheet<bool>(
                           context: context,
                           showDragHandle: true,
                           builder: (_) => _RegularBookingSheet(venueId: venueId, regular: r),
                         );
                         if (edit != true || !context.mounted) return;
-                        await showModalBottomSheet<void>(
+                        await showAppSheet<void>(
                           context: context,
                           showDragHandle: true,
                           isScrollControlled: true,
@@ -282,7 +283,7 @@ class _RegularBookingsCard extends ConsumerWidget {
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.add_rounded),
                 label: const Text(AppStrings.addRegularBooking),
-                onPressed: () => showModalBottomSheet<void>(
+                onPressed: () => showAppSheet<void>(
                   context: context,
                   showDragHandle: true,
                   isScrollControlled: true,
@@ -546,7 +547,7 @@ class _ManagerCardState extends ConsumerState<_ManagerCard> {
               FilledButton.icon(
                 icon: const Icon(Icons.person_add_alt_1_outlined),
                 label: Text(venue.hasManager ? AppStrings.changeManager : AppStrings.addManager),
-                onPressed: () => showModalBottomSheet<void>(
+                onPressed: () => showAppSheet<void>(
                   context: context,
                   showDragHandle: true,
                   isScrollControlled: true,

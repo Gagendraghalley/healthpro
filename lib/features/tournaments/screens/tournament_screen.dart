@@ -87,7 +87,7 @@ class TournamentScreen extends ConsumerWidget {
                 pinned: true,
                 expandedHeight: 330,
                 foregroundColor: Colors.white,
-                backgroundColor: p.heading,
+                backgroundColor: p.bar,
                 systemOverlayStyle: SystemUiOverlayStyle.light,
                 actions: [
                   if (page.canManage)
@@ -516,14 +516,7 @@ class _Winners extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final podium = [
-      for (final (kind, height, color, place) in [
-        (AwardKind.runnerUp, 54.0, medalSilver, 2),
-        (AwardKind.champion, 78.0, p.gold, 1),
-        (AwardKind.thirdPlace, 40.0, medalBronze, 3),
-      ])
-        if (page.award(kind) case final award?) (award: award, height: height, color: color, place: place),
-    ];
+    final podium = {for (final kind in AwardKind.winners) kind: page.award(kind)?.teamId};
     final others = [for (final a in page.awards) if (!AwardKind.winners.contains(a.kind)) a];
 
     return Card(
@@ -553,48 +546,9 @@ class _Winners extends StatelessWidget {
                     const Expanded(child: SectionHeader(AppStrings.winners)),
                   ],
                 ),
-                if (podium.isNotEmpty) ...[
+                if (podium.values.any((team) => team != null)) ...[
                   const SizedBox(height: 16),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (final step in podium)
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              TeamLogo(team: page.team(step.award.teamId), size: step.place == 1 ? 56 : 44),
-                              const SizedBox(height: 6),
-                              Text(
-                                page.teamName(step.award.teamId),
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    fontWeight: step.place == 1 ? FontWeight.w800 : FontWeight.w700,
-                                    fontSize: step.place == 1 ? 15 : 13.5),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(AppStrings.awardLabel(step.award.kind),
-                                  style: TextStyle(color: p.muted, fontSize: 12)),
-                              const SizedBox(height: 8),
-                              Container(
-                                height: step.height,
-                                margin: const EdgeInsets.symmetric(horizontal: 6),
-                                decoration: BoxDecoration(
-                                  color: step.color.withValues(alpha: 0.85),
-                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text('${step.place}',
-                                    style: const TextStyle(
-                                        color: Colors.white, fontWeight: FontWeight.w900, fontSize: 22)),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
+                  WinnersPodium(page: page, teamIds: podium),
                 ],
               ],
             ),
@@ -607,7 +561,7 @@ class _Winners extends StatelessWidget {
                   for (final a in others)
                     ListTile(
                       dense: true,
-                      leading: IconTile(icon: _awardIcon(a.kind), color: p.gold, size: 34),
+                      leading: IconTile(icon: awardIcon(a.kind), color: p.gold, size: 34),
                       title: Text(AppStrings.awardLabel(a.kind, title: a.title),
                           style: TextStyle(color: p.muted, fontWeight: FontWeight.w600)),
                       subtitle: Text(
@@ -628,13 +582,6 @@ class _Winners extends StatelessWidget {
       ),
     );
   }
-
-  static IconData _awardIcon(String kind) => switch (kind) {
-        AwardKind.topScorer => Icons.sports_soccer_rounded,
-        AwardKind.bestGoalkeeper => Icons.sports_handball_rounded,
-        AwardKind.fairPlay => Icons.handshake_outlined,
-        _ => Icons.star_rounded,
-      };
 }
 
 class _FeesCard extends StatelessWidget {
@@ -1077,13 +1024,47 @@ class _Stats extends _Section {
           child: Column(
             children: [
               for (final (i, f) in fair.indexed) ...[
-                if (i > 0) const Divider(indent: 64, endIndent: 16),
-                ListTile(
-                  leading: TeamLogo(team: page.team(f.teamId), size: 32),
-                  title: Text(page.teamName(f.teamId), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(AppStrings.cardCount(f.yellows, f.reds)),
-                  trailing: Text(AppStrings.pointsShort(f.points),
-                      style: TextStyle(fontWeight: FontWeight.w800, color: i == 0 ? p.success : p.ink)),
+                if (i > 0) const Divider(indent: 16, endIndent: 16),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Row(
+                    children: [
+                      rank(i),
+                      const SizedBox(width: 12),
+                      TeamLogo(team: page.team(f.teamId), size: 36),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              page.teamName(f.teamId),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 4),
+                            // The cards as small cards; the words for screen readers.
+                            Semantics(
+                              label: AppStrings.cardCount(f.yellows, f.reds),
+                              excludeSemantics: true,
+                              child: f.yellows == 0 && f.reds == 0
+                                  ? Text(AppStrings.cardCount(0, 0), style: TextStyle(color: p.muted, fontSize: 13))
+                                  : Row(
+                                      children: [
+                                        if (f.yellows > 0) _CardChip(count: f.yellows, color: p.gold, small: true),
+                                        if (f.yellows > 0 && f.reds > 0) const SizedBox(width: 6),
+                                        if (f.reds > 0) _CardChip(count: f.reds, color: p.danger, small: true),
+                                      ],
+                                    ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _FairPlayScore(cardPoints: f.points, fairest: i == 0),
+                    ],
+                  ),
                 ),
               ],
             ],
@@ -1094,19 +1075,58 @@ class _Stats extends _Section {
   }
 }
 
-/// A count of cards on a card-shaped chip.
+/// A count of cards on a card-shaped chip ([small]: in a line of text).
 class _CardChip extends StatelessWidget {
   final int count;
   final Color color;
+  final bool small;
 
-  const _CardChip({required this.count, required this.color});
+  const _CardChip({required this.count, required this.color, this.small = false});
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 22,
-        height: 28,
+        width: small ? 16 : 22,
+        height: small ? 21 : 28,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
-        child: Text('$count', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(small ? 3 : 4),
+          boxShadow: [BoxShadow(color: color.withValues(alpha: 0.3), blurRadius: 4, offset: const Offset(0, 1.5))],
+        ),
+        child: Text(
+          '$count',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: small ? 11.5 : 14),
+        ),
       );
+}
+
+/// A team's fair-play score on a pill: green for the fairest, red once cards
+/// have cost it points, plain at 0.
+class _FairPlayScore extends StatelessWidget {
+  final int cardPoints;
+  final bool fairest;
+
+  const _FairPlayScore({required this.cardPoints, required this.fairest});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final tone = fairest
+        ? p.status(StatusTone.approved)
+        : cardPoints > 0
+            ? p.status(StatusTone.rejected)
+            : p.status(StatusTone.unavailable);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: tone.background,
+        borderRadius: BorderRadius.circular(Radii.pill),
+        border: Border.all(color: tone.border),
+      ),
+      child: Text(
+        AppStrings.fairPlayScore(cardPoints),
+        style: TextStyle(color: tone.foreground, fontWeight: FontWeight.w800, fontSize: 13.5),
+      ),
+    );
+  }
 }

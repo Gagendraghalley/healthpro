@@ -1,0 +1,21 @@
+# Only what `flutter build web` needs goes to Railway's builder.
+.git/
+.dart_tool/
+.idea/
+.vscode/
+.kilo/
+.claude/
+build/
+android/
+ios/
+test/
+supabase/
+scripts/
+
+# Secrets - never sent
+config/*.json
+*.p8
+*.jks
+*.keystore
+google-services.json
+GoogleService-Info.plist

@@ -317,6 +317,12 @@ setup, so you can do the steps in any order; pushes start once all are done.
 Notes:
 - The push text is worded in `send-push/index.ts`, a copy of `AppStrings.notificationTitle`
   and `notificationBody`: change both together.
+- Pushes show while the app is open too: iPhones show them themselves
+  (`PushRepository.register`), Android through `flutter_local_notifications`
+  (`PushRepository._showWhileOpen`).
+- iPhones show the bell's number on the app icon: each push sets it (the unread among the
+  newest 50, counted in `send-push` like `NotificationRepository._shown`), and the app
+  updates it as notifications are read.
 - If pushes don't arrive, look at Edge Functions → send-push → Logs, and in the SQL Editor
   `select * from net._http_response order by created desc limit 10;` for the database's calls.
 
@@ -375,6 +381,11 @@ says what's still missing).
 5. Record a payment, or tap the envelope on one: the manager gets the invoice, and the
    payment in the billing history says *emailed* (pull down to refresh). If it doesn't,
    look at Edge Functions → send-invoice → Logs (`535`: the App Password is wrong).
+
+The envelope asks before sending, and the database won't email the same invoice again
+within 10 minutes, however often it's tapped. Never give an admin account to Google Play's
+pre-launch report or to App Review: their testers tap every button, including Deactivate
+and the envelope.
 
 ## Tournament emails (optional)
 
@@ -441,6 +452,38 @@ How it fits the rest of sign-up:
   password* (or with *Forgot password?*) to log in with email too.
 - If the button shows an error, check the Web client ID in both `config/dev.json` and
   Supabase, and on Android the SHA-1 of the key the app was signed with.
+
+## Continue with Google (and Apple) on the website
+
+The website signs in with Google the way the phones do: Google gives the page an ID token,
+and Supabase logs in with it (`AuthRepository.googleAccountsOnWeb`, then
+`signInWithGoogleAccount`). In a browser Google asks for its own button (Google Identity
+Services), so the log in page shows that instead of the app's. It opens Google's window,
+and then all is as on the phones: the same check that the account exists, the same roles.
+Supabase needs no Client Secret for this. It needs one setting once:
+
+- **Google Cloud** → Credentials → the **Web client** (the `GOOGLE_WEB_CLIENT_ID` in
+  `config/dev.json`) → *Authorized JavaScript origins*: add every address the website runs
+  at, e.g. `https://<your-website>`, and for testing both `http://localhost` and
+  `http://localhost:8080`. Save; it can take a few minutes to apply. Without it the browser's
+  console shows `The given origin is not allowed for the given client ID`, and Google's window
+  shows an error.
+
+Run it locally on that port, so the address stays the same:
+
+```bash
+flutter run -d chrome --web-port 8080 --dart-define-from-file=config/dev.json
+```
+
+(Not port 5000: on a Mac, AirPlay Receiver uses it.)
+
+Notes:
+- On the website a sign-up is always as a player (it is the sports side).
+- **Apple** on the website goes to Apple's own page through Supabase and back
+  (`AuthRepository.signInOnWeb`). It needs Supabase's Apple provider to have a Services ID and
+  secret key for the web, and the website's address in Supabase → Authentication → URL
+  Configuration → *Redirect URLs*; then set `"APPLE_ON_WEB": true` in `config/dev.json` and
+  the website shows *Continue with Apple* too.
 
 ## Sign in with Apple (iPhone)
 
@@ -603,6 +646,9 @@ own iPhone and check it, then on the version's page pick the build → *Add for 
 | `lib/features/admin` | Workers awaiting approval, Sports venues, Users, Reports, and the 'Admin check' card (approve, reject, deactivate) |
 | `lib/features/notifications` | The bell (unread count) and the Notifications screen |
 | `lib/shared` | Models and reusable widgets |
+| `lib/web` | The website in a wide browser window: its landing page, frames, sidebar, theme and typeface (only the web build uses it; phones and narrow windows get the app's screens) |
+| `web/fonts` | The website's typeface, Inter (SIL Open Font License), cut down to Latin letters. The website serves it, so the phone apps don't carry it; they stay in Plus Jakarta Sans (`assets/fonts`) |
+| `web/badges` | Google Play's and the App Store's own badges, for the website's "Get the app" section, footer and phone-browser card. The store links they open are in `lib/web/web_get_app.dart` (`AppStores`) |
 | `supabase/` | `schema.sql` (run once), `updates.sql` (run after it; safe to re-run), and the Edge Functions: delete-account (Settings → Delete account), send-push (push notifications), send-invoice (payment invoices by email), send-tournament-email (tournament news to teams' captains) and create-venue-manager (ground managers' accounts) |
 | `scripts/` | `release.sh`: build and upload to both stores in one command; `play_upload.mjs`: its Google Play upload |
 

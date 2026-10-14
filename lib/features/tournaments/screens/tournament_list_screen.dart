@@ -8,6 +8,8 @@ import '../../../shared/models/tournament.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../../web/web_card_grid.dart';
+import '../../../web/web_layout.dart';
 import '../providers/tournament_providers.dart';
 import '../widgets/tournament_widgets.dart';
 
@@ -53,10 +55,15 @@ class TournamentListScreen extends ConsumerWidget {
                       const SizedBox(height: 12),
                       SectionHeader(title),
                       const SizedBox(height: 10),
-                      for (final t in list) ...[
-                        _Card(tournament: t),
+                      // A wide browser window: side by side.
+                      if (WebLayout.isWide(context)) ...[
+                        WebCardGrid(minItemWidth: 360, maxColumns: 3, children: [for (final t in list) _Card(tournament: t)]),
                         const SizedBox(height: 12),
-                      ],
+                      ] else
+                        for (final t in list) ...[
+                          _Card(tournament: t),
+                          const SizedBox(height: 12),
+                        ],
                     ],
                 ],
               ),

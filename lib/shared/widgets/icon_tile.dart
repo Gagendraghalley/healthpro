@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_tokens.dart';
 
-/// An icon on a softly tinted rounded square, as icons sit in menus, notes
-/// and lists across the app. [color] tints both; the brand's by default.
+/// An icon in a square of [size] that keeps lists and notes aligned: the
+/// icon alone in [color] (the brand's by default), on a faint square with
+/// tight corners, not a soft blob.
 class IconTile extends StatelessWidget {
   final IconData icon;
   final Color? color;
@@ -19,10 +20,10 @@ class IconTile extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: p.isDark ? 0.18 : 0.1),
-        borderRadius: BorderRadius.circular(size * 0.3),
+        color: color.withValues(alpha: p.isDark ? 0.12 : 0.07),
+        borderRadius: BorderRadius.circular(Radii.sm),
       ),
-      child: Icon(icon, color: color, size: size * 0.52),
+      child: Icon(icon, color: color, size: size * 0.55),
     );
   }
 }

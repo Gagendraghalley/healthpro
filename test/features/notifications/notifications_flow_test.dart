@@ -213,6 +213,23 @@ void main() {
       expect(find.text(AppStrings.pastJobs), findsOneWidget);
     });
 
+    testWidgets("the app icon shows the bell's number", (tester) async {
+      final fakes = await pumpApp(tester, loggedIn: true, hasPassword: true, notifications: [
+        notice(NotificationTypes.welcome),
+        notice(NotificationTypes.accountReactivated),
+        notice(NotificationTypes.reviewNew, read: true),
+      ]);
+      expect(fakes.push.iconNumber, 2);
+
+      fakes.notifications.arrive(notice(NotificationTypes.reportUpdated));
+      await tester.pumpAndSettle();
+      expect(fakes.push.iconNumber, 3);
+
+      await openBell(tester);
+      await tapAndSettle(tester, AppStrings.markAllRead);
+      expect(fakes.push.iconNumber, 0);
+    });
+
     test("reads a push notification's data, and ignores other apps' pushes", () {
       final n = AppNotification.fromPush({
         'notification_id': 'n1',

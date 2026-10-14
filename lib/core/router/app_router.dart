@@ -64,6 +64,8 @@ import '../../features/worker/screens/services_prices_screen.dart';
 import '../../features/worker/screens/verification_upload_screen.dart';
 import '../../features/worker/screens/work_photos_screen.dart';
 import '../../features/worker/screens/worker_dashboard_screen.dart';
+import '../../web/web_layout.dart';
+import '../../web/web_shell.dart';
 import 'route_names.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -76,7 +78,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: authChanges, // re-check the redirect on every log in / log out
     // fullPath is the route's pattern ('/grounds/venue/:id'), so a venue's page matches _publicRoutes.
     redirect: (context, state) => _redirect(auth.isLoggedIn, state.fullPath ?? state.matchedLocation),
-    routes: [
+    // On the web, inside the wide window's frames (lib/web/); as they are on phones.
+    routes: webShellRoutes([
       GoRoute(path: Routes.splash, builder: (_, __) => const SplashScreen()),
       GoRoute(path: Routes.welcome, builder: (_, __) => const WelcomeScreen()),
       GoRoute(path: Routes.login, builder: (_, __) => const LoginScreen()),
@@ -172,7 +175,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.tournamentTeam,
-        builder: (_, s) => TournamentTeamScreen(tournamentId: s.pathParameters['id']!, teamId: s.pathParameters['teamId']!),
+        builder: (_, s) =>
+            TournamentTeamScreen(tournamentId: s.pathParameters['id']!, teamId: s.pathParameters['teamId']!),
       ),
       GoRoute(
         path: Routes.tournamentMatch,
@@ -181,7 +185,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.matchResult,
-        builder: (_, s) => MatchResultScreen(tournamentId: s.pathParameters['id']!, matchId: s.pathParameters['matchId']!),
+        builder: (_, s) =>
+            MatchResultScreen(tournamentId: s.pathParameters['id']!, matchId: s.pathParameters['matchId']!),
       ),
       GoRoute(
         path: Routes.registerTeam,
@@ -234,7 +239,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.reports, builder: (_, __) => const ReportsScreen()),
       GoRoute(path: Routes.adminVenues, builder: (_, __) => const AdminVenuesScreen()),
       GoRoute(path: Routes.adminBilling, builder: (_, __) => const BillingScreen()),
-    ],
+    ]),
   );
 });
 
@@ -256,10 +261,37 @@ const _publicRoutes = {
   Routes.registerTeam,
 };
 
+/// Home services' pages: finding and being a worker, job requests, and the
+/// admin's checks of workers. The website leaves them to the phone apps.
+const _homeServiceRoutes = {
+  Routes.workerSetup,
+  Routes.workerServices,
+  Routes.workerVerification,
+  Routes.workerPending,
+  Routes.workerDashboard,
+  Routes.workPhotos,
+  Routes.customerHome,
+  Routes.workerList,
+  Routes.workerDetails,
+  Routes.writeReview,
+  Routes.reportWorker,
+  Routes.requestJob,
+  Routes.searchWorkers,
+  Routes.savedWorkers,
+  Routes.jobs,
+  Routes.pendingWorkers,
+  Routes.reports,
+};
+
 /// The splash screen (A1) picks each user's first screen itself (A5 set
 /// password comes first when needed). Logged-out users see Welcome, login and
-/// sports grounds; logging in goes back to the splash.
+/// sports grounds; logging in goes back to the splash. On the website, which
+/// is the sports side alone (WebLayout.sportsOnly), home services' pages lead
+/// home instead.
 String? _redirect(bool loggedIn, String location) {
+  if (WebLayout.sportsOnly && _homeServiceRoutes.contains(location)) {
+    return loggedIn ? Routes.splash : Routes.welcome;
+  }
   if (location == Routes.splash || _publicRoutes.contains(location)) return null;
   if (!loggedIn) return _loggedOutRoutes.contains(location) ? null : Routes.welcome;
   if (_loggedOutRoutes.contains(location)) return Routes.splash;
