@@ -1,0 +1,13 @@
+// The website on Cloudflare Workers: serves only the Flutter web build.
+// Cloudflare runs `bash scripts/build_web.sh` first (Settings -> Build), then
+// `npx wrangler deploy`, which uploads build/web and nothing else.
+{
+  "name": "kuzu-help",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": "./build/web",
+    "not_found_handling": "single-page-application"
+  }
+}
