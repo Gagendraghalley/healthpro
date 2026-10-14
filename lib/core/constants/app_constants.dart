@@ -12,6 +12,9 @@ class UserRole {
   /// The roles an admin gives and takes away in Users (set_user_roles).
   static const editable = [customer, player, worker];
 
+  /// Every role, in the order Users filters by them.
+  static const all = [customer, player, worker, groundManager, admin];
+
   /// An account's main role, which home the app opens, from all its [roles],
   /// as set_user_roles works it out.
   static String mainOf(Set<String> roles) => roles.contains(groundManager)

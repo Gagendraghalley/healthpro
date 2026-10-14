@@ -13,6 +13,8 @@ import '../../../shared/models/venue.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/info_note.dart';
+import '../../../web/web_card_grid.dart';
+import '../../../web/web_widgets.dart';
 import '../../grounds/providers/subscription_providers.dart';
 import '../../grounds/providers/venue_providers.dart';
 import '../../grounds/screens/subscription_screen.dart';
@@ -62,8 +64,7 @@ class _BillingScreenState extends ConsumerState<BillingScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: SizedBox(
-                width: double.infinity,
+              child: WebTabs(
                 child: SegmentedButton<bool>(
                   showSelectedIcon: false,
                   segments: const [
@@ -166,10 +167,9 @@ class _Grounds extends ConsumerWidget {
                         child: Text(AppStrings.noGroundsHere,
                             textAlign: TextAlign.center, style: TextStyle(color: context.palette.muted)),
                       ),
-                    for (final venue in shown) ...[
-                      _GroundCard(venue: venue, subscription: venue.subscription!),
-                      const SizedBox(height: 10),
-                    ],
+                    ...webCards(context, [
+                      for (final venue in shown) _GroundCard(venue: venue, subscription: venue.subscription!),
+                    ]),
                     const SizedBox(height: 6),
                     const InfoNote(icon: Icons.touch_app_outlined, text: AppStrings.billingHint),
                   ],
@@ -315,10 +315,9 @@ class _History extends ConsumerWidget {
                   EmptyState(icon: Icons.receipt_long_outlined, message: AppStrings.noBillingRecords),
                 ],
               )
-            : ListView.separated(
+            : WebCardListView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
                 itemCount: periods.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
                 itemBuilder: (context, i) {
                   final p = periods[i];
                   return Card(

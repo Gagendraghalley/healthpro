@@ -1,9 +1,13 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../strings/app_strings.dart';
 import 'geo_utils.dart';
 
 class LauncherUtils {
+  /// Call buttons are for the phone apps; the website offers WhatsApp only.
+  static const canCall = !kIsWeb;
+
   /// Google Maps (the app, when there is one), with directions to [place].
   static Future<bool> directions(GeoPoint place) =>
       launchUrl(place.directionsUrl, mode: LaunchMode.externalApplication);

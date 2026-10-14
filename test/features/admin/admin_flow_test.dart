@@ -117,6 +117,22 @@ void main() {
       expect(fakes.admin.activations.last, (userId: 'karma', active: true, reason: null));
     });
 
+    testWidgets('an admin shows only the users with one role, then everyone again', (tester) async {
+      await openUsers(tester);
+      expect(find.text('Karma Wangdi'), findsOneWidget);
+      expect(find.text('Tshering Admin'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, AppStrings.roleLabel(UserRole.admin)));
+      await tester.pumpAndSettle();
+      expect(find.text('Karma Wangdi'), findsNothing);
+      expect(find.text('Tshering Admin'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, AppStrings.allUsers));
+      await tester.pumpAndSettle();
+      expect(find.text('Karma Wangdi'), findsOneWidget);
+      expect(find.text('Tshering Admin'), findsOneWidget);
+    });
+
     testWidgets('admins cannot be deactivated or deleted', (tester) async {
       await openUsers(tester);
 
@@ -152,7 +168,9 @@ void main() {
       expect(change.userId, 'karma');
       expect(change.roles, {UserRole.customer, UserRole.player, UserRole.worker});
       expect(find.text(AppStrings.rolesSaved('Karma Wangdi')), findsOneWidget);
-      expect(find.text(AppStrings.roleLabel(UserRole.worker)), findsOneWidget); // tag in the list
+      // The tag on their card (the filter above the list says Worker too).
+      expect(find.descendant(of: find.byType(Card), matching: find.text(AppStrings.roleLabel(UserRole.worker))),
+          findsOneWidget);
     });
 
     testWidgets('an account keeps at least one role', (tester) async {

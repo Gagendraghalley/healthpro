@@ -1,0 +1,114 @@
+# Every Sunday (02:17 in Bhutan) this copies the Supabase database, and the
+# Storage files once their keys are set, to the private Cloudflare R2 bucket
+# kuzu-help-backups. Users' data is never saved to GitHub, and the log names
+# no user. Setup and restoring: "Backups" in the README.
+name: Backup
+
+on:
+  schedule:
+    - cron: '17 20 * * 6' # Saturday 20:17 UTC is Sunday 02:17 in Bhutan
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      R2_BUCKET: kuzu-help-backups
+      KEEP_DAYS: 60 # about 8 weekly backups
+      # The project's Storage address; it changes only with a new Supabase project.
+      SUPABASE_S3_ENDPOINT: https://pduptkusupqbmsolaoyl.storage.supabase.co/storage/v1/s3
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      SUPABASE_S3_REGION: ${{ secrets.SUPABASE_S3_REGION }}
+      SUPABASE_S3_ACCESS_KEY_ID: ${{ secrets.SUPABASE_S3_ACCESS_KEY_ID }}
+      SUPABASE_S3_SECRET_ACCESS_KEY: ${{ secrets.SUPABASE_S3_SECRET_ACCESS_KEY }}
+    steps:
+      - name: Check the secrets
+        run: |
+          missing=0
+          for name in SUPABASE_DB_URL R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name secret is missing (see Backups in the README)"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Set up rclone
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone
+          mkdir -p ~/.config/rclone
+          cat > ~/.config/rclone/rclone.conf <<EOF
+          [r2]
+          type = s3
+          provider = Cloudflare
+          endpoint = https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com
+          access_key_id = $R2_ACCESS_KEY_ID
+          secret_access_key = $R2_SECRET_ACCESS_KEY
+          no_check_bucket = true
+
+          [supabase]
+          type = s3
+          provider = Other
+          endpoint = $SUPABASE_S3_ENDPOINT
+          region = $SUPABASE_S3_REGION
+          access_key_id = $SUPABASE_S3_ACCESS_KEY_ID
+          secret_access_key = $SUPABASE_S3_SECRET_ACCESS_KEY
+          force_path_style = true
+          EOF
+
+      # The three files of Supabase's own backup guide: roles, tables, then the rows
+      # (logins included), restored in that order. Archived together as one file.
+      - name: Back up the database
+        run: |
+          mkdir db && cd db
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f roles.sql --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f data.sql --data-only --use-copy
+          for f in roles schema data; do
+            if [ ! -s "$f.sql" ]; then
+              echo "::error::$f.sql came out empty"
+              exit 1
+            fi
+          done
+          archive="kuzu-help-db-$(TZ=Asia/Thimphu date +%F).tar.gz"
+          tar -czf "../$archive" roles.sql schema.sql data.sql
+          cd ..
+          tar -tzf "$archive" > /dev/null # it opens
+          ls -lh "$archive"
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+
+      - name: Store it in R2
+        run: |
+          rclone copy "$ARCHIVE" "r2:$R2_BUCKET/db" --stats-one-line
+          # Make sure it's there: the same size and checksum as the one made here.
+          rclone check . "r2:$R2_BUCKET/db" --one-way --include "$ARCHIVE"
+          echo "Stored: $R2_BUCKET/db/$ARCHIVE"
+
+      # Only after this week's archive is safely in R2.
+      - name: Delete old database backups
+        run: rclone delete "r2:$R2_BUCKET/db" --min-age "${KEEP_DAYS}d"
+
+      - name: Back up the Storage files
+        run: |
+          if [ -z "$SUPABASE_S3_REGION" ] || [ -z "$SUPABASE_S3_ACCESS_KEY_ID" ] || [ -z "$SUPABASE_S3_SECRET_ACCESS_KEY" ]; then
+            echo "::notice::Storage files skipped: add the three SUPABASE_S3_ secrets to back them up (see Backups in the README)"
+            exit 0
+          fi
+          # New files are added and none are deleted, so a photo removed by mistake can
+          # still be found. Supabase's file tags aren't always MD5s, so compare by size.
+          rclone copy supabase: "r2:$R2_BUCKET/storage" --size-only --ignore-checksum --transfers 8 --stats-one-line

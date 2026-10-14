@@ -18,6 +18,8 @@ import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/location_problem.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/star_rating.dart';
+import '../../../web/web_layout.dart';
+import '../../../web/web_widgets.dart';
 import '../../admin/providers/admin_providers.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/venue_repository.dart';
@@ -61,17 +63,22 @@ class VenueDetailsScreen extends ConsumerWidget {
         ground.isActive &&
         ground.slots.isNotEmpty;
 
+    // A wide browser window: booking in a panel beside the page, which
+    // starts with the venue's photo and name rather than an empty bar.
+    final wide = WebLayout.isWide(context);
+    final actions =
+        venue == null || isManager ? null : _ActionBar(venue: venue, ground: bookable ? ground : null, inPanel: wide);
+
     return Scaffold(
-      appBar: AppBar(),
+      appBar: wide ? null : AppBar(),
       body: AsyncView(
         value: details,
         onRetry: () => ref.invalidate(venueDetailsProvider(venueId)),
         data: (details) => details == null
             ? const EmptyState(icon: anySportIcon, message: AppStrings.venueNotListed)
-            : _VenuePage(details: details, isManager: isManager),
+            : _VenuePage(details: details, isManager: isManager, side: wide ? actions : null),
       ),
-      bottomNavigationBar:
-          venue == null || isManager ? null : _ActionBar(venue: venue, ground: bookable ? ground : null),
+      bottomNavigationBar: wide ? null : actions,
     );
   }
 }
@@ -79,8 +86,9 @@ class VenueDetailsScreen extends ConsumerWidget {
 class _VenuePage extends ConsumerWidget {
   final VenueDetails details;
   final bool isManager;
+  final Widget? side; // beside the page, in a wide browser window
 
-  const _VenuePage({required this.details, required this.isManager});
+  const _VenuePage({required this.details, required this.isManager, this.side});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -92,63 +100,67 @@ class _VenuePage extends ConsumerWidget {
     final policy = venue.cancellationPolicy?.trim() ?? '';
     final text = Theme.of(context).textTheme;
 
+    final children = [
+      if (isManager) ...[
+        const InfoNote(icon: Icons.visibility_outlined, text: AppStrings.yourPublicVenue),
+        const SizedBox(height: 16),
+      ] else if (isAdmin) ...[
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          icon: const Icon(Icons.manage_accounts_outlined),
+          label: const Text(AppStrings.manageVenue),
+          onPressed: () => context.push(Routes.venueManageFor(venue.id)),
+        ),
+        const SizedBox(height: 16),
+      ],
+      _Header(venue: venue, showStatus: isManager || isAdmin),
+      if (about.isNotEmpty) ...[
+        const SizedBox(height: 28),
+        const SectionHeader(AppStrings.about),
+        const SizedBox(height: 10),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(about, style: text.bodyLarge?.copyWith(color: context.palette.inkSoft)),
+          ),
+        ),
+      ],
+      const SizedBox(height: 28),
+      const SectionHeader(AppStrings.timings),
+      const SizedBox(height: 10),
+      if (ground == null)
+        const InfoNote(icon: Icons.schedule_rounded, text: AppStrings.noTimingsYet)
+      else
+        _GroundCard(ground: ground), // booked from the bar at the foot
+      const SizedBox(height: 28),
+      const SectionHeader(AppStrings.cancelling),
+      const SizedBox(height: 10),
+      InfoNote(
+        icon: Icons.event_busy_outlined,
+        text: [
+          AppStrings.freeCancelNote(venue.freeCancelHours),
+          if (policy.isNotEmpty) policy,
+          venue.autoConfirm ? AppStrings.confirmedAtOnce : AppStrings.confirmedByVenue,
+        ].join('\n\n'),
+      ),
+      const SizedBox(height: 28),
+      _Reviews(
+        venue: venue,
+        isCustomer: ref.watch(authRepositoryProvider).isLoggedIn && !isManager && !isAdmin,
+      ),
+    ];
+
+    if (side case final side?) {
+      // No bar above it, so room at the top.
+      return WebSplitPage(
+          main: children, side: [side], padding: const EdgeInsets.fromLTRB(Space.lg, Space.xl, Space.lg, Space.xxxl));
+    }
     return RefreshIndicator(
       onRefresh: () => Future.wait([
         ref.refresh(venueDetailsProvider(venue.id).future),
         ref.refresh(venueReviewsProvider(venue.id).future),
       ]),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        children: [
-          if (isManager) ...[
-            const InfoNote(icon: Icons.visibility_outlined, text: AppStrings.yourPublicVenue),
-            const SizedBox(height: 16),
-          ] else if (isAdmin) ...[
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              icon: const Icon(Icons.manage_accounts_outlined),
-              label: const Text(AppStrings.manageVenue),
-              onPressed: () => context.push(Routes.venueManageFor(venue.id)),
-            ),
-            const SizedBox(height: 16),
-          ],
-          _Header(venue: venue, showStatus: isManager || isAdmin),
-          if (about.isNotEmpty) ...[
-            const SizedBox(height: 28),
-            const SectionHeader(AppStrings.about),
-            const SizedBox(height: 10),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(about, style: text.bodyLarge?.copyWith(color: context.palette.inkSoft)),
-              ),
-            ),
-          ],
-          const SizedBox(height: 28),
-          const SectionHeader(AppStrings.timings),
-          const SizedBox(height: 10),
-          if (ground == null)
-            const InfoNote(icon: Icons.schedule_rounded, text: AppStrings.noTimingsYet)
-          else
-            _GroundCard(ground: ground), // booked from the bar at the foot
-          const SizedBox(height: 28),
-          const SectionHeader(AppStrings.cancelling),
-          const SizedBox(height: 10),
-          InfoNote(
-            icon: Icons.event_busy_outlined,
-            text: [
-              AppStrings.freeCancelNote(venue.freeCancelHours),
-              if (policy.isNotEmpty) policy,
-              venue.autoConfirm ? AppStrings.confirmedAtOnce : AppStrings.confirmedByVenue,
-            ].join('\n\n'),
-          ),
-          const SizedBox(height: 28),
-          _Reviews(
-            venue: venue,
-            isCustomer: ref.watch(authRepositoryProvider).isLoggedIn && !isManager && !isAdmin,
-          ),
-        ],
-      ),
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), children: children),
     );
   }
 }
@@ -456,12 +468,14 @@ class _ReviewTile extends StatelessWidget {
 
 /// Pinned at the foot of the page, always in reach: 'From Nu. 1,000 /hour'
 /// beside a big 'Book' when [ground] can be booked, with Call and WhatsApp
-/// quieter under it; otherwise Call and WhatsApp alone.
+/// quieter under it; otherwise Call and WhatsApp alone. [inPanel]: the same
+/// in a panel beside the page, in a wide browser window.
 class _ActionBar extends StatelessWidget {
   final Venue venue;
   final Ground? ground;
+  final bool inPanel;
 
-  const _ActionBar({required this.venue, required this.ground});
+  const _ActionBar({required this.venue, required this.ground, this.inPanel = false});
 
   @override
   Widget build(BuildContext context) {
@@ -470,6 +484,42 @@ class _ActionBar extends StatelessWidget {
     final fromPrice = ground == null
         ? null
         : [ground.pricePerHourNu, if (ground.eveningPriceNu case final night?) night].reduce((a, b) => a < b ? a : b);
+
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (ground != null && fromPrice != null) ...[
+          Row(
+            children: [
+              Semantics(
+                label: AppStrings.fromPricePerHour(fromPrice),
+                excludeSemantics: true,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(AppStrings.priceFrom, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.muted)),
+                    PricePerHour(fromPrice, size: 20),
+                  ],
+                ),
+              ),
+              const SizedBox(width: Space.md),
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.event_available_rounded),
+                  label: const Text(AppStrings.book),
+                  onPressed: () => context.push(Routes.bookGroundFor(venue.id, ground.id)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
+        _ContactButtons(venue: venue, quiet: ground != null),
+      ],
+    );
+    if (inPanel) return WebPanel(child: content);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -485,44 +535,7 @@ class _ActionBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(Space.md, 14, Space.md, Space.sm),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (ground != null && fromPrice != null) ...[
-                Row(
-                  children: [
-                    Semantics(
-                      label: AppStrings.fromPricePerHour(fromPrice),
-                      excludeSemantics: true,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(AppStrings.priceFrom,
-                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.muted)),
-                          PricePerHour(fromPrice, size: 20),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: Space.md),
-                    Expanded(
-                      child: FilledButton.icon(
-                        icon: const Icon(Icons.event_available_rounded),
-                        label: const Text(AppStrings.book),
-                        onPressed: () => context.push(Routes.bookGroundFor(venue.id, ground.id)),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-              ],
-              _ContactButtons(venue: venue, quiet: ground != null),
-            ],
-          ),
-        ),
+        child: Padding(padding: const EdgeInsets.fromLTRB(Space.md, 14, Space.md, Space.sm), child: content),
       ),
     );
   }
@@ -551,7 +564,8 @@ class _ContactButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final whatsapp = venue.whatsappNumber;
+    // The website has no Call, so without a WhatsApp number it messages the phone.
+    final whatsapp = venue.whatsappNumber ?? (LauncherUtils.canCall || venue.phone.isEmpty ? null : venue.phone);
     void call() => _open(context, () => LauncherUtils.call(venue.phone), AppStrings.cannotOpenPhone);
     void message(String number) =>
         _open(context, () => LauncherUtils.whatsapp(number), AppStrings.cannotOpenWhatsapp);
@@ -560,18 +574,19 @@ class _ContactButtons extends StatelessWidget {
 
     return Row(
       children: [
-        Expanded(
-          child: quiet
-              ? OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                  icon: callIcon,
-                  label: const Text(AppStrings.call),
-                  onPressed: call,
-                )
-              : FilledButton.icon(icon: callIcon, label: const Text(AppStrings.call), onPressed: call),
-        ),
+        if (LauncherUtils.canCall)
+          Expanded(
+            child: quiet
+                ? OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    icon: callIcon,
+                    label: const Text(AppStrings.call),
+                    onPressed: call,
+                  )
+                : FilledButton.icon(icon: callIcon, label: const Text(AppStrings.call), onPressed: call),
+          ),
         if (whatsapp != null) ...[
-          const SizedBox(width: Space.sm),
+          if (LauncherUtils.canCall) const SizedBox(width: Space.sm),
           Expanded(
             child: quiet
                 ? OutlinedButton.icon(

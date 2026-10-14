@@ -27,6 +27,17 @@ Future<T?> showAppSheet<T>({
   );
 }
 
+/// Whether [context] is in a sheet shown as a dialog, which has its own ✕
+/// (so SheetTitle doesn't add a second one).
+bool isInSheetDialog(BuildContext context) => context.getInheritedWidgetOfExactType<_SheetDialogScope>() != null;
+
+class _SheetDialogScope extends InheritedWidget {
+  const _SheetDialogScope({required super.child});
+
+  @override
+  bool updateShouldNotify(_SheetDialogScope oldWidget) => false;
+}
+
 /// A sheet's content in a dialog: no wider than a form, no taller than most
 /// of the window (it scrolls inside), with ✕ at the top right.
 class _SheetDialog extends StatelessWidget {
@@ -46,7 +57,7 @@ class _SheetDialog extends StatelessWidget {
         child: Stack(
           children: [
             // Room at the top, where the sheet's handle would be.
-            Padding(padding: const EdgeInsets.only(top: Space.xl), child: child),
+            Padding(padding: const EdgeInsets.only(top: Space.xl), child: _SheetDialogScope(child: child)),
             Positioned(
               top: 8,
               right: 8,

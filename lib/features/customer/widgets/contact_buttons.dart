@@ -8,7 +8,8 @@ import '../../../core/utils/launcher_utils.dart';
 import '../data/contact_repository.dart';
 import '../providers/worker_details_providers.dart';
 
-/// Big Call and WhatsApp buttons using LauncherUtils (C3). Each tap is
+/// Big Call and WhatsApp buttons using LauncherUtils (C3); on the website,
+/// WhatsApp only. Each tap is
 /// recorded: the worker is told someone is getting in touch, and the
 /// customer can then review them.
 class ContactButtons extends ConsumerWidget {
@@ -48,15 +49,17 @@ class ContactButtons extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Row(
       children: [
-        Expanded(
-          child: FilledButton.icon(
-            icon: const Icon(Icons.call_rounded),
-            label: const Text(AppStrings.call),
-            onPressed: () => _open(context, ref, ContactMethod.call, () => LauncherUtils.call(phone),
-                AppStrings.cannotOpenPhone),
+        if (LauncherUtils.canCall) ...[
+          Expanded(
+            child: FilledButton.icon(
+              icon: const Icon(Icons.call_rounded),
+              label: const Text(AppStrings.call),
+              onPressed: () => _open(context, ref, ContactMethod.call, () => LauncherUtils.call(phone),
+                  AppStrings.cannotOpenPhone),
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
+          const SizedBox(width: 12),
+        ],
         Expanded(
           child: FilledButton.icon(
             style: FilledButton.styleFrom(

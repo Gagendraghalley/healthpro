@@ -20,6 +20,7 @@ import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../../web/web_widgets.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../profile/data/profile_repository.dart';
@@ -424,10 +425,12 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
                 onPressed: _book,
               )
             else if (current != null)
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-                onPressed: () => context.push(Routes.myBookings),
-                child: const Text(AppStrings.myBookings),
+              WebNarrow(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+                  onPressed: () => context.push(Routes.myBookings),
+                  child: const Text(AppStrings.myBookings),
+                ),
               )
             else if (widget.loggedIn) ...[
               const InfoNote(icon: anySportIcon, text: AppStrings.addGroundsNote),

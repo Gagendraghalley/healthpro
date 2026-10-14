@@ -402,6 +402,72 @@ still hear in the app.
 3. Run the latest `supabase/updates.sql` (section 16). If emails don't arrive, look at Edge
    Functions → send-tournament-email → Logs.
 
+## Backups (optional)
+
+Supabase's free plan keeps no backups. Every Sunday at 02:17 (Bhutan time) a GitHub Action,
+`.github/workflows/backup.yml`, copies the whole database (logins, profiles, bookings,
+tournaments, everything) to a private Cloudflare R2 bucket, `kuzu-help-backups`, as one
+archive, `db/kuzu-help-db-<date>.tar.gz`. The Action checks the archive opens and, once it's
+in R2, that the stored copy matches it exactly; archives are kept for 60 days (about 8). With the Storage keys in step 4 it also copies
+the Storage files (photos, tournament files) to `storage/`, adding new ones and never
+deleting any. Users' data never goes to GitHub itself, and the Action's log names no user.
+
+1. **The R2 bucket**: Cloudflare → R2 Object Storage. Cloudflare asks for a card or PayPal
+   before it turns R2 on; the first 10 GB are free, and a few days of this app's backups are
+   far less. Create bucket → name it `kuzu-help-backups` → Create. Leave it private.
+2. **An R2 key**: R2 Object Storage → Manage API tokens → Create Account API token. Name it
+   *Kuzu Help backups*, permission **Object Read & Write**, *Apply to specific buckets only*:
+   `kuzu-help-backups`. Create, and copy the *Access Key ID* and *Secret Access Key* (the
+   secret is shown only once).
+3. **The database's address**: Supabase → the project → **Connect** (top of the page) →
+   Connection string → Method: **Session pooler** (GitHub's computers can't reach the direct
+   connection). Copy it and put the database password where it says `[YOUR-PASSWORD]`.
+   Forgotten it, or it has symbols such as `@ # / ?` in it (they break the address)? Project
+   Settings → Database → Reset database password, with letters and digits only. The app and
+   the Edge Functions don't use it.
+4. **Storage keys (optional, for the photos and files)**: Supabase → Storage → Settings →
+   S3 Connection: turn on the S3 protocol if it's off, note the **Region**, then *New access
+   key* and copy its *Access key ID* and *Secret access key*. They can read and change every
+   file in Storage, so they go only into GitHub's secrets.
+5. **GitHub secrets**: the repo on GitHub → Settings → Secrets and variables → Actions →
+   *New repository secret*, one for each:
+
+   | Secret | Value |
+   | --- | --- |
+   | `SUPABASE_DB_URL` | the address from step 3, password included |
+   | `R2_ACCOUNT_ID` | the Cloudflare account ID: Workers & Pages → *Account details* (also the part after `dash.cloudflare.com/` in the address bar) |
+   | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | from step 2 |
+   | `SUPABASE_S3_REGION`, `SUPABASE_S3_ACCESS_KEY_ID`, `SUPABASE_S3_SECRET_ACCESS_KEY` | from step 4 (leave them out to back up the database only) |
+6. **Try it**: GitHub → Actions → **Backup** → *Run workflow*. In a few minutes it turns
+   green and R2 → `kuzu-help-backups` → `db/` has `kuzu-help-db-<today>.tar.gz`. If it's red, the step that failed
+   says why (a missing secret is named).
+
+GitHub emails you when a backup fails.
+
+### Restoring
+
+Do it once into a spare free Supabase project to be sure it works, before you need it.
+Supabase's own guide: supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore.
+
+1. R2 → `kuzu-help-backups` → `db/`: download a `kuzu-help-db-<date>.tar.gz`, then
+   `tar -xzf kuzu-help-db-<date>.tar.gz` gives its three files.
+2. In the project to restore into: Connect → Session pooler address, as in step 3 above.
+3. With `psql` (Postgres 15 or newer):
+   ```bash
+   psql --single-transaction --variable ON_ERROR_STOP=1 \
+     --file roles.sql --file schema.sql \
+     --command 'SET session_replication_role = replica' \
+     --file data.sql --dbname "<the address from step 2>"
+   ```
+4. The Storage files: copy `storage/` back into the project's buckets, e.g. with rclone
+   (`rclone copy r2:kuzu-help-backups/storage supabase:`, set up as in `backup.yml` with the
+   project's own S3 keys).
+5. If it's a **new** project: deploy the Edge Functions and their secrets again, create the
+   two Vault secrets again with the new address (Push notifications, step 4), turn on pg_cron
+   and run `supabase/updates.sql` again (it schedules the hourly reminders), and put the new
+   Project URL and anon key in `config/dev.json` and the website's build variables in
+   Cloudflare. The phone apps have the address built in, so they need a new release too.
+
 ## Sign in with Google (optional; Android and iPhone)
 
 Adds **Continue with Google** to the log in and sign-up screen: no code to type and no
@@ -589,7 +655,8 @@ Once:
    6818068893, SKU `kuzuhelp-ios-001`) with bundle ID `bt.gov.kuzuhelp`. The two must
    match, or Xcode can't find the app and tries to make a new one.
 3. Fill in the listing, much as in the Play Console: description, keywords, support URL,
-   **Privacy Policy URL** (the hosted `privacy.html`), category, age rating, price (free),
+   **Privacy Policy URL** (the hosted `privacy.html`: https://gagendraghalley.github.io/kuzuhelp-privacy/privacy.html,
+   from the public `kuzuhelp-privacy` repo), category, age rating, price (free),
    and **App Privacy** (what's collected: name, email, phone, photos, location, reviews
    and other content, as declared in Play's Data safety). Screenshots: at least one of a
    6.9-inch iPhone (e.g. the iPhone 16 Pro Max simulator).
@@ -650,7 +717,8 @@ own iPhone and check it, then on the version's page pick the build → *Add for 
 | `web/fonts` | The website's typeface, Inter (SIL Open Font License), cut down to Latin letters. The website serves it, so the phone apps don't carry it; they stay in Plus Jakarta Sans (`assets/fonts`) |
 | `web/badges` | Google Play's and the App Store's own badges, for the website's "Get the app" section, footer and phone-browser card. The store links they open are in `lib/web/web_get_app.dart` (`AppStores`) |
 | `supabase/` | `schema.sql` (run once), `updates.sql` (run after it; safe to re-run), and the Edge Functions: delete-account (Settings → Delete account), send-push (push notifications), send-invoice (payment invoices by email), send-tournament-email (tournament news to teams' captains) and create-venue-manager (ground managers' accounts) |
-| `scripts/` | `release.sh`: build and upload to both stores in one command; `play_upload.mjs`: its Google Play upload |
+| `scripts/` | `release.sh`: build and upload to both stores in one command; `play_upload.mjs`: its Google Play upload; `build_web.sh`: the website's build on Cloudflare |
+| `.github/workflows/` | `backup.yml`: the weekly backup to Cloudflare R2 (see Backups) |
 
 Each feature has `screens/` (display only), `providers/` (Riverpod state) and
 `data/` (the only files that talk to Supabase).

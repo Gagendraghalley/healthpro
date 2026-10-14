@@ -18,6 +18,7 @@ import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/photo_picker.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/text_dialog.dart';
+import '../../../web/web_widgets.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../grounds/widgets/fact_row.dart';
 import '../data/tournament_repository.dart';
@@ -108,61 +109,62 @@ class _TeamView extends ConsumerWidget {
           showStatus: hasDetails,
           canChangeLogo: page.canManage || (isMine && team.isActive),
         ),
-        if (hasDetails) ...[
-          const SizedBox(height: 16),
-          _EntryCard(page: page, team: team, isMine: isMine),
-        ],
-        if (banned.isNotEmpty) ...[
-          const SizedBox(height: Space.section),
-          const SectionHeader(AppStrings.suspended),
-          const SizedBox(height: 10),
-          for (final s in banned)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: InfoNote(
-                icon: Icons.block_rounded,
-                iconColor: p.danger,
-                text: AppStrings.suspensionLine(s.playerName, s.matchNumber, forRed: s.forRed),
-              ),
-            ),
-        ],
-        const SizedBox(height: Space.section),
-        SectionHeader(AppStrings.squadCount(players.length)),
-        const SizedBox(height: 10),
-        Card(
-          child: players.isEmpty
-              ? const ListTile(title: Text(AppStrings.noSquadYet))
-              : Column(
-                  children: [
-                    for (final player in players)
-                      ListTile(
-                        dense: true,
-                        leading: CircleAvatar(
-                          radius: 16,
-                          backgroundColor: p.brandTint,
-                          child: Text(player.shirtNumber?.toString() ?? '–',
-                              style: TextStyle(color: p.onBrandTint, fontWeight: FontWeight.w800)),
-                        ),
-                        title: Text(player.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        trailing: player.isGoalkeeper ? Text(AppStrings.goalkeeperShort, style: TextStyle(color: p.muted)) : null,
-                      ),
-                  ],
+        SizedBox(height: hasDetails ? 16 : Space.section),
+        // A wide browser window: the entry beside the squad and fixtures.
+        ...webColumns(context, [
+          if (hasDetails) _EntryCard(page: page, team: team, isMine: isMine),
+          if (banned.isNotEmpty) ...[
+            if (hasDetails) const SizedBox(height: Space.section),
+            const SectionHeader(AppStrings.suspended),
+            const SizedBox(height: 10),
+            for (final s in banned)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InfoNote(
+                  icon: Icons.block_rounded,
+                  iconColor: p.danger,
+                  text: AppStrings.suspensionLine(s.playerName, s.matchNumber, forRed: s.forRed),
                 ),
-        ),
-        if (matches.isNotEmpty) ...[
-          const SizedBox(height: Space.section),
-          const SectionHeader(AppStrings.fixtures),
-          const SizedBox(height: 10),
-          for (final m in matches) ...[
-            MatchTile(
-              page: page,
-              match: m,
-              showDay: true,
-              onTap: () => context.push(Routes.tournamentMatchFor(t.id, m.id)),
-            ),
-            const SizedBox(height: 8),
+              ),
           ],
-        ],
+        ], [
+          SectionHeader(AppStrings.squadCount(players.length)),
+          const SizedBox(height: 10),
+          Card(
+            child: players.isEmpty
+                ? const ListTile(title: Text(AppStrings.noSquadYet))
+                : Column(
+                    children: [
+                      for (final player in players)
+                        ListTile(
+                          dense: true,
+                          leading: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: p.brandTint,
+                            child: Text(player.shirtNumber?.toString() ?? '–',
+                                style: TextStyle(color: p.onBrandTint, fontWeight: FontWeight.w800)),
+                          ),
+                          title: Text(player.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          trailing: player.isGoalkeeper ? Text(AppStrings.goalkeeperShort, style: TextStyle(color: p.muted)) : null,
+                        ),
+                    ],
+                  ),
+          ),
+          if (matches.isNotEmpty) ...[
+            const SizedBox(height: Space.section),
+            const SectionHeader(AppStrings.fixtures),
+            const SizedBox(height: 10),
+            for (final m in matches) ...[
+              MatchTile(
+                page: page,
+                match: m,
+                showDay: true,
+                onTap: () => context.push(Routes.tournamentMatchFor(t.id, m.id)),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ],
+        ]),
       ],
     );
   }
@@ -552,11 +554,18 @@ class _EntryCardState extends ConsumerState<_EntryCard> {
                 ],
                 if (phone != null) ...[
                   const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.call_outlined),
-                    label: const Text(AppStrings.callCaptain),
-                    onPressed: () => LauncherUtils.call(phone),
-                  ),
+                  if (LauncherUtils.canCall)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.call_outlined),
+                      label: const Text(AppStrings.callCaptain),
+                      onPressed: () => LauncherUtils.call(phone),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.chat_outlined),
+                      label: const Text(AppStrings.whatsappCaptain),
+                      onPressed: () => LauncherUtils.whatsapp(phone),
+                    ),
                 ],
               ],
               if (widget.isMine && !manage && team.isActive && team.feeDueNu > team.paidNu) ...[
@@ -568,10 +577,12 @@ class _EntryCardState extends ConsumerState<_EntryCard> {
                 const SizedBox(height: 8),
               ],
               if (canEdit)
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text(AppStrings.editEntry),
-                  onPressed: () => context.push(Routes.registerTeamFor(t.id, teamId: team.id)),
+                WebNarrow(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text(AppStrings.editEntry),
+                    onPressed: () => context.push(Routes.registerTeamFor(t.id, teamId: team.id)),
+                  ),
                 ),
               if (widget.isMine && !manage && team.isActive) ...[
                 const SizedBox(height: 4),

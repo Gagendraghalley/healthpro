@@ -49,6 +49,7 @@ class WebShell extends ConsumerWidget {
     Routes.settings,
     Routes.editProfile,
     Routes.setPassword,
+    Routes.bookGround,
     Routes.registerTeam,
     Routes.addTournament,
     Routes.editTournament,
@@ -66,6 +67,15 @@ class WebShell extends ConsumerWidget {
     Routes.searchWorkers,
     Routes.savedWorkers,
     Routes.tournaments,
+    Routes.adminVenues,
+    Routes.users,
+    Routes.adminBilling,
+    Routes.reports,
+    Routes.myBookings,
+    Routes.venueBookings,
+    Routes.venueRecords,
+    Routes.venueTournaments,
+    Routes.tournamentEntries,
   };
 
   static double _widthFor(String pattern) => _formPages.contains(pattern)

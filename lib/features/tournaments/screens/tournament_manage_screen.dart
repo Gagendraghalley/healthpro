@@ -13,6 +13,7 @@ import '../../../core/utils/price_utils.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../shared/widgets/hub_tile.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../data/tournament_repository.dart';
@@ -233,7 +234,7 @@ class _HubState extends ConsumerState<_Hub> {
         const SizedBox(height: 16),
         _TileGrid(
           tiles: [
-            _HubTile(
+            HubTile(
               icon: Icons.groups_rounded,
               title: AppStrings.teamsAndEntries,
               subtitle: AppStrings.entriesWaiting(waiting),
@@ -241,19 +242,19 @@ class _HubState extends ConsumerState<_Hub> {
               onTap: () => context.push(Routes.tournamentEntriesFor(t.id)),
             ),
             if (t.hasGroups)
-              _HubTile(
+              HubTile(
                 icon: Icons.grid_view_rounded,
                 title: AppStrings.groupsAndDraw,
                 subtitle: page.groups.isEmpty ? AppStrings.notDrawnYet : AppStrings.groupsCount(page.groups.length),
                 onTap: () => context.push(Routes.tournamentGroupsFor(t.id)),
               ),
-            _HubTile(
+            HubTile(
               icon: Icons.event_note_rounded,
               title: AppStrings.fixturesAndResults,
               subtitle: page.matches.isEmpty ? AppStrings.fixturesNotMadeYet : AppStrings.matchesCount(page.matches.length),
               onTap: () => context.push(Routes.tournamentFixturesFor(t.id)),
             ),
-            _HubTile(
+            HubTile(
               icon: Icons.emoji_events_rounded,
               title: AppStrings.winnersAndAwards,
               // Declared from the results, once every match has one.
@@ -264,7 +265,7 @@ class _HubState extends ConsumerState<_Hub> {
                       : AppStrings.awardsCount(page.awards.length),
               onTap: () => context.push(Routes.tournamentAwardsFor(t.id)),
             ),
-            _HubTile(
+            HubTile(
               icon: Icons.sports_rounded,
               title: AppStrings.officials,
               subtitle: AppStrings.officialsCount(page.officials.length),
@@ -455,51 +456,4 @@ class _TileGrid extends StatelessWidget {
           ],
         ],
       );
-}
-
-/// One of the hub's tools: what it is, where it stands, and a count of
-/// what's waiting on the manager.
-class _HubTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final int badge;
-  final VoidCallback onTap;
-
-  const _HubTile({required this.icon, required this.title, required this.subtitle, this.badge = 0, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Material(
-      color: p.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.lg),
-        side: BorderSide(color: badge > 0 ? p.accent.withValues(alpha: 0.5) : p.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Badge(isLabelVisible: badge > 0, label: Text('$badge'), child: IconTile(icon: icon, size: 38)),
-                  const Spacer(),
-                  Icon(Icons.arrow_forward_rounded, size: 18, color: p.muted),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w800, height: 1.2)),
-              const SizedBox(height: 3),
-              Text(subtitle, style: TextStyle(color: p.muted, fontSize: 12.5, height: 1.25)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

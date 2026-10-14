@@ -17,6 +17,7 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/photo_viewer.dart';
 import '../../../shared/widgets/text_dialog.dart';
+import '../../../web/web_widgets.dart';
 import '../../customer/providers/worker_details_providers.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/job_repository.dart';
@@ -49,8 +50,7 @@ class _JobsScreenState extends ConsumerState<JobsScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: SizedBox(
-                width: double.infinity,
+              child: WebTabs(
                 child: SegmentedButton<bool>(
                   showSelectedIcon: false,
                   segments: const [
@@ -330,14 +330,16 @@ class _JobDetailsState extends ConsumerState<_JobDetails> {
       if (asWorker && job.isOpen) ...[
         Row(
           children: [
-            Expanded(
-              child: FilledButton.icon(
-                icon: const Icon(Icons.call),
-                label: const Text(AppStrings.call),
-                onPressed: () => LauncherUtils.call(job.contactPhone),
+            if (LauncherUtils.canCall) ...[
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.call),
+                  label: const Text(AppStrings.call),
+                  onPressed: () => LauncherUtils.call(job.contactPhone),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: context.palette.whatsapp),

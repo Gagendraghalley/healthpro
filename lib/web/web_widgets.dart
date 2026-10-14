@@ -6,6 +6,7 @@ import '../core/theme/app_tokens.dart';
 import '../shared/widgets/brand_pattern.dart';
 import 'web_art.dart';
 import 'web_fonts.dart';
+import 'web_layout.dart';
 import 'web_palette.dart';
 
 /// The pieces the web's own page layouts are built from.
@@ -559,4 +560,53 @@ class WebPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A row of tabs (a SegmentedButton): across the page on a phone; in a wide
+/// window only as wide as its labels need, at the start, as on the web.
+class WebTabs extends StatelessWidget {
+  final Widget child;
+
+  const WebTabs({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => WebLayout.isWide(context)
+      ? Align(alignment: AlignmentDirectional.centerStart, child: child)
+      : SizedBox(width: double.infinity, child: child);
+}
+
+/// A button that spans the width on a phone, as thumbs like; in a wide
+/// window no wider than [maxWidth], at the start, as on the web.
+class WebNarrow extends StatelessWidget {
+  final Widget child;
+  final double maxWidth;
+
+  const WebNarrow({super.key, required this.child, this.maxWidth = 320});
+
+  @override
+  Widget build(BuildContext context) => WebLayout.isWide(context)
+      ? Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
+        )
+      : child;
+}
+
+/// Two parts of a page, for a ListView's children: one under the other,
+/// [phoneGap] apart, on a phone; side by side in a wide window, so a detail
+/// page fills the width rather than stretching one column across it. When
+/// one part is empty, the other takes the whole width.
+List<Widget> webColumns(BuildContext context, List<Widget> first, List<Widget> second, {double phoneGap = Space.section}) {
+  if (first.isEmpty || second.isEmpty) return [...first, ...second];
+  if (!WebLayout.isWide(context)) return [...first, SizedBox(height: phoneGap), ...second];
+  return [
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: first)),
+        const SizedBox(width: Space.lg),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: second)),
+      ],
+    ),
+  ];
 }

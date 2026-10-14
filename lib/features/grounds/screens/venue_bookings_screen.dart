@@ -21,7 +21,9 @@ import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/sheet_title.dart';
 import '../../../shared/widgets/text_dialog.dart';
+import '../../../web/web_card_grid.dart';
 import '../../../web/web_layout.dart';
+import '../../../web/web_widgets.dart';
 import '../data/booking_repository.dart';
 import '../providers/booking_providers.dart';
 import '../providers/venue_providers.dart';
@@ -102,8 +104,7 @@ class _VenueBookingsScreenState extends ConsumerState<VenueBookingsScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: SizedBox(
-                width: double.infinity,
+              child: WebTabs(
                 child: SegmentedButton<String>(
                   showSelectedIcon: false,
                   segments: [
@@ -140,10 +141,9 @@ class _VenueBookingsScreenState extends ConsumerState<VenueBookingsScreen> {
                               EmptyState(icon: Icons.event_note_outlined, message: AppStrings.noVenueBookings(_tab)),
                             ],
                           )
-                        : ListView.separated(
+                        : WebCardListView(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
                             itemCount: shown.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 8),
                             itemBuilder: (context, i) => _OwnerBookingTile(booking: shown[i]),
                           ),
                   );

@@ -12,6 +12,7 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/sheet_title.dart';
+import '../../../web/web_card_grid.dart';
 import '../providers/booking_providers.dart';
 import '../widgets/contact_row.dart';
 import '../widgets/status_pill.dart';
@@ -48,10 +49,7 @@ class BookingRecordsScreen extends ConsumerWidget {
                     child: EmptyState(icon: Icons.people_alt_outlined, message: AppStrings.noBookingRecords),
                   )
                 else
-                  for (final record in records) ...[
-                    _RecordTile(record: record),
-                    const SizedBox(height: 8),
-                  ],
+                  ...webCards(context, [for (final record in records) _RecordTile(record: record)], gap: 8),
               ],
             ),
           ),

@@ -13,6 +13,8 @@ import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/avatar_image.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/info_note.dart';
+import '../../../web/web_card_grid.dart';
+import '../../../web/web_widgets.dart';
 import '../../customer/providers/worker_details_providers.dart';
 import '../data/admin_repository.dart';
 import '../providers/admin_providers.dart';
@@ -34,8 +36,7 @@ class ReportsScreen extends ConsumerWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: SizedBox(
-                width: double.infinity,
+              child: WebTabs(
                 child: SegmentedButton<String>(
                   showSelectedIcon: false,
                   segments: [
@@ -61,10 +62,9 @@ class ReportsScreen extends ConsumerWidget {
                             EmptyState(icon: Icons.flag_outlined, message: AppStrings.noReports(status)),
                           ],
                         )
-                      : ListView.separated(
+                      : WebCardListView(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                           itemCount: reports.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 8),
                           itemBuilder: (context, i) => _ReportTile(report: reports[i]),
                         ),
                 ),

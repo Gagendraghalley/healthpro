@@ -234,6 +234,7 @@ class AppStrings {
   // Admin: deactivating (blacklisting) users
   static const users = 'Users';
   static const searchUsers = 'Search by name or email';
+  static const allUsers = 'All users';
   static const noUsersFound = 'No users found.';
   static const deactivated = 'Deactivated';
   static const deactivateAccount = 'Deactivate account';
@@ -1378,6 +1379,7 @@ class AppStrings {
   static const removePaymentTitle = 'Remove this payment?';
   static const answerEntry = 'Answer this entry';
   static const callCaptain = 'Call the captain';
+  static const whatsappCaptain = 'WhatsApp the captain';
   static const changeJournalNumber = 'Change the journal number';
   static const editEntry = 'Edit entry';
   static const withdraw = 'Withdraw from the tournament';

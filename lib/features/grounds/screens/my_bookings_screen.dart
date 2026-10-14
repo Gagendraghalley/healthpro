@@ -16,6 +16,8 @@ import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/text_dialog.dart';
+import '../../../web/web_card_grid.dart';
+import '../../../web/web_widgets.dart';
 import '../data/booking_repository.dart';
 import '../providers/booking_providers.dart';
 import '../widgets/fact_row.dart';
@@ -48,8 +50,7 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: SizedBox(
-                width: double.infinity,
+              child: WebTabs(
                 child: SegmentedButton<bool>(
                   showSelectedIcon: false,
                   segments: const [
@@ -83,10 +84,9 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
                               ),
                             ],
                           )
-                        : ListView.separated(
+                        : WebCardListView(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                             itemCount: shown.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 8),
                             itemBuilder: (context, i) => _BookingTile(booking: shown[i]),
                           ),
                   );
@@ -260,20 +260,23 @@ class _BookingDetailsState extends ConsumerState<_BookingDetails> {
   List<Widget> _actions(GroundBooking booking) {
     const gap = SizedBox(height: 10);
     final outlined = OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54));
-    final whatsapp = booking.venueWhatsapp;
+    // The website has no Call, so without a WhatsApp number it messages the phone.
+    final whatsapp = booking.venueWhatsapp ??
+        (LauncherUtils.canCall || booking.venuePhone.isEmpty ? null : booking.venuePhone);
     return [
-      if (booking.isUpcoming()) ...[
+      if (booking.isUpcoming() && (LauncherUtils.canCall || whatsapp != null)) ...[
         Row(
           children: [
-            Expanded(
-              child: FilledButton.icon(
-                icon: const Icon(Icons.call),
-                label: const Text(AppStrings.call),
-                onPressed: () => LauncherUtils.call(booking.venuePhone),
+            if (LauncherUtils.canCall)
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.call),
+                  label: const Text(AppStrings.call),
+                  onPressed: () => LauncherUtils.call(booking.venuePhone),
+                ),
               ),
-            ),
             if (whatsapp != null) ...[
-              const SizedBox(width: 12),
+              if (LauncherUtils.canCall) const SizedBox(width: 12),
               Expanded(
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(backgroundColor: context.palette.whatsapp),

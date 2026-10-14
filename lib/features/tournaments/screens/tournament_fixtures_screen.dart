@@ -15,6 +15,7 @@ import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/form_error.dart';
 import '../../../shared/widgets/info_note.dart';
+import '../../../web/web_widgets.dart';
 import '../data/tournament_repository.dart';
 import '../logic/draw.dart';
 import '../logic/fixture_plan.dart';
@@ -203,9 +204,11 @@ class _FixturesState extends ConsumerState<_Fixtures> {
           InfoNote(icon: Icons.info_outline_rounded, text: notReady),
           if (t.hasGroups && page.groups.isEmpty && t.isPublished) ...[
             const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () => context.push(Routes.tournamentGroupsFor(t.id)),
-              child: const Text(AppStrings.groupsAndDraw),
+            WebNarrow(
+              child: OutlinedButton(
+                onPressed: () => context.push(Routes.tournamentGroupsFor(t.id)),
+                child: const Text(AppStrings.groupsAndDraw),
+              ),
             ),
           ],
         ] else if (plan == null) ...[

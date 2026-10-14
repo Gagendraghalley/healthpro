@@ -17,6 +17,7 @@ import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../web/web_layout.dart';
+import '../../../web/web_widgets.dart';
 import '../data/income_pdf.dart';
 import '../providers/booking_providers.dart';
 import '../providers/venue_providers.dart';
@@ -113,8 +114,7 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: SizedBox(
-                width: double.infinity,
+              child: WebTabs(
                 child: SegmentedButton<IncomePeriod>(
                   showSelectedIcon: false,
                   segments: [
@@ -165,18 +165,21 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
                     children: [
-                      _TotalCard(total: report.total),
-                      const SizedBox(height: 28),
-                      if (report.period == IncomePeriod.daily)
-                        _DayBookings(query: dayQuery)
-                      else
-                        _Breakdown(
-                          report: report,
-                          onOpen: (partStart) => setState(() {
-                            _period = report.period.brokenInto!;
-                            _day = partStart;
-                          }),
-                        ),
+                      // A wide browser window: the total beside what makes it up.
+                      ...webColumns(context, [
+                        _TotalCard(total: report.total),
+                      ], [
+                        if (report.period == IncomePeriod.daily)
+                          _DayBookings(query: dayQuery)
+                        else
+                          _Breakdown(
+                            report: report,
+                            onOpen: (partStart) => setState(() {
+                              _period = report.period.brokenInto!;
+                              _day = partStart;
+                            }),
+                          ),
+                      ], phoneGap: 28),
                       const SizedBox(height: 16),
                       const InfoNote(icon: Icons.info_outline_rounded, text: AppStrings.incomeHint),
                     ],

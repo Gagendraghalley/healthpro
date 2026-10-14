@@ -9,6 +9,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../shared/models/tournament_team.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../web/web_card_grid.dart';
 import '../providers/tournament_page.dart';
 import '../providers/tournament_providers.dart';
 import '../widgets/tournament_widgets.dart';
@@ -84,10 +85,7 @@ class _TournamentEntriesScreenState extends ConsumerState<TournamentEntriesScree
                       child: Text(AppStrings.noEntriesHere, textAlign: TextAlign.center, style: TextStyle(color: context.palette.muted)),
                     )
                   else
-                    for (final team in shown) ...[
-                      _EntryTile(page: page, team: team),
-                      const SizedBox(height: 10),
-                    ],
+                    ...webCards(context, [for (final team in shown) _EntryTile(page: page, team: team)]),
                 ],
               ),
             );

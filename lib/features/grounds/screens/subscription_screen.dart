@@ -21,6 +21,7 @@ import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/sheet_title.dart';
+import '../../../web/web_widgets.dart';
 import '../../admin/providers/admin_providers.dart';
 import '../data/subscription_repository.dart';
 import '../providers/subscription_providers.dart';
@@ -69,20 +70,23 @@ class SubscriptionScreen extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
                 children: [
-                  _StatusCard(venue: venue, subscription: subscription),
-                  const SizedBox(height: 12),
-                  if (ref.watch(isAdminProvider))
-                    _AdminCard(venue: venue, subscription: subscription)
-                  else
-                    const InfoNote(icon: Icons.verified_user_outlined, text: AppStrings.subscriptionManagerNote),
-                  const SizedBox(height: 28),
-                  const SectionHeader(AppStrings.howToPaySubscription),
-                  const SizedBox(height: 10),
-                  const _HowToPay(),
-                  const SizedBox(height: 28),
-                  const SectionHeader(AppStrings.billingHistory),
-                  const SizedBox(height: 10),
-                  _History(venueId: venue.id),
+                  // A wide browser window: where it stands beside how to pay and the history.
+                  ...webColumns(context, [
+                    _StatusCard(venue: venue, subscription: subscription),
+                    const SizedBox(height: 12),
+                    if (ref.watch(isAdminProvider))
+                      _AdminCard(venue: venue, subscription: subscription)
+                    else
+                      const InfoNote(icon: Icons.verified_user_outlined, text: AppStrings.subscriptionManagerNote),
+                  ], [
+                    const SectionHeader(AppStrings.howToPaySubscription),
+                    const SizedBox(height: 10),
+                    const _HowToPay(),
+                    const SizedBox(height: 28),
+                    const SectionHeader(AppStrings.billingHistory),
+                    const SizedBox(height: 10),
+                    _History(venueId: venue.id),
+                  ], phoneGap: 28),
                 ],
               ),
             );

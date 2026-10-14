@@ -53,10 +53,10 @@ abstract final class WebTheme {
       appBarTheme: base.appBarTheme.copyWith(
         backgroundColor: p.canvas,
         foregroundColor: p.ink,
-        toolbarHeight: 72,
+        toolbarHeight: 80,
         titleSpacing: Space.lg,
         shape: const Border(),
-        titleTextStyle: text.headlineSmall?.copyWith(color: p.ink),
+        titleTextStyle: text.headlineMedium?.copyWith(color: p.ink),
         iconTheme: IconThemeData(color: p.inkSoft, size: 22),
         actionsIconTheme: IconThemeData(color: p.inkSoft, size: 22),
         actionsPadding: const EdgeInsets.only(right: Space.sm),
@@ -142,10 +142,20 @@ abstract final class WebTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.pill)),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       ),
+      // Tabs as on the web: each as wide as its label (WebTabs), the chosen
+      // one tinted like a chosen chip rather than filled.
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: base.segmentedButtonTheme.style?.copyWith(
-          minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+          minimumSize: const WidgetStatePropertyAll(Size(112, 40)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: Space.md)),
+          textStyle: WidgetStatePropertyAll(button),
           side: WidgetStatePropertyAll(BorderSide(color: p.outline)),
+          backgroundColor: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? p.brandTint : p.surface,
+          ),
+          foregroundColor: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? p.onBrandTint : p.inkSoft,
+          ),
         ),
       ),
       scrollbarTheme: ScrollbarThemeData(

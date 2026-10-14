@@ -56,12 +56,14 @@ class AdminRepository {
     });
   }
 
-  /// Users, newest first, whose name or email contains [search].
-  Future<List<Profile>> getUsers({String search = ''}) async {
+  /// Users, newest first, whose name or email contains [search], and who
+  /// have [role] (any role when null).
+  Future<List<Profile>> getUsers({String search = '', String? role}) async {
     // Characters with a meaning in PostgREST's or() filter can't be searched for.
     final term = search.replaceAll(RegExp(r'[,()*%\\]'), ' ').trim();
     var query = _db.from('profiles').select();
     if (term.isNotEmpty) query = query.or('full_name.ilike.*$term*,email.ilike.*$term*');
+    if (role != null) query = query.contains('roles', [role]); // roles always holds the main role too
     final rows = await query.order('created_at').limit(100);
     return rows.map(Profile.fromJson).toList();
   }

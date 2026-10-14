@@ -527,10 +527,11 @@ class FakeAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<List<Profile>> getUsers({String search = ''}) async => users
+  Future<List<Profile>> getUsers({String search = '', String? role}) async => users
       .where((u) =>
-          u.fullName.toLowerCase().contains(search.toLowerCase()) ||
-          (u.email ?? '').toLowerCase().contains(search.toLowerCase()))
+          (u.fullName.toLowerCase().contains(search.toLowerCase()) ||
+              (u.email ?? '').toLowerCase().contains(search.toLowerCase())) &&
+          (role == null || u.allRoles.contains(role)))
       .toList();
 
   @override

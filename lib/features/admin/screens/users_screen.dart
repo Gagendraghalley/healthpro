@@ -16,6 +16,7 @@ import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/verified_badge.dart';
+import '../../../web/web_card_grid.dart';
 import '../../customer/providers/search_providers.dart';
 import '../../customer/providers/worker_details_providers.dart';
 import '../../grounds/providers/venue_providers.dart';
@@ -24,7 +25,7 @@ import '../providers/admin_providers.dart';
 import '../widgets/note_dialog.dart';
 import '../widgets/roles_dialog.dart';
 
-/// Admin: every user, searchable by name or email. Tap one to change their
+/// Admin: every user, searchable by name or email and shown by role. Tap one to change their
 /// roles, deactivate (blacklist) or reactivate them, delete their account,
 /// or open a worker's page. Admins' accounts can't be changed.
 class UsersScreen extends ConsumerStatefulWidget {
@@ -46,6 +47,8 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
   @override
   Widget build(BuildContext context) {
     final users = ref.watch(usersProvider);
+    final role = ref.watch(userRoleFilterProvider);
+    void showRole(String? r) => ref.read(userRoleFilterProvider.notifier).state = r;
 
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.users)),
@@ -72,6 +75,29 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                 onSubmitted: (text) => ref.read(userSearchProvider.notifier).state = text,
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text(AppStrings.allUsers),
+                      selected: role == null,
+                      onSelected: (_) => showRole(null),
+                    ),
+                    for (final r in UserRole.all)
+                      ChoiceChip(
+                        label: Text(AppStrings.roleLabel(r)),
+                        selected: role == r,
+                        onSelected: (_) => showRole(role == r ? null : r),
+                      ),
+                  ],
+                ),
+              ),
+            ),
             Expanded(
               child: AsyncView(
                 value: users,
@@ -80,10 +106,9 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                     ? const EmptyState(icon: Icons.person_search_outlined, message: AppStrings.noUsersFound)
                     : RefreshIndicator(
                         onRefresh: () => ref.refresh(usersProvider.future),
-                        child: ListView.separated(
+                        child: WebCardListView(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                           itemCount: users.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 8),
                           itemBuilder: (context, i) => _UserTile(user: users[i]),
                         ),
                       ),

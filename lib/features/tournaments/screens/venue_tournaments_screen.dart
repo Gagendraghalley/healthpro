@@ -6,6 +6,7 @@ import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
+import '../../../web/web_card_grid.dart';
 import '../providers/tournament_providers.dart';
 import '../widgets/tournament_widgets.dart';
 
@@ -41,10 +42,10 @@ class VenueTournamentsScreen extends ConsumerWidget {
                 )
               : RefreshIndicator(
                   onRefresh: () => ref.refresh(venueTournamentsProvider(venueId).future),
-                  child: ListView.separated(
+                  child: WebCardListView(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
                     itemCount: tournaments.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    gap: 12,
                     itemBuilder: (context, i) => TournamentCard(
                       tournament: tournaments[i],
                       onTap: () => context.push(Routes.manageTournamentFor(tournaments[i].id)),

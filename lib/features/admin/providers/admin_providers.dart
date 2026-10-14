@@ -25,8 +25,12 @@ final workerDocumentsProvider = FutureProvider.autoDispose.family<WorkerDocument
 /// Settings -> Users: what's typed in the search box.
 final userSearchProvider = StateProvider.autoDispose<String>((ref) => '');
 
-final usersProvider = FutureProvider.autoDispose<List<Profile>>((ref) =>
-    ref.watch(adminRepositoryProvider).getUsers(search: ref.watch(userSearchProvider)));
+/// Settings -> Users: the role shown, or everyone (null).
+final userRoleFilterProvider = StateProvider.autoDispose<String?>((ref) => null);
+
+final usersProvider = FutureProvider.autoDispose<List<Profile>>((ref) => ref
+    .watch(adminRepositoryProvider)
+    .getUsers(search: ref.watch(userSearchProvider), role: ref.watch(userRoleFilterProvider)));
 
 /// Settings -> Reports: which ReportStatus is shown. Open ones first.
 final reportStatusFilterProvider = StateProvider.autoDispose<String>((ref) => ReportStatus.open);

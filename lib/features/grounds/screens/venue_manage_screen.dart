@@ -19,11 +19,14 @@ import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/form_error.dart';
+import '../../../shared/widgets/hub_tile.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/sheet_title.dart';
+import '../../../web/web_layout.dart';
+import '../../../web/web_widgets.dart';
 import '../../admin/providers/admin_providers.dart';
 import '../data/booking_repository.dart';
 import '../data/venue_repository.dart';
@@ -125,39 +128,52 @@ class _Manage extends ConsumerWidget {
           _ManagerCard(venue: venue),
         ],
         const SizedBox(height: 12),
-        _BookingsCard(venueId: venue.id),
-        const SizedBox(height: 12),
-        _IncomeCard(venueId: venue.id),
-        const SizedBox(height: 12),
-        _TournamentsCard(venueId: venue.id),
+        // A wide browser window: the three used every day side by side.
+        if (WebLayout.isWide(context))
+          WebRow(gap: 12, children: [
+            _BookingsCard(venueId: venue.id),
+            _IncomeCard(venueId: venue.id),
+            _TournamentsCard(venueId: venue.id),
+          ])
+        else ...[
+          _BookingsCard(venueId: venue.id),
+          const SizedBox(height: 12),
+          _IncomeCard(venueId: venue.id),
+          const SizedBox(height: 12),
+          _TournamentsCard(venueId: venue.id),
+        ],
         const SizedBox(height: 28),
-        const SectionHeader(AppStrings.timings),
-        const SizedBox(height: 10),
-        _TimingsCard(venueId: venue.id, ground: ground),
-        if (ground != null && ground.slots.isNotEmpty) ...[
-          const SizedBox(height: 28),
-          const SectionHeader(AppStrings.regularBookings),
+        // A wide browser window: timings beside regular bookings, the
+        // subscription beside the links.
+        ...webColumns(context, [
+          const SectionHeader(AppStrings.timings),
           const SizedBox(height: 10),
-          _RegularBookingsCard(venueId: venue.id, ground: ground),
-        ],
-        if (subscription != null && !subscriptionOnTop) ...[
-          const SizedBox(height: 16),
-          SubscriptionCard(venue: venue),
-        ],
+          _TimingsCard(venueId: venue.id, ground: ground),
+        ], [
+          if (ground != null && ground.slots.isNotEmpty) ...[
+            const SectionHeader(AppStrings.regularBookings),
+            const SizedBox(height: 10),
+            _RegularBookingsCard(venueId: venue.id, ground: ground),
+          ],
+        ], phoneGap: 28),
         const SizedBox(height: 16),
-        Card(
-          child: Column(
-            children: [
-              link(Icons.people_alt_outlined, AppStrings.bookingRecords,
-                  () => context.push(Routes.venueRecordsFor(venue.id))),
-              const Divider(indent: 70, endIndent: 16),
-              link(Icons.edit_outlined, AppStrings.editVenue, () => context.push(Routes.editVenueFor(venue.id))),
-              const Divider(indent: 70, endIndent: 16),
-              link(Icons.visibility_outlined, AppStrings.seePublicVenue,
-                  () => context.push(Routes.venueDetailsFor(venue.id))),
-            ],
+        ...webColumns(context, [
+          if (subscription != null && !subscriptionOnTop) SubscriptionCard(venue: venue),
+        ], [
+          Card(
+            child: Column(
+              children: [
+                link(Icons.people_alt_outlined, AppStrings.bookingRecords,
+                    () => context.push(Routes.venueRecordsFor(venue.id))),
+                const Divider(indent: 70, endIndent: 16),
+                link(Icons.edit_outlined, AppStrings.editVenue, () => context.push(Routes.editVenueFor(venue.id))),
+                const Divider(indent: 70, endIndent: 16),
+                link(Icons.visibility_outlined, AppStrings.seePublicVenue,
+                    () => context.push(Routes.venueDetailsFor(venue.id))),
+              ],
+            ),
           ),
-        ),
+        ], phoneGap: 16),
       ],
     );
   }
@@ -184,10 +200,12 @@ class _TimingsCard extends StatelessWidget {
               ? [
                   const InfoNote(icon: anySportIcon, text: AppStrings.typeAndPriceFirst),
                   const SizedBox(height: 12),
-                  FilledButton.icon(
-                    icon: const Icon(Icons.edit_outlined),
-                    label: const Text(AppStrings.addTypeAndPrice),
-                    onPressed: () => context.push(Routes.editVenueFor(venueId)),
+                  WebNarrow(
+                    child: FilledButton.icon(
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text(AppStrings.addTypeAndPrice),
+                      onPressed: () => context.push(Routes.editVenueFor(venueId)),
+                    ),
                   ),
                 ]
               : [
@@ -205,10 +223,12 @@ class _TimingsCard extends StatelessWidget {
                   else
                     WeekTimings(ground: ground),
                   const SizedBox(height: 12),
-                  FilledButton.icon(
-                    icon: const Icon(Icons.schedule_rounded),
-                    label: const Text(AppStrings.setTimings),
-                    onPressed: () => context.push(Routes.venueTimingsFor(venueId)),
+                  WebNarrow(
+                    child: FilledButton.icon(
+                      icon: const Icon(Icons.schedule_rounded),
+                      label: const Text(AppStrings.setTimings),
+                      onPressed: () => context.push(Routes.venueTimingsFor(venueId)),
+                    ),
                   ),
                 ],
         ),
@@ -280,15 +300,17 @@ class _RegularBookingsCard extends ConsumerWidget {
             },
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.add_rounded),
-                label: const Text(AppStrings.addRegularBooking),
-                onPressed: () => showAppSheet<void>(
-                  context: context,
-                  showDragHandle: true,
-                  isScrollControlled: true,
-                  useSafeArea: true,
-                  builder: (_) => PhoneBookingSheet(venueId: venueId, ground: ground, regular: true),
+              child: WebNarrow(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text(AppStrings.addRegularBooking),
+                  onPressed: () => showAppSheet<void>(
+                    context: context,
+                    showDragHandle: true,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    builder: (_) => PhoneBookingSheet(venueId: venueId, ground: ground, regular: true),
+                  ),
                 ),
               ),
             ),
@@ -674,6 +696,15 @@ class _BookingsCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final waiting = ref.watch(waitingBookingCountProvider(venueId));
+    if (WebLayout.isWide(context)) {
+      return HubTile(
+        icon: Icons.event_note_outlined,
+        title: AppStrings.bookings,
+        subtitle: AppStrings.requestsToAnswer(waiting),
+        badge: waiting,
+        onTap: () => context.push(Routes.venueBookingsFor(venueId)),
+      );
+    }
     return Card(
       color: waiting > 0 ? context.palette.highlight : null,
       shape: waiting > 0
@@ -709,6 +740,14 @@ class _TournamentsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (WebLayout.isWide(context)) {
+      return HubTile(
+        icon: Icons.emoji_events_outlined,
+        title: AppStrings.tournaments,
+        subtitle: AppStrings.runTournamentsHint,
+        onTap: () => context.push(Routes.venueTournamentsFor(venueId)),
+      );
+    }
     return Card(
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -732,12 +771,21 @@ class _IncomeCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final today = ref.watch(dayBookingsProvider((venueId: venueId, day: BhutanTime.today()))).valueOrNull;
+    final collected = today == null ? AppStrings.incomeCardHint : AppStrings.collectedToday(Income.of(today).collectedNu);
+    if (WebLayout.isWide(context)) {
+      return HubTile(
+        icon: Icons.bar_chart_rounded,
+        title: AppStrings.income,
+        subtitle: collected,
+        onTap: () => context.push(Routes.venueIncomeFor(venueId)),
+      );
+    }
     return Card(
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         leading: const IconTile(icon: Icons.bar_chart_rounded, size: 44),
         title: const Text(AppStrings.income, style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(today == null ? AppStrings.incomeCardHint : AppStrings.collectedToday(Income.of(today).collectedNu)),
+        subtitle: Text(collected),
         trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => context.push(Routes.venueIncomeFor(venueId)),
       ),
