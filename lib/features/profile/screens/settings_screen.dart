@@ -12,8 +12,7 @@ import '../../../shared/models/profile.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/avatar_image.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
-import '../../../shared/widgets/icon_tile.dart';
-import '../../../shared/widgets/section_header.dart';
+import '../../../shared/widgets/settings_group.dart';
 import '../../../web/web_layout.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../data/profile_repository.dart';
@@ -24,6 +23,9 @@ import '../providers/profile_providers.dart';
 /// No role switching here, so nobody gets confused: an account's roles come
 /// from signing up (another service with the same email adds it), and
 /// admins change them in Users.
+/// A grouped list, as phone settings are: the profile at the top (tap it to
+/// edit), then Admin tools, Account and Display, and Log out and Delete
+/// account at the foot.
 /// Backend: Updates profiles. Customers and workers can delete their account
 /// (the delete-account Edge Function); admins can't.
 /// Done when: Logout, and deleting the account, return to Welcome.
@@ -34,14 +36,17 @@ class SettingsScreen extends ConsumerStatefulWidget {
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
+/// What's running, so its row shows a spinner.
+enum _Action { logOut, deleteAccount }
+
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  bool _busy = false;
+  _Action? _running;
 
   /// Runs [action] once, showing any error. The router moves on by itself
   /// after logging out.
-  Future<void> _run(Future<void> Function() action) async {
-    if (_busy) return;
-    setState(() => _busy = true);
+  Future<void> _run(_Action which, Future<void> Function() action) async {
+    if (_running != null) return;
+    setState(() => _running = which);
     try {
       await action();
     } catch (e) {
@@ -49,13 +54,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ErrorMessages.from(e))));
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _running = null);
     }
   }
 
   Future<void> _logOut() async {
     final ok = await confirm(context, title: AppStrings.logoutConfirm, confirmLabel: AppStrings.logout);
-    if (ok) await _run(() => ref.read(authActionsProvider).signOut());
+    if (ok) await _run(_Action.logOut, () => ref.read(authActionsProvider).signOut());
   }
 
   /// Deletes everything, then logs out; the router moves on to Welcome.
@@ -69,7 +74,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (!ok || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    await _run(() async {
+    await _run(_Action.deleteAccount, () async {
       await ref.read(profileRepositoryProvider).deleteAccount();
       await ref.read(authActionsProvider).signOut();
       messenger.showSnackBar(const SnackBar(content: Text(AppStrings.accountDeleted)));
@@ -86,86 +91,75 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         child: AsyncView(
           value: profile,
           onRetry: () => ref.invalidate(myProfileProvider),
-          data: (profile) => ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-            children: [
-              if (profile != null) ...[
-                _ProfileHeader(profile: profile),
-                const SizedBox(height: 24),
-              ],
-              if (profile?.role == UserRole.admin) ...[
-                Card(
-                  child: Column(
+          data: (profile) {
+            final role = profile?.role;
+            // Workers edit everything customers see on B1 (in the phone apps).
+            final isWorker = role == UserRole.worker && !WebLayout.sportsOnly;
+            void editProfile() => context.push(isWorker ? Routes.workerSetup : Routes.editProfile);
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.xxl),
+              children: [
+                if (profile != null) ...[
+                  _ProfileHeader(profile: profile, onTap: editProfile),
+                  const SizedBox(height: Space.xl),
+                ],
+                if (role == UserRole.admin) ...[
+                  SettingsGroup(
+                    title: AppStrings.adminTools,
                     children: [
                       // Workers and their reports are home services, which the website leaves out.
-                      if (!WebLayout.sportsOnly) ...[
-                        _Item(
+                      if (!WebLayout.sportsOnly)
+                        SettingsTile(
                           icon: Icons.how_to_reg_outlined,
                           label: AppStrings.workersAwaitingApproval,
                           onTap: () => context.push(Routes.pendingWorkers),
                         ),
-                        const _Divider(),
-                      ],
-                      _Item(
+                      SettingsTile(
                         icon: Icons.manage_accounts_outlined,
                         label: AppStrings.users,
                         onTap: () => context.push(Routes.users),
                       ),
-                      const _Divider(),
-                      if (!WebLayout.sportsOnly) ...[
-                        _Item(
+                      if (!WebLayout.sportsOnly)
+                        SettingsTile(
                           icon: Icons.flag_outlined,
                           label: AppStrings.reports,
                           onTap: () => context.push(Routes.reports),
                         ),
-                        const _Divider(),
-                      ],
-                      _Item(
+                      SettingsTile(
                         icon: Icons.stadium_outlined,
                         label: AppStrings.sportsVenues,
                         onTap: () => context.push(Routes.adminVenues),
                       ),
-                      const _Divider(),
-                      _Item(
+                      SettingsTile(
                         icon: Icons.receipt_long_outlined,
                         label: AppStrings.billing,
                         onTap: () => context.push(Routes.adminBilling),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 28),
-              ],
-              const SectionHeader(AppStrings.account),
-              const SizedBox(height: 10),
-              Card(
-                child: Column(
+                  const SizedBox(height: Space.xl),
+                ],
+                SettingsGroup(
+                  title: AppStrings.account,
                   children: [
-                    _Item(
-                      icon: Icons.person_outline,
+                    SettingsTile(
+                      icon: Icons.person_outline_rounded,
                       label: AppStrings.editProfile,
-                      // Workers edit everything customers see on B1 (in the phone apps).
-                      onTap: () => context.push(
-                        profile?.role == UserRole.worker && !WebLayout.sportsOnly
-                            ? Routes.workerSetup
-                            : Routes.editProfile,
-                      ),
+                      onTap: editProfile,
                     ),
-                    const _Divider(),
-                    _Item(
-                      icon: Icons.lock_outline,
+                    SettingsTile(
+                      icon: Icons.lock_outline_rounded,
                       label: AppStrings.changePassword,
                       onTap: () => context.push(Routes.setPassword),
                     ),
-                    if (profile?.role == UserRole.worker && !WebLayout.sportsOnly) ...[
-                      const _Divider(),
-                      _Item(
+                    if (isWorker) ...[
+                      SettingsTile(
                         icon: Icons.handyman_outlined,
                         label: AppStrings.myServices,
                         onTap: () => context.push(Routes.workerServices),
                       ),
-                      const _Divider(),
-                      _Item(
+                      SettingsTile(
                         icon: Icons.photo_library_outlined,
                         label: AppStrings.yourWorkPhotos,
                         onTap: () => context.push(Routes.workPhotos),
@@ -173,83 +167,103 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ],
                   ],
                 ),
-              ),
-              const SizedBox(height: 28),
-              const SectionHeader(AppStrings.display),
-              const SizedBox(height: 10),
-              const Card(child: _DarkModeSwitch()),
-              const SizedBox(height: 16),
-              Card(
-                child: _Item(
-                  icon: Icons.logout,
-                  label: AppStrings.logout,
-                  onTap: _busy ? null : _logOut,
-                  showChevron: false,
+                const SizedBox(height: Space.xl),
+                const SettingsGroup(
+                  title: AppStrings.display,
+                  children: [_DarkModeSwitch()],
                 ),
-              ),
-              // Admins can't delete their account, as they can't be deactivated.
-              if (profile != null && profile.role != UserRole.admin) ...[
-                const SizedBox(height: 16),
-                Card(
-                  child: _Item(
-                    icon: Icons.delete_forever_outlined,
-                    label: AppStrings.deleteAccount,
-                    hint: AppStrings.deleteAccountHint,
-                    color: context.palette.danger,
-                    onTap: _busy ? null : _deleteAccount,
-                    showChevron: false,
-                  ),
+                const SizedBox(height: Space.xl),
+                SettingsGroup(
+                  children: [
+                    SettingsTile(
+                      icon: Icons.logout_rounded,
+                      label: AppStrings.logout,
+                      showChevron: false,
+                      trailing: _running == _Action.logOut ? const _Spinner() : null,
+                      onTap: _running == null ? _logOut : null,
+                    ),
+                    // Admins can't delete their account, as they can't be deactivated.
+                    if (profile != null && role != UserRole.admin)
+                      SettingsTile(
+                        icon: Icons.delete_outline_rounded,
+                        label: AppStrings.deleteAccount,
+                        subtitle: AppStrings.deleteAccountHint,
+                        color: context.palette.danger,
+                        showChevron: false,
+                        trailing: _running == _Action.deleteAccount ? const _Spinner() : null,
+                        onTap: _running == null ? _deleteAccount : null,
+                      ),
+                  ],
                 ),
               ],
-              if (_busy) ...[
-                const SizedBox(height: 24),
-                const Center(child: CircularProgressIndicator()),
-              ],
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
   }
 }
 
+/// The signed-in person at the top of the list, as a row that opens their
+/// profile to edit: photo, name, email and role.
 class _ProfileHeader extends StatelessWidget {
   final Profile profile;
+  final VoidCallback onTap;
 
-  const _ProfileHeader({required this.profile});
+  const _ProfileHeader({required this.profile, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final text = Theme.of(context).textTheme;
     final email = profile.email;
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            AvatarImage(url: profile.avatarUrl, name: profile.fullName, size: 68),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(profile.fullName, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                  if (email != null)
-                    Text(email, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 14.5)),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: context.palette.brandTint, borderRadius: BorderRadius.circular(20)),
-                    child: Text(
-                      AppStrings.roleLabel(profile.role),
-                      style: TextStyle(color: context.palette.brand, fontWeight: FontWeight.w700, fontSize: 14),
-                    ),
+      child: Semantics(
+        button: true,
+        hint: AppStrings.editProfile,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.xs, Space.md),
+            child: Row(
+              children: [
+                AvatarImage(url: profile.avatarUrl, name: profile.fullName, size: 60),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        profile.fullName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      if (email != null)
+                        Text(
+                          email,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodyMedium?.copyWith(color: p.muted, fontSize: 14.5),
+                        ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration:
+                            BoxDecoration(color: p.brandTint, borderRadius: BorderRadius.circular(Radii.sm)),
+                        child: Text(
+                          AppStrings.roleLabel(profile.role),
+                          style: text.labelMedium?.copyWith(color: p.onBrandTint, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: p.muted),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -264,8 +278,8 @@ class _DarkModeSwitch extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dark = ref.watch(themeModeProvider) == ThemeMode.dark;
     return SwitchListTile(
-      secondary: IconTile(icon: dark ? Icons.dark_mode_rounded : Icons.dark_mode_outlined),
-      title: const Text(AppStrings.darkMode, style: TextStyle(fontWeight: FontWeight.w600)),
+      secondary: Icon(dark ? Icons.dark_mode_rounded : Icons.dark_mode_outlined, color: context.palette.inkSoft),
+      title: const Text(AppStrings.darkMode, style: TextStyle(fontWeight: FontWeight.w500)),
       subtitle: const Text(AppStrings.darkModeHint),
       value: dark,
       onChanged: (on) => ref.read(themeModeProvider.notifier).setDark(on),
@@ -273,40 +287,11 @@ class _DarkModeSwitch extends ConsumerWidget {
   }
 }
 
-/// A divider that starts after the icon tile, as in grouped settings lists.
-class _Divider extends StatelessWidget {
-  const _Divider();
+/// In place of a row's chevron while its action runs.
+class _Spinner extends StatelessWidget {
+  const _Spinner();
 
   @override
-  Widget build(BuildContext context) => const Divider(indent: 70, endIndent: 16);
-}
-
-class _Item extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String? hint;
-  final Color? color; // icon and label; the theme's primary colour when null
-  final VoidCallback? onTap;
-  final bool showChevron;
-
-  const _Item({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.hint,
-    this.color,
-    this.showChevron = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final hint = this.hint;
-    return ListTile(
-      leading: IconTile(icon: icon, color: color ?? context.palette.brand),
-      title: Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
-      subtitle: hint == null ? null : Text(hint),
-      trailing: showChevron ? Icon(Icons.chevron_right_rounded, color: context.palette.muted) : null,
-      onTap: onTap,
-    );
-  }
+  Widget build(BuildContext context) =>
+      const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5));
 }

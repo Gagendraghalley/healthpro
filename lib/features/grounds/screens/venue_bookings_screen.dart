@@ -20,25 +20,28 @@ import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/sheet_title.dart';
-import '../../../shared/widgets/text_dialog.dart';
 import '../../../web/web_card_grid.dart';
 import '../../../web/web_layout.dart';
 import '../../../web/web_widgets.dart';
 import '../data/booking_repository.dart';
+import '../logic/booking_insights.dart';
 import '../providers/booking_providers.dart';
 import '../providers/venue_providers.dart';
+import '../widgets/booking_actions.dart';
 import '../widgets/contact_row.dart';
 import '../widgets/fact_row.dart';
 import '../widgets/phone_booking_sheet.dart';
-import '../widgets/sport_icon.dart';
 import '../widgets/status_pill.dart';
 
 /// Bookings at a ground (its manager, and admins)
-/// Purpose: Answer requests, follow what's coming, add bookings taken by
-/// phone (everyone then sees the time as booked), and block time.
+/// Purpose: Today at a glance (how many, how long, the money, who's next);
+/// requests to answer (with how long is left), what's coming and what's
+/// past, by day; one tap to confirm, reject or mark paid; bookings taken by
+/// phone (everyone then sees the time as booked), and blocked time.
 /// Backend: Reads ground_booking_list; set_booking_status, set_booking_paid,
 /// book_by_phone, block_ground_time.
-/// Done when: Each answer reaches the customer as a notification.
+/// Done when: Each answer reaches the customer as a notification, and the
+/// manager sees what needs them without opening each booking.
 class VenueBookingsScreen extends ConsumerStatefulWidget {
   final String venueId;
 
@@ -51,6 +54,10 @@ class VenueBookingsScreen extends ConsumerStatefulWidget {
 class _VenueBookingsScreenState extends ConsumerState<VenueBookingsScreen> {
   // One of AppStrings.requests, upcoming, past.
   String _tab = AppStrings.requests;
+  String _query = '';
+
+  /// How many bookings a list has before it can be searched.
+  static const _searchFrom = 6;
 
   /// Which tab a booking goes under.
   static String _tabOf(GroundBooking b, DateTime now) {
@@ -59,11 +66,30 @@ class _VenueBookingsScreenState extends ConsumerState<VenueBookingsScreen> {
     return AppStrings.past;
   }
 
+  void _openTab(String tab) => setState(() {
+        _tab = tab;
+        _query = '';
+      });
+
   @override
   Widget build(BuildContext context) {
     final bookings = ref.watch(venueBookingsProvider(widget.venueId));
     final grounds = ref.watch(venueDetailsProvider(widget.venueId)).valueOrNull?.grounds ?? const <Ground>[];
-    final waiting = ref.watch(waitingBookingCountProvider(widget.venueId));
+    final now = DateTime.now();
+    final all = bookings.valueOrNull ?? const <GroundBooking>[];
+    int countOf(String tab) => all.where((b) => !b.isBlock && _tabOf(b, now) == tab).length;
+
+    // Scaled down to fit a phone's third of the width, count and all.
+    Widget tabLabel(String tab, int count) => FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(tab),
+              if (count > 0) ...[const SizedBox(width: 6), _CountBubble(count: count, urgent: tab == AppStrings.requests)],
+            ],
+          ),
+        );
 
     return Scaffold(
       appBar: AppBar(
@@ -108,15 +134,12 @@ class _VenueBookingsScreenState extends ConsumerState<VenueBookingsScreen> {
                 child: SegmentedButton<String>(
                   showSelectedIcon: false,
                   segments: [
-                    ButtonSegment(
-                      value: AppStrings.requests,
-                      label: Text(waiting > 0 ? '${AppStrings.requests} ($waiting)' : AppStrings.requests),
-                    ),
-                    const ButtonSegment(value: AppStrings.upcoming, label: Text(AppStrings.upcoming)),
+                    ButtonSegment(value: AppStrings.requests, label: tabLabel(AppStrings.requests, countOf(AppStrings.requests))),
+                    ButtonSegment(value: AppStrings.upcoming, label: tabLabel(AppStrings.upcoming, countOf(AppStrings.upcoming))),
                     const ButtonSegment(value: AppStrings.past, label: Text(AppStrings.past)),
                   ],
                   selected: {_tab},
-                  onSelectionChanged: (s) => setState(() => _tab = s.single),
+                  onSelectionChanged: (s) => _openTab(s.single),
                 ),
               ),
             ),
@@ -125,27 +148,64 @@ class _VenueBookingsScreenState extends ConsumerState<VenueBookingsScreen> {
                 value: bookings,
                 onRetry: () => ref.invalidate(venueBookingsProvider(widget.venueId)),
                 data: (bookings) {
-                  final now = DateTime.now();
-                  final shown = bookings.where((b) => _tabOf(b, now) == _tab).toList()
-                    // What's next first; the past, latest first.
-                    ..sort((a, b) => _tab == AppStrings.past
-                        ? b.startsAt.compareTo(a.startsAt)
-                        : a.startsAt.compareTo(b.startsAt));
+                  final inTab = bookings.where((b) => _tabOf(b, now) == _tab).toList();
+                  final shown = [for (final b in inTab) if (BookingInsights.matches(b, _query)) b];
+                  final upcoming = countOf(AppStrings.upcoming);
+                  final children = <Widget>[
+                    _TodayCard(today: TodayAtGround.of(bookings, now: now)),
+                    const SizedBox(height: 12),
+                    if (inTab.length > _searchFrom || _query.isNotEmpty) ...[
+                      TextField(
+                        decoration: const InputDecoration(
+                          hintText: AppStrings.searchBookings,
+                          prefixIcon: Icon(Icons.search_rounded),
+                        ),
+                        textInputAction: TextInputAction.search,
+                        onChanged: (q) => setState(() => _query = q),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (inTab.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 32),
+                        child: EmptyState(
+                          icon: Icons.event_note_outlined,
+                          message: AppStrings.noVenueBookings(_tab),
+                          // Nothing to answer: what's coming, a tap away.
+                          actionLabel: _tab == AppStrings.requests && upcoming > 0 ? AppStrings.seeUpcoming(upcoming) : null,
+                          onAction: () => _openTab(AppStrings.upcoming),
+                        ),
+                      )
+                    else if (shown.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 24),
+                        child: Text(AppStrings.noBookingsMatch,
+                            textAlign: TextAlign.center, style: TextStyle(color: context.palette.muted)),
+                      )
+                    else if (_tab == AppStrings.requests)
+                      // The soonest to lapse first.
+                      ...webCards(context, [
+                        for (final b in shown..sort((a, b) => a.startsAt.compareTo(b.startsAt)))
+                          _OwnerBookingTile(key: ValueKey(b.id), booking: b, showDay: true),
+                      ], gap: 8)
+                    else
+                      // What's next first; the past, latest first; by day.
+                      for (final (i, group)
+                          in BookingInsights.byDay(shown, latestFirst: _tab == AppStrings.past).indexed) ...[
+                        if (i > 0) const SizedBox(height: 12),
+                        _DayHeader(day: group.day, bookings: group.bookings),
+                        const SizedBox(height: 8),
+                        ...webCards(context, [
+                          for (final b in group.bookings) _OwnerBookingTile(key: ValueKey(b.id), booking: b),
+                        ], gap: 8),
+                      ],
+                  ];
                   return RefreshIndicator(
                     onRefresh: () => ref.refresh(venueBookingsProvider(widget.venueId).future),
-                    child: shown.isEmpty
-                        ? ListView(
-                            // Scrollable, so pull-to-refresh still works.
-                            children: [
-                              const SizedBox(height: 80),
-                              EmptyState(icon: Icons.event_note_outlined, message: AppStrings.noVenueBookings(_tab)),
-                            ],
-                          )
-                        : WebCardListView(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                            itemCount: shown.length,
-                            itemBuilder: (context, i) => _OwnerBookingTile(booking: shown[i]),
-                          ),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 96), // room for the add button
+                      children: children,
+                    ),
                   );
                 },
               ),
@@ -157,50 +217,234 @@ class _VenueBookingsScreenState extends ConsumerState<VenueBookingsScreen> {
   }
 }
 
+/// A count on a tab: orange for requests waiting.
+class _CountBubble extends StatelessWidget {
+  final int count;
+  final bool urgent;
+
+  const _CountBubble({required this.count, required this.urgent});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      constraints: const BoxConstraints(minWidth: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: urgent ? p.accent : p.surfaceSunken,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        '$count',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: urgent ? Colors.white : p.inkSoft,
+        ),
+      ),
+    );
+  }
+}
+
+/// Today at a glance: how many bookings, how many hours, the money they
+/// bring, and who's playing now or next.
+class _TodayCard extends StatelessWidget {
+  final TodayAtGround today;
+
+  const _TodayCard({required this.today});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final next = today.next;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const IconTile(icon: Icons.today_rounded, size: 44),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(AppStrings.todayAtGround, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Text(
+                    today.count == 0
+                        ? AppStrings.nothingBookedToday
+                        : [
+                            AppStrings.bookingCount(today.count),
+                            AppStrings.hoursCount(today.hours),
+                            AppStrings.expectedToday(today.expectedNu),
+                          ].join(' · '),
+                    style: TextStyle(color: p.inkSoft),
+                  ),
+                  if (next != null) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(today.nextIsNow ? Icons.sports_soccer_rounded : Icons.schedule_rounded,
+                            size: 16, color: today.nextIsNow ? p.success : p.brand),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            today.nextIsNow
+                                ? AppStrings.playingNow(_whoFor(next), next.endsAt)
+                                : AppStrings.nextUp(next.startsAt, _whoFor(next)),
+                            style: TextStyle(
+                              color: today.nextIsNow ? p.success : p.brand,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A day's heading: 'Today · 3 bookings · Nu. 4,500'.
+class _DayHeader extends StatelessWidget {
+  final DateTime day;
+  final List<GroundBooking> bookings;
+
+  const _DayHeader({required this.day, required this.bookings});
+
+  @override
+  Widget build(BuildContext context) {
+    final people = bookings.where((b) => !b.isBlock).toList();
+    final nu = people
+        .where((b) => b.status == BookingStatus.pending || b.status == BookingStatus.confirmed || b.status == BookingStatus.completed)
+        .fold(0, (total, b) => total + b.priceNu);
+    final isToday = day == BhutanTime.today();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, left: 4),
+      child: Text(
+        AppStrings.bookingDay(day, people.length, nu, blocks: bookings.length - people.length),
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: isToday ? context.palette.brand : context.palette.inkSoft,
+            ),
+      ),
+    );
+  }
+}
+
 String _whoFor(GroundBooking b) {
   if (b.isBlock) return AppStrings.blockedFor(b.ownerNote);
   final team = b.teamName?.trim() ?? '';
   return [AppStrings.bookedBy(b.contactName), if (team.isNotEmpty) team].join(' · ');
 }
 
-class _OwnerBookingTile extends StatelessWidget {
+/// One booking: its time on the left, who and how it stands, and the one
+/// thing it needs now, a tap away: an answer (a request), or the money (a
+/// game played and not paid). Tap it for everything else.
+class _OwnerBookingTile extends ConsumerStatefulWidget {
   final GroundBooking booking;
+  final bool showDay; // not under a day's heading: say which day
 
-  const _OwnerBookingTile({required this.booking});
+  const _OwnerBookingTile({super.key, required this.booking, this.showDay = false});
+
+  @override
+  ConsumerState<_OwnerBookingTile> createState() => _OwnerBookingTileState();
+}
+
+class _OwnerBookingTileState extends ConsumerState<_OwnerBookingTile> {
+  bool _busy = false;
+
+  void _setBusy(bool busy) {
+    if (mounted) setState(() => _busy = busy);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final booking = widget.booking;
     final muted = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13.5);
     final waiting = booking.status == BookingStatus.pending;
+    final within = BookingInsights.answerWithin(booking);
+    final toAnswer = waiting && !booking.hasStarted();
+    final toCollect = booking.isOwed && booking.hasStarted();
+
+    final Widget trailing;
+    if (_busy) {
+      trailing = const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5));
+    } else if (toAnswer) {
+      trailing = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: AppStrings.rejectBooking,
+            icon: Icon(Icons.close_rounded, color: p.danger),
+            onPressed: () => changeBookingStatus(context, ref, booking, BookingStatus.rejected, onBusy: _setBusy),
+          ),
+          IconButton.filled(
+            tooltip: AppStrings.confirmBooking,
+            style: IconButton.styleFrom(backgroundColor: p.success, foregroundColor: Colors.white),
+            icon: const Icon(Icons.check_rounded),
+            onPressed: () => changeBookingStatus(context, ref, booking, BookingStatus.confirmed, onBusy: _setBusy),
+          ),
+        ],
+      );
+    } else if (toCollect) {
+      trailing = FilledButton.tonal(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          visualDensity: VisualDensity.compact,
+        ),
+        onPressed: () => setBookingPaid(context, ref, booking, true, onBusy: _setBusy),
+        child: const Text(AppStrings.markPaidShort),
+      );
+    } else {
+      trailing = Icon(Icons.chevron_right_rounded, color: p.muted);
+    }
+
     return Card(
-      color: waiting ? context.palette.highlight : null,
+      color: waiting ? p.highlight : null,
       shape: waiting
           ? RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              side: BorderSide(color: context.palette.accent.withValues(alpha: 0.35)),
+              side: BorderSide(color: p.accent.withValues(alpha: 0.35)),
             )
           : null,
       child: ListTile(
-        contentPadding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-        leading: IconTile(
-          icon: booking.isBlock ? Icons.block_rounded : sportIcon(booking.sport),
-          color: booking.isBlock ? context.palette.heading : context.palette.brand,
-          size: 48,
-        ),
+        contentPadding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+        leading: _TimeTile(booking: booking),
         title: Text(_whoFor(booking), style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 2),
-            Text(AppStrings.bookingTime(booking.startsAt, booking.endsAt),
-                style: TextStyle(color: context.palette.inkSoft)),
+            Text(
+              widget.showDay
+                  ? AppStrings.bookingTime(booking.startsAt, booking.endsAt)
+                  : AppStrings.hoursRange(booking.weeklyTime.startHour, booking.weeklyTime.endHour),
+              style: TextStyle(color: p.inkSoft),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                BookingStatusChip(booking: booking),
+                // A request with time left says how long instead: it's waiting, as its tab says.
+                if (within == null) BookingStatusChip(booking: booking),
+                if (within != null)
+                  StatusPill(
+                    label: AppStrings.answerWithin(within),
+                    color: within < const Duration(hours: 2) ? p.danger : p.brand,
+                  ),
                 if (booking.isPhone) Text(AppStrings.byPhone, style: muted),
                 if (!booking.isBlock)
                   Text('${PriceUtils.nu(booking.priceNu)} · ${AppStrings.paymentStatusLabel(booking.paymentStatus)}',
@@ -209,7 +453,7 @@ class _OwnerBookingTile extends StatelessWidget {
             ),
           ],
         ),
-        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
+        trailing: trailing,
         onTap: () => showAppSheet<void>(
           context: context,
           showDragHandle: true,
@@ -217,6 +461,43 @@ class _OwnerBookingTile extends StatelessWidget {
           useSafeArea: true,
           builder: (_) => _OwnerBookingDetails(booking: booking),
         ),
+      ),
+    );
+  }
+}
+
+/// A booking's start, big, with how long it lasts: '6 pm', '2 h'. Blocked
+/// time shows as blocked.
+class _TimeTile extends StatelessWidget {
+  final GroundBooking booking;
+
+  const _TimeTile({required this.booking});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    if (booking.isBlock) return IconTile(icon: Icons.block_rounded, color: p.heading, size: 52);
+    final open = booking.isOpen || booking.status == BookingStatus.completed;
+    final color = open ? p.brand : p.disabled;
+    return Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: p.isDark ? 0.14 : 0.08),
+        borderRadius: BorderRadius.circular(Radii.sm),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              AppStrings.hourLabel(booking.weeklyTime.startHour),
+              style: TextStyle(fontWeight: FontWeight.w800, color: color, fontSize: 14),
+            ),
+          ),
+          Text('${booking.hours} h', style: TextStyle(color: p.muted, fontSize: 11.5)),
+        ],
       ),
     );
   }
@@ -235,26 +516,20 @@ class _OwnerBookingDetails extends ConsumerStatefulWidget {
 class _OwnerBookingDetailsState extends ConsumerState<_OwnerBookingDetails> {
   bool _saving = false;
 
-  /// [error]: what to say when [action] fails, if not the usual message.
-  Future<void> _run(Future<void> Function(BookingRepository repo) action, String done,
-      {String? Function(Object e)? error}) async {
-    setState(() => _saving = true);
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    final booking = widget.booking;
-    try {
-      await action(ref.read(bookingRepositoryProvider));
-      ref.invalidate(venueBookingsProvider(booking.venueId));
-      ref.invalidate(dayBookingsProvider); // what was collected that day
-      ref.invalidate(availabilityProvider((groundId: booking.groundId, day: BhutanTime.dayOf(booking.startsAt))));
-      navigator.pop();
-      messenger.hideCurrentSnackBar(); // the news now, not after the last message
-      messenger.showSnackBar(SnackBar(content: Text(done)));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(error?.call(e) ?? ErrorMessages.from(e))));
-      if (mounted) setState(() => _saving = false);
-    }
+  void _setSaving(bool saving) {
+    if (mounted) setState(() => _saving = saving);
   }
+
+  /// Done: the sheet closes.
+  void _closeIf(bool done) {
+    if (done && mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _setStatus(String status) async =>
+      _closeIf(await changeBookingStatus(context, ref, widget.booking, status, onBusy: _setSaving));
+
+  Future<void> _setPaid(bool paid) async =>
+      _closeIf(await setBookingPaid(context, ref, widget.booking, paid, onBusy: _setSaving));
 
   /// Its day and time, held every week for the same person from now on.
   Future<void> _makeRegular() async {
@@ -267,7 +542,11 @@ class _OwnerBookingDetailsState extends ConsumerState<_OwnerBookingDetails> {
       confirmLabel: AppStrings.markRegular,
     );
     if (!ok || !mounted) return;
-    await _run(
+    _setSaving(true);
+    final done = await runBookingAction(
+      context,
+      ref,
+      booking,
       (repo) async {
         await repo.makeRegular(booking.id);
         ref.invalidate(regularBookingsProvider(booking.groundId));
@@ -281,61 +560,8 @@ class _OwnerBookingDetailsState extends ConsumerState<_OwnerBookingDetails> {
         _ => null,
       },
     );
-  }
-
-  /// Confirming, rejecting and cancelling ask for an optional message; the
-  /// rest ask to confirm.
-  Future<void> _setStatus(String status) async {
-    final booking = widget.booking;
-    String? note;
-    if (booking.isBlock) {
-      final ok = await confirm(context,
-          title: AppStrings.removeBlockTitle, confirmLabel: AppStrings.removeBlock, destructive: true);
-      if (!ok || !mounted) return;
-      return _run((repo) => repo.setStatus(booking.id, status), AppStrings.blockRemoved);
-    }
-    // Taken by phone: nobody to send a message to in the app.
-    if (booking.isPhone && status == BookingStatus.cancelled) {
-      final ok = await confirm(context,
-          title: AppStrings.cancelBookingTitle,
-          message: AppStrings.cancelPhoneBookingMessage,
-          confirmLabel: AppStrings.cancelBooking,
-          destructive: true);
-      if (!ok || !mounted) return;
-      return _run((repo) => repo.setStatus(booking.id, status), AppStrings.phoneBookingCancelled);
-    }
-    switch (status) {
-      case BookingStatus.confirmed || BookingStatus.rejected || BookingStatus.cancelled:
-        note = await showTextDialog(
-          context,
-          title: switch (status) {
-            BookingStatus.confirmed => AppStrings.confirmBookingTitle,
-            BookingStatus.rejected => AppStrings.rejectBookingTitle,
-            _ => AppStrings.cancelBookingTitle,
-          },
-          hint: switch (status) {
-            BookingStatus.confirmed => AppStrings.confirmBookingHint,
-            BookingStatus.rejected => AppStrings.rejectBookingHint,
-            _ => AppStrings.cancelBookingVenueHint,
-          },
-          confirmLabel: switch (status) {
-            BookingStatus.confirmed => AppStrings.confirmBooking,
-            BookingStatus.rejected => AppStrings.rejectBooking,
-            _ => AppStrings.cancelBooking,
-          },
-        );
-        if (note == null) return;
-      default:
-        final ok = await confirm(
-          context,
-          title: status == BookingStatus.completed ? AppStrings.markPlayed : AppStrings.markNoShow,
-          confirmLabel: status == BookingStatus.completed ? AppStrings.markPlayed : AppStrings.markNoShow,
-        );
-        if (!ok) return;
-    }
-    if (!mounted) return;
-    await _run((repo) => repo.setStatus(booking.id, status, note: note),
-        AppStrings.bookingStatusChanged(status, byOwner: true));
+    if (!done) _setSaving(false);
+    _closeIf(done);
   }
 
   @override
@@ -473,10 +699,7 @@ class _OwnerBookingDetailsState extends ConsumerState<_OwnerBookingDetails> {
           style: outlined,
           icon: Icon(booking.paymentStatus == PaymentStatus.paid ? Icons.money_off_outlined : Icons.paid_outlined),
           label: Text(booking.paymentStatus == PaymentStatus.paid ? AppStrings.markNotPaid : AppStrings.markPaid),
-          onPressed: () {
-            final paid = booking.paymentStatus != PaymentStatus.paid;
-            _run((repo) => repo.setPaid(booking.id, paid), AppStrings.paymentChanged(paid: paid));
-          },
+          onPressed: () => _setPaid(booking.paymentStatus != PaymentStatus.paid),
         ),
         gap,
       ],

@@ -988,7 +988,9 @@ class FakeVenueRepository implements VenueRepository {
 /// it (42501). Each period follows on from the last; payments are one month
 /// at a time, in the last week (KH409).
 class FakeSubscriptionRepository implements SubscriptionRepository {
-  FakeSubscriptionRepository(this.venues, {required this.periods, required this.settings, required this.viewerIsAdmin});
+  FakeSubscriptionRepository(this.venues,
+      {required this.periods, required this.settings, required this.viewerIsAdmin, List<PaymentClaim> claims = const []})
+      : claims = [...claims];
 
   final FakeVenueRepository venues;
   final List<SubscriptionPeriod> periods; // latest first
@@ -1121,6 +1123,106 @@ class FakeSubscriptionRepository implements SubscriptionRepository {
   Future<void> saveSettings(SubscriptionSettings settings) async {
     _adminOnly();
     this.settings = settings;
+  }
+
+  // Managers say they've paid (section 18), as the database checks it.
+
+  /// Every claim, latest first; the receipts' photos sent; reminders sent.
+  final List<PaymentClaim> claims;
+  final proofs = <String, Uint8List>{};
+  final reminded = <String>[];
+
+  PaymentClaim _decide(PaymentClaim c, String status, {String? adminNote}) => PaymentClaim(
+        id: c.id,
+        venueId: c.venueId,
+        amountNu: c.amountNu,
+        paymentMethod: c.paymentMethod,
+        paymentReference: c.paymentReference,
+        note: c.note,
+        proofPath: c.proofPath,
+        status: status,
+        adminNote: adminNote,
+        createdAt: c.createdAt,
+        decidedAt: DateTime.now(),
+      );
+
+  PaymentClaim _waiting(String claimId) =>
+      claims.where((c) => c.id == claimId && c.isPending).firstOrNull ??
+      (throw const PostgrestException(message: 'No payment waiting with this ID', code: 'P0002'));
+
+  void _replace(PaymentClaim c) => claims[claims.indexWhere((x) => x.id == c.id)] = c;
+
+  @override
+  Future<List<PaymentClaim>> getClaims(String venueId) async => [
+        for (final c in claims)
+          if (c.venueId == venueId) c,
+      ];
+
+  @override
+  Future<List<PaymentClaim>> getWaitingClaims() async => [
+        for (final c in claims.reversed)
+          if (c.isPending) c,
+      ];
+
+  @override
+  Future<void> claimPayment(String venueId,
+      {required int amountNu, required String method, String? reference, String? note, Uint8List? proof}) async {
+    if (viewerIsAdmin) throw const PostgrestException(message: "Only the ground's manager", code: '42501');
+    if (reference == null && {BillingMethod.mbob, BillingMethod.mpay, BillingMethod.bank}.contains(method)) {
+      throw const PostgrestException(message: 'Enter the journal number', code: '22023');
+    }
+    if (!_of(venueId).canPayNextMonth()) {
+      throw const PostgrestException(message: 'Paid more than a week ahead', code: 'KH409');
+    }
+    if (claims.any((c) => c.venueId == venueId && c.isPending)) {
+      throw const PostgrestException(message: 'A payment is already waiting', code: 'KH412');
+    }
+    final id = 'claim-${claims.length + 1}';
+    if (proof != null) proofs['$me/$id.jpg'] = proof;
+    claims.insert(
+      0,
+      PaymentClaim(
+        id: id,
+        venueId: venueId,
+        amountNu: amountNu,
+        paymentMethod: method,
+        paymentReference: reference,
+        note: note,
+        proofPath: proof == null ? null : '$me/$id.jpg',
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
+  @override
+  Future<void> withdrawClaim(String claimId) async => _replace(_decide(_waiting(claimId), ClaimStatus.withdrawn));
+
+  @override
+  Future<String> proofUrl(String path) async => 'https://example.com/$path';
+
+  @override
+  Future<void> approveClaim(String claimId, {int? amountNu}) async {
+    _adminOnly();
+    final c = _waiting(claimId);
+    await recordPayment(c.venueId,
+        amountNu: amountNu ?? c.amountNu, method: c.paymentMethod, reference: c.paymentReference, note: c.note);
+    _replace(_decide(c, ClaimStatus.approved));
+  }
+
+  @override
+  Future<void> rejectClaim(String claimId, String reason) async {
+    _adminOnly();
+    if (reason.trim().isEmpty) throw const PostgrestException(message: 'Say why', code: '22023');
+    _replace(_decide(_waiting(claimId), ClaimStatus.rejected, adminNote: reason.trim()));
+  }
+
+  @override
+  Future<void> remind(String venueId) async {
+    _adminOnly();
+    if (reminded.contains(venueId)) {
+      throw const PostgrestException(message: 'They were reminded today already', code: 'KH429');
+    }
+    reminded.add(venueId);
   }
 }
 
@@ -2611,6 +2713,7 @@ Future<Fakes> pumpApp(
   List<BusySpan> busy = const [], // taken times on tournaments' grounds
   List<InventoryItem> inventory = const [], // grounds' equipment
   List<InventoryLoan> inventoryLoans = const [], // and what's lent out
+  List<PaymentClaim> paymentClaims = const [], // managers' 'I've paid', latest first
 }) async {
   // A phone-sized screen (iPhone 16).
   tester.view.physicalSize = const Size(1179, 2556);
@@ -2659,6 +2762,7 @@ Future<Fakes> pumpApp(
       periods: [...subscriptionPeriods],
       settings: subscriptionSettings,
       viewerIsAdmin: role == UserRole.admin,
+      claims: paymentClaims,
     ),
     location: FakeLocationService(position: myPosition, allowed: locationAllowed),
     files: FakeFileSharer(),

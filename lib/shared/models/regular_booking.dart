@@ -1,3 +1,4 @@
+import '../../core/constants/app_constants.dart';
 import 'ground.dart';
 import 'ground_booking.dart';
 
@@ -55,6 +56,26 @@ class BookerRecord {
 
   /// Their latest booking's start, or null with none (only a regular booking).
   DateTime? get lastBooked => bookings.firstOrNull?.startsAt;
+
+  /// What they paid, over every booking marked paid (as Income counts it).
+  int get spentNu => bookings.fold(0, (nu, b) => b.isCollected ? nu + b.priceNu : nu);
+
+  /// Times they didn't come.
+  int get noShows => bookings.where((b) => b.status == BookingStatus.noShow).length;
+
+  /// Booked and played (or about to) at least [loyalFrom] times.
+  bool get isLoyal =>
+      bookings.where((b) => b.status == BookingStatus.confirmed || b.status == BookingStatus.completed).length >=
+      loyalFrom;
+  static const loyalFrom = 5;
+
+  /// The teams they booked for, latest first, each once.
+  List<String> get teams => {
+        for (final b in bookings)
+          if (b.teamName?.trim() case final team? when team.isNotEmpty) team,
+        for (final r in regulars)
+          if (r.teamName?.trim() case final team? when team.isNotEmpty) team,
+      }.toList();
 
   /// Everyone in [bookings] (customers' and those taken by phone; not
   /// blocked time) and [regulars]: regulars first, then the latest to book.

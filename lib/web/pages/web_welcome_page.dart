@@ -233,7 +233,7 @@ class _SectionHead extends StatelessWidget {
     final words = Column(
       crossAxisAlignment: align,
       children: [
-        if (eyebrow != null) ...[_Eyebrow(eyebrow), const SizedBox(height: 14)],
+        if (eyebrow != null) ...[_Eyebrow(eyebrow), const SizedBox(height: 18)],
         Semantics(
           header: true,
           child: Text(title, textAlign: textAlign, style: _titleStyle(context, p.ink)),
@@ -277,8 +277,8 @@ TextStyle _titleStyle(BuildContext context, Color color) {
       height: 1.12);
 }
 
-/// A short label in capitals over a title, in the brand's orange; [onNight],
-/// in gold.
+/// A short label in capitals over a title, on a pill with a glowing dot: the
+/// brand's tint and orange; [onNight], frosted glass and gold, as the hero's.
 class _Eyebrow extends StatelessWidget {
   final String label;
   final bool onNight;
@@ -287,21 +287,47 @@ class _Eyebrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      label.toUpperCase(),
-      style: TextStyle(
-        color: onNight ? WebNight.gold : context.palette.brand,
-        fontSize: 12.5,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.6,
+    final p = context.palette;
+    final dot = onNight ? WebNight.gold : p.brand;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(11, 6, 13, 6),
+      decoration: BoxDecoration(
+        color: onNight ? Colors.white.withValues(alpha: 0.07) : p.brandTint,
+        borderRadius: BorderRadius.circular(Radii.pill),
+        border: Border.all(color: onNight ? Colors.white.withValues(alpha: 0.14) : p.brand.withValues(alpha: 0.16)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: dot,
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: dot.withValues(alpha: 0.7), blurRadius: 8)],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label.toUpperCase(),
+            style: TextStyle(
+              color: onNight ? WebNight.gold : p.onBrandTint,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.4,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// The page's one background, under every section: the night panels and
-/// the cards give it its rhythm, not bands of colour.
-Color _pageColor(AppPalette p) => p.surface;
+/// The page's one background, under every section: a warm off-white, so the
+/// white cards on it stand forward. The night panels and the cards give it
+/// its rhythm, not bands of colour.
+Color _pageColor(AppPalette p) => p.canvas;
 
 /// Is the window roomy enough for two columns side by side, a picture beside words.
 bool _roomy(BuildContext context) => MediaQuery.sizeOf(context).width >= 1100;
@@ -1124,9 +1150,9 @@ class _Sports extends ConsumerWidget {
   }
 }
 
-/// One sport: its court floodlit at night (_FloodlitCourt), framed in a
-/// white card, with its name and how many grounds have it under it. Under
-/// the pointer the card lifts and the lights come up.
+/// One sport: its court floodlit at night (_FloodlitCourt) filling the card,
+/// with its name and how many grounds have it over the dark at its foot.
+/// Under the pointer the card lifts and the lights come up.
 class _SportCard extends StatefulWidget {
   final String sport;
   final int? count;
@@ -1147,6 +1173,8 @@ class _SportCardState extends State<_SportCard> {
     final sport = widget.sport;
     final count = widget.count;
     final phone = _phone(context);
+    final tone = _CourtTone.of(sport);
+    const radius = BorderRadius.all(Radius.circular(24));
 
     return Semantics(
       button: true,
@@ -1163,70 +1191,107 @@ class _SportCardState extends State<_SportCard> {
             duration: const Duration(milliseconds: 320),
             curve: Curves.easeOutCubic,
             builder: (context, t, _) => Transform.translate(
-              offset: Offset(0, -4 * t),
+              offset: Offset(0, -6 * t),
               child: Container(
-                padding: const EdgeInsets.all(8),
+                height: phone ? 188 : 300,
                 decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: Color.lerp(p.line, p.outline, t)!),
-                  boxShadow: webShadow(p, lifted: _hovered),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(17),
-                      child: SizedBox(height: phone ? 112 : 172, child: _FloodlitCourt(sport: sport, light: t)),
-                    ),
-                    Padding(
-                      padding:
-                          phone ? const EdgeInsets.fromLTRB(8, 12, 4, 6) : const EdgeInsets.fromLTRB(12, 16, 8, 10),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  AppStrings.sportLabel(sport),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: p.ink,
-                                    fontSize: phone ? 16 : 19,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.3,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  count != null && count > 0 ? WebStrings.groundCount(count) : WebStrings.seeGrounds,
-                                  style: TextStyle(color: p.muted, fontSize: 14, fontWeight: FontWeight.w500),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            width: phone ? 30 : 36,
-                            height: phone ? 30 : 36,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color.lerp(p.surfaceSunken, p.brand, t),
-                            ),
-                            child: Transform.rotate(
-                              angle: -0.785 * (1 - t), // ↗ at rest, → under the pointer
-                              child: Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 18,
-                                color: Color.lerp(p.inkSoft, p.onBrand, t),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                  borderRadius: radius,
+                  boxShadow: [
+                    ...webShadow(p, lifted: _hovered),
+                    // The court's own light, spilling under it.
+                    BoxShadow(
+                      color: tone.light.withValues(alpha: 0.22 * t),
+                      blurRadius: 36,
+                      offset: const Offset(0, 16),
                     ),
                   ],
+                ),
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.08 + 0.08 * t)),
+                ),
+                child: ClipRRect(
+                  borderRadius: radius,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _FloodlitCourt(
+                        sport: sport,
+                        light: t,
+                        court: phone
+                            ? const EdgeInsets.fromLTRB(16, 18, 16, 66)
+                            : const EdgeInsets.fromLTRB(26, 40, 26, 96),
+                      ),
+                      // The dark at its foot, under the words.
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: phone ? 96 : 140,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [tone.night.last.withValues(alpha: 0), tone.night.last.withValues(alpha: 0.92)],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: phone ? 14 : 22,
+                        right: phone ? 12 : 18,
+                        bottom: phone ? 14 : 20,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    AppStrings.sportLabel(sport),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: WebNight.ink,
+                                      fontFamily: WebFonts.display,
+                                      fontSize: phone ? 18 : 23,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.4,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    count != null && count > 0 ? WebStrings.groundCount(count) : WebStrings.seeGrounds,
+                                    style: TextStyle(
+                                      color: WebNight.inkSoft.withValues(alpha: 0.72),
+                                      fontSize: phone ? 13 : 14,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // Frosted glass at rest; the brand's orange under the pointer.
+                            Container(
+                              width: phone ? 30 : 38,
+                              height: phone ? 30 : 38,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Color.lerp(Colors.white.withValues(alpha: 0.12), WebNight.ember, t),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.18 * (1 - t))),
+                              ),
+                              child: Transform.rotate(
+                                angle: -0.785 * (1 - t), // ↗ at rest, → under the pointer
+                                child: Icon(Icons.arrow_forward_rounded, size: phone ? 16 : 18, color: Colors.white),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1237,36 +1302,67 @@ class _SportCardState extends State<_SportCard> {
   }
 }
 
+/// The colours of a sport's court under floodlights: the [night] around it,
+/// top to bottom, and the [light] its lamps cast. Each in the colour it's
+/// played on, kept deep so they sit with the brand's night: futsal's indoor
+/// blue, football's turf, badminton's green, and basketball's hardwood in
+/// the brand's own ember.
+class _CourtTone {
+  final List<Color> night;
+  final Color light;
+
+  const _CourtTone(this.night, this.light);
+
+  static _CourtTone of(String sport) => switch (sport) {
+        Sport.futsal => const _CourtTone([Color(0xFF1D2858), Color(0xFF0F1534), Color(0xFF070A1D)], Color(0xFF7E9BFF)),
+        Sport.football => const _CourtTone([Color(0xFF15462D), Color(0xFF0B2819), Color(0xFF05150D)], Color(0xFF6CD49A)),
+        Sport.badminton => const _CourtTone([Color(0xFF114243), Color(0xFF092627), Color(0xFF041415)], Color(0xFF5ED6CB)),
+        _ => const _CourtTone([WebNight.top, WebNight.middle, WebNight.bottom], WebNight.ember),
+      };
+}
+
 /// A sport's court at night, seen from the stands: its lines in the
-/// floodlights' gold, lying away into the dark, lit from above. [light],
-/// 0 to 1: the lights coming up. Decoration only.
+/// floodlights' warm white, lying away into the dark, lit from above, in its
+/// own colours (_CourtTone). [court]: where it lies in the box. [light], 0
+/// to 1: the lights coming up. Decoration only.
 class _FloodlitCourt extends StatelessWidget {
   final String sport;
   final double light;
+  final EdgeInsets court;
 
-  const _FloodlitCourt({required this.sport, required this.light});
+  const _FloodlitCourt({required this.sport, required this.light, required this.court});
 
   @override
   Widget build(BuildContext context) {
+    final tone = _CourtTone.of(sport);
     return Stack(
       fit: StackFit.expand,
       children: [
-        const DecoratedBox(decoration: BoxDecoration(gradient: WebNight.background)),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: tone.night,
+              stops: const [0, 0.5, 1],
+            ),
+          ),
+        ),
         // The floodlights, from above.
         DecoratedBox(
           decoration: BoxDecoration(
             gradient: RadialGradient(
               center: const Alignment(0, -1.2),
-              radius: 1.2,
-              colors: [WebNight.ember.withValues(alpha: 0.30 + 0.16 * light), WebNight.ember.withValues(alpha: 0)],
+              radius: 1.25,
+              colors: [tone.light.withValues(alpha: 0.30 + 0.16 * light), tone.light.withValues(alpha: 0)],
             ),
           ),
         ),
         Positioned(
-          left: 24,
-          right: 24,
-          top: 34,
-          bottom: 6,
+          left: court.left,
+          right: court.right,
+          top: court.top,
+          bottom: court.bottom,
           child: Transform.scale(
             scale: 1 + 0.05 * light,
             child: Transform(
@@ -1275,19 +1371,19 @@ class _FloodlitCourt extends StatelessWidget {
                 ..setEntry(3, 2, 0.0018)
                 ..rotateX(0.82),
               child: DecoratedBox(
-                // The turf, catching the light.
+                // The court's floor, catching the light.
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
                     radius: 0.8,
                     colors: [
-                      WebNight.gold.withValues(alpha: 0.16 + 0.08 * light),
-                      WebNight.gold.withValues(alpha: 0.03),
+                      tone.light.withValues(alpha: 0.20 + 0.10 * light),
+                      tone.light.withValues(alpha: 0.04),
                     ],
                   ),
                 ),
                 child: CourtLines(
                   sport: sport,
-                  color: WebNight.goldLight.withValues(alpha: 0.55 + 0.3 * light),
+                  color: Color.lerp(Colors.white, WebNight.goldLight, 0.35)!.withValues(alpha: 0.6 + 0.3 * light),
                   strokeWidth: 1.8,
                 ),
               ),
@@ -1694,33 +1790,37 @@ class _Features extends StatelessWidget {
             ),
             SizedBox(height: phone ? 36 : 60),
             row(
-              const _Tile(
+              _Tile(
                 icon: Icons.schedule_rounded,
                 title: WebStrings.feature1,
                 info: WebStrings.feature1Info,
-                picture: _FreeTimesPicture(),
+                picture: const _FreeTimesPicture(),
+                fill: !stacked,
               ),
-              const _Tile(
+              _Tile(
                 icon: Icons.bolt_rounded,
                 title: WebStrings.feature2,
                 info: WebStrings.feature2Info,
-                picture: _InstantPicture(),
+                picture: const _InstantPicture(),
+                fill: !stacked,
               ),
               wideFirst: true,
             ),
             SizedBox(height: stacked ? 16 : 20),
             row(
-              const _Tile(
+              _Tile(
                 icon: Icons.verified_rounded,
                 title: WebStrings.feature4,
                 info: WebStrings.feature4Info,
-                picture: _VerifiedPicture(),
+                picture: const _VerifiedPicture(),
+                fill: !stacked,
               ),
-              const _Tile(
+              _Tile(
                 icon: Icons.emoji_events_rounded,
                 title: WebStrings.feature3,
                 info: WebStrings.feature3Info,
-                picture: _MatchPicture(),
+                picture: const _MatchPicture(),
+                fill: !stacked,
               ),
               wideFirst: false,
             ),
@@ -1732,14 +1832,17 @@ class _Features extends StatelessWidget {
 }
 
 /// One tile of the bento: its [picture] on top, then its icon, [title] and
-/// [info]; the tile lifts a little under the pointer.
+/// [info]; the tile lifts a little under the pointer. [fill]: as tall as the
+/// tile beside it, the room to spare around the picture, so the words of
+/// both line up at the foot.
 class _Tile extends StatefulWidget {
   final IconData icon;
   final String title;
   final String info;
   final Widget picture;
+  final bool fill;
 
-  const _Tile({required this.icon, required this.title, required this.info, required this.picture});
+  const _Tile({required this.icon, required this.title, required this.info, required this.picture, this.fill = false});
 
   @override
   State<_Tile> createState() => _TileState();
@@ -1752,6 +1855,15 @@ class _TileState extends State<_Tile> {
   Widget build(BuildContext context) {
     final p = context.palette;
     const radius = BorderRadius.all(Radius.circular(26));
+    // The picture on a faint grid of dots that fills its part of the tile.
+    final stage = Stack(
+      children: [
+        Positioned.fill(child: _DotGrid(color: p.brand)),
+        Align(
+          child: SizedBox(height: 176, width: double.infinity, child: ExcludeSemantics(child: widget.picture)),
+        ),
+      ],
+    );
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -1777,7 +1889,7 @@ class _TileState extends State<_Tile> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(height: 176, child: ExcludeSemantics(child: widget.picture)),
+              if (widget.fill) Expanded(child: stage) else SizedBox(height: 176, child: stage),
               Padding(
                 padding: _phone(context)
                     ? const EdgeInsets.fromLTRB(20, 4, 20, 22)
@@ -1815,6 +1927,44 @@ class _TileState extends State<_Tile> {
       ),
     );
   }
+}
+
+/// Small dots of [color] in a square grid, strongest in the middle and
+/// fading out to the edges: the stage under a bento tile's picture.
+class _DotGrid extends StatelessWidget {
+  final Color color;
+
+  const _DotGrid({required this.color});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(painter: _DotGridPainter(color));
+}
+
+class _DotGridPainter extends CustomPainter {
+  final Color color;
+
+  const _DotGridPainter(this.color);
+
+  static const _gap = 18.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final reach = size.shortestSide * 0.5 + size.longestSide * 0.25;
+    if (reach <= 0) return;
+    final paint = Paint();
+    for (var y = _gap / 2; y < size.height; y += _gap) {
+      for (var x = _gap / 2; x < size.width; x += _gap) {
+        final fade = 1 - (Offset(x, y) - center).distance / reach;
+        if (fade <= 0) continue;
+        paint.color = color.withValues(alpha: 0.16 * fade * fade);
+        canvas.drawCircle(Offset(x, y), 1.1, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotGridPainter oldDelegate) => oldDelegate.color != color;
 }
 
 /// Tonight's hours at a ground, free and taken, one of them chosen.
@@ -2245,25 +2395,60 @@ class _Step extends StatelessWidget {
         children: [
           Row(
             children: [
+              // The step's icon, lit in the brand's glow, in a ring of its tint.
               Container(
-                width: 52,
-                height: 52,
+                padding: const EdgeInsets.all(5),
                 decoration: BoxDecoration(
-                  color: p.surface,
                   shape: BoxShape.circle,
-                  border: Border.all(color: p.outline),
-                  boxShadow: webShadow(p),
+                  color: p.brandTint,
+                  border: Border.all(color: p.brand.withValues(alpha: 0.14)),
                 ),
-                child: Icon(icon, color: p.brand, size: 22),
+                child: Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [WebNight.ember, WebNight.flame],
+                    ),
+                    boxShadow: [
+                      BoxShadow(color: WebNight.flame.withValues(alpha: 0.30), blurRadius: 18, offset: const Offset(0, 8)),
+                    ],
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 23),
+                ),
               ),
               const SizedBox(width: 18),
-              if (!last) Expanded(child: Divider(height: 1, thickness: 1, color: p.outline)) else const Spacer(),
+              // On to the next step, fading as it goes.
+              if (!last)
+                Expanded(
+                  child: Container(
+                    height: 2,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(1),
+                      gradient: LinearGradient(colors: [p.brand.withValues(alpha: 0.45), p.line]),
+                    ),
+                  ),
+                )
+              else
+                const Spacer(),
             ],
           ),
           const SizedBox(height: 26),
+          // The step's number, large and faint in the Display cut.
           Text(
-            WebStrings.stepNumber(number).toUpperCase(),
-            style: TextStyle(color: p.brand, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1.6),
+            number.toString().padLeft(2, '0'),
+            semanticsLabel: WebStrings.stepNumber(number),
+            style: TextStyle(
+              color: p.brand.withValues(alpha: 0.32),
+              fontFamily: WebFonts.display,
+              fontSize: 44,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -1.4,
+              height: 1,
+            ),
           ),
           const SizedBox(height: 10),
           Text(title, style: TextStyle(color: p.ink, fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
@@ -3336,25 +3521,24 @@ class _Faq extends StatelessWidget {
         ],
       ),
     );
-    const head = _SectionHead(eyebrow: WebStrings.faqEyebrow, title: WebStrings.faqTitle, info: WebStrings.faqInfo);
-
+    // The title over the questions, both in the middle, the questions no
+    // wider than reads well.
     return _Section(
       color: _pageColor(p),
       padding: _phone(context) ? const EdgeInsets.fromLTRB(0, 48, 0, 64) : const EdgeInsets.fromLTRB(0, 72, 0, 112),
       child: _InView(
-        child: roomy
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Expanded(flex: 4, child: head),
-                  const SizedBox(width: 64),
-                  Expanded(flex: 6, child: questions),
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [head, const SizedBox(height: 40), questions],
-              ),
+        child: Column(
+          children: [
+            const _SectionHead(
+              eyebrow: WebStrings.faqEyebrow,
+              title: WebStrings.faqTitle,
+              info: WebStrings.faqInfo,
+              centered: true,
+            ),
+            SizedBox(height: roomy ? 52 : 40),
+            ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: questions),
+          ],
+        ),
       ),
     );
   }
@@ -3573,36 +3757,57 @@ class _Footer extends StatelessWidget {
     final small = TextStyle(color: p.muted, fontSize: 13.5);
 
     return DecoratedBox(
-      decoration: BoxDecoration(color: p.surface, border: Border(top: BorderSide(color: p.line))),
-      child: _Section(
-        padding: EdgeInsets.fromLTRB(0, narrow ? 48 : 64, 0, 40),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // A narrow window: the brand over the links.
-            if (narrow) ...[
-              brand,
-              const SizedBox(height: 40),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: columns),
-            ] else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [Expanded(flex: 4, child: brand), ...columns],
+      decoration: BoxDecoration(color: p.surface),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Its top edge: a hairline catching the brand's orange and gold in the middle.
+          Container(
+            height: 1,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [p.line, p.brand.withValues(alpha: 0.7), WebNight.gold.withValues(alpha: 0.85), p.line],
+                stops: const [0, 0.38, 0.62, 1],
               ),
-            SizedBox(height: narrow ? 28 : 52),
-            Divider(height: 1, color: p.line),
-            const SizedBox(height: 22),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: Space.md,
-              runSpacing: Space.xs,
-              children: [
-                Text(WebStrings.copyright(DateTime.now().year), style: small),
-                Text(WebStrings.madeInBhutan, style: small),
-              ],
             ),
-          ],
-        ),
+          ),
+          _footerBody(p, narrow, brand, columns, small),
+        ],
+      ),
+    );
+  }
+
+  /// The brand, the link columns and the small print.
+  Widget _footerBody(AppPalette p, bool narrow, Widget brand, List<Widget> columns, TextStyle small) {
+    return _Section(
+      padding: EdgeInsets.fromLTRB(0, narrow ? 48 : 64, 0, 40),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // A narrow window: the brand over the links.
+          if (narrow) ...[
+            brand,
+            const SizedBox(height: 40),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: columns),
+          ] else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [Expanded(flex: 4, child: brand), ...columns],
+            ),
+          SizedBox(height: narrow ? 28 : 52),
+          Divider(height: 1, color: p.line),
+          const SizedBox(height: 22),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: Space.md,
+            runSpacing: Space.xs,
+            children: [
+              Text(WebStrings.copyright(DateTime.now().year), style: small),
+              Text(WebStrings.madeInBhutan, style: small),
+            ],
+          ),
+        ],
       ),
     );
   }

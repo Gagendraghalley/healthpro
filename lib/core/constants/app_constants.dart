@@ -39,6 +39,7 @@ class Buckets {
   static const jobPhotos = 'job-photos';               // private: the customer, the job's worker, admins
   static const venuePhotos = 'venue-photos';           // public: venues' cover photos
   static const tournamentFiles = 'tournament-files';   // public: banners, logos, team logos, rules
+  static const paymentProofs = 'payment-proofs';       // private: photos of receipts; the manager, admins
 }
 
 /// venues.venue_type values (supabase/updates.sql, section 13).
@@ -112,6 +113,15 @@ class BillingMethod {
   static const cash = 'cash';
   static const other = 'other';
   static const all = [mbob, mpay, bank, cash, other];
+}
+
+/// venue_payment_claims.status values (supabase/updates.sql, section 18):
+/// a manager's 'I've paid', until an admin checks it.
+class ClaimStatus {
+  static const pending = 'pending';     // waiting to be checked
+  static const approved = 'approved';   // the month was recorded
+  static const rejected = 'rejected';   // with the admin's reason
+  static const withdrawn = 'withdrawn'; // the manager took it back
 }
 
 /// venue_inventory_items.category values (supabase/updates.sql, section
@@ -313,6 +323,10 @@ class NotificationTypes {
   static const subscriptionLapsed = 'subscription_lapsed';   // admins: a ground's subscription ended
   static const subscriptionPaid = 'subscription_paid';       // admins: another admin recorded a payment
   static const subscriptionDue = 'subscription_due';         // admins: 7, 3 and 1 days before a ground's end
+  // Billing made easier (supabase/updates.sql, section 18)
+  static const subscriptionClaim = 'subscription_claim';                  // admins: a manager says they've paid
+  static const subscriptionClaimRejected = 'subscription_claim_rejected'; // the manager: with the admin's reason
+  static const subscriptionReminder = 'subscription_reminder';            // the manager: an admin's reminder to pay
   // Tournaments (supabase/updates.sql, section 16). The team's are for the
   // player who registered it; the captain gets most of them by email too.
   static const tournamentRegistration = 'tournament_registration';      // the manager: a team registered

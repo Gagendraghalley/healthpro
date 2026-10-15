@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../shared/models/income.dart';
 import '../../shared/models/tournament.dart';
 import '../../shared/models/tournament_match.dart';
@@ -89,6 +91,8 @@ class AppStrings {
   static const savePassword = 'Save password';
   static const changePassword = 'Change password';
   static const changePasswordHint = 'Use it with your email the next time you log in.';
+  static const newPassword = 'New password';
+  static const confirmNewPassword = 'Confirm new password';
   static const passwordChanged = 'Your password is changed';
   static const reauthenticationNeeded =
       "For your safety, please log out and use 'Forgot password?' to change your password.";
@@ -776,6 +780,39 @@ class AppStrings {
   static String blockedFor(String? reason) =>
       reason == null || reason.trim().isEmpty ? 'Blocked' : 'Blocked: ${reason.trim()}';
   static String bookedBy(String name) => name.isEmpty ? 'A customer' : name;
+  // Today at a glance, bookings by day, and quick answers
+  static const todayAtGround = 'Today at the ground';
+  static String bookingCount(int n) => n == 1 ? '1 booking' : '$n bookings';
+  static String hoursCount(int n) => n == 1 ? '1 hour' : '$n hours';
+  static const nothingBookedToday = 'Nothing booked today yet.';
+  static String expectedToday(int nu) => '${PriceUtils.nu(nu)} expected';
+  /// 'Next: 6 pm · Karma FC', 'Playing now: Karma FC, until 8 pm'.
+  static String nextUp(DateTime start, String who) => 'Next: ${clockTime(start)} · $who';
+  static String playingNow(String who, DateTime until) => 'Playing now: $who, until ${clockTime(until)}';
+  /// A day's heading: 'Today · 3 bookings · Nu. 4,500'.
+  static String bookingDay(DateTime day, int bookings, int nu, {int blocks = 0}) {
+    final today = BhutanTime.today();
+    final name = day == today
+        ? AppStrings.today
+        : day == today.add(const Duration(days: 1))
+            ? tomorrow
+            : day == today.subtract(const Duration(days: 1))
+                ? 'Yesterday'
+                : dayLabel(day);
+    return [
+      name,
+      if (bookings > 0) bookingCount(bookings),
+      if (bookings == 0 && blocks > 0) blockedFor(null),
+      if (nu > 0) PriceUtils.nu(nu),
+    ].join(' · ');
+  }
+  /// How long a request has before it lapses: 'Answer within 3 h'.
+  static String answerWithin(Duration left) => left.inHours >= 1
+      ? 'Answer within ${left.inHours} h'
+      : 'Answer within ${math.max(left.inMinutes, 1)} min';
+  static const searchBookings = 'Search by name, team or phone';
+  static const noBookingsMatch = 'No bookings match.';
+  static String seeUpcoming(int n) => 'See upcoming ($n)';
   static const messageFromCustomer = 'Message from the customer';
   static const yourMessage = 'Your message';
   static const confirmBooking = 'Confirm';
@@ -844,6 +881,22 @@ class AppStrings {
   static const noBookingRecords = 'No one has booked yet. Everyone who books, in the app or by phone, shows here.';
   static String timesBooked(int n) => n == 1 ? 'Booked once' : 'Booked $n times';
   static String lastBooked(DateTime start) => 'Last: ${dayLabel(BhutanTime.dayOf(start))}';
+  // Records at a glance, found and sorted, and booked again in a tap
+  static const recordsPeople = 'People';
+  static const recordsReturning = 'Came back';
+  static const recordsRegulars = 'Every week';
+  static const searchRecords = 'Search by name, phone or team';
+  static const noRecordsMatch = 'No one matches.';
+  static const sortRecent = 'Recent';
+  static const sortMostBookings = 'Most bookings';
+  static const sortTopSpenders = 'Most spent';
+  static const loyal = 'Loyal';
+  static String noShowsCount(int n) => n == 1 ? '1 no-show' : '$n no-shows';
+  static const spentLabel = 'Spent';
+  static const bookingsLabel = 'Times booked';
+  static const noShowsLabel = 'No-shows';
+  static const bookAgain = 'Book again';
+  static const holdEveryWeek = 'Every week';
   static const phoneBookingHint = "For someone who called you. It's confirmed at once, and everyone sees the "
       "time as Booked. They aren't told in the app.";
   static const callerName = 'Their name';
@@ -904,6 +957,32 @@ class AppStrings {
               if (paidCount > 0) '$paidCount paid',
               if (unpaidCount > 0) '${PriceUtils.nu(unpaidNu)} not paid yet',
             ].join(' · ');
+  /// Back to the period with today in it: 'Back to this week'.
+  static String backToNow(IncomePeriod period) => switch (period) {
+        IncomePeriod.daily => 'Back to today',
+        IncomePeriod.weekly => 'Back to this week',
+        IncomePeriod.monthly => 'Back to this month',
+        IncomePeriod.yearly => 'Back to this year',
+      };
+  /// 'Nu. 1,000 more than the day before', 'The same as last week'.
+  static String incomeChange(int change, IncomePeriod period) {
+    final before = switch (period) {
+      IncomePeriod.daily => 'the day before',
+      IncomePeriod.weekly => 'last week',
+      IncomePeriod.monthly => 'last month',
+      IncomePeriod.yearly => 'last year',
+    };
+    if (change == 0) return 'The same as $before';
+    return '${PriceUtils.nu(change.abs())} ${change > 0 ? 'more' : 'less'} than $before';
+  }
+  /// '67% of it collected'.
+  static String collectedShare(double share) => '${(share * 100).round()}% of it collected';
+  /// 'Best day: Sat 10 Oct, Nu. 4,000'.
+  static String bestPart(IncomePeriod brokenInto, DateTime start, int nu) => brokenInto == IncomePeriod.monthly
+      ? 'Best month: ${monthName(start)}, ${PriceUtils.nu(nu)}'
+      : 'Best day: ${dayLabel(start)}, ${PriceUtils.nu(nu)}';
+  static String perDayAverage(int nu) => '${PriceUtils.nu(nu)} a day on average';
+  static const markPaidShort = 'Mark paid';
   static const noIncomeDays = 'Nothing collected or to collect this month.';
   static const noIncomeBookings = 'Nothing collected or to collect on this day.';
   static const incomeHint = 'A booking counts on the day it is played: as collected once you mark it paid under '
@@ -1257,6 +1336,77 @@ class AppStrings {
       'history.';
   static const subscriptionEndedError =
       "This ground's subscription has ended. Bookings can be added again once the next month is paid.";
+
+  // Billing made easier (supabase/updates.sql, section 18): managers say
+  // they've paid; admins check it in one tap, and remind those who haven't.
+  static const ivePaid = "I've paid";
+  static const ivePaidHint = 'Paid with the details under How to pay? Tell the Kuzu Help team here. Once they '
+      'check it, the month is added and your invoice comes by email.';
+  static const ivePaidTitle = "Tell us you've paid";
+  static String payFromDay(DateTime payableFrom) =>
+      'You can pay for the next month from ${dayLabel(payableFrom)}. You are reminded before then.';
+  static const amountYouPaid = 'Amount you paid';
+  static String notTheFee(int fee) => "Your monthly fee is ${PriceUtils.nu(fee)}: check this is what you paid";
+  static const transferJournalNumber = 'Journal number';
+  static const transferJournalHint = 'On your mBoB or mPay receipt';
+  static const enterTransferJournal = 'Please enter the journal number of the transfer';
+  static const receiptPhoto = 'Photo of the receipt (optional)';
+  static const receiptPhotoHint = 'A screenshot from mBoB or mPay helps the team find it quickly';
+  static const paymentSent = 'Sent. The Kuzu Help team will check it and let you know.';
+  static const paymentWaiting = 'Payment sent: waiting to be checked';
+  static String paymentWaitingSince(DateTime sent) => 'Sent ${timeAgo(sent).toLowerCase()}. You are told here and '
+      'under the bell once it is checked.';
+  static const withdrawPayment = 'Take it back';
+  static const withdrawPaymentTitle = 'Take back this payment?';
+  static const withdrawPaymentMessage = 'The team won\'t check it. You can send it again, with the right details.';
+  static const paymentWithdrawn = 'Taken back. You can send it again.';
+  static const paymentNotConfirmed = 'Your payment was not confirmed';
+  static String paymentNotConfirmedWhy(String? reason) =>
+      [if (reason != null && reason.trim().isNotEmpty) reason.trim(), 'Please check it, then send it again.']
+          .join(' ');
+  static const paymentAlreadyWaiting = 'A payment is already waiting to be checked.';
+  static String tooEarlyToPay(DateTime payableFrom) =>
+      'Your ground is paid for more than a week ahead. You can pay from ${dayLabel(payableFrom)}.';
+  static const copy = 'Copy';
+  static String copyAmount(int nu) => 'Copy ${PriceUtils.nu(nu)}';
+  static const copied = 'Copied.';
+  static const receipt = 'Receipt';
+  /// '1,500 · mBoB transfer · Journal no. 123456'.
+  static String claimLine(int amountNu, String method, String? reference) => [
+        PriceUtils.nu(amountNu),
+        billingMethodLabel(method),
+        if (reference != null && reference.trim().isNotEmpty) journalNo(reference),
+      ].join(' · ');
+  // Admins: payments to check, reminders and insights
+  static const toCheck = 'Payments to check';
+  static String saysPaid(String venue) => '$venue says they paid';
+  static const paymentToCheck = 'Payment to check';
+  static String feeIs(int fee) => "Not the ground's fee (${PriceUtils.nu(fee)})";
+  static String journalUsedBefore(String invoice) =>
+      invoice.isEmpty ? 'This journal number was recorded before' : 'This journal number was recorded for $invoice';
+  static const journalInAnotherClaim = 'Another payment sent this journal number';
+  static const approvePaymentTitle = 'Approve this payment?';
+  static String approvePaymentMessage(String venue, int amountNu) =>
+      'The next month of $venue is recorded as paid (${PriceUtils.nu(amountNu)}), and the invoice goes to the '
+      'manager.';
+  static const paymentApproved = 'Approved: the month is recorded and the manager is told.';
+  static const rejectPaymentTitle = 'Why not?';
+  static const rejectReason = 'Reason, for the manager';
+  static const rejectReasonHint = 'e.g. No transfer with this journal number came in';
+  static const enterRejectReason = 'Please say why, so the manager can put it right';
+  static const paymentRejected = 'Rejected. The manager is told why.';
+  static const remind = 'Remind';
+  static const reminded = 'Reminder sent to the manager.';
+  static const remindedToday = 'They were reminded today already.';
+  static const toCollect = 'To collect';
+  /// 'Nu. 4,500 from 3 grounds'.
+  static String toCollectLine(int nu, int grounds, int noFee) => [
+        '${PriceUtils.nu(nu)} from ${grounds == 1 ? '1 ground' : '$grounds grounds'}',
+        if (noFee > 0) '$noFee without a fee',
+      ].join(' · ');
+  static const lastSixMonths = 'Received, last 6 months';
+  static String monthShort(DateTime month) => _months[month.month - 1];
+  static const searchBilling = 'Search grounds or managers';
 
   // Bhutan time, for bookings
   /// '6 am', '12 pm'; 0 and 24 are '12 am' (midnight).
@@ -2066,6 +2216,9 @@ class AppStrings {
   static const settings = 'Settings';
   static const account = 'Account';
   static const display = 'Display';
+  static const adminTools = 'Admin tools';
+  static const personalDetails = 'Personal details';
+  static const location = 'Location';
   static const darkMode = 'Dark mode';
   static const darkModeHint = 'Dark colours, easier on the eyes at night.';
   static String roleLabel(String role) => switch (role) {
@@ -2170,6 +2323,9 @@ class AppStrings {
       NotificationTypes.subscriptionLapsed => "${text('venue_name', 'A ground')}'s subscription ended",
       NotificationTypes.subscriptionPaid => 'Payment recorded for ${text('venue_name', 'a ground')}',
       NotificationTypes.subscriptionDue => 'Payment due soon: ${text('venue_name', 'a ground')}',
+      NotificationTypes.subscriptionClaim => saysPaid(text('venue_name', 'A ground')),
+      NotificationTypes.subscriptionClaimRejected => 'Payment not confirmed: ${text('venue_name', 'your ground')}',
+      NotificationTypes.subscriptionReminder => 'Reminder: pay for ${text('venue_name', 'your ground')}',
       NotificationTypes.tournamentRegistration =>
         '${text('team_name', 'A team')} registered for ${text('tournament_name', 'your tournament')}',
       NotificationTypes.tournamentTeamWithdrawn =>
@@ -2292,6 +2448,15 @@ class AppStrings {
         ].join(' · '),
       NotificationTypes.subscriptionDue => "${lastDay == null ? '' : 'Last day: $lastDay. '}Record the next month's "
           "payment${fee == null ? '' : ' (${PriceUtils.nu(fee)})'} once they pay.",
+      NotificationTypes.subscriptionClaim => [
+          if (data['amount_nu'] case final int amount) PriceUtils.nu(amount),
+          if (data['payment_method'] case final String method) billingMethodLabel(method),
+          if (data['reference'] case final String reference) journalNo(reference),
+          'Tap to check it.',
+        ].join(' · '),
+      NotificationTypes.subscriptionClaimRejected => paymentNotConfirmedWhy(note),
+      NotificationTypes.subscriptionReminder => '${lastDay == null ? '' : 'Last day: $lastDay. '}${payNextMonth(fee)} '
+          "Tap I've paid once you have.",
       NotificationTypes.tournamentRegistration => 'Tap to approve, waitlist or reject it.',
       NotificationTypes.tournamentTeamWithdrawn => (data['tournament_name'] as String?) ?? '',
       NotificationTypes.tournamentPaymentClaimed => [

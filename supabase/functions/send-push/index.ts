@@ -280,6 +280,9 @@ export function pushTitle(type: string, data: Data): string {
     case "subscription_lapsed": return `${text(data, "venue_name", "A ground")}'s subscription ended`;
     case "subscription_paid": return `Payment recorded for ${text(data, "venue_name", "a ground")}`;
     case "subscription_due": return `Payment due soon: ${text(data, "venue_name", "a ground")}`;
+    case "subscription_claim": return `${text(data, "venue_name", "A ground")} says they paid`;
+    case "subscription_claim_rejected": return `Payment not confirmed: ${text(data, "venue_name", "your ground")}`;
+    case "subscription_reminder": return `Reminder: pay for ${text(data, "venue_name", "your ground")}`;
     case "tournament_registration":
       return `${text(data, "team_name", "A team")} registered for ${text(data, "tournament_name", "your tournament")}`;
     case "tournament_team_withdrawn":
@@ -392,6 +395,21 @@ export function pushBody(type: string, data: Data): string {
       return `${lastDay === undefined ? "" : `Last day: ${lastDay}. `}Record the next month's payment${
         fee === undefined ? "" : ` (${nu(fee)})`
       } once they pay.`;
+    case "subscription_claim": {
+      const amount = num(data.amount_nu);
+      const method = str(data.payment_method);
+      const reference = str(data.reference);
+      return [
+        amount === undefined ? undefined : nu(amount),
+        method === undefined ? undefined : billingMethod(method),
+        reference === undefined ? undefined : `Journal no. ${reference}`,
+        "Tap to check it.",
+      ].filter((s) => s !== undefined).join(" · ");
+    }
+    case "subscription_claim_rejected":
+      return [note, "Please check it, then send it again."].filter((s) => s !== "").join(" ");
+    case "subscription_reminder":
+      return `${lastDay === undefined ? "" : `Last day: ${lastDay}. `}${payNextMonth(fee)} Tap I've paid once you have.`;
     case "tournament_registration": return "Tap to approve, waitlist or reject it.";
     case "tournament_team_withdrawn": return str(data.tournament_name) ?? "";
     case "tournament_payment_claimed":

@@ -5060,10 +5060,7 @@ begin
 end;
 $$;
 
--- The groups and who is in each, replacing what the tournament had:
--- [group_list] is [{id (one it has), name, team_ids}], in order; [seeds]
--- {team ID: seed}. Only approved teams go in a group. Not once a group
--- match has a result (KH409). Fixtures made before need making again.
+
 create or replace function public.save_groups(tournament uuid, group_list jsonb, seeds jsonb default '{}')
 returns void
 language plpgsql
@@ -6319,6 +6316,321 @@ grant execute on function
   public.return_inventory(uuid, jsonb),
   public.inventory_history(uuid, uuid, int)
   to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 18. Billing, made easier: managers say they've paid
+-- ---------------------------------------------------------------------
+-- A ground's manager pays Kuzu Help (mBoB, mPay, a bank transfer, cash),
+-- then says so in the app (claim_subscription_payment): the amount, how,
+-- the journal number, and a photo of the receipt if they like (the private
+-- payment-proofs bucket). Admins see it under Billing (To check), with the
+-- photo, and either approve it in one tap (approve_payment_claim: the next
+-- month is recorded with those details, as record_subscription_payment
+-- does, and its invoice goes out) or reject it with a reason
+-- (reject_payment_claim), which the manager reads. As with recording a
+-- payment, a manager can say they've paid from the last 7 days of their
+-- period (or once it has ended), and one claim waits at a time for each
+-- ground (KH412); a claim still waiting can be withdrawn
+-- (withdraw_payment_claim). Admins can also remind a ground's manager to
+-- pay (remind_subscription_payment), once a day at most for each ground
+-- (KH429).
+-- Notifications: admins, a payment to check ('subscription_claim'); the
+-- manager, a claim rejected ('subscription_claim_rejected') and a reminder
+-- ('subscription_reminder'). An approved claim is a recorded payment, so
+-- the manager gets section 14's 'subscription_updated', with its invoice.
+
+-- 18a. Tables.
+create table if not exists public.venue_payment_claims (
+  id                 uuid primary key default gen_random_uuid(),
+  venue_id           uuid not null references public.venues (id) on delete cascade,
+  amount_nu          int not null check (amount_nu between 1 and 1000000),
+  payment_method     text not null
+                     check (payment_method in ('mbob_transfer', 'mpay_transfer', 'bank_transfer', 'cash', 'other')),
+  payment_reference  text check (char_length(payment_reference) <= 60), -- the journal number
+  note               text check (char_length(note) <= 300),
+  proof_path         text check (char_length(proof_path) <= 300),      -- in payment-proofs
+  status             text not null default 'pending'
+                     check (status in ('pending', 'approved', 'rejected', 'withdrawn')),
+  admin_note         text check (char_length(admin_note) <= 300),      -- why it was rejected
+  period_id          uuid references public.venue_subscription_periods (id) on delete set null, -- the month recorded
+  claimed_by         uuid references public.profiles (id) on delete set null,
+  decided_by         uuid references public.profiles (id) on delete set null,
+  decided_at         timestamptz,
+  created_at         timestamptz not null default now()
+);
+create index if not exists venue_payment_claims_venue_idx on public.venue_payment_claims (venue_id, created_at desc);
+create unique index if not exists venue_payment_claims_one_pending
+  on public.venue_payment_claims (venue_id) where status = 'pending';
+
+-- 18b. Who can do what: the ground's manager and admins read its claims;
+-- only the functions in 18c change them.
+alter table public.venue_payment_claims enable row level security;
+revoke all on public.venue_payment_claims from anon, authenticated;
+grant select on public.venue_payment_claims to authenticated;
+
+drop policy if exists "venue_payment_claims: the manager and admins read" on public.venue_payment_claims;
+create policy "venue_payment_claims: the manager and admins read"
+  on public.venue_payment_claims for select to authenticated
+  using (public.can_manage_venue(venue_id));
+
+-- 18c. Functions the app calls.
+
+-- The manager says they've paid for the next month: [amount] in Ngultrum,
+-- how ([method]: a payment_method value), the journal number ([reference]:
+-- needed for a transfer), a [note], and [proof], the receipt's photo in
+-- their payment-proofs folder. Postgres error KH409: it's too early (more
+-- than 7 days left); KH412: one is waiting already. Returns its ID.
+create or replace function public.claim_subscription_payment(
+  venue uuid,
+  amount int,
+  method text,
+  reference text default null,
+  note text default null,
+  proof text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  v public.venues;
+  ref text := left(nullif(trim(reference), ''), 60);
+  photo text := nullif(trim(proof), '');
+  claim uuid;
+begin
+  select * into v from public.venues x where x.id = venue for update;
+  if not found or v.manager_id is distinct from me or not public.is_active_profile(me) then
+    raise exception 'Only the ground''s manager says they''ve paid' using errcode = '42501';
+  end if;
+  if amount is null or amount not between 1 and 1000000 then
+    raise exception 'The amount is 1 to 1,000,000 Ngultrum' using errcode = '22023';
+  end if;
+  if method is null or method not in ('mbob_transfer', 'mpay_transfer', 'bank_transfer', 'cash', 'other') then
+    raise exception 'Say how it was paid' using errcode = '22023';
+  end if;
+  if ref is null and method in ('mbob_transfer', 'mpay_transfer', 'bank_transfer') then
+    raise exception 'Enter the journal number of the transfer' using errcode = '22023';
+  end if;
+  if photo is not null and split_part(photo, '/', 1) <> me::text then
+    raise exception 'The receipt''s photo is one you uploaded' using errcode = '22023';
+  end if;
+  if v.subscription_ends_at > now() + interval '7 days' then
+    raise exception 'Paid until %: the next month is paid from its last 7 days', v.subscription_ends_at
+      using errcode = 'KH409';
+  end if;
+
+  begin
+    insert into public.venue_payment_claims (venue_id, amount_nu, payment_method, payment_reference, note, proof_path,
+                                             claimed_by)
+    values (venue, amount, method, ref, left(nullif(trim(note), ''), 300), photo, me)
+    returning id into claim;
+  exception when unique_violation then
+    raise exception 'A payment is already waiting to be checked' using errcode = 'KH412';
+  end;
+
+  perform public.add_admin_notification('subscription_claim',
+    jsonb_build_object(
+      'venue_id', v.id,
+      'venue_name', v.name,
+      'claim_id', claim,
+      'amount_nu', amount,
+      'payment_method', method,
+      'reference', ref,
+      'fee_nu', v.subscription_fee_nu,
+      'ends_at', v.subscription_ends_at),
+    me);
+  return claim;
+end;
+$$;
+
+-- The manager takes back a claim still waiting (a wrong number, say), to
+-- send it again.
+create or replace function public.withdraw_payment_claim(claim uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.venue_payment_claims c
+  set status = 'withdrawn', decided_by = (select auth.uid()), decided_at = now()
+  where c.id = claim
+    and c.status = 'pending'
+    and exists (select 1 from public.venues v where v.id = c.venue_id and v.manager_id = (select auth.uid()))
+    and public.is_active_profile((select auth.uid()));
+  if not found then
+    raise exception 'No payment waiting with this ID' using errcode = 'P0002';
+  end if;
+end;
+$$;
+
+-- Admins approve a claim: the next month is recorded with its amount (or
+-- [amount], when what came in was different), how it was paid, its journal
+-- number and note, as record_subscription_payment does (KH409 and all), and
+-- the invoice goes to the manager. Returns the month's period ID.
+create or replace function public.approve_payment_claim(claim uuid, amount int default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c public.venue_payment_claims;
+  period uuid;
+begin
+  if not public.is_admin() or not public.is_active_profile((select auth.uid())) then
+    raise exception 'Only admins check payments' using errcode = '42501';
+  end if;
+  select * into c from public.venue_payment_claims x where x.id = claim for update;
+  if not found or c.status <> 'pending' then
+    raise exception 'No payment waiting with this ID' using errcode = 'P0002';
+  end if;
+  period := public.record_subscription_payment(c.venue_id, coalesce(amount, c.amount_nu), c.payment_method,
+                                               c.payment_reference, c.note);
+  update public.venue_payment_claims
+  set status = 'approved', period_id = period, decided_by = (select auth.uid()), decided_at = now()
+  where id = claim;
+  return period;
+end;
+$$;
+
+-- Admins reject a claim: [reason] is shown to the manager, who can say
+-- they've paid again.
+create or replace function public.reject_payment_claim(claim uuid, reason text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c public.venue_payment_claims;
+  v public.venues;
+  why text := left(nullif(trim(reason), ''), 300);
+begin
+  if not public.is_admin() or not public.is_active_profile((select auth.uid())) then
+    raise exception 'Only admins check payments' using errcode = '42501';
+  end if;
+  if why is null then
+    raise exception 'Say why, so the manager can put it right' using errcode = '22023';
+  end if;
+  select * into c from public.venue_payment_claims x where x.id = claim for update;
+  if not found or c.status <> 'pending' then
+    raise exception 'No payment waiting with this ID' using errcode = 'P0002';
+  end if;
+  update public.venue_payment_claims
+  set status = 'rejected', admin_note = why, decided_by = (select auth.uid()), decided_at = now()
+  where id = claim;
+  select * into v from public.venues where id = c.venue_id;
+  perform public.add_notification(v.manager_id, 'subscription_claim_rejected',
+    jsonb_build_object(
+      'venue_id', v.id,
+      'venue_name', v.name,
+      'claim_id', c.id,
+      'amount_nu', c.amount_nu,
+      'reference', c.payment_reference,
+      'note', why),
+    (select auth.uid()));
+end;
+$$;
+
+-- Admins remind a ground's manager to pay: in the last 7 days of its
+-- period, or once it has ended, and not while a payment of theirs waits to
+-- be checked (22023). Once a day at most for each ground (KH429).
+create or replace function public.remind_subscription_payment(venue uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v public.venues;
+begin
+  if not public.is_admin() or not public.is_active_profile((select auth.uid())) then
+    raise exception 'Only admins send reminders' using errcode = '42501';
+  end if;
+  select * into v from public.venues x where x.id = venue for update;
+  if not found then
+    raise exception 'No venue with this ID' using errcode = 'P0002';
+  end if;
+  if v.manager_id is null then
+    raise exception 'This ground has no manager to remind' using errcode = '22023';
+  end if;
+  if v.subscription_ends_at > now() + interval '7 days' then
+    raise exception 'It isn''t due yet' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.venue_payment_claims c where c.venue_id = venue and c.status = 'pending') then
+    raise exception 'They''ve said they paid: check it under Billing' using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from public.notifications n
+    where n.user_id = v.manager_id and n.type = 'subscription_reminder'
+      and n.data ->> 'venue_id' = venue::text and n.created_at > now() - interval '20 hours'
+  ) then
+    raise exception 'They were reminded today already' using errcode = 'KH429';
+  end if;
+  perform public.add_notification(v.manager_id, 'subscription_reminder',
+    jsonb_build_object(
+      'venue_id', v.id,
+      'venue_name', v.name,
+      'kind', v.subscription_kind,
+      'ends_at', v.subscription_ends_at,
+      'fee_nu', v.subscription_fee_nu),
+    (select auth.uid()));
+end;
+$$;
+
+revoke execute on function
+  public.claim_subscription_payment(uuid, int, text, text, text, text),
+  public.withdraw_payment_claim(uuid),
+  public.approve_payment_claim(uuid, int),
+  public.reject_payment_claim(uuid, text),
+  public.remind_subscription_payment(uuid)
+  from public, anon;
+grant execute on function
+  public.claim_subscription_payment(uuid, int, text, text, text, text),
+  public.withdraw_payment_claim(uuid),
+  public.approve_payment_claim(uuid, int),
+  public.reject_payment_claim(uuid, text),
+  public.remind_subscription_payment(uuid)
+  to authenticated;
+
+-- 18d. Storage: payment-proofs (private) for photos of receipts. Managers
+-- upload into their own <user-id>/ folder; they and admins read them. A
+-- photo stays once a claim has it (it's part of the billing record, so
+-- deleting the account keeps it, as delete-account keeps venue photos);
+-- one no claim has (a claim that failed to send) its owner can delete.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('payment-proofs', 'payment-proofs', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;
+
+drop policy if exists "storage: payment proofs upload by managers" on storage.objects;
+create policy "storage: payment proofs upload by managers"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'payment-proofs'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and (select public.is_active_profile((select auth.uid())))
+    and (select public.is_venue_manager())
+  );
+
+drop policy if exists "storage: payment proofs read own, admins read all" on storage.objects;
+create policy "storage: payment proofs read own, admins read all"
+  on storage.objects for select to authenticated
+  using (
+    bucket_id = 'payment-proofs'
+    and ((storage.foldername(name))[1] = (select auth.uid())::text or (select public.is_admin()))
+  );
+
+drop policy if exists "storage: payment proofs delete own unused" on storage.objects;
+create policy "storage: payment proofs delete own unused"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'payment-proofs'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and not exists (select 1 from public.venue_payment_claims c where c.proof_path = objects.name)
+  );
 
 
 -- Make the app's API see the new functions now, not in a few minutes.

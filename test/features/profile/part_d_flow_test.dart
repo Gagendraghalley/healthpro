@@ -15,6 +15,9 @@ Future<Fakes> openSettings(WidgetTester tester) async {
   return fakes;
 }
 
+/// A required field's label, with its red *.
+String required(String label) => '$label *';
+
 /// The confirm button in the dialog (the list item has the same words).
 Future<void> confirmDialog(WidgetTester tester, String label) async {
   await tester.tap(find.widgetWithText(FilledButton, label));
@@ -48,7 +51,7 @@ void main() {
     final fakes = await openSettings(tester);
 
     await tapAndSettle(tester, AppStrings.editProfile);
-    await enterField(tester, AppStrings.name, 'Tashi Dema');
+    await enterField(tester, required(AppStrings.name), 'Tashi Dema');
     await enterField(tester, AppStrings.town, 'Lobesa');
     await tapAndSettle(tester, AppStrings.save);
 
@@ -58,13 +61,25 @@ void main() {
     expect(find.text('Tashi Dema'), findsOneWidget); // Settings shows the change
   });
 
+  testWidgets('D1 edit profile catches a missing name on the form, before saving', (tester) async {
+    final fakes = await openSettings(tester);
+
+    await tapAndSettle(tester, AppStrings.editProfile);
+    await enterField(tester, required(AppStrings.name), '');
+    await tapAndSettle(tester, AppStrings.save);
+
+    expect(find.text(AppStrings.enterName), findsOneWidget);
+    expect(find.text(AppStrings.fixFieldsMarked), findsOneWidget);
+    expect(fakes.profile.profile.fullName, 'Test'); // nothing saved
+  });
+
   testWidgets('Change password saves the new one and goes back to Settings', (tester) async {
     final fakes = await openSettings(tester);
 
     await tapAndSettle(tester, AppStrings.changePassword);
     expect(find.text(AppStrings.changePasswordHint), findsOneWidget);
-    await enterField(tester, AppStrings.password, 'new-druk-2026');
-    await enterField(tester, AppStrings.confirmPassword, 'new-druk-2026');
+    await enterField(tester, required(AppStrings.newPassword), 'new-druk-2026');
+    await enterField(tester, required(AppStrings.confirmNewPassword), 'new-druk-2026');
     await tapAndSettle(tester, AppStrings.savePassword);
 
     expect(fakes.auth.savedPassword, 'new-druk-2026');

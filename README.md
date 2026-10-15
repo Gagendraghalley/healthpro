@@ -195,6 +195,25 @@ changed.
      history. **The reminders need pg_cron**: Database → Extensions → turn on pg_cron, then
      run `updates.sql` again (it schedules them every hour). Deploy `send-push` again for
      their push wording.
+   - **Billing, made easier** (section 18): a ground's manager no longer waits for an admin to
+     notice their payment. In the last 7 days of their period (or once it has ended) their
+     Subscription page has **I've paid**: the amount (their fee to start with, with a nudge if
+     it's different), how they paid, the journal number (needed for a transfer) and, if they
+     like, a photo of the receipt (the private `payment-proofs` bucket; only they and admins
+     see it). It then says the payment is waiting to be checked, and they can take it back to
+     fix a mistake. *How to pay* has buttons to copy the payment details and the fee into mBoB
+     or mPay, and before the payment window opens the page says the day it does. Admins see
+     each payment under **Billing → Payments to check** (and on the ground's Subscription page,
+     and in the bell), with the photo and anything to look at twice: an amount that isn't the
+     ground's fee, or a journal number already recorded (with its invoice number) or sent with
+     another payment. **Approve** records the next month with those details in one tap, as
+     *Record a payment* does, so the manager is told and the invoice is emailed; **Reject**
+     asks why, and the manager reads it and can send it again. Billing also shows what's **to
+     collect** (the fees of the grounds that can pay now), a **Remind** button on each ground
+     that's due (once a day at most; the manager gets a notification), search once there are
+     more than 6 grounds, and on *History* what came in over the last 6 months. *Record a
+     payment* starts with how the ground paid last time. Deploy `send-push` again for these
+     notifications' push wording.
    - **Income** (section 15): 'Income' on a ground's page shows its manager (and admins)
      the money collected in a **day, week, month or year**, with arrows to go back through
      earlier ones: the total collected, how many bookings paid, and what isn't paid yet.

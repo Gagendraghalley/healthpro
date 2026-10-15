@@ -26,7 +26,9 @@ import '../../admin/providers/admin_providers.dart';
 import '../data/subscription_repository.dart';
 import '../providers/subscription_providers.dart';
 import '../providers/venue_providers.dart';
+import '../widgets/claim_payment_sheet.dart';
 import '../widgets/fact_row.dart';
+import '../widgets/payment_claim_card.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/subscription_period_tile.dart';
 
@@ -66,6 +68,7 @@ class SubscriptionScreen extends ConsumerWidget {
                 ref.refresh(venueDetailsProvider(venueId).future),
                 ref.refresh(subscriptionPeriodsProvider(venueId).future),
                 ref.refresh(subscriptionSettingsProvider.future),
+                ref.refresh(paymentClaimsProvider(venueId).future),
               ]),
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
@@ -76,12 +79,15 @@ class SubscriptionScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     if (ref.watch(isAdminProvider))
                       _AdminCard(venue: venue, subscription: subscription)
-                    else
+                    else ...[
+                      ManagerPaymentCard(venue: venue, subscription: subscription),
+                      const SizedBox(height: 12),
                       const InfoNote(icon: Icons.verified_user_outlined, text: AppStrings.subscriptionManagerNote),
+                    ],
                   ], [
                     const SectionHeader(AppStrings.howToPaySubscription),
                     const SizedBox(height: 10),
-                    const _HowToPay(),
+                    _HowToPay(feeNu: subscription.feeNu, canCopy: !ref.watch(isAdminProvider)),
                     const SizedBox(height: 28),
                     const SectionHeader(AppStrings.billingHistory),
                     const SizedBox(height: 10),
@@ -157,9 +163,10 @@ class _StatusCard extends StatelessWidget {
   }
 }
 
-/// Admins only: record the next month's payment (from the last 7 days, one
-/// month at a time), give or take back free time, change the fee.
-class _AdminCard extends StatelessWidget {
+/// Admins only: the manager's payment waiting to be checked, if any;
+/// record the next month's payment (from the last 7 days, one month at a
+/// time), give or take back free time, change the fee.
+class _AdminCard extends ConsumerWidget {
   final Venue venue;
   final VenueSubscription subscription;
 
@@ -174,10 +181,12 @@ class _AdminCard extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = subscription;
     final canPay = s.canPayNextMonth();
-    return Card(
+    final claims = ref.watch(paymentClaimsProvider(venue.id)).valueOrNull ?? const <PaymentClaim>[];
+    final waiting = PaymentClaim.waitingIn(claims);
+    final card = Card(
       color: context.palette.highlight,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
@@ -222,20 +231,72 @@ class _AdminCard extends StatelessWidget {
         ),
       ),
     );
+    if (waiting == null) return card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PaymentClaimCard(
+          claim: waiting,
+          feeNu: s.feeNu,
+          periods: ref.watch(subscriptionPeriodsProvider(venue.id)).valueOrNull ?? const [],
+          claims: claims,
+        ),
+        const SizedBox(height: 12),
+        card,
+      ],
+    );
   }
 }
 
-/// How managers pay Kuzu Help, as admins wrote it under Billing settings.
+/// How managers pay Kuzu Help, as admins wrote it under Billing settings;
+/// for the manager ([canCopy]), with the details and the ground's fee to
+/// copy into mBoB or mPay.
 class _HowToPay extends ConsumerWidget {
-  const _HowToPay();
+  final int? feeNu;
+  final bool canCopy;
+
+  const _HowToPay({required this.feeNu, required this.canCopy});
+
+  static Future<void> _copy(BuildContext context, String text) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(text: text));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text(AppStrings.copied)));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final fee = feeNu;
     return switch (ref.watch(subscriptionSettingsProvider)) {
       AsyncData(value: SubscriptionSettings(paymentInfo: final info?)) when info.trim().isNotEmpty => Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: SelectableText(info, style: TextStyle(color: context.palette.ink, height: 1.45)),
+            padding: EdgeInsets.fromLTRB(16, 16, 16, canCopy ? 8 : 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SelectableText(info, style: TextStyle(color: context.palette.ink, height: 1.45)),
+                if (canCopy) ...[
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    TextButton.icon(
+                      icon: const Icon(Icons.copy_rounded, size: 18),
+                      label: const Text(AppStrings.copy),
+                      onPressed: () => _copy(context, info.trim()),
+                    ),
+                    if (fee != null)
+                      TextButton.icon(
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        label: Text(AppStrings.copyAmount(fee)),
+                        onPressed: () => _copy(context, '$fee'),
+                      ),
+                  ],
+                ),
+                ],
+              ],
+            ),
           ),
         ),
       AsyncData() => const InfoNote(icon: Icons.info_outline_rounded, text: AppStrings.howToPayNotSet),
@@ -347,15 +408,6 @@ class _EmailInvoiceButtonState extends ConsumerState<_EmailInvoiceButton> {
   }
 }
 
-/// After an admin changes a subscription: everything that shows it.
-void _refreshSubscription(WidgetRef ref, String venueId) {
-  ref.invalidate(venueDetailsProvider(venueId));
-  ref.invalidate(subscriptionPeriodsProvider(venueId));
-  ref.invalidate(allSubscriptionPeriodsProvider);
-  ref.invalidate(allVenuesProvider);
-  ref.invalidate(myVenuesProvider);
-}
-
 /// Admins: record the ground's next month, from its Subscription page or
 /// from Billing.
 Future<void> showRecordPaymentSheet(BuildContext context, String venueId, VenueSubscription subscription) =>
@@ -398,7 +450,15 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   late final _amount = TextEditingController(text: widget.subscription.feeNu?.toString() ?? '');
   final _reference = TextEditingController();
   final _note = TextEditingController();
-  String _method = BillingMethod.mbob;
+  // How this ground paid last time, to start with (mBoB when it's the first).
+  late String _method = [
+        ...?ref.read(subscriptionPeriodsProvider(widget.venueId)).valueOrNull,
+        ...?ref.read(allSubscriptionPeriodsProvider).valueOrNull,
+      ]
+          .where((p) => p.venueId == widget.venueId && p.paymentMethod != null)
+          .fold<SubscriptionPeriod?>(null, (latest, p) => latest == null || p.createdAt.isAfter(latest.createdAt) ? p : latest)
+          ?.paymentMethod ??
+      BillingMethod.mbob;
   bool _saving = false;
   String? _error;
 
@@ -426,7 +486,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             reference: _reference.text.orNull,
             note: _note.text.orNull,
           );
-      _refreshSubscription(ref, widget.venueId);
+      refreshSubscription(ref, widget.venueId);
       navigator.pop();
       messenger.showSnackBar(const SnackBar(content: Text(AppStrings.paymentRecorded)));
     } catch (e) {
@@ -539,7 +599,7 @@ class _FreeTimeSheetState extends ConsumerState<_FreeTimeSheet> {
       await ref
           .read(subscriptionRepositoryProvider)
           .extendFreePeriod(widget.venueId, months: months, days: days, note: _note.text.orNull);
-      _refreshSubscription(ref, widget.venueId);
+      refreshSubscription(ref, widget.venueId);
       navigator.pop();
       messenger.showSnackBar(const SnackBar(content: Text(AppStrings.freeTimeGiven)));
     } catch (e) {
@@ -650,7 +710,7 @@ class _ShortenFreeTimeSheetState extends ConsumerState<_ShortenFreeTimeSheet> {
       await ref
           .read(subscriptionRepositoryProvider)
           .shortenFreeTime(widget.venueId, lastDay: lastDay, note: _note.text.orNull);
-      _refreshSubscription(ref, widget.venueId);
+      refreshSubscription(ref, widget.venueId);
       navigator.pop();
       messenger.showSnackBar(const SnackBar(content: Text(AppStrings.freeTimeShortened)));
     } catch (e) {
@@ -750,7 +810,7 @@ class _FeeSheetState extends ConsumerState<_FeeSheet> {
     final navigator = Navigator.of(context);
     try {
       await ref.read(subscriptionRepositoryProvider).setFee(widget.venueId, _amountOf(_fee.text));
-      _refreshSubscription(ref, widget.venueId);
+      refreshSubscription(ref, widget.venueId);
       navigator.pop();
       messenger.showSnackBar(const SnackBar(content: Text(AppStrings.feeSaved)));
     } catch (e) {

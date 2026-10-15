@@ -79,10 +79,14 @@ void openNotification(BuildContext context, WidgetRef ref, AppNotification n) {
           NotificationTypes.subscriptionEnded ||
           NotificationTypes.subscriptionLapsed ||
           NotificationTypes.subscriptionPaid ||
-          NotificationTypes.subscriptionDue
+          NotificationTypes.subscriptionDue ||
+          NotificationTypes.subscriptionClaim ||
+          NotificationTypes.subscriptionClaimRejected ||
+          NotificationTypes.subscriptionReminder
         when venueId != null:
       ref.invalidate(venueDetailsProvider(venueId));
       ref.invalidate(subscriptionPeriodsProvider(venueId));
+      ref.invalidate(paymentClaimsProvider(venueId));
       context.push(Routes.venueSubscriptionFor(venueId));
     // Tournaments: an entry or payment opens the team (the manager answers
     // it there; the team sees where it stands), a match its page, the rest

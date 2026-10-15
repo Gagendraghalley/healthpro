@@ -20,12 +20,16 @@ import '../../../web/web_layout.dart';
 import '../../../web/web_widgets.dart';
 import '../data/income_pdf.dart';
 import '../providers/booking_providers.dart';
+import '../logic/booking_insights.dart';
 import '../providers/venue_providers.dart';
+import '../widgets/booking_actions.dart';
 
 /// Income (a ground's manager, and admins)
 /// Purpose: The money the ground collected in a day, a week, a month or a
-/// year, and what is still to collect, going back as far as its bookings;
-/// each report downloads as a PDF.
+/// year, and what is still to collect, going back as far as its bookings:
+/// how it compares with the one before, how much of it is in, its best day
+/// or month; a booking marked paid right here; each report downloads as a
+/// PDF. Moving between periods keeps the last one up until the next loads.
 /// Backend: venue_income for weeks, months and years; ground_booking_list
 /// for a day's bookings.
 /// Done when: The manager sees what came in today, this week, this month and
@@ -46,6 +50,8 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
   // shows the one it's in.
   DateTime _day = BhutanTime.today();
   bool _downloading = false;
+  // The last report shown: kept up (faded) while the next one loads.
+  IncomeReport? _lastReport;
 
   /// Bookings are made up to a week ahead, so there's nothing to show later.
   static DateTime _lastDay() => BhutanTime.today().add(const Duration(days: AppConstants.bookingDaysAhead));
@@ -80,7 +86,13 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
     final query = (venueId: widget.venueId, period: _period, start: start);
     final dayQuery = (venueId: widget.venueId, day: start);
     final report = ref.watch(incomeReportProvider(query));
+    final before = ref.watch(incomeReportProvider((venueId: widget.venueId, period: _period, start: _period.before(start))))
+        .valueOrNull;
     final venueName = ref.watch(venueDetailsProvider(widget.venueId)).valueOrNull?.venue.name ?? '';
+    if (report.valueOrNull case final value?) _lastReport = value;
+    final shown = report.valueOrNull ?? (report.isLoading ? _lastReport : null);
+    final today = BhutanTime.today();
+    final showsToday = !today.isBefore(start) && today.isBefore(end);
 
     return Scaffold(
       appBar: AppBar(
@@ -126,38 +138,67 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: AppStrings.earlier,
-                    icon: const Icon(Icons.chevron_left_rounded),
-                    onPressed: () => setState(() => _day = _period.before(start)),
+            // The arrows beside the dates (not at the window's edges), and
+            // the way back to now from another period.
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: AppStrings.earlier,
+                        icon: const Icon(Icons.chevron_left_rounded),
+                        onPressed: () => setState(() => _day = _period.before(start)),
+                      ),
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          child: Text(
+                            AppStrings.incomeDates(_period, start, end.subtract(const Duration(days: 1))),
+                            key: ValueKey((_period, start)),
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: AppStrings.later,
+                        icon: const Icon(Icons.chevron_right_rounded),
+                        onPressed: end.isAfter(_lastDay()) ? null : () => setState(() => _day = end),
+                      ),
+                    ],
                   ),
-                  Expanded(
-                    child: Text(
-                      AppStrings.incomeDates(_period, start, end.subtract(const Duration(days: 1))),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: AppStrings.later,
-                    icon: const Icon(Icons.chevron_right_rounded),
-                    onPressed: end.isAfter(_lastDay()) ? null : () => setState(() => _day = end),
-                  ),
-                ],
+                ),
               ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              child: showsToday
+                  ? const SizedBox(width: double.infinity)
+                  : TextButton.icon(
+                      icon: const Icon(Icons.today_rounded, size: 18),
+                      label: Text(AppStrings.backToNow(_period)),
+                      onPressed: () => setState(() => _day = today),
+                    ),
+            ),
+            // Loading the next period: the last one stays, faded, under a thin bar.
+            SizedBox(
+              height: 2,
+              child: report.isLoading && shown != null ? const LinearProgressIndicator(minHeight: 2) : null,
             ),
             Expanded(
               child: AsyncView(
-                value: report,
+                value: shown == null ? report : AsyncData(shown),
                 onRetry: () {
                   ref.invalidate(dayBookingsProvider(dayQuery));
                   ref.invalidate(incomeReportProvider(query));
                 },
-                data: (report) => RefreshIndicator(
+                data: (report) => AnimatedOpacity(
+                  duration: const Duration(milliseconds: 150),
+                  opacity: report.period == _period && report.start == start ? 1 : 0.45,
+                  child: RefreshIndicator(
                   onRefresh: () {
                     ref.invalidate(dayBookingsProvider(dayQuery)); // a day's report is made from them
                     return ref.refresh(incomeReportProvider(query).future);
@@ -167,7 +208,13 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                     children: [
                       // A wide browser window: the total beside what makes it up.
                       ...webColumns(context, [
-                        _TotalCard(total: report.total),
+                        _TotalCard(
+                          total: report.total,
+                          period: report.period,
+                          change: report.period == _period && report.start == start
+                              ? IncomeInsights.change(report.total, before?.total)
+                              : null,
+                        ),
                       ], [
                         if (report.period == IncomePeriod.daily)
                           _DayBookings(query: dayQuery)
@@ -185,6 +232,7 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                     ],
                   ),
                 ),
+                ),
               ),
             ),
           ],
@@ -194,15 +242,19 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
   }
 }
 
-/// The period's total: what was collected, from how many bookings, and
-/// what isn't paid yet.
+/// The period's total: what was collected (and how that compares with the
+/// period before), from how many bookings, what isn't paid yet, and how
+/// much of the money is in.
 class _TotalCard extends StatelessWidget {
   final Income total;
+  final IncomePeriod period;
+  final int? change; // collected, against the period before; null: nothing to compare
 
-  const _TotalCard({required this.total});
+  const _TotalCard({required this.total, required this.period, required this.change});
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
@@ -222,6 +274,33 @@ class _TotalCard extends StatelessWidget {
                     ?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, letterSpacing: -0.5),
               ),
             ),
+            if (change case final change?) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(
+                    change > 0
+                        ? Icons.trending_up_rounded
+                        : change < 0
+                            ? Icons.trending_down_rounded
+                            : Icons.trending_flat_rounded,
+                    size: 18,
+                    color: change > 0 ? p.success : change < 0 ? p.danger : p.muted,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      AppStrings.incomeChange(change, period),
+                      style: TextStyle(
+                        color: change > 0 ? p.success : change < 0 ? p.danger : p.muted,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 14),
             const Divider(height: 1),
             const SizedBox(height: 14),
@@ -231,6 +310,22 @@ class _TotalCard extends StatelessWidget {
                 _Figure(value: PriceUtils.nu(total.unpaidNu), label: AppStrings.notPaidYet(total.unpaidCount)),
               ],
             ),
+            // How much of the money is in: the rest is still to collect.
+            if (IncomeInsights.collectedShare(total) case final share?) ...[
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: share,
+                  minHeight: 6,
+                  color: p.success,
+                  backgroundColor: p.surfaceSunken,
+                  semanticsLabel: AppStrings.collectedShare(share),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(AppStrings.collectedShare(share), style: TextStyle(color: p.muted, fontSize: 13)),
+            ],
           ],
         ),
       ),
@@ -273,10 +368,22 @@ class _Breakdown extends StatelessWidget {
     final parts = report.breakdown;
     final most = parts.fold(0, (most, part) => math.max(most, part.income.collectedNu));
     final byMonth = report.period.brokenInto == IncomePeriod.monthly;
+    final best = IncomeInsights.best(report);
+    final perDay = IncomeInsights.perDay(report);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(byMonth ? AppStrings.byMonth : AppStrings.byDay),
+        if (best != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            [
+              AppStrings.bestPart(report.period.brokenInto!, best.start, best.income.collectedNu),
+              if (perDay != null && perDay > 0) AppStrings.perDayAverage(perDay),
+            ].join(' · '),
+            style: TextStyle(color: context.palette.inkSoft, fontSize: 13.5),
+          ),
+        ],
         const SizedBox(height: 10),
         if (parts.isEmpty)
           Text(AppStrings.noIncomeDays, style: TextStyle(color: context.palette.muted))
@@ -413,15 +520,28 @@ class _DayBookings extends ConsumerWidget {
   }
 }
 
-class _BookingRow extends StatelessWidget {
+/// One of the day's bookings: who, when, and its money; one not paid yet
+/// is marked paid right here.
+class _BookingRow extends ConsumerStatefulWidget {
   final GroundBooking booking;
 
   const _BookingRow({required this.booking});
 
   @override
+  ConsumerState<_BookingRow> createState() => _BookingRowState();
+}
+
+class _BookingRowState extends ConsumerState<_BookingRow> {
+  bool _saving = false;
+
+  @override
   Widget build(BuildContext context) {
-    final b = booking;
+    final b = widget.booking;
     final time = b.weeklyTime;
+    final price = Text(
+      PriceUtils.nu(b.priceNu),
+      style: TextStyle(fontWeight: FontWeight.w800, color: b.isCollected ? context.palette.ink : context.palette.muted),
+    );
     return ListTile(
       leading: IconTile(
         icon: b.isCollected ? Icons.check_rounded : Icons.schedule_rounded,
@@ -434,10 +554,34 @@ class _BookingRow extends StatelessWidget {
         AppStrings.paymentStatusLabel(b.paymentStatus),
         if (b.isPhone) AppStrings.byPhone,
       ].join(' · ')),
-      trailing: Text(
-        PriceUtils.nu(b.priceNu),
-        style: TextStyle(fontWeight: FontWeight.w800, color: b.isCollected ? context.palette.ink : context.palette.muted),
-      ),
+      // Not paid yet: 'Mark paid' under its price, leaving the name its room.
+      trailing: !b.isOwed
+          ? price
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                price,
+                if (_saving)
+                  const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                  )
+                else
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 32),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () => setBookingPaid(context, ref, b, true,
+                        onBusy: (busy) => mounted ? setState(() => _saving = busy) : null),
+                    child: const Text(AppStrings.markPaidShort),
+                  ),
+              ],
+            ),
     );
   }
 }

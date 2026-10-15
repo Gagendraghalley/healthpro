@@ -14,6 +14,9 @@ class StoragePaths {
 
   static String venueCover(String userId) => '$userId/venue_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
+  /// A photo of a receipt for a ground's subscription (private).
+  static String paymentProof(String userId) => '$userId/receipt_${DateTime.now().millisecondsSinceEpoch}.jpg';
+
   /// A tournament's banner, logo or document, or a team's logo ([extension]: jpg, pdf...).
   static String tournamentFile(String userId, String extension) =>
       '$userId/tournament_${DateTime.now().millisecondsSinceEpoch}.$extension';

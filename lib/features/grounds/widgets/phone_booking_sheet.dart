@@ -24,13 +24,25 @@ import 'slot_picker.dart';
 /// within the week ahead, confirmed at once; or, [regular], holds times
 /// every week for someone who always plays then: one day or more a week
 /// (e.g. Tuesday and Friday). Either way everyone sees the time taken, and
-/// the name and phone go in the manager's records.
+/// the name and phone go in the manager's records. [name], [phone] and
+/// [team] fill them in to start with: someone in the records, booking again.
 class PhoneBookingSheet extends ConsumerStatefulWidget {
   final String venueId;
   final Ground ground;
   final bool regular; // starts with 'Mark as regular' on
+  final String? name;
+  final String? phone; // +975XXXXXXXX
+  final String? team;
 
-  const PhoneBookingSheet({super.key, required this.venueId, required this.ground, this.regular = false});
+  const PhoneBookingSheet({
+    super.key,
+    required this.venueId,
+    required this.ground,
+    this.regular = false,
+    this.name,
+    this.phone,
+    this.team,
+  });
 
   @override
   ConsumerState<PhoneBookingSheet> createState() => _PhoneBookingSheetState();
@@ -73,9 +85,9 @@ class _PhoneBookingSheetState extends ConsumerState<PhoneBookingSheet> {
         _regular = on;
         _error = null;
       });
-  final _name = TextEditingController();
-  final _phone = TextEditingController();
-  final _team = TextEditingController();
+  late final _name = TextEditingController(text: widget.name);
+  late final _phone = TextEditingController(text: widget.phone?.replaceFirst(AppConstants.countryCode, ''));
+  late final _team = TextEditingController(text: widget.team);
   bool _saving = false;
   String? _error;
 

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/strings/app_strings.dart';
+import '../../../shared/widgets/required_label.dart';
 
-/// Password box with a show/hide button (A3, A5).
+/// Password box with a show/hide button (A3, A5). [required] adds a red *
+/// to the label.
 class PasswordField extends StatefulWidget {
   final TextEditingController controller;
   final String label;
+  final bool required;
   final String? helperText;
   final Iterable<String> autofillHints;
   final TextInputAction textInputAction;
@@ -18,6 +21,7 @@ class PasswordField extends StatefulWidget {
     required this.label,
     required this.autofillHints,
     required this.textInputAction,
+    this.required = false,
     this.helperText,
     this.validator,
     this.onFieldSubmitted,
@@ -42,7 +46,8 @@ class _PasswordFieldState extends State<PasswordField> {
       validator: widget.validator,
       onFieldSubmitted: widget.onFieldSubmitted,
       decoration: InputDecoration(
-        labelText: widget.label,
+        labelText: widget.required ? null : widget.label,
+        label: widget.required ? RequiredLabel(widget.label) : null,
         helperText: widget.helperText,
         prefixIcon: const Icon(Icons.lock_outline_rounded),
         suffixIcon: IconButton(
