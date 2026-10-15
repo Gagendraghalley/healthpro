@@ -1,5 +1,5 @@
-import 'package:bhutan_services/core/strings/app_strings.dart';
-import 'package:bhutan_services/core/utils/error_messages.dart';
+import 'package:sports_services/core/strings/app_strings.dart';
+import 'package:sports_services/core/utils/error_messages.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';

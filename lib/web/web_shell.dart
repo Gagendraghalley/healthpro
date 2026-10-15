@@ -7,6 +7,7 @@ import '../core/router/route_names.dart';
 import '../features/auth/data/auth_repository.dart';
 import 'web_auth_frame.dart';
 import 'web_layout.dart';
+import 'web_mobile_frame.dart';
 import 'web_public_frame.dart';
 import 'web_sidebar.dart';
 
@@ -22,7 +23,8 @@ List<RouteBase> webShellRoutes(List<RouteBase> routes) => kIsWeb
 /// - grounds and tournaments for visitors: a bar across the top with
 ///   Log in and Get started;
 /// - everything once logged in: the sidebar, and the page beside it.
-/// A narrow window, and the splash, get the page alone, as on a phone.
+/// A narrow window gets the page as on a phone, with the sidebar's places
+/// along the bottom once logged in (WebMobileFrame); the splash, the page alone.
 class WebShell extends ConsumerWidget {
   final GoRouterState state;
   final Widget child;
@@ -74,6 +76,7 @@ class WebShell extends ConsumerWidget {
     Routes.myBookings,
     Routes.venueBookings,
     Routes.venueRecords,
+    Routes.venueInventory,
     Routes.venueTournaments,
     Routes.tournamentEntries,
   };
@@ -87,13 +90,19 @@ class WebShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pattern = state.fullPath ?? state.uri.path;
-    if (!WebLayout.isWide(context) || pattern == Routes.splash || pattern == Routes.welcome) return child;
+    if (pattern == Routes.splash || pattern == Routes.welcome) return child;
 
     final auth = ref.watch(authRepositoryProvider);
     // A new account sets its first password as part of signing up.
-    if (_authPages.contains(pattern) || (pattern == Routes.setPassword && !auth.hasPassword)) {
-      return WebAuthFrame(child: child);
+    final loggingIn = _authPages.contains(pattern) || (pattern == Routes.setPassword && !auth.hasPassword);
+
+    // A phone's browser: the app's screens, with the sidebar's places along
+    // the bottom once logged in (WebMobileFrame).
+    if (!WebLayout.isWide(context)) {
+      return auth.isLoggedIn && !loggingIn ? WebMobileFrame(path: state.uri.path, child: child) : child;
     }
+
+    if (loggingIn) return WebAuthFrame(child: child);
 
     final page = _PageWidth(maxWidth: _widthFor(pattern), child: child);
     final path = state.uri.path;

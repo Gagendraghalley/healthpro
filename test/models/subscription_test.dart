@@ -1,7 +1,7 @@
-import 'package:bhutan_services/core/constants/app_constants.dart';
-import 'package:bhutan_services/core/utils/bhutan_time.dart';
-import 'package:bhutan_services/shared/models/subscription.dart';
-import 'package:bhutan_services/shared/models/venue.dart';
+import 'package:sports_services/core/constants/app_constants.dart';
+import 'package:sports_services/core/utils/bhutan_time.dart';
+import 'package:sports_services/shared/models/subscription.dart';
+import 'package:sports_services/shared/models/venue.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// [hour]:[minute] in Bhutan on that day.

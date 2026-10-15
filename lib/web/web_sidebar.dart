@@ -261,6 +261,8 @@ class _NavTileState extends State<_NavTile> {
         borderRadius: BorderRadius.circular(Radii.lg),
       ),
       child: Stack(
+        // The icon and label in the middle of the tile's height, not at its top.
+        alignment: AlignmentDirectional.centerStart,
         children: [
           // The brand's orange at the edge of where the user is.
           if (selected)

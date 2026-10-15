@@ -1,4 +1,4 @@
-import 'package:bhutan_services/core/utils/email_utils.dart';
+import 'package:sports_services/core/utils/email_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

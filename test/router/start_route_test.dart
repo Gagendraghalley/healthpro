@@ -1,8 +1,8 @@
-import 'package:bhutan_services/core/constants/app_constants.dart';
-import 'package:bhutan_services/core/router/route_names.dart';
-import 'package:bhutan_services/core/router/start_route.dart';
-import 'package:bhutan_services/shared/models/profile.dart';
-import 'package:bhutan_services/shared/models/worker_progress.dart';
+import 'package:sports_services/core/constants/app_constants.dart';
+import 'package:sports_services/core/router/route_names.dart';
+import 'package:sports_services/core/router/start_route.dart';
+import 'package:sports_services/shared/models/profile.dart';
+import 'package:sports_services/shared/models/worker_progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -6,6 +6,8 @@ abstract final class WebStrings {
   static const adminSection = 'Admin';
   static const venues = 'Venues';
   static const getStarted = 'Get started';
+  static const menu = 'Menu';
+  static const records = 'Records';
   static const account = 'Your account';
 
   static const searchHint = 'Search pages and actions…';
@@ -22,6 +24,7 @@ abstract final class WebStrings {
   static const upcomingBookings = 'Upcoming bookings';
   static const openTournaments = 'Open for teams';
   static const playerHint = 'Find a ground, book your time and follow the tournaments.';
+  static const groundsHint = 'Futsal, football, basketball and badminton across Bhutan. See the free times and book.';
 
   // Welcome, in a wide window: the landing page.
   static const tagline = 'Sports grounds and tournaments across Bhutan, in one place.';

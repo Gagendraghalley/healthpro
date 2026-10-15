@@ -21,6 +21,8 @@ import '../../../shared/widgets/search_box_button.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../web/web_card_grid.dart';
 import '../../../web/web_layout.dart';
+import '../../../web/web_strings.dart';
+import '../../../web/web_widgets.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../customer/providers/search_providers.dart';
 import '../../customer/widgets/dzongkhag_selector.dart';
@@ -37,6 +39,32 @@ class VenueListScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A wide browser window: the page opens on the website's night panel,
+    // with the search on it, rather than a bar.
+    if (WebLayout.isWide(context)) {
+      return Scaffold(
+        body: RefreshIndicator(
+          onRefresh: () => refreshSportsGrounds(ref),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(Space.lg, 28, Space.lg, 48),
+            children: [
+              WebReveal(
+                child: WebHero(
+                  title: AppStrings.sportsGrounds,
+                  subtitle: WebStrings.groundsHint,
+                  child: WebSearchField(
+                    hint: AppStrings.searchGrounds,
+                    onTap: () => context.push(Routes.searchGrounds),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 28),
+              const SportsGroundsSection(showTitle: false),
+            ],
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.sportsGrounds)),
       body: SafeArea(
@@ -65,8 +93,11 @@ Future<void> refreshSportsGrounds(WidgetRef ref) {
 
 /// Venues in the chosen dzongkhag, which can be narrowed to one sport, and
 /// the way to My bookings (once logged in). Not scrollable itself: it sits in a list.
+/// [showTitle] false: the page above it already says Sports grounds.
 class SportsGroundsSection extends ConsumerWidget {
-  const SportsGroundsSection({super.key});
+  final bool showTitle;
+
+  const SportsGroundsSection({super.key, this.showTitle = true});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,12 +108,15 @@ class SportsGroundsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (loggedIn) ...[
+        // A wide browser window has My bookings in its sidebar already.
+        if (loggedIn && !WebLayout.isWide(context)) ...[
           const _MyBookingsCard(),
           const SizedBox(height: 28),
         ],
-        const SectionHeader(AppStrings.sportsGrounds),
-        const SizedBox(height: 10),
+        if (showTitle) ...[
+          const SectionHeader(AppStrings.sportsGrounds),
+          const SizedBox(height: 10),
+        ],
         Row(
           children: [
             Text(AppStrings.yourArea, style: text.labelLarge?.copyWith(color: context.palette.muted)),

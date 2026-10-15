@@ -930,6 +930,174 @@ class AppStrings {
     return '${name.isEmpty ? '' : '$name '}income $dates.pdf';
   }
 
+  // Sports grounds: inventory, for a ground's manager (supabase/updates.sql, section 17)
+  static const inventory = 'Inventory';
+  static const inventoryCardHint = 'Balls, bibs, cones and other equipment';
+  /// On the ground's home: '12 items · 2 running low · 1 not back'.
+  static String inventorySummary(int items, {int low = 0, int overdue = 0}) => items == 0
+      ? inventoryCardHint
+      : [
+          items == 1 ? '1 item' : '$items items',
+          if (low > 0) '$low running low',
+          if (overdue > 0) '$overdue not back',
+        ].join(' · ');
+  static const inventoryHint = 'Everything the ground has, what is lent out and what to buy. Tap an item for more. '
+      "Players don't see it.";
+  static const noInventory = 'Nothing here yet. Start with what a ground usually has, or add your things one by one.';
+  static String inventoryCategoryLabel(String category) => switch (category) {
+        InventoryCategory.ball => 'Balls',
+        InventoryCategory.bibs => 'Bibs and kit',
+        InventoryCategory.cones => 'Cones and markers',
+        InventoryCategory.goals => 'Goals and nets',
+        InventoryCategory.firstAid => 'First aid',
+        InventoryCategory.groundCare => 'Ground care',
+        _ => 'Other',
+      };
+  static const searchInventory = 'Search items';
+  static const filterAll = 'All';
+  static String filterLow(int n) => 'Running low ($n)';
+  static String filterDamaged(int n) => 'Damaged ($n)';
+  static String filterLent(int n) => 'Lent out ($n)';
+  static const noMatchingItems = 'Nothing matches.';
+  static const runningLow = 'Running low';
+  /// Above the list: 'Running low: Match ball (2 left), Bibs (0 left).'
+  static String runningLowNote(List<({String name, int left})> items) =>
+      'Running low: ${items.map((i) => '${i.name} (${i.left} left)').join(', ')}.';
+  static String damagedCount(int n) => '$n damaged';
+  static String lentCount(int n) => '$n lent out';
+  static const addOne = 'Add one';
+  static const takeOneAway = 'Take one away';
+  /// For screen readers, on an item's count: 'Match ball: 12'.
+  static String itemCountLabel(String name, int count) => '$name: $count';
+
+  // Adding or editing an item
+  static const addInventoryItem = 'Add an item';
+  static const editInventoryItem = 'Edit item';
+  static const itemName = 'What it is';
+  static const itemNameHint = 'e.g. Futsal ball (size 4)';
+  static const enterItemName = 'Please enter what it is';
+  static String alreadyHaveItem(String name) => 'You already have $name: change it from the list instead';
+  static const itemCategory = 'Kind';
+  static const itemQuantity = 'How many';
+  static const enterItemQuantity = 'Please enter how many there are (0 or more)';
+  static String quantityBelowLent(int out) => '$out are lent out now: at least that many';
+  static const itemDamaged = 'How many are damaged';
+  static const itemDamagedHelp = 'Torn, flat or broken: counted above, but not usable';
+  static const damagedTooMany = "Can't be more than how many there are";
+  static String damagedTooManyLent(int out) => "Can't be more than how many there are, less the $out lent out";
+  static const itemLowAt = 'Running low at';
+  static const itemLowAtHelp = 'Warns you, and puts it on To buy, once there are this many usable or fewer';
+  static const itemLowAtHint = 'e.g. 3';
+  static const lowAtTooSmall = 'Enter 1 or more, or leave it empty';
+  static const itemNoteHint = 'e.g. Kept in the store room';
+  static String itemAdded(String name) => '$name added.';
+  static const itemSaved = 'Saved.';
+  static const removeItem = 'Remove item';
+  static String removeItemTitle(String name) => 'Remove $name?';
+  static const removeItemMessage = "It's taken off the inventory, with its history. This can't be undone.";
+  static String itemRemoved(String name) => '$name removed.';
+  static const someLentOut = 'Some are lent out. Mark them returned first.';
+
+  // Starting with the usual (a starter set)
+  static const starterSet = 'Start with the usual';
+  static String starterSetHint(String? sport) =>
+      'What ${sport == null ? 'a ground' : 'a ${sportLabel(sport).toLowerCase()} ground'} usually has. Untick what '
+      "you don't have and set how many you do. You can change it all later.";
+  static String addStarterItems(int n) => n == 1 ? 'Add 1 item' : 'Add $n items';
+  static String starterAdded(int n) => n == 1 ? '1 item added.' : '$n items added.';
+  static const chooseStarterItems = 'Tick at least one thing';
+
+  // An item's page (a sheet)
+  static const inAll = 'In all';
+  static const onTheShelf = 'On the shelf';
+  static const lentOut = 'Lent out';
+  static const damagedLabel = 'Damaged';
+  static const markDamaged = 'Mark damaged';
+  static const markRepaired = 'Repaired';
+  static const throwAwayDamaged = 'Throw away damaged';
+  static const howManyDamaged = 'How many are damaged?';
+  static const howManyRepaired = 'How many were repaired?';
+  static const howManyThrownAway = 'How many damaged ones were thrown away?';
+  static const thrownAwayHint = "They're no longer counted.";
+  static String markedDamaged(int n) => '$n marked damaged.';
+  static String markedRepaired(int n) => '$n repaired.';
+  static String markedThrownAway(int n) => '$n thrown away.';
+  static const notEnoughOnShelf = "There aren't that many on the shelf any more. Check the numbers and try again.";
+
+  // Lending to a team
+  static const lend = 'Lend';
+  static const lendToTeam = 'Lend to a team';
+  static const lentOutNow = 'Lent out now';
+  static const nothingLentOut = 'Nothing is lent out.';
+  static const playingToday = 'Playing today';
+  static const lentTo = 'Lent to';
+  static const lentToHint = 'A team or a person';
+  static const enterBorrower = 'Please enter who they are lent to';
+  static const whatTheyTake = 'What they take';
+  static const chooseSomethingToLend = 'Choose at least one thing to lend';
+  static const nothingToLend = 'Nothing is on the shelf to lend.';
+  static String onShelfCount(int n) => '$n on the shelf';
+  static const backBy = 'Back by';
+  static String backAfterGame(DateTime end) => 'After their game (${clockTime(end)})';
+  static const backTonight = 'Tonight';
+  static const backNoTime = 'No set time';
+  static String lendCount(int n) => n == 1 ? 'Lend 1 thing' : 'Lend $n things';
+  static String lentToDone(String borrower) => 'Lent to $borrower.';
+  /// What a lot has: '2 × Match ball, 10 × Bibs, orange'.
+  static String loanItems(List<({String name, int quantity})> items) =>
+      items.map((i) => '${i.quantity} × ${i.name}').join(', ');
+  /// When a lot is due back: 'Back by 8 pm', 'Back by Sat 17 Oct, 8 pm'.
+  static String dueBack(DateTime due) =>
+      'Back by ${BhutanTime.dayOf(due) == BhutanTime.today() ? clockTime(due) : matchDayTime(due)}';
+  static String overdueSince(DateTime due) =>
+      'Should have been back by ${BhutanTime.dayOf(due) == BhutanTime.today() ? clockTime(due) : matchDayTime(due)}';
+  static String lentAgo(DateTime lent) => 'Lent ${timeAgo(lent).toLowerCase()}';
+  static const notBackYet = 'Not back yet';
+  static const markReturned = 'Mark returned';
+  static String backFrom(String borrower) => 'Back from $borrower';
+  static const returnHint = "Everything came back fine? Just tap Mark returned. If not, say how many came back "
+      'damaged, or not at all.';
+  static const damagedOnReturn = 'Damaged';
+  static const lostOnReturn = 'Not back';
+  static String returnedDone(String borrower) => 'Marked back from $borrower.';
+
+  // To buy: running-low items, and how many to get
+  static const toBuy = 'To buy';
+  static const toBuyHint = "Running-low items, with how many to buy to get back to where they should be.";
+  static const nothingToBuy = 'Nothing is running low. Set "Running low at" on an item to see it here when it is.';
+  static String buyCount(int n) => 'Buy $n';
+  static String buyReason(int target, {required bool fromHistory}) =>
+      fromHistory ? "Back to $target, the most you've had" : 'Back to $target, twice where it runs low';
+  static String gotThem(int n) => 'Got them (+$n)';
+  static String restocked(String name, int n) => '$name: $n added.';
+  static const copyList = 'Copy the list';
+  static const listCopied = 'Copied. Paste it into WhatsApp or a message.';
+  /// The list to send: 'To buy for Changli Futsal:\n• Match ball: 7'.
+  static String toBuyText(String? venue, List<({String name, int buy})> lines) => [
+        venue == null ? 'To buy:' : 'To buy for $venue:',
+        for (final l in lines) '• ${l.name}: ${l.buy}',
+      ].join('\n');
+
+  // History: every change, who made it and when
+  static const history = 'History';
+  static const noHistory = 'No changes yet.';
+  static String inventoryEventLabel(String kind, int amount, String? detail) => switch (kind) {
+        InventoryEventKind.added => 'Added: $amount',
+        InventoryEventKind.edited => amount == 0 ? 'Edited' : 'Edited: ${amount > 0 ? '+' : ''}$amount',
+        InventoryEventKind.adjusted => amount > 0 ? '$amount added' : '${-amount} taken away',
+        InventoryEventKind.damaged => detail == null ? '$amount marked damaged' : '$amount damaged by $detail',
+        InventoryEventKind.repaired => '$amount repaired',
+        InventoryEventKind.discarded => '$amount damaged thrown away',
+        InventoryEventKind.lent => '$amount lent to ${detail ?? 'someone'}',
+        InventoryEventKind.returned => '$amount back from ${detail ?? 'a loan'}',
+        InventoryEventKind.lost => '$amount lost by ${detail ?? 'someone'}',
+        _ => 'Changed',
+      };
+  /// Under a change: 'Tashi · 2 hours ago'.
+  static String inventoryEventMeta(String? by, DateTime at) => [if (by != null && by.isNotEmpty) by, timeAgo(at)].join(' · ');
+  /// After a change: '→ 12'.
+  static String countAfter(int quantity) => '→ $quantity';
+
   // Admin: sports venues and the people who run them
   static const sportsVenues = 'Sports grounds';
   static const noVenuesAdded = 'No grounds yet. Register a ground together with the person who runs it.';

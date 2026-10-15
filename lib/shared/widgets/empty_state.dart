@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_tokens.dart';
+import '../../web/web_layout.dart';
+import '../../web/web_widgets.dart';
 
 /// Friendly message when a list is empty, with an optional button.
 class EmptyState extends StatelessWidget {
@@ -28,7 +30,8 @@ class EmptyState extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconHalo(icon: icon, color: context.palette.muted),
+              // A wide browser window: the icon on a soft disc of the brand's tint.
+              WebLayout.isWide(context) ? _WebIconDisc(icon) : IconHalo(icon: icon, color: context.palette.muted),
               const SizedBox(height: 20),
               Text(
                 message,
@@ -54,6 +57,34 @@ class EmptyState extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// An empty state's icon in a wide browser window: in the brand's orange on
+/// a disc fading from its tint, with the web's soft shadow.
+class _WebIconDisc extends StatelessWidget {
+  final IconData icon;
+
+  const _WebIconDisc(this.icon);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      width: 88,
+      height: 88,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [p.brandTint, Color.alphaBlend(p.brandTint.withValues(alpha: 0.35), p.surface)],
+        ),
+        border: Border.all(color: p.brand.withValues(alpha: 0.14)),
+        boxShadow: webShadow(p),
+      ),
+      child: Icon(icon, size: 38, color: p.brand),
     );
   }
 }

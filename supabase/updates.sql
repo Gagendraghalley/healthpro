@@ -5809,6 +5809,517 @@ create policy "storage: tournament files upload into own folder"
     )
   );
 
+-- ---------------------------------------------------------------------
+-- 17. Inventory: a ground's equipment
+-- ---------------------------------------------------------------------
+-- A ground's manager (and admins) keeps track of what the ground has:
+-- balls, bibs, cones, goals and nets, first aid, things for looking after
+-- the ground, and anything else.
+--   items:    how many of each there are, how many of those are damaged,
+--             and the number at which it's running low (the app warns once
+--             there are that many usable or fewer, and suggests how many to
+--             buy). save_inventory_item, add_inventory_items (a starter set
+--             at once), adjust_inventory_item (+ and -), set_inventory_damage
+--             (damaged, repaired, thrown away), remove_inventory_item.
+--   lending:  balls and bibs lent to a team for their game
+--             (lend_inventory), until they're back (return_inventory, with
+--             any damaged or lost). Lent ones are still counted; only those
+--             on the shelf (not damaged, not lent) can be lent.
+--   history:  every change, who made it and when (venue_inventory_events,
+--             read with inventory_history). Quick + and - taps by the same
+--             person count as one change.
+-- Only the ground's manager and admins see or change any of it; players
+-- never do. Only the functions in 17c change it, and each checks who is
+-- calling. Errors the app explains: KH451, not that many on the shelf;
+-- KH452, some are lent out (to remove an item, or to count fewer than are
+-- lent); 22023, something else isn't allowed.
+
+-- 17a. Tables.
+create table if not exists public.venue_inventory_items (
+  id          uuid primary key default gen_random_uuid(),
+  venue_id    uuid not null references public.venues (id) on delete cascade,
+  name        text not null check (char_length(trim(name)) between 1 and 80),
+  category    text not null default 'other'
+              check (category in ('ball', 'bibs', 'cones', 'goals', 'first_aid', 'ground_care', 'other')),
+  quantity    int not null default 0 check (quantity between 0 and 100000), -- lent and damaged ones too
+  damaged     int not null default 0 check (damaged >= 0),
+  low_at      int check (low_at between 1 and 100000), -- null: never warn
+  note        text check (char_length(note) <= 300),   -- e.g. 'Size 5, in the store room'
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  check (damaged <= quantity)
+);
+create index if not exists venue_inventory_items_venue_idx on public.venue_inventory_items (venue_id);
+
+drop trigger if exists venue_inventory_items_updated_at on public.venue_inventory_items;
+create trigger venue_inventory_items_updated_at before update on public.venue_inventory_items
+  for each row execute function public.set_updated_at();
+
+-- Items lent to a team (or anyone), one row per item; those lent together
+-- share [group_id]. Open until [returned_at]. [booking_id]: the game they
+-- were lent for, if any; [due_at]: when they should be back (null: no set
+-- time). On return, [damaged_on_return] and [lost] of [quantity] weren't
+-- back in good shape.
+create table if not exists public.venue_inventory_loans (
+  id                 uuid primary key default gen_random_uuid(),
+  group_id           uuid not null,
+  venue_id           uuid not null references public.venues (id) on delete cascade,
+  item_id            uuid not null references public.venue_inventory_items (id) on delete cascade,
+  quantity           int not null check (quantity between 1 and 100000),
+  borrower           text not null check (char_length(trim(borrower)) between 1 and 100),
+  phone              text check (phone ~ '^\+[0-9]{8,15}$'),
+  booking_id         uuid references public.ground_bookings (id) on delete set null,
+  due_at             timestamptz,
+  note               text check (char_length(note) <= 300),
+  lent_by            uuid references public.profiles (id) on delete set null,
+  lent_at            timestamptz not null default now(),
+  returned_at        timestamptz,
+  damaged_on_return  int not null default 0 check (damaged_on_return >= 0),
+  lost               int not null default 0 check (lost >= 0),
+  check (damaged_on_return + lost <= quantity)
+);
+create index if not exists venue_inventory_loans_venue_idx on public.venue_inventory_loans (venue_id, returned_at);
+create index if not exists venue_inventory_loans_item_idx on public.venue_inventory_loans (item_id) where returned_at is null;
+
+-- Every change to an item: [kind], how many ([amount]: signed for 'added',
+-- 'edited' and 'adjusted', the change in the count; otherwise how many it
+-- was about), [detail] (who borrowed them), and the item's counts after it.
+create table if not exists public.venue_inventory_events (
+  id          uuid primary key default gen_random_uuid(),
+  venue_id    uuid not null references public.venues (id) on delete cascade,
+  item_id     uuid not null references public.venue_inventory_items (id) on delete cascade,
+  kind        text not null check (kind in ('added', 'edited', 'adjusted', 'damaged', 'repaired', 'discarded',
+                                            'lent', 'returned', 'lost')),
+  amount      int not null default 0,
+  detail      text check (char_length(detail) <= 100),
+  quantity    int not null,
+  damaged     int not null,
+  by_user     uuid references public.profiles (id) on delete set null,
+  created_at  timestamptz not null default clock_timestamp() -- in order, within one call too
+);
+create index if not exists venue_inventory_events_venue_idx on public.venue_inventory_events (venue_id, created_at desc);
+create index if not exists venue_inventory_events_item_idx on public.venue_inventory_events (item_id, created_at desc);
+
+-- 17b. Who can do what: the venue's manager and admins read; only the
+-- functions in 17c change anything. (A first draft of this section let them
+-- change items in the table itself: taken back here.)
+alter table public.venue_inventory_items  enable row level security;
+alter table public.venue_inventory_loans  enable row level security;
+alter table public.venue_inventory_events enable row level security;
+revoke all on public.venue_inventory_items, public.venue_inventory_loans, public.venue_inventory_events
+  from anon, authenticated;
+grant select on public.venue_inventory_items, public.venue_inventory_loans, public.venue_inventory_events
+  to authenticated;
+
+drop policy if exists "venue_inventory_items: the manager and admins add" on public.venue_inventory_items;
+drop policy if exists "venue_inventory_items: the manager and admins edit" on public.venue_inventory_items;
+drop policy if exists "venue_inventory_items: the manager and admins remove" on public.venue_inventory_items;
+
+drop policy if exists "venue_inventory_items: the manager and admins read" on public.venue_inventory_items;
+create policy "venue_inventory_items: the manager and admins read"
+  on public.venue_inventory_items for select to authenticated
+  using (public.can_manage_venue(venue_id));
+
+drop policy if exists "venue_inventory_loans: the manager and admins read" on public.venue_inventory_loans;
+create policy "venue_inventory_loans: the manager and admins read"
+  on public.venue_inventory_loans for select to authenticated
+  using (public.can_manage_venue(venue_id));
+
+drop policy if exists "venue_inventory_events: the manager and admins read" on public.venue_inventory_events;
+create policy "venue_inventory_events: the manager and admins read"
+  on public.venue_inventory_events for select to authenticated
+  using (public.can_manage_venue(venue_id));
+
+-- 17c. Functions the app calls.
+
+-- Only they call it: the caller runs [venue] and isn't deactivated.
+create or replace function public.check_inventory_access(venue uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if venue is null or not public.can_manage_venue(venue) or not public.is_active_profile((select auth.uid())) then
+    raise exception 'Only the ground''s manager can change its inventory' using errcode = '42501';
+  end if;
+end;
+$$;
+
+-- Only they call it: how many of [item] are lent out now.
+create or replace function public.inventory_lent_out(item uuid)
+returns int
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(sum(l.quantity), 0)::int
+  from public.venue_inventory_loans l
+  where l.item_id = item and l.returned_at is null;
+$$;
+
+-- Only they call it: notes a change to [item] in its history, with its
+-- counts now.
+create or replace function public.log_inventory_event(item uuid, kind text, amount int, detail text default null)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.venue_inventory_events (venue_id, item_id, kind, amount, detail, quantity, damaged, by_user)
+  select i.venue_id, i.id, log_inventory_event.kind, log_inventory_event.amount,
+         left(log_inventory_event.detail, 100), i.quantity, i.damaged, (select auth.uid())
+  from public.venue_inventory_items i
+  where i.id = log_inventory_event.item;
+$$;
+
+-- Adds an item to [venue] when [item] is null, else saves the changes to
+-- that one. Returns its ID. KH452: fewer than are lent out, with the
+-- damaged ones.
+create or replace function public.save_inventory_item(
+  venue uuid,
+  item uuid,
+  name text,
+  category text,
+  quantity int,
+  damaged int,
+  low_at int,
+  note text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  old_quantity int;
+  item_venue uuid;
+  saved uuid;
+begin
+  if item is null then
+    perform public.check_inventory_access(venue);
+    insert into public.venue_inventory_items (venue_id, name, category, quantity, damaged, low_at, note)
+    values (venue, trim(save_inventory_item.name), save_inventory_item.category, save_inventory_item.quantity,
+            coalesce(save_inventory_item.damaged, 0), save_inventory_item.low_at,
+            nullif(trim(save_inventory_item.note), ''))
+    returning id into saved;
+    perform public.log_inventory_event(saved, 'added', save_inventory_item.quantity);
+    return saved;
+  end if;
+
+  select i.quantity, i.venue_id into old_quantity, item_venue
+  from public.venue_inventory_items i where i.id = item for update;
+  perform public.check_inventory_access(item_venue);
+  if save_inventory_item.quantity < coalesce(save_inventory_item.damaged, 0) + public.inventory_lent_out(item) then
+    raise exception 'Some of them are lent out' using errcode = 'KH452';
+  end if;
+  update public.venue_inventory_items i
+  set name = trim(save_inventory_item.name),
+      category = save_inventory_item.category,
+      quantity = save_inventory_item.quantity,
+      damaged = coalesce(save_inventory_item.damaged, 0),
+      low_at = save_inventory_item.low_at,
+      note = nullif(trim(save_inventory_item.note), '')
+  where i.id = item;
+  perform public.log_inventory_event(item, 'edited', save_inventory_item.quantity - old_quantity);
+  return item;
+end;
+$$;
+
+-- Adds several items to [venue] at once (a starter set): [items] is a list
+-- of {name, category, quantity, low_at}. All of them, or none. Returns how
+-- many were added.
+create or replace function public.add_inventory_items(venue uuid, items jsonb)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  entry jsonb;
+  added uuid;
+  n int := 0;
+begin
+  perform public.check_inventory_access(venue);
+  for entry in select * from jsonb_array_elements(coalesce(items, '[]'::jsonb)) loop
+    insert into public.venue_inventory_items (venue_id, name, category, quantity, low_at)
+    values (venue, trim(entry ->> 'name'), coalesce(entry ->> 'category', 'other'),
+            coalesce((entry ->> 'quantity')::int, 0), (entry ->> 'low_at')::int)
+    returning id into added;
+    perform public.log_inventory_event(added, 'added', coalesce((entry ->> 'quantity')::int, 0));
+    n := n + 1;
+  end loop;
+  return n;
+end;
+$$;
+
+-- Adds [change] to an item's count, or takes it away when negative: never
+-- fewer than are lent out (or 0), and damaged ones stay at most the rest.
+-- Returns the new count. One person's taps within two minutes of each other
+-- are one change in its history.
+create or replace function public.adjust_inventory_item(item uuid, change int)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  old_quantity int;
+  item_venue uuid;
+  out_now int;
+  new_quantity int;
+  latest public.venue_inventory_events;
+begin
+  select i.quantity, i.venue_id into old_quantity, item_venue
+  from public.venue_inventory_items i where i.id = item for update;
+  perform public.check_inventory_access(item_venue);
+  out_now := public.inventory_lent_out(item);
+  new_quantity := least(greatest(old_quantity + change, out_now, 0), 100000);
+  if new_quantity = old_quantity then
+    return new_quantity;
+  end if;
+  update public.venue_inventory_items i
+  set quantity = new_quantity,
+      damaged = least(i.damaged, new_quantity - out_now)
+  where i.id = item;
+
+  select * into latest from public.venue_inventory_events e
+  where e.item_id = item order by e.created_at desc limit 1;
+  if latest.kind = 'adjusted' and latest.by_user = me and latest.created_at > now() - interval '2 minutes' then
+    if latest.amount + (new_quantity - old_quantity) = 0 then
+      delete from public.venue_inventory_events where id = latest.id; -- back where it was
+    else
+      update public.venue_inventory_events e
+      set amount = e.amount + (new_quantity - old_quantity),
+          quantity = new_quantity,
+          damaged = (select i.damaged from public.venue_inventory_items i where i.id = item),
+          created_at = clock_timestamp()
+      where e.id = latest.id;
+    end if;
+  else
+    perform public.log_inventory_event(item, 'adjusted', new_quantity - old_quantity);
+  end if;
+  return new_quantity;
+end;
+$$;
+
+-- [amount] of an item are damaged ([action] 'damaged': only ones on the
+-- shelf, KH451), repaired ('repaired'), or damaged ones thrown away
+-- ('discarded': they're no longer counted).
+create or replace function public.set_inventory_damage(item uuid, action text, amount int)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  it public.venue_inventory_items;
+begin
+  select * into it from public.venue_inventory_items i where i.id = item for update;
+  perform public.check_inventory_access(it.venue_id);
+  if amount is null or amount < 1 then
+    raise exception 'Choose how many' using errcode = '22023';
+  end if;
+  if action = 'damaged' then
+    if amount > it.quantity - it.damaged - public.inventory_lent_out(item) then
+      raise exception 'Not that many on the shelf' using errcode = 'KH451';
+    end if;
+    update public.venue_inventory_items set damaged = damaged + amount where id = item;
+  elsif action in ('repaired', 'discarded') then
+    if amount > it.damaged then
+      raise exception 'Not that many are damaged' using errcode = '22023';
+    end if;
+    update public.venue_inventory_items
+    set damaged = damaged - amount,
+        quantity = quantity - case when action = 'discarded' then amount else 0 end
+    where id = item;
+  else
+    raise exception 'Unknown action: %', action using errcode = '22023';
+  end if;
+  perform public.log_inventory_event(item, action, amount);
+end;
+$$;
+
+-- Removes an item and its history. KH452: some are lent out (mark them
+-- returned first).
+create or replace function public.remove_inventory_item(item uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  item_venue uuid;
+begin
+  select i.venue_id into item_venue from public.venue_inventory_items i where i.id = item for update;
+  perform public.check_inventory_access(item_venue);
+  if public.inventory_lent_out(item) > 0 then
+    raise exception 'Some of them are lent out' using errcode = 'KH452';
+  end if;
+  delete from public.venue_inventory_items where id = item;
+end;
+$$;
+
+-- Lends items at [venue] to [borrower] (a team, or anyone): [items] is a
+-- list of {item, quantity}, all of them or none. [booking]: the game
+-- they're for, if any; [due_at]: when they should be back. KH451: not that
+-- many on the shelf. Returns the loans' group ID.
+create or replace function public.lend_inventory(
+  venue uuid,
+  items jsonb,
+  borrower text,
+  phone text,
+  booking uuid,
+  due_at timestamptz,
+  note text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  grp uuid := gen_random_uuid();
+  who text := left(nullif(trim(borrower), ''), 100);
+  entry jsonb;
+  it public.venue_inventory_items;
+  wanted int;
+begin
+  perform public.check_inventory_access(venue);
+  if who is null then
+    raise exception 'Enter who they''re lent to' using errcode = '22023';
+  end if;
+  if booking is not null and not exists (
+    select 1 from public.ground_bookings b join public.grounds g on g.id = b.ground_id
+    where b.id = booking and g.venue_id = venue
+  ) then
+    raise exception 'Not a booking at this ground' using errcode = '22023';
+  end if;
+  if jsonb_array_length(coalesce(items, '[]'::jsonb)) = 0 then
+    raise exception 'Choose what to lend' using errcode = '22023';
+  end if;
+  for entry in select * from jsonb_array_elements(items) loop
+    wanted := (entry ->> 'quantity')::int;
+    select * into it from public.venue_inventory_items i
+    where i.id = (entry ->> 'item')::uuid and i.venue_id = venue
+    for update;
+    if it.id is null or wanted is null or wanted < 1 then
+      raise exception 'Choose what to lend' using errcode = '22023';
+    end if;
+    if wanted > it.quantity - it.damaged - public.inventory_lent_out(it.id) then
+      raise exception 'Not that many on the shelf' using errcode = 'KH451';
+    end if;
+    insert into public.venue_inventory_loans
+      (group_id, venue_id, item_id, quantity, borrower, phone, booking_id, due_at, note, lent_by)
+    values (grp, venue, it.id, wanted, who, nullif(trim(phone), ''), booking, due_at,
+            nullif(trim(note), ''), (select auth.uid()));
+    perform public.log_inventory_event(it.id, 'lent', wanted, who);
+  end loop;
+  return grp;
+end;
+$$;
+
+-- Marks everything lent in [loan_group] back. [items]: a list of {loan,
+-- damaged, lost} for loans that didn't all come back in good shape (the
+-- rest did). Damaged ones are counted as damaged; lost ones are no longer
+-- counted. Loans already back are left as they are, so a second tap
+-- changes nothing.
+create or replace function public.return_inventory(loan_group uuid, items jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  loan public.venue_inventory_loans;
+  entry jsonb;
+  hurt int;
+  gone int;
+begin
+  for loan in
+    select * from public.venue_inventory_loans l
+    where l.group_id = loan_group and l.returned_at is null
+    for update
+  loop
+    perform public.check_inventory_access(loan.venue_id);
+    select e into entry from jsonb_array_elements(coalesce(items, '[]'::jsonb)) e
+    where (e ->> 'loan')::uuid = loan.id;
+    hurt := greatest(coalesce((entry ->> 'damaged')::int, 0), 0);
+    gone := greatest(coalesce((entry ->> 'lost')::int, 0), 0);
+    if hurt + gone > loan.quantity then
+      raise exception 'More damaged and lost than were lent' using errcode = '22023';
+    end if;
+    update public.venue_inventory_loans
+    set returned_at = now(), damaged_on_return = hurt, lost = gone
+    where id = loan.id;
+    update public.venue_inventory_items
+    set quantity = quantity - gone,
+        damaged = damaged + hurt
+    where id = loan.item_id;
+    perform public.log_inventory_event(loan.item_id, 'returned', loan.quantity - gone, loan.borrower);
+    if hurt > 0 then
+      perform public.log_inventory_event(loan.item_id, 'damaged', hurt, loan.borrower);
+    end if;
+    if gone > 0 then
+      perform public.log_inventory_event(loan.item_id, 'lost', gone, loan.borrower);
+    end if;
+  end loop;
+end;
+$$;
+
+-- The latest changes at [venue] (or to one [item]), newest first, with the
+-- item's name and who made each.
+create or replace function public.inventory_history(venue uuid, item uuid default null, max_rows int default 100)
+returns table (
+  id uuid, item_id uuid, item_name text, kind text, amount int, detail text,
+  quantity int, damaged int, by_name text, created_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select e.id, e.item_id, i.name, e.kind, e.amount, e.detail, e.quantity, e.damaged, p.full_name, e.created_at
+  from public.venue_inventory_events e
+  join public.venue_inventory_items i on i.id = e.item_id
+  left join public.profiles p on p.id = e.by_user
+  where e.venue_id = venue
+    and (item is null or e.item_id = item)
+    and public.can_manage_venue(venue)
+  order by e.created_at desc
+  limit least(greatest(coalesce(max_rows, 100), 1), 500);
+$$;
+
+revoke execute on function
+  public.check_inventory_access(uuid),
+  public.inventory_lent_out(uuid),
+  public.log_inventory_event(uuid, text, int, text)
+  from public, anon, authenticated;
+
+revoke execute on function
+  public.save_inventory_item(uuid, uuid, text, text, int, int, int, text),
+  public.add_inventory_items(uuid, jsonb),
+  public.adjust_inventory_item(uuid, int),
+  public.set_inventory_damage(uuid, text, int),
+  public.remove_inventory_item(uuid),
+  public.lend_inventory(uuid, jsonb, text, text, uuid, timestamptz, text),
+  public.return_inventory(uuid, jsonb),
+  public.inventory_history(uuid, uuid, int)
+  from public, anon;
+grant execute on function
+  public.save_inventory_item(uuid, uuid, text, text, int, int, int, text),
+  public.add_inventory_items(uuid, jsonb),
+  public.adjust_inventory_item(uuid, int),
+  public.set_inventory_damage(uuid, text, int),
+  public.remove_inventory_item(uuid),
+  public.lend_inventory(uuid, jsonb, text, text, uuid, timestamptz, text),
+  public.return_inventory(uuid, jsonb),
+  public.inventory_history(uuid, uuid, int)
+  to authenticated;
+
 
 -- Make the app's API see the new functions now, not in a few minutes.
 notify pgrst, 'reload schema';

@@ -114,6 +114,33 @@ class BillingMethod {
   static const all = [mbob, mpay, bank, cash, other];
 }
 
+/// venue_inventory_items.category values (supabase/updates.sql, section
+/// 17), in the order the Inventory page shows them.
+class InventoryCategory {
+  static const ball = 'ball';
+  static const bibs = 'bibs';
+  static const cones = 'cones';            // and other markers
+  static const goals = 'goals';            // goals, nets and corner flags
+  static const firstAid = 'first_aid';
+  static const groundCare = 'ground_care'; // mowers, line paint, brooms, pumps
+  static const other = 'other';
+  static const all = [ball, bibs, cones, goals, firstAid, groundCare, other];
+}
+
+/// venue_inventory_events.kind values: what changed. damaged, repaired and
+/// discarded are also set_inventory_damage's actions.
+class InventoryEventKind {
+  static const added = 'added';
+  static const edited = 'edited';
+  static const adjusted = 'adjusted'; // + and −
+  static const damaged = 'damaged';
+  static const repaired = 'repaired';
+  static const discarded = 'discarded'; // damaged ones thrown away
+  static const lent = 'lent';
+  static const returned = 'returned';
+  static const lost = 'lost';
+}
+
 /// tournaments.sport values (supabase/updates.sql, section 16): the two
 /// grounds.sport values tournaments are for.
 class TournamentSport {

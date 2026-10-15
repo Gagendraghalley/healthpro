@@ -1,7 +1,7 @@
-import 'package:bhutan_services/core/constants/app_constants.dart';
-import 'package:bhutan_services/core/constants/dzongkhags.dart';
-import 'package:bhutan_services/core/strings/app_strings.dart';
-import 'package:bhutan_services/shared/models/review.dart';
+import 'package:sports_services/core/constants/app_constants.dart';
+import 'package:sports_services/core/constants/dzongkhags.dart';
+import 'package:sports_services/core/strings/app_strings.dart';
+import 'package:sports_services/shared/models/review.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

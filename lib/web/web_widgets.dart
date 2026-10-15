@@ -142,10 +142,22 @@ class WebNightPanel extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: WebNight.background,
         borderRadius: borderRadius,
+        // Drawn in tight, under the panel: a page's scroll view clips what
+        // reaches past its padding, and a wide glow would end in a hard edge.
         boxShadow: shadow
             ? [
-                BoxShadow(color: WebNight.flame.withValues(alpha: 0.18), blurRadius: 60, offset: const Offset(0, 24)),
-                BoxShadow(color: Colors.black.withValues(alpha: 0.22), blurRadius: 24, offset: const Offset(0, 10)),
+                BoxShadow(
+                  color: WebNight.flame.withValues(alpha: 0.16),
+                  blurRadius: 30,
+                  spreadRadius: -10,
+                  offset: const Offset(0, 18),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.16),
+                  blurRadius: 12,
+                  spreadRadius: -4,
+                  offset: const Offset(0, 6),
+                ),
               ]
             : null,
       ),
@@ -359,6 +371,61 @@ class _WebSearchFieldState extends State<WebSearchField> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// [child] fades in and rises the last few pixels into place when it first
+/// shows, after [delay]: a page's parts arriving one after another rather
+/// than all at once. Shows at once when the system asks for less motion,
+/// or when [animate] is false as it first shows (it's there already; the
+/// widget stays, so what's under it isn't built anew).
+class WebReveal extends StatefulWidget {
+  final Widget child;
+  final Duration delay;
+  final double rise;
+  final bool animate;
+
+  const WebReveal({super.key, required this.child, this.delay = Duration.zero, this.rise = 14, this.animate = true});
+
+  @override
+  State<WebReveal> createState() => _WebRevealState();
+}
+
+class _WebRevealState extends State<WebReveal> with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 560));
+  late final _curve = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.animate) {
+      _controller.value = 1;
+    } else if (widget.delay == Duration.zero) {
+      _controller.forward();
+    } else {
+      Future.delayed(widget.delay, () {
+        if (mounted) _controller.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
+    return AnimatedBuilder(
+      animation: _curve,
+      builder: (context, child) => Opacity(
+        opacity: _curve.value,
+        child: Transform.translate(offset: Offset(0, widget.rise * (1 - _curve.value)), child: child),
+      ),
+      child: widget.child,
     );
   }
 }

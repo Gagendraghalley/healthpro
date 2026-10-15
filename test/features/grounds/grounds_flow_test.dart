@@ -1,23 +1,23 @@
-import 'package:bhutan_services/core/constants/app_constants.dart';
-import 'package:bhutan_services/core/router/route_names.dart';
-import 'package:bhutan_services/core/strings/app_strings.dart';
-import 'package:bhutan_services/core/location/location_service.dart';
-import 'package:bhutan_services/core/location/my_position.dart';
-import 'package:bhutan_services/core/utils/bhutan_time.dart';
-import 'package:bhutan_services/core/utils/geo_utils.dart';
-import 'package:bhutan_services/core/utils/price_utils.dart';
-import 'package:bhutan_services/features/customer/screens/customer_home_screen.dart';
-import 'package:bhutan_services/features/grounds/data/income_pdf.dart';
-import 'package:bhutan_services/features/grounds/screens/player_home_screen.dart';
-import 'package:bhutan_services/features/grounds/widgets/day_strip.dart';
-import 'package:bhutan_services/features/grounds/widgets/venue_card.dart';
-import 'package:bhutan_services/shared/widgets/choice_sheet.dart';
-import 'package:bhutan_services/shared/widgets/dzongkhag_field.dart';
-import 'package:bhutan_services/shared/models/ground.dart';
-import 'package:bhutan_services/shared/models/ground_booking.dart';
-import 'package:bhutan_services/shared/models/income.dart';
-import 'package:bhutan_services/shared/models/regular_booking.dart';
-import 'package:bhutan_services/shared/models/venue.dart';
+import 'package:sports_services/core/constants/app_constants.dart';
+import 'package:sports_services/core/router/route_names.dart';
+import 'package:sports_services/core/strings/app_strings.dart';
+import 'package:sports_services/core/location/location_service.dart';
+import 'package:sports_services/core/location/my_position.dart';
+import 'package:sports_services/core/utils/bhutan_time.dart';
+import 'package:sports_services/core/utils/geo_utils.dart';
+import 'package:sports_services/core/utils/price_utils.dart';
+import 'package:sports_services/features/customer/screens/customer_home_screen.dart';
+import 'package:sports_services/features/grounds/data/income_pdf.dart';
+import 'package:sports_services/features/grounds/screens/player_home_screen.dart';
+import 'package:sports_services/features/grounds/widgets/day_strip.dart';
+import 'package:sports_services/features/grounds/widgets/venue_card.dart';
+import 'package:sports_services/shared/widgets/choice_sheet.dart';
+import 'package:sports_services/shared/widgets/dzongkhag_field.dart';
+import 'package:sports_services/shared/models/ground.dart';
+import 'package:sports_services/shared/models/ground_booking.dart';
+import 'package:sports_services/shared/models/income.dart';
+import 'package:sports_services/shared/models/regular_booking.dart';
+import 'package:sports_services/shared/models/venue.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -719,6 +719,9 @@ void main() {
       // Nobody can see the ground yet, and it says so.
       expect(find.text(AppStrings.notVisibleYet), findsOneWidget);
       expect(find.text(AppStrings.notVisibleNoGrounds), findsOneWidget);
+      // Under the daily cards (bookings, income, tournaments, inventory).
+      await tester.dragUntilVisible(
+          find.text(AppStrings.typeAndPriceFirst), find.byType(Scrollable).first, const Offset(0, -250));
       expect(find.text(AppStrings.typeAndPriceFirst), findsOneWidget);
       expect(find.text(AppStrings.manageVenue), findsNothing); // no admin tools
       expect(find.text(AppStrings.groundManager), findsNothing);

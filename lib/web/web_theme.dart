@@ -38,6 +38,17 @@ abstract final class WebTheme {
     OutlineInputBorder field(Color color, [double width = 1]) =>
         OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: color, width: width));
 
+    // A button rises a little under the pointer, on a soft warm shadow, and
+    // settles back when pressed. Warm rather than the brand's orange, so it
+    // sits as well under a green or red button as an orange one.
+    final lift = WidgetStateProperty.resolveWith<double>((states) {
+      if (states.contains(WidgetState.disabled) || states.contains(WidgetState.pressed)) return 0;
+      return states.contains(WidgetState.hovered) || states.contains(WidgetState.focused) ? 3 : 0;
+    });
+    final liftShadow =
+        WidgetStatePropertyAll((p.isDark ? Colors.black : const Color(0xFF5E2A10)).withValues(alpha: p.isDark ? 0.6 : 0.32));
+    const liftDuration = Duration(milliseconds: 180);
+
     return base.copyWith(
       textTheme: text,
       hoverColor: p.ink.withValues(alpha: p.isDark ? 0.06 : 0.035),
@@ -75,10 +86,10 @@ abstract final class WebTheme {
           padding: const EdgeInsets.symmetric(horizontal: Space.lg),
           shape: shape,
           textStyle: button,
-          elevation: 0,
           disabledBackgroundColor: p.surfaceSunken,
           disabledForegroundColor: p.muted,
-        ),
+          animationDuration: liftDuration,
+        ).copyWith(elevation: lift, shadowColor: liftShadow),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -105,10 +116,10 @@ abstract final class WebTheme {
           minimumSize: const Size.fromHeight(42),
           shape: shape,
           textStyle: button,
-          elevation: 0,
           backgroundColor: p.brandTint,
           foregroundColor: p.onBrandTint,
-        ),
+          animationDuration: liftDuration,
+        ).copyWith(elevation: lift, shadowColor: liftShadow),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(shape: shape, foregroundColor: p.inkSoft),
@@ -121,6 +132,8 @@ abstract final class WebTheme {
         focusedBorder: field(p.brand, 1.6),
         errorBorder: field(p.danger),
         focusedErrorBorder: field(p.danger, 1.6),
+        // A field warms a shade under the pointer, before it's clicked.
+        hoverColor: p.brand.withValues(alpha: p.isDark ? 0.05 : 0.025),
         labelStyle: text.bodyLarge!.copyWith(color: p.muted),
         hintStyle: text.bodyLarge!.copyWith(color: p.muted.withValues(alpha: 0.85)),
       ),
@@ -170,6 +183,12 @@ abstract final class WebTheme {
       tooltipTheme: base.tooltipTheme.copyWith(
         waitDuration: const Duration(milliseconds: 400),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: p.isDark ? p.surfaceSunken : p.ink,
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: p.isDark ? Border.all(color: p.outline) : null,
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 14, offset: const Offset(0, 6))],
+        ),
         textStyle: text.bodySmall?.copyWith(color: p.isDark ? p.ink : Colors.white, fontWeight: FontWeight.w600),
       ),
       popupMenuTheme: PopupMenuThemeData(
@@ -228,12 +247,18 @@ abstract final class WebTheme {
   }
 }
 
-/// Pages fade in over the one before, quickly, as on the web.
+/// Pages fade in over the one before, rising the last few pixels into
+/// place as they settle; going back, they fade away a little faster.
 class _FadeInTransitions extends PageTransitionsBuilder {
   const _FadeInTransitions();
 
+  static final _rise = Tween<Offset>(begin: const Offset(0, 0.012), end: Offset.zero);
+
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 220);
+  Duration get transitionDuration => const Duration(milliseconds: 300);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 200);
 
   @override
   Widget buildTransitions<T>(
@@ -242,6 +267,11 @@ class _FadeInTransitions extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) =>
-      FadeTransition(opacity: CurvedAnimation(parent: animation, curve: Curves.easeOutCubic), child: child);
+  ) {
+    final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(position: _rise.animate(curved), child: child),
+    );
+  }
 }

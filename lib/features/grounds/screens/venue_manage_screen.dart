@@ -31,10 +31,12 @@ import '../../admin/providers/admin_providers.dart';
 import '../data/booking_repository.dart';
 import '../data/venue_repository.dart';
 import '../providers/booking_providers.dart';
+import '../providers/inventory_providers.dart';
 import '../providers/venue_providers.dart';
 import '../widgets/contact_row.dart';
 import '../widgets/edit_regular_sheet.dart';
 import '../widgets/fact_row.dart';
+import '../widgets/inventory_icon.dart';
 import '../widgets/manager_fields.dart';
 import '../widgets/phone_booking_sheet.dart';
 import '../widgets/sport_icon.dart';
@@ -128,12 +130,13 @@ class _Manage extends ConsumerWidget {
           _ManagerCard(venue: venue),
         ],
         const SizedBox(height: 12),
-        // A wide browser window: the three used every day side by side.
+        // A wide browser window: the four used every day side by side.
         if (WebLayout.isWide(context))
           WebRow(gap: 12, children: [
             _BookingsCard(venueId: venue.id),
             _IncomeCard(venueId: venue.id),
             _TournamentsCard(venueId: venue.id),
+            _InventoryCard(venueId: venue.id),
           ])
         else ...[
           _BookingsCard(venueId: venue.id),
@@ -141,6 +144,8 @@ class _Manage extends ConsumerWidget {
           _IncomeCard(venueId: venue.id),
           const SizedBox(height: 12),
           _TournamentsCard(venueId: venue.id),
+          const SizedBox(height: 12),
+          _InventoryCard(venueId: venue.id),
         ],
         const SizedBox(height: 28),
         // A wide browser window: timings beside regular bookings, the
@@ -756,6 +761,51 @@ class _TournamentsCard extends StatelessWidget {
         subtitle: const Text(AppStrings.runTournamentsHint),
         trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => context.push(Routes.venueTournamentsFor(venueId)),
+      ),
+    );
+  }
+}
+
+/// The venue's equipment (balls, bibs, cones...): how many items, how many
+/// are running low or lent and not back, and the way to its inventory.
+class _InventoryCard extends ConsumerWidget {
+  final String venueId;
+
+  const _InventoryCard({required this.venueId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final inventory = ref.watch(inventoryProvider(venueId)).valueOrNull;
+    final low = ref.watch(lowInventoryCountProvider(venueId));
+    final overdue = ref.watch(overdueLoanCountProvider(venueId));
+    final waiting = low + overdue; // what needs the manager
+    final summary = inventory == null
+        ? AppStrings.inventoryCardHint
+        : AppStrings.inventorySummary(inventory.items.length, low: low, overdue: overdue);
+    if (WebLayout.isWide(context)) {
+      return HubTile(
+        icon: inventoryCardIcon,
+        title: AppStrings.inventory,
+        subtitle: summary,
+        badge: waiting,
+        onTap: () => context.push(Routes.venueInventoryFor(venueId)),
+      );
+    }
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: Badge(
+          isLabelVisible: waiting > 0,
+          label: Text('$waiting'),
+          child: const IconTile(icon: inventoryCardIcon, size: 44),
+        ),
+        title: const Text(AppStrings.inventory, style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(
+          summary,
+          style: waiting > 0 ? TextStyle(color: context.palette.danger, fontWeight: FontWeight.w600) : null,
+        ),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
+        onTap: () => context.push(Routes.venueInventoryFor(venueId)),
       ),
     );
   }

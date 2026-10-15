@@ -20,8 +20,10 @@ class WebAuthFrame extends StatelessWidget {
 
   const WebAuthFrame({super.key, required this.child});
 
-  /// How wide the page on the right may be.
-  static const formWidth = 440.0;
+  /// How wide the page on the right may be: its fields then come out at
+  /// 400 px, the widest Google draws its button (WebGoogleButton), so the
+  /// two line up.
+  static const formWidth = 416.0;
 
   @override
   Widget build(BuildContext context) {

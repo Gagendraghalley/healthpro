@@ -10,6 +10,7 @@ import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../web/web_card_grid.dart';
 import '../../../web/web_layout.dart';
+import '../../../web/web_widgets.dart';
 import '../providers/tournament_providers.dart';
 import '../widgets/tournament_widgets.dart';
 
@@ -24,15 +25,27 @@ class TournamentListScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A wide browser window: the page opens on the website's night panel
+    // rather than a bar.
+    final wide = WebLayout.isWide(context);
+    final hero = [
+      const WebReveal(child: WebHero(title: AppStrings.tournaments, subtitle: AppStrings.tournamentsCardHint)),
+      const SizedBox(height: 16),
+    ];
     return Scaffold(
-      appBar: AppBar(title: const Text(AppStrings.tournaments)),
+      appBar: wide ? null : AppBar(title: const Text(AppStrings.tournaments)),
       body: SafeArea(
         child: AsyncView(
           value: ref.watch(tournamentsProvider),
           onRetry: () => ref.invalidate(tournamentsProvider),
           data: (tournaments) {
             if (tournaments.isEmpty) {
-              return const EmptyState(icon: tournamentIcon, message: AppStrings.noTournaments);
+              const empty = EmptyState(icon: tournamentIcon, message: AppStrings.noTournaments);
+              if (!wide) return empty;
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 48),
+                children: [...hero, const SizedBox(height: 48), empty],
+              );
             }
             final on = [for (final t in tournaments) if (t.isOn()) t];
             final coming = [for (final t in tournaments) if (!t.isOn() && !t.isPast()) t]
@@ -44,8 +57,9 @@ class TournamentListScreen extends ConsumerWidget {
             return RefreshIndicator(
               onRefresh: () => ref.refresh(tournamentsProvider.future),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                padding: wide ? const EdgeInsets.fromLTRB(20, 28, 20, 48) : const EdgeInsets.fromLTRB(20, 8, 20, 28),
                 children: [
+                  if (wide) ...hero,
                   for (final (title, list) in [
                     (AppStrings.tournamentsOnNow, on),
                     (AppStrings.tournamentsComingUp, coming),
@@ -56,7 +70,7 @@ class TournamentListScreen extends ConsumerWidget {
                       SectionHeader(title),
                       const SizedBox(height: 10),
                       // A wide browser window: side by side.
-                      if (WebLayout.isWide(context)) ...[
+                      if (wide) ...[
                         WebCardGrid(minItemWidth: 360, maxColumns: 3, children: [for (final t in list) _Card(tournament: t)]),
                         const SizedBox(height: 12),
                       ] else

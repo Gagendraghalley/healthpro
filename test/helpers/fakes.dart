@@ -1,53 +1,56 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:bhutan_services/app.dart';
-import 'package:bhutan_services/core/constants/app_constants.dart';
-import 'package:bhutan_services/core/location/location_service.dart';
-import 'package:bhutan_services/core/sharing/file_sharer.dart';
-import 'package:bhutan_services/core/location/my_position.dart';
-import 'package:bhutan_services/core/utils/geo_utils.dart';
-import 'package:bhutan_services/features/admin/data/admin_repository.dart';
-import 'package:bhutan_services/features/auth/data/auth_repository.dart';
-import 'package:bhutan_services/features/customer/data/contact_repository.dart';
-import 'package:bhutan_services/features/customer/data/directory_repository.dart';
-import 'package:bhutan_services/features/customer/data/report_repository.dart';
-import 'package:bhutan_services/features/customer/data/review_repository.dart';
-import 'package:bhutan_services/features/customer/data/saved_workers_repository.dart';
-import 'package:bhutan_services/features/grounds/data/booking_repository.dart';
-import 'package:bhutan_services/features/grounds/data/subscription_repository.dart';
-import 'package:bhutan_services/features/grounds/data/venue_repository.dart';
-import 'package:bhutan_services/features/jobs/data/job_repository.dart';
-import 'package:bhutan_services/features/notifications/data/notification_repository.dart';
-import 'package:bhutan_services/features/notifications/data/push_repository.dart';
-import 'package:bhutan_services/features/profile/data/profile_repository.dart';
-import 'package:bhutan_services/features/tournaments/data/tournament_repository.dart';
-import 'package:bhutan_services/features/worker/data/work_photo_repository.dart';
-import 'package:bhutan_services/features/worker/data/worker_repository.dart';
-import 'package:bhutan_services/core/utils/bhutan_time.dart';
-import 'package:bhutan_services/shared/models/app_notification.dart';
-import 'package:bhutan_services/shared/models/ground.dart';
-import 'package:bhutan_services/shared/models/ground_booking.dart';
-import 'package:bhutan_services/shared/models/income.dart';
-import 'package:bhutan_services/shared/models/job_request.dart';
-import 'package:bhutan_services/shared/models/profile.dart';
-import 'package:bhutan_services/shared/models/regular_booking.dart';
-import 'package:bhutan_services/shared/models/report.dart';
-import 'package:bhutan_services/shared/models/review.dart';
-import 'package:bhutan_services/shared/models/service_category.dart';
-import 'package:bhutan_services/shared/models/subscription.dart';
-import 'package:bhutan_services/shared/models/tournament.dart';
-import 'package:bhutan_services/shared/models/tournament_extras.dart';
-import 'package:bhutan_services/shared/models/tournament_match.dart';
-import 'package:bhutan_services/shared/models/tournament_team.dart';
-import 'package:bhutan_services/shared/models/venue.dart';
-import 'package:bhutan_services/shared/models/venue_review.dart';
-import 'package:bhutan_services/shared/models/verification.dart';
-import 'package:bhutan_services/shared/models/work_photo.dart';
-import 'package:bhutan_services/shared/models/worker_listing.dart';
-import 'package:bhutan_services/shared/models/worker_profile.dart';
-import 'package:bhutan_services/shared/models/worker_progress.dart';
-import 'package:bhutan_services/shared/models/worker_service.dart';
+import 'package:sports_services/app.dart';
+import 'package:sports_services/core/constants/app_constants.dart';
+import 'package:sports_services/core/location/location_service.dart';
+import 'package:sports_services/core/sharing/file_sharer.dart';
+import 'package:sports_services/core/location/my_position.dart';
+import 'package:sports_services/core/utils/geo_utils.dart';
+import 'package:sports_services/features/admin/data/admin_repository.dart';
+import 'package:sports_services/features/auth/data/auth_repository.dart';
+import 'package:sports_services/features/customer/data/contact_repository.dart';
+import 'package:sports_services/features/customer/data/directory_repository.dart';
+import 'package:sports_services/features/customer/data/report_repository.dart';
+import 'package:sports_services/features/customer/data/review_repository.dart';
+import 'package:sports_services/features/customer/data/saved_workers_repository.dart';
+import 'package:sports_services/features/grounds/data/booking_repository.dart';
+import 'package:sports_services/features/grounds/data/inventory_repository.dart';
+import 'package:sports_services/features/grounds/logic/inventory_catalogue.dart';
+import 'package:sports_services/features/grounds/data/subscription_repository.dart';
+import 'package:sports_services/features/grounds/data/venue_repository.dart';
+import 'package:sports_services/features/jobs/data/job_repository.dart';
+import 'package:sports_services/features/notifications/data/notification_repository.dart';
+import 'package:sports_services/features/notifications/data/push_repository.dart';
+import 'package:sports_services/features/profile/data/profile_repository.dart';
+import 'package:sports_services/features/tournaments/data/tournament_repository.dart';
+import 'package:sports_services/features/worker/data/work_photo_repository.dart';
+import 'package:sports_services/features/worker/data/worker_repository.dart';
+import 'package:sports_services/core/utils/bhutan_time.dart';
+import 'package:sports_services/shared/models/app_notification.dart';
+import 'package:sports_services/shared/models/ground.dart';
+import 'package:sports_services/shared/models/ground_booking.dart';
+import 'package:sports_services/shared/models/income.dart';
+import 'package:sports_services/shared/models/inventory_item.dart';
+import 'package:sports_services/shared/models/job_request.dart';
+import 'package:sports_services/shared/models/profile.dart';
+import 'package:sports_services/shared/models/regular_booking.dart';
+import 'package:sports_services/shared/models/report.dart';
+import 'package:sports_services/shared/models/review.dart';
+import 'package:sports_services/shared/models/service_category.dart';
+import 'package:sports_services/shared/models/subscription.dart';
+import 'package:sports_services/shared/models/tournament.dart';
+import 'package:sports_services/shared/models/tournament_extras.dart';
+import 'package:sports_services/shared/models/tournament_match.dart';
+import 'package:sports_services/shared/models/tournament_team.dart';
+import 'package:sports_services/shared/models/venue.dart';
+import 'package:sports_services/shared/models/venue_review.dart';
+import 'package:sports_services/shared/models/verification.dart';
+import 'package:sports_services/shared/models/work_photo.dart';
+import 'package:sports_services/shared/models/worker_listing.dart';
+import 'package:sports_services/shared/models/worker_profile.dart';
+import 'package:sports_services/shared/models/worker_progress.dart';
+import 'package:sports_services/shared/models/worker_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1887,6 +1890,200 @@ class FakeFileSharer implements FileSharer {
       shared.add((bytes: bytes, fileName: fileName, mimeType: mimeType));
 }
 
+/// A ground's inventory (supabase/updates.sql, section 17), as the
+/// database keeps it: counts never below what's lent out, damaged ones at
+/// most the rest, only what's on the shelf can be lent (KH451), and nothing
+/// lent out can be removed (KH452). Every change goes in [events].
+class FakeInventoryRepository implements InventoryRepository {
+  FakeInventoryRepository(List<InventoryItem> items, {List<InventoryLoan> loans = const []})
+      : items = [...items],
+        loans = [...loans];
+
+  final List<InventoryItem> items; // as the database has them: without what's lent out
+  final List<InventoryLoan> loans; // open ones, and those in [returned]
+  final returned = <String, ({int damaged, int lost})>{};
+  final events = <InventoryEvent>[];
+  var _next = 1;
+
+  static const _short = PostgrestException(message: 'Not that many on the shelf', code: 'KH451');
+  static const _lent = PostgrestException(message: 'Some of them are lent out', code: 'KH452');
+
+  InventoryItem item(String id) => items.firstWhere((i) => i.id == id);
+  List<InventoryLoan> get openLoans => [for (final l in loans) if (!returned.containsKey(l.id)) l];
+  int _out(String itemId) => openLoans.where((l) => l.itemId == itemId).fold(0, (n, l) => n + l.quantity);
+
+  void _put(InventoryItem i, {int? quantity, int? damaged}) {
+    final updated = InventoryItem(
+      id: i.id,
+      venueId: i.venueId,
+      name: i.name,
+      category: i.category,
+      quantity: quantity ?? i.quantity,
+      damaged: damaged ?? i.damaged,
+      lowAt: i.lowAt,
+      note: i.note,
+    );
+    final at = items.indexWhere((x) => x.id == i.id);
+    at < 0 ? items.add(updated) : items[at] = updated;
+  }
+
+  void _log(String itemId, String kind, int amount, [String? detail]) {
+    final i = item(itemId);
+    events.add(InventoryEvent(
+      id: 'event-${_next++}',
+      itemId: i.id,
+      itemName: i.name,
+      kind: kind,
+      amount: amount,
+      detail: detail,
+      quantity: i.quantity,
+      damaged: i.damaged,
+      byName: 'Test',
+      createdAt: DateTime.now(),
+    ));
+  }
+
+  @override
+  Future<Inventory> getInventory(String venueId) async => Inventory.from(
+        [for (final i in items) if (i.venueId == venueId) i]..sort((a, b) => a.name.compareTo(b.name)),
+        [
+          for (final l in openLoans)
+            if (items.any((i) => i.id == l.itemId && i.venueId == venueId)) l,
+        ],
+      );
+
+  @override
+  Future<Map<String, int>> getPeaks(String venueId) async => RestockLine.peaksFrom(
+      [for (final e in events) (itemId: e.itemId, quantity: e.quantity, damaged: e.damaged)]);
+
+  @override
+  Future<List<InventoryEvent>> getHistory(String venueId, {String? itemId, int max = 100}) async => [
+        for (final e in events.reversed)
+          if (itemId == null || e.itemId == itemId) e,
+      ].take(max).toList();
+
+  @override
+  Future<void> saveItem(String venueId, InventoryItem draft) async {
+    if (draft.id.isEmpty) {
+      final id = 'item-${_next++}';
+      items.add(InventoryItem(
+        id: id,
+        venueId: venueId,
+        name: draft.name,
+        category: draft.category,
+        quantity: draft.quantity,
+        damaged: draft.damaged,
+        lowAt: draft.lowAt,
+        note: draft.note,
+      ));
+      _log(id, InventoryEventKind.added, draft.quantity);
+      return;
+    }
+    if (draft.quantity < draft.damaged + _out(draft.id)) throw _lent;
+    final before = item(draft.id).quantity;
+    items[items.indexWhere((x) => x.id == draft.id)] = InventoryItem(
+      id: draft.id,
+      venueId: item(draft.id).venueId,
+      name: draft.name,
+      category: draft.category,
+      quantity: draft.quantity,
+      damaged: draft.damaged,
+      lowAt: draft.lowAt,
+      note: draft.note,
+    );
+    _log(draft.id, InventoryEventKind.edited, draft.quantity - before);
+  }
+
+  @override
+  Future<void> addItems(String venueId, List<({CatalogueItem item, int quantity})> chosen) async {
+    for (final (:item, :quantity) in chosen) {
+      await saveItem(
+          venueId,
+          InventoryItem(
+              id: '', venueId: venueId, name: item.name, category: item.category, quantity: quantity, lowAt: item.lowAt));
+    }
+  }
+
+  @override
+  Future<void> removeItem(String itemId) async {
+    if (_out(itemId) > 0) throw _lent;
+    items.removeWhere((i) => i.id == itemId);
+    events.removeWhere((e) => e.itemId == itemId);
+    loans.removeWhere((l) => l.itemId == itemId);
+  }
+
+  @override
+  Future<int> adjust(String itemId, int change) async {
+    final i = item(itemId);
+    final out = _out(itemId);
+    final count = (i.quantity + change).clamp(out, 100000);
+    if (count == i.quantity) return count;
+    _put(i, quantity: count, damaged: i.damaged.clamp(0, count - out));
+    _log(itemId, InventoryEventKind.adjusted, count - i.quantity);
+    return count;
+  }
+
+  @override
+  Future<void> setDamage(String itemId, String action, int amount) async {
+    final i = item(itemId);
+    switch (action) {
+      case InventoryEventKind.damaged:
+        if (amount > i.quantity - i.damaged - _out(itemId)) throw _short;
+        _put(i, damaged: i.damaged + amount);
+      case InventoryEventKind.repaired:
+        _put(i, damaged: i.damaged - amount);
+      case InventoryEventKind.discarded:
+        _put(i, quantity: i.quantity - amount, damaged: i.damaged - amount);
+    }
+    _log(itemId, action, amount);
+  }
+
+  @override
+  Future<void> lend({
+    required String venueId,
+    required List<({String itemId, int quantity})> items,
+    required String borrower,
+    String? phone,
+    String? bookingId,
+    DateTime? dueAt,
+    String? note,
+  }) async {
+    for (final (:itemId, :quantity) in items) {
+      final i = item(itemId);
+      if (quantity > i.quantity - i.damaged - _out(itemId)) throw _short;
+    }
+    final group = 'group-${_next++}';
+    for (final (:itemId, :quantity) in items) {
+      loans.add(InventoryLoan(
+        id: 'loan-${_next++}',
+        groupId: group,
+        itemId: itemId,
+        quantity: quantity,
+        borrower: borrower,
+        phone: phone,
+        bookingId: bookingId,
+        dueAt: dueAt,
+        lentAt: DateTime.now(),
+        note: note,
+      ));
+      _log(itemId, InventoryEventKind.lent, quantity, borrower);
+    }
+  }
+
+  @override
+  Future<void> markReturned(String groupId, Map<String, ({int damaged, int lost})> problems) async {
+    for (final loan in openLoans.where((l) => l.groupId == groupId)) {
+      final (:damaged, :lost) = problems[loan.id] ?? (damaged: 0, lost: 0);
+      returned[loan.id] = (damaged: damaged, lost: lost);
+      final i = item(loan.itemId);
+      _put(i, quantity: i.quantity - lost, damaged: i.damaged + damaged);
+      _log(loan.itemId, InventoryEventKind.returned, loan.quantity - lost, loan.borrower);
+      if (damaged > 0) _log(loan.itemId, InventoryEventKind.damaged, damaged, loan.borrower);
+      if (lost > 0) _log(loan.itemId, InventoryEventKind.lost, lost, loan.borrower);
+    }
+  }
+}
+
 /// The phone's location: [position], once the app may use it ([allowed]).
 /// Asking ([current]) allows it, unless [problem] says what goes wrong.
 /// [links]: short Google Maps links and where they lead; other text is read
@@ -2353,6 +2550,7 @@ class Fakes {
     required this.location,
     required this.files,
     required this.tournaments,
+    required this.inventory,
   });
 
   final FakeAuthRepository auth;
@@ -2374,6 +2572,7 @@ class Fakes {
   final FakeLocationService location;
   final FakeFileSharer files;
   final FakeTournamentRepository tournaments;
+  final FakeInventoryRepository inventory;
 }
 
 Future<Fakes> pumpApp(
@@ -2410,6 +2609,8 @@ Future<Fakes> pumpApp(
   List<TournamentMatch> tournamentMatches = const [],
   Map<String, List<TournamentGroup>> tournamentGroups = const {},
   List<BusySpan> busy = const [], // taken times on tournaments' grounds
+  List<InventoryItem> inventory = const [], // grounds' equipment
+  List<InventoryLoan> inventoryLoans = const [], // and what's lent out
 }) async {
   // A phone-sized screen (iPhone 16).
   tester.view.physicalSize = const Size(1179, 2556);
@@ -2471,6 +2672,7 @@ Future<Fakes> pumpApp(
       groups: tournamentGroups,
       busy: busy,
     ),
+    inventory: FakeInventoryRepository(inventory, loans: inventoryLoans),
   );
   await tester.pumpWidget(ProviderScope(
     overrides: [
@@ -2493,6 +2695,7 @@ Future<Fakes> pumpApp(
       locationServiceProvider.overrideWithValue(fakes.location),
       fileSharerProvider.overrideWithValue(fakes.files),
       tournamentRepositoryProvider.overrideWithValue(fakes.tournaments),
+      inventoryRepositoryProvider.overrideWithValue(fakes.inventory),
     ],
     child: const BhutanServicesApp(),
   ));

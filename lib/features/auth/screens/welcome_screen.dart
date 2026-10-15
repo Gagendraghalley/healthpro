@@ -14,6 +14,7 @@ import '../../../web/pages/web_welcome_page.dart';
 import '../../../web/web_get_app.dart';
 import '../../../web/web_layout.dart';
 import '../../../web/web_strings.dart';
+import '../../../web/web_theme.dart';
 import '../../grounds/providers/venue_providers.dart';
 import '../../grounds/widgets/sport_icon.dart';
 import '../providers/auth_providers.dart';
@@ -54,9 +55,15 @@ class WelcomeScreen extends ConsumerWidget {
       if (role != null) continueAs(role); // signs up
     }
 
-    // A wide browser window: the website's landing page, sports only (lib/web/).
-    if (WebLayout.isWide(context)) {
-      return WebWelcomePage(onLogIn: () => continueAs(null), onSignUp: () => continueAs(UserRole.player));
+    // The website, at any width: its landing page, sports only (lib/web/),
+    // so a phone's browser shows all of it too. A narrow window doesn't get
+    // the web's theme by itself (WebTheme.scope), so the page brings it.
+    // The phone apps keep the screen below.
+    if (WebLayout.sportsOnly) {
+      final page = WebWelcomePage(onLogIn: () => continueAs(null), onSignUp: () => continueAs(UserRole.player));
+      if (WebLayout.isWide(context)) return page;
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      return Theme(data: dark ? WebTheme.dark : WebTheme.light, child: page);
     }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

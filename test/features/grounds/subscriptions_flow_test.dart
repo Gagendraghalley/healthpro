@@ -1,9 +1,9 @@
-import 'package:bhutan_services/core/constants/app_constants.dart';
-import 'package:bhutan_services/core/strings/app_strings.dart';
-import 'package:bhutan_services/core/utils/bhutan_time.dart';
-import 'package:bhutan_services/core/utils/price_utils.dart';
-import 'package:bhutan_services/shared/models/subscription.dart';
-import 'package:bhutan_services/shared/widgets/primary_button.dart';
+import 'package:sports_services/core/constants/app_constants.dart';
+import 'package:sports_services/core/strings/app_strings.dart';
+import 'package:sports_services/core/utils/bhutan_time.dart';
+import 'package:sports_services/core/utils/price_utils.dart';
+import 'package:sports_services/shared/models/subscription.dart';
+import 'package:sports_services/shared/widgets/primary_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

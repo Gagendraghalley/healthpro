@@ -9,11 +9,13 @@ import '../shared/models/venue.dart';
 import 'web_strings.dart';
 
 /// One place in the sidebar. [also]: other pages under it, so it stays
-/// lit on them (a venue's page under Sports grounds).
+/// lit on them (a venue's page under Sports grounds). [short]: its name on
+/// a phone's bottom bar (WebMobileFrame), where a long one doesn't fit.
 class WebNavItem {
   final IconData icon;
   final IconData activeIcon;
   final String label;
+  final String? short;
   final String route;
   final List<String> also;
 
@@ -22,8 +24,11 @@ class WebNavItem {
     required this.activeIcon,
     required this.label,
     required this.route,
+    this.short,
     this.also = const [],
   });
+
+  String get shortLabel => short ?? label;
 
   /// How closely [path] belongs here: the length of the route it's under,
   /// or -1 when it isn't. The closest item is the one lit.
@@ -73,6 +78,7 @@ List<WebNavSection> webNavFor(Profile profile, {List<Venue> venues = const []}) 
             icon: Icons.history_rounded,
             activeIcon: Icons.history_rounded,
             label: AppStrings.bookingRecords,
+            short: WebStrings.records,
             route: Routes.venueRecordsFor(venue.id),
           ),
           WebNavItem(
@@ -86,6 +92,12 @@ List<WebNavSection> webNavFor(Profile profile, {List<Venue> venues = const []}) 
             activeIcon: Icons.emoji_events_rounded,
             label: AppStrings.tournaments,
             route: Routes.venueTournamentsFor(venue.id),
+          ),
+          WebNavItem(
+            icon: Icons.inventory_2_outlined,
+            activeIcon: Icons.inventory_2_rounded,
+            label: AppStrings.inventory,
+            route: Routes.venueInventoryFor(venue.id),
           ),
           WebNavItem(
             icon: Icons.workspace_premium_outlined,
@@ -109,6 +121,7 @@ List<WebNavSection> webNavFor(Profile profile, {List<Venue> venues = const []}) 
         icon: anySportIcon,
         activeIcon: anySportIcon,
         label: AppStrings.sportsGrounds,
+        short: WebStrings.navGrounds,
         route: Routes.grounds,
       ),
       WebNavItem(

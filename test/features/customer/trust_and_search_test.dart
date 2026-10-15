@@ -1,10 +1,10 @@
-import 'package:bhutan_services/core/constants/app_constants.dart';
-import 'package:bhutan_services/core/strings/app_strings.dart';
-import 'package:bhutan_services/shared/models/review.dart';
-import 'package:bhutan_services/shared/models/service_category.dart';
-import 'package:bhutan_services/shared/models/verification.dart';
-import 'package:bhutan_services/shared/models/work_photo.dart';
-import 'package:bhutan_services/shared/models/worker_profile.dart';
+import 'package:sports_services/core/constants/app_constants.dart';
+import 'package:sports_services/core/strings/app_strings.dart';
+import 'package:sports_services/shared/models/review.dart';
+import 'package:sports_services/shared/models/service_category.dart';
+import 'package:sports_services/shared/models/verification.dart';
+import 'package:sports_services/shared/models/work_photo.dart';
+import 'package:sports_services/shared/models/worker_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

@@ -73,7 +73,7 @@ class _WebWelcomePageState extends ConsumerState<WebWelcomePage> {
     if (offset <= 8) return _NavTone.clear;
     final hero = _heroKey.currentContext?.findRenderObject();
     final heroBottom = hero is RenderBox && hero.hasSize ? hero.size.height - offset : 0.0;
-    return heroBottom > _NavBar.height ? _NavTone.night : _NavTone.light;
+    return heroBottom > _NavBar.heightOf(context) ? _NavTone.night : _NavTone.light;
   }
 
   @override
@@ -104,10 +104,14 @@ class _WebWelcomePageState extends ConsumerState<WebWelcomePage> {
     final p = context.palette;
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Under log in as it fades in, this page is squeezed into the log in
-        // form's narrow panel (WebAuthFrame): it's covered then, so it shows
-        // only its background rather than a layout made for the whole window.
-        if (constraints.maxWidth < WebLayout.minWidth) return ColoredBox(color: _pageColor(p));
+        // Under log in as it fades in, in a wide window, this page is
+        // squeezed into the log in form's narrow panel (WebAuthFrame): it's
+        // covered then, so it shows only its background rather than a
+        // layout made for the whole window. A narrow window (a phone's
+        // browser) gets the page in one column.
+        final squeezed =
+            MediaQuery.sizeOf(context).width >= WebLayout.minWidth && constraints.maxWidth < WebLayout.minWidth;
+        if (squeezed) return ColoredBox(color: _pageColor(p));
         return _page(p);
       },
     );
@@ -189,7 +193,8 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final side = (MediaQuery.sizeOf(context).width >= 1200 ? 40.0 : 32.0) - inset;
+    final width = MediaQuery.sizeOf(context).width;
+    final side = (width >= 1200 ? 40.0 : (_phone(context) ? 20.0 : 32.0)) - inset;
     return DecoratedBox(
       decoration: BoxDecoration(color: color),
       child: Padding(
@@ -231,7 +236,7 @@ class _SectionHead extends StatelessWidget {
         if (eyebrow != null) ...[_Eyebrow(eyebrow), const SizedBox(height: 14)],
         Semantics(
           header: true,
-          child: Text(title, textAlign: textAlign, style: _titleStyle(p.ink)),
+          child: Text(title, textAlign: textAlign, style: _titleStyle(context, p.ink)),
         ),
         const SizedBox(height: 14),
         ConstrainedBox(
@@ -239,12 +244,19 @@ class _SectionHead extends StatelessWidget {
           child: Text(
             info,
             textAlign: textAlign,
-            style: TextStyle(color: p.muted, fontSize: 17.5, height: 1.6),
+            style: TextStyle(color: p.muted, fontSize: _phone(context) ? 16 : 17.5, height: 1.6),
           ),
         ),
       ],
     );
     if (action == null) return words;
+    // A phone: the link under the words, where there's room for it.
+    if (_phone(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [words, const SizedBox(height: 18), action],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [Expanded(child: words), const SizedBox(width: Space.lg), action],
@@ -253,14 +265,17 @@ class _SectionHead extends StatelessWidget {
 }
 
 /// A section's title, in [color]: large and firm, in the Display cut set a
-/// little close.
-TextStyle _titleStyle(Color color) => TextStyle(
-    color: color,
-    fontFamily: WebFonts.display,
-    fontSize: 44,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -0.8,
-    height: 1.12);
+/// little close; smaller in a narrow window.
+TextStyle _titleStyle(BuildContext context, Color color) {
+  final size = _phone(context) ? 31.0 : (_narrow(context) ? 38.0 : 44.0);
+  return TextStyle(
+      color: color,
+      fontFamily: WebFonts.display,
+      fontSize: size,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.8 * size / 44,
+      height: 1.12);
+}
 
 /// A short label in capitals over a title, in the brand's orange; [onNight],
 /// in gold.
@@ -290,6 +305,13 @@ Color _pageColor(AppPalette p) => p.surface;
 
 /// Is the window roomy enough for two columns side by side, a picture beside words.
 bool _roomy(BuildContext context) => MediaQuery.sizeOf(context).width >= 1100;
+
+/// Narrower than a laptop's (a tablet's or a phone's browser): the bar's
+/// links go into a menu, and rows of tiles stack.
+bool _narrow(BuildContext context) => MediaQuery.sizeOf(context).width < WebLayout.minWidth;
+
+/// A phone's browser: one column, smaller type, tighter margins.
+bool _phone(BuildContext context) => MediaQuery.sizeOf(context).width < 640;
 
 // ─── The bar ───────────────────────────────────────────────────────────────
 
@@ -334,17 +356,71 @@ class _NavBar extends StatelessWidget {
     required this.onGetStarted,
   });
 
-  static const height = 76.0;
+  /// Lower in a narrow window, where the page has less room under it.
+  static double heightOf(BuildContext context) => _narrow(context) ? 64 : 76;
+
+  /// A narrow window: the bar's links and Get started, in a sheet.
+  void _openMenu(BuildContext context) {
+    final links = [
+      (Icons.stadium_outlined, WebStrings.navGrounds, onGrounds),
+      (Icons.emoji_events_outlined, AppStrings.tournaments, onTournaments),
+      (Icons.route_outlined, WebStrings.navHowItWorks, onHowItWorks),
+      (Icons.phone_iphone_rounded, WebStrings.navApp, onApp),
+      (Icons.storefront_outlined, WebStrings.navVenues, onVenues),
+      (Icons.help_outline_rounded, WebStrings.navFaq, onFaq),
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) {
+        final p = sheet.palette;
+        void go(VoidCallback action) {
+          Navigator.pop(sheet);
+          action();
+        }
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.md),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (icon, label, onTap) in links)
+                  ListTile(
+                    leading: Icon(icon, color: p.brand),
+                    title: Text(label),
+                    trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
+                    onTap: () => go(onTap),
+                  ),
+                const SizedBox(height: Space.md),
+                _CtaButton(label: WebStrings.getStarted, onPressed: () => go(onGetStarted)),
+                const SizedBox(height: Space.xs),
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: p.ink, minimumSize: const Size.fromHeight(48)),
+                  onPressed: () => go(onLogIn),
+                  child: const Text(AppStrings.logIn),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final roomy = _roomy(context);
+    final narrow = _narrow(context);
     final night = tone.onNight;
     final bar = AnimatedContainer(
       duration: const Duration(milliseconds: 260),
       curve: Curves.easeOut,
-      height: height,
+      height: heightOf(context),
       decoration: BoxDecoration(
         color: switch (tone) {
           _NavTone.clear => Colors.transparent,
@@ -369,30 +445,44 @@ class _NavBar extends StatelessWidget {
         padding: EdgeInsets.zero,
         child: Row(
           children: [
-            WebLogo(onTap: onLogo, onNight: night),
-            SizedBox(width: roomy ? 44 : 24),
-            _NavLink(label: WebStrings.navGrounds, onNight: night, onTap: onGrounds),
-            _NavLink(label: AppStrings.tournaments, onNight: night, onTap: onTournaments),
-            _NavLink(label: WebStrings.navHowItWorks, onNight: night, onTap: onHowItWorks),
-            // Where there's room for one more.
-            if (MediaQuery.sizeOf(context).width >= 1280)
-              _NavLink(label: WebStrings.navApp, onNight: night, onTap: onApp),
-            if (roomy) ...[
-              _NavLink(label: WebStrings.navVenues, onNight: night, onTap: onVenues),
-              _NavLink(label: WebStrings.navFaq, onNight: night, onTap: onFaq),
+            WebLogo(onTap: onLogo, onNight: night, size: narrow ? 30 : 34),
+            if (!narrow) ...[
+              SizedBox(width: roomy ? 44 : 24),
+              _NavLink(label: WebStrings.navGrounds, onNight: night, onTap: onGrounds),
+              _NavLink(label: AppStrings.tournaments, onNight: night, onTap: onTournaments),
+              _NavLink(label: WebStrings.navHowItWorks, onNight: night, onTap: onHowItWorks),
+              // Where there's room for one more.
+              if (MediaQuery.sizeOf(context).width >= 1280)
+                _NavLink(label: WebStrings.navApp, onNight: night, onTap: onApp),
+              if (roomy) ...[
+                _NavLink(label: WebStrings.navVenues, onNight: night, onTap: onVenues),
+                _NavLink(label: WebStrings.navFaq, onNight: night, onTap: onFaq),
+              ],
             ],
             const Spacer(),
             TextButton(
               style: TextButton.styleFrom(
                 foregroundColor: night ? WebNight.ink : p.ink,
                 overlayColor: night ? Colors.white : null,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 16),
               ),
               onPressed: onLogIn,
               child: const Text(AppStrings.logIn),
             ),
             const SizedBox(width: Space.xs),
-            _CtaButton(label: WebStrings.getStarted, compact: true, onPressed: onGetStarted),
+            if (narrow)
+              IconButton(
+                tooltip: WebStrings.menu,
+                style: IconButton.styleFrom(
+                  foregroundColor: night ? WebNight.ink : p.ink,
+                  backgroundColor: night ? Colors.white.withValues(alpha: 0.10) : p.surfaceSunken,
+                  shape: const CircleBorder(),
+                ),
+                icon: const Icon(Icons.menu_rounded, size: 22),
+                onPressed: () => _openMenu(context),
+              )
+            else
+              _CtaButton(label: WebStrings.getStarted, compact: true, onPressed: onGetStarted),
           ],
         ),
       ),
@@ -573,25 +663,32 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final large = MediaQuery.sizeOf(context).width >= 1240;
     final roomy = _roomy(context);
+    final phone = _phone(context);
+    final headline = large ? 74.0 : (roomy ? 62.0 : (phone ? 42.0 : 56.0));
 
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _Reveal(delay: 0, child: _HeroPill()),
-        const SizedBox(height: 28),
-        _Reveal(delay: 80, child: WebHeadline(AppStrings.welcomeTitle, size: large ? 74 : 62, onNight: true)),
-        const SizedBox(height: 24),
+        SizedBox(height: phone ? 22 : 28),
+        _Reveal(delay: 80, child: WebHeadline(AppStrings.welcomeTitle, size: headline, onNight: true)),
+        SizedBox(height: phone ? 18 : 24),
         _Reveal(
           delay: 160,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540),
-            child: const Text(
+            child: Text(
               WebStrings.heroInfo,
-              style: TextStyle(color: WebNight.muted, fontSize: 19, height: 1.6, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                color: WebNight.muted,
+                fontSize: phone ? 16.5 : 19,
+                height: 1.6,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ),
-        const SizedBox(height: 40),
+        SizedBox(height: phone ? 28 : 40),
         _Reveal(
           delay: 240,
           child: ConstrainedBox(
@@ -656,7 +753,12 @@ class _Hero extends StatelessWidget {
           ],
           child: _Section(
             inset: _panelInset,
-            padding: EdgeInsets.fromLTRB(0, _NavBar.height + (roomy ? 60 : 48), 0, roomy ? 104 : 84),
+            padding: EdgeInsets.fromLTRB(
+              0,
+              _NavBar.heightOf(context) + (roomy ? 60 : (phone ? 24 : 48)),
+              0,
+              roomy ? 104 : (phone ? 48 : 84),
+            ),
             child: roomy
                 ? Row(
                     children: [
@@ -794,6 +896,59 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
     final area = ref.watch(selectedDzongkhagProvider).valueOrNull;
     final sports = [_allSports, Sport.futsal, Sport.football, Sport.basketball, Sport.badminton];
     String sportLabel(String sport) => sport == _allSports ? AppStrings.allSports : AppStrings.sportLabel(sport);
+    // A phone: the two choices one over the other, Find grounds across under them.
+    final phone = _phone(context);
+
+    final sportField = PopupMenuButton<String>(
+      tooltip: '',
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 10),
+      constraints: const BoxConstraints(minWidth: 220),
+      onSelected: (sport) => setState(() => _sport = sport),
+      itemBuilder: (context) => [
+        for (final sport in sports)
+          PopupMenuItem(
+            value: sport,
+            height: 44,
+            child: Row(
+              children: [
+                Icon(sport == _allSports ? anySportIcon : sportIcon(sport), size: 19, color: p.brand),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(sportLabel(sport),
+                      style: TextStyle(
+                          color: p.ink,
+                          fontWeight: sport == _sport ? FontWeight.w700 : FontWeight.w500,
+                          fontSize: 14.5)),
+                ),
+                if (sport == _sport) Icon(Icons.check_rounded, size: 18, color: p.brand),
+              ],
+            ),
+          ),
+      ],
+      child: _SearchField(
+        label: WebStrings.sport,
+        icon: _sport == _allSports ? anySportIcon : sportIcon(_sport),
+        value: sportLabel(_sport),
+      ),
+    );
+    final whereField = _SearchField(
+      label: WebStrings.where,
+      icon: Icons.location_on_outlined,
+      value: area == null ? '…' : _areaLabel(area),
+      onTap: area == null ? null : () => _chooseArea(area),
+    );
+    final find = FilledButton.icon(
+      style: FilledButton.styleFrom(
+        minimumSize: phone ? const Size.fromHeight(54) : const Size(0, 60),
+        padding: const EdgeInsets.symmetric(horizontal: 26),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+      ),
+      icon: const Icon(Icons.search_rounded, size: 21),
+      label: const Text(WebStrings.findGrounds),
+      onPressed: () => widget.onSearch(_sport == _allSports ? null : _sport),
+    );
 
     return Container(
       padding: const EdgeInsets.all(8),
@@ -807,69 +962,29 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
           BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 6, offset: const Offset(0, 2)),
         ],
       ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: PopupMenuButton<String>(
-                tooltip: '',
-                position: PopupMenuPosition.under,
-                offset: const Offset(0, 10),
-                constraints: const BoxConstraints(minWidth: 220),
-                onSelected: (sport) => setState(() => _sport = sport),
-                itemBuilder: (context) => [
-                  for (final sport in sports)
-                    PopupMenuItem(
-                      value: sport,
-                      height: 44,
-                      child: Row(
-                        children: [
-                          Icon(sport == _allSports ? anySportIcon : sportIcon(sport), size: 19, color: p.brand),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(sportLabel(sport),
-                                style: TextStyle(
-                                    color: p.ink,
-                                    fontWeight: sport == _sport ? FontWeight.w700 : FontWeight.w500,
-                                    fontSize: 14.5)),
-                          ),
-                          if (sport == _sport) Icon(Icons.check_rounded, size: 18, color: p.brand),
-                        ],
-                      ),
-                    ),
+      child: phone
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                sportField,
+                Divider(height: 1, thickness: 1, indent: 12, endIndent: 12, color: p.line),
+                whereField,
+                const SizedBox(height: 8),
+                find,
+              ],
+            )
+          : IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: sportField),
+                  VerticalDivider(width: 1, thickness: 1, indent: 12, endIndent: 12, color: p.line),
+                  Expanded(child: whereField),
+                  const SizedBox(width: 8),
+                  find,
                 ],
-                child: _SearchField(
-                  label: WebStrings.sport,
-                  icon: _sport == _allSports ? anySportIcon : sportIcon(_sport),
-                  value: sportLabel(_sport),
-                ),
               ),
             ),
-            VerticalDivider(width: 1, thickness: 1, indent: 12, endIndent: 12, color: p.line),
-            Expanded(
-              child: _SearchField(
-                label: WebStrings.where,
-                icon: Icons.location_on_outlined,
-                value: area == null ? '…' : _areaLabel(area),
-                onTap: area == null ? null : () => _chooseArea(area),
-              ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 60),
-                padding: const EdgeInsets.symmetric(horizontal: 26),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                textStyle: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
-              ),
-              icon: const Icon(Icons.search_rounded, size: 21),
-              label: const Text(WebStrings.findGrounds),
-              onPressed: () => widget.onSearch(_sport == _allSports ? null : _sport),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -961,10 +1076,12 @@ class _Sports extends ConsumerWidget {
     final p = context.palette;
     final venues = ref.watch(venuesProvider).valueOrNull;
     int? countOf(String sport) => venues?.where((v) => v.sports.contains(sport)).length;
+    final phone = _phone(context);
+    final gap = phone ? 12.0 : 20.0;
 
     return _Section(
       color: _pageColor(p),
-      padding: const EdgeInsets.fromLTRB(0, 104, 0, 56),
+      padding: phone ? const EdgeInsets.fromLTRB(0, 64, 0, 36) : const EdgeInsets.fromLTRB(0, 104, 0, 56),
       child: _InView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -975,7 +1092,7 @@ class _Sports extends ConsumerWidget {
               info: WebStrings.browseBySportInfo,
               action: _ArrowLink(label: WebStrings.viewAllGrounds, onTap: () => onSport(null)),
             ),
-            const SizedBox(height: 48),
+            SizedBox(height: phone ? 28 : 48),
             LayoutBuilder(
               builder: (context, constraints) {
                 final perRow = constraints.maxWidth >= 880 ? 4 : 2;
@@ -986,11 +1103,11 @@ class _Sports extends ConsumerWidget {
                 return Column(
                   children: [
                     for (var start = 0; start < cards.length; start += perRow) ...[
-                      if (start > 0) const SizedBox(height: 20),
+                      if (start > 0) SizedBox(height: gap),
                       Row(
                         children: [
                           for (final (i, card) in cards.skip(start).take(perRow).indexed) ...[
-                            if (i > 0) const SizedBox(width: 20),
+                            if (i > 0) SizedBox(width: gap),
                             Expanded(child: card),
                           ],
                         ],
@@ -1029,6 +1146,7 @@ class _SportCardState extends State<_SportCard> {
     final p = context.palette;
     final sport = widget.sport;
     final count = widget.count;
+    final phone = _phone(context);
 
     return Semantics(
       button: true,
@@ -1059,10 +1177,11 @@ class _SportCardState extends State<_SportCard> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(17),
-                      child: SizedBox(height: 172, child: _FloodlitCourt(sport: sport, light: t)),
+                      child: SizedBox(height: phone ? 112 : 172, child: _FloodlitCourt(sport: sport, light: t)),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 16, 8, 10),
+                      padding:
+                          phone ? const EdgeInsets.fromLTRB(8, 12, 4, 6) : const EdgeInsets.fromLTRB(12, 16, 8, 10),
                       child: Row(
                         children: [
                           Expanded(
@@ -1071,9 +1190,11 @@ class _SportCardState extends State<_SportCard> {
                               children: [
                                 Text(
                                   AppStrings.sportLabel(sport),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: p.ink,
-                                    fontSize: 19,
+                                    fontSize: phone ? 16 : 19,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: -0.3,
                                   ),
@@ -1087,8 +1208,8 @@ class _SportCardState extends State<_SportCard> {
                             ),
                           ),
                           Container(
-                            width: 36,
-                            height: 36,
+                            width: phone ? 30 : 36,
+                            height: phone ? 30 : 36,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: Color.lerp(p.surfaceSunken, p.brand, t),
@@ -1197,9 +1318,12 @@ class _PopularGrounds extends ConsumerWidget {
         return byRating != 0 ? byRating : b.reviewCount.compareTo(a.reviewCount);
       });
 
+    final phone = _phone(context);
+    Widget card(Venue venue) => _GroundCard(venue: venue, onTap: () => context.push(Routes.venueDetailsFor(venue.id)));
+
     return _Section(
       color: _pageColor(p),
-      padding: const EdgeInsets.symmetric(vertical: 56),
+      padding: EdgeInsets.symmetric(vertical: phone ? 36 : 56),
       child: _InView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1210,34 +1334,38 @@ class _PopularGrounds extends ConsumerWidget {
               info: WebStrings.popularGroundsInfo,
               action: _ArrowLink(label: WebStrings.viewAllGrounds, onTap: onAll),
             ),
-            const SizedBox(height: 48),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final perRow = constraints.maxWidth >= 960 ? 3 : 2;
-                final shown = best.take(perRow).toList();
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < perRow; i++) ...[
-                        if (i > 0) const SizedBox(width: 24),
-                        Expanded(
-                          child: i < shown.length
-                              ? _GroundCard(
-                                  venue: shown[i],
-                                  onTap: () => context.push(Routes.venueDetailsFor(shown[i].id)),
-                                )
-                              // The first place a ground would be: every ground, one search away.
-                              : i == shown.length
-                                  ? _MoreGroundsCard(onTap: onAll)
-                                  : const SizedBox.shrink(),
-                        ),
+            SizedBox(height: phone ? 28 : 48),
+            // A phone: the best few, one under another.
+            if (phone)
+              for (final (i, venue) in best.take(3).indexed) ...[
+                if (i > 0) const SizedBox(height: 16),
+                card(venue),
+              ]
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final perRow = constraints.maxWidth >= 960 ? 3 : 2;
+                  final shown = best.take(perRow).toList();
+                  return IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < perRow; i++) ...[
+                          if (i > 0) const SizedBox(width: 24),
+                          Expanded(
+                            child: i < shown.length
+                                ? card(shown[i])
+                                // The first place a ground would be: every ground, one search away.
+                                : i == shown.length
+                                    ? _MoreGroundsCard(onTap: onAll)
+                                    : const SizedBox.shrink(),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                );
-              },
-            ),
+                    ),
+                  );
+                },
+              ),
           ],
         ),
       ),
@@ -1533,18 +1661,28 @@ class _Features extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    Widget row(Widget wide, Widget narrow, {required bool wideFirst}) => IntrinsicHeight(
-          child: Row(
+    final phone = _phone(context);
+    // A narrow window: one tile under another, each across the page; the
+    // pictures in them need a tile's width.
+    final stacked = _narrow(context);
+    Widget row(Widget wide, Widget narrow, {required bool wideFirst}) => stacked
+        ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: wideFirst
-                ? [Expanded(flex: 3, child: wide), const SizedBox(width: 20), Expanded(flex: 2, child: narrow)]
-                : [Expanded(flex: 2, child: narrow), const SizedBox(width: 20), Expanded(flex: 3, child: wide)],
-          ),
-        );
+            children:
+                wideFirst ? [wide, const SizedBox(height: 16), narrow] : [narrow, const SizedBox(height: 16), wide],
+          )
+        : IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: wideFirst
+                  ? [Expanded(flex: 3, child: wide), const SizedBox(width: 20), Expanded(flex: 2, child: narrow)]
+                  : [Expanded(flex: 2, child: narrow), const SizedBox(width: 20), Expanded(flex: 3, child: wide)],
+            ),
+          );
 
     return _Section(
       color: _pageColor(p),
-      padding: const EdgeInsets.symmetric(vertical: 72),
+      padding: EdgeInsets.symmetric(vertical: phone ? 48 : 72),
       child: _InView(
         child: Column(
           children: [
@@ -1554,7 +1692,7 @@ class _Features extends StatelessWidget {
               info: WebStrings.whyInfo,
               centered: true,
             ),
-            const SizedBox(height: 60),
+            SizedBox(height: phone ? 36 : 60),
             row(
               const _Tile(
                 icon: Icons.schedule_rounded,
@@ -1570,7 +1708,7 @@ class _Features extends StatelessWidget {
               ),
               wideFirst: true,
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: stacked ? 16 : 20),
             row(
               const _Tile(
                 icon: Icons.verified_rounded,
@@ -1641,7 +1779,9 @@ class _TileState extends State<_Tile> {
             children: [
               SizedBox(height: 176, child: ExcludeSemantics(child: widget.picture)),
               Padding(
-                padding: const EdgeInsets.fromLTRB(30, 6, 30, 30),
+                padding: _phone(context)
+                    ? const EdgeInsets.fromLTRB(20, 4, 20, 22)
+                    : const EdgeInsets.fromLTRB(30, 6, 30, 30),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1852,12 +1992,19 @@ class _VerifiedPicture extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final verified = p.status(StatusTone.verified);
+    // A phone: the stars under the words, so the ground's name has the width.
+    final phone = _phone(context);
+    final stars = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [for (var i = 0; i < 5; i++) Icon(Icons.star_rounded, size: phone ? 15 : 16, color: p.gold)],
+    );
+    final rating = Text('4.9', style: TextStyle(color: p.ink, fontSize: 13, fontWeight: FontWeight.w800));
     return Stack(
       children: [
         Positioned(
-          left: 30,
-          right: 30,
-          top: 30,
+          left: phone ? 20 : 30,
+          right: phone ? 20 : 30,
+          top: phone ? 24 : 30,
           child: Container(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
             decoration: BoxDecoration(
@@ -1910,21 +2057,20 @@ class _VerifiedPicture extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: p.muted, fontSize: 13, fontStyle: FontStyle.italic),
                       ),
+                      if (phone) ...[
+                        const SizedBox(height: 8),
+                        Row(children: [stars, const SizedBox(width: 6), rating]),
+                      ],
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [for (var i = 0; i < 5; i++) Icon(Icons.star_rounded, size: 16, color: p.gold)],
-                    ),
-                    const SizedBox(height: 4),
-                    Text('4.9', style: TextStyle(color: p.ink, fontSize: 13, fontWeight: FontWeight.w800)),
-                  ],
-                ),
+                if (!phone) ...[
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [stars, const SizedBox(height: 4), rating],
+                  ),
+                ],
               ],
             ),
           ),
@@ -2030,9 +2176,10 @@ class _HowItWorks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final phone = _phone(context);
     return _Section(
       color: _pageColor(p),
-      padding: const EdgeInsets.fromLTRB(0, 72, 0, 112),
+      padding: phone ? const EdgeInsets.fromLTRB(0, 48, 0, 64) : const EdgeInsets.fromLTRB(0, 72, 0, 112),
       child: _InView(
         child: Column(
           children: [
@@ -2042,24 +2189,36 @@ class _HowItWorks extends StatelessWidget {
               info: WebStrings.howItWorksInfo,
               centered: true,
             ),
-            const SizedBox(height: 64),
-            IntrinsicHeight(
-              child: Row(
+            SizedBox(height: phone ? 40 : 64),
+            // A narrow window: one step under another, with no line running on to the next.
+            if (_narrow(context))
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final (i, (icon, title, info)) in _steps.indexed)
-                    Expanded(
-                      child: _Step(
-                        number: i + 1,
-                        icon: icon,
-                        title: title,
-                        info: info,
-                        last: i == _steps.length - 1,
-                      ),
-                    ),
+                  for (final (i, (icon, title, info)) in _steps.indexed) ...[
+                    if (i > 0) const SizedBox(height: 36),
+                    _Step(number: i + 1, icon: icon, title: title, info: info, last: true),
+                  ],
                 ],
+              )
+            else
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, (icon, title, info)) in _steps.indexed)
+                      Expanded(
+                        child: _Step(
+                          number: i + 1,
+                          icon: icon,
+                          title: title,
+                          info: info,
+                          last: i == _steps.length - 1,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -2136,13 +2295,13 @@ class _Tournaments extends StatelessWidget {
       children: [
         const _Eyebrow(WebStrings.tournamentsEyebrow, onNight: true),
         const SizedBox(height: 18),
-        Text(WebStrings.tournamentsTitle, style: _titleStyle(WebNight.ink)),
+        Text(WebStrings.tournamentsTitle, style: _titleStyle(context, WebNight.ink)),
         const SizedBox(height: 18),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          child: const Text(
+          child: Text(
             WebStrings.tournamentsInfo,
-            style: TextStyle(color: WebNight.muted, fontSize: 18, height: 1.6),
+            style: TextStyle(color: WebNight.muted, fontSize: _phone(context) ? 16 : 18, height: 1.6),
           ),
         ),
         const SizedBox(height: 30),
@@ -2167,7 +2326,7 @@ class _Tournaments extends StatelessWidget {
         ],
         child: _Section(
           inset: _panelInset,
-          padding: const EdgeInsets.symmetric(vertical: 112),
+          padding: EdgeInsets.symmetric(vertical: _phone(context) ? 56 : 112),
           child: _InView(
             child: roomy
                 ? Row(
@@ -2178,7 +2337,11 @@ class _Tournaments extends StatelessWidget {
                       const Expanded(child: _TournamentShowcase()),
                     ],
                   )
-                : words,
+                // Narrower: the next tournaments under the words.
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [words, const SizedBox(height: 44), const _TournamentShowcase()],
+                  ),
           ),
         ),
       ),
@@ -2223,7 +2386,7 @@ class _CupPicture extends StatelessWidget {
   Widget build(BuildContext context) {
     return ExcludeSemantics(
       child: Container(
-        height: 400,
+        height: _phone(context) ? 300 : 400,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
           border: Border.all(color: WebNight.line),
@@ -2347,36 +2510,44 @@ class _GetTheApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final roomy = _roomy(context);
+    final phone = _phone(context);
     const points = WebStrings.appPoints;
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _Eyebrow(WebStrings.appEyebrow),
         const SizedBox(height: 18),
-        Semantics(header: true, child: Text(WebStrings.appTitle, style: _titleStyle(p.ink))),
+        Semantics(header: true, child: Text(WebStrings.appTitle, style: _titleStyle(context, p.ink))),
         const SizedBox(height: 18),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 500),
-          child: Text(WebStrings.appInfo, style: TextStyle(color: p.muted, fontSize: 18, height: 1.6)),
+          child: Text(WebStrings.appInfo, style: TextStyle(color: p.muted, fontSize: phone ? 16 : 18, height: 1.6)),
         ),
         const SizedBox(height: 36),
+        // A phone: one under another.
+        if (phone)
+          for (final (i, (title, info)) in points.indexed) ...[
+            if (i > 0) const SizedBox(height: 24),
+            _AppPoint(icon: _icons[i], title: title, info: info),
+          ]
         // Two by two.
-        for (var i = 0; i < points.length; i += 2) ...[
-          if (i > 0) const SizedBox(height: 28),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final j in [i, i + 1]) ...[
-                if (j > i) const SizedBox(width: 28),
-                Expanded(
-                  child: j < points.length
-                      ? _AppPoint(icon: _icons[j], title: points[j].$1, info: points[j].$2)
-                      : const SizedBox(),
-                ),
+        else
+          for (var i = 0; i < points.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: 28),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final j in [i, i + 1]) ...[
+                  if (j > i) const SizedBox(width: 28),
+                  Expanded(
+                    child: j < points.length
+                        ? _AppPoint(icon: _icons[j], title: points[j].$1, info: points[j].$2)
+                        : const SizedBox(),
+                  ),
+                ],
               ],
-            ],
-          ),
-        ],
+            ),
+          ],
         const SizedBox(height: 40),
         const StoreBadges(height: 52),
         const SizedBox(height: 24),
@@ -2386,7 +2557,7 @@ class _GetTheApp extends StatelessWidget {
 
     return _Section(
       color: _pageColor(p),
-      padding: const EdgeInsets.only(top: 120),
+      padding: EdgeInsets.only(top: phone ? 64 : 120),
       child: _InView(
         child: roomy
             ? Row(
@@ -2908,11 +3079,14 @@ class _ForVenues extends StatelessWidget {
       children: [
         const _Eyebrow(WebStrings.venuesEyebrow),
         const SizedBox(height: 18),
-        Text(WebStrings.venuesTitle, style: _titleStyle(p.ink)),
+        Text(WebStrings.venuesTitle, style: _titleStyle(context, p.ink)),
         const SizedBox(height: 18),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          child: Text(WebStrings.venuesInfo, style: TextStyle(color: p.muted, fontSize: 18, height: 1.6)),
+          child: Text(
+            WebStrings.venuesInfo,
+            style: TextStyle(color: p.muted, fontSize: _phone(context) ? 16 : 18, height: 1.6),
+          ),
         ),
         const SizedBox(height: 30),
         for (final point in WebStrings.venuePoints) _Point(point),
@@ -2931,7 +3105,7 @@ class _ForVenues extends StatelessWidget {
 
     return _Section(
       color: _pageColor(p),
-      padding: const EdgeInsets.fromLTRB(0, 120, 0, 72),
+      padding: _phone(context) ? const EdgeInsets.fromLTRB(0, 72, 0, 48) : const EdgeInsets.fromLTRB(0, 120, 0, 72),
       child: _InView(
         child: roomy
             ? Row(
@@ -3166,7 +3340,7 @@ class _Faq extends StatelessWidget {
 
     return _Section(
       color: _pageColor(p),
-      padding: const EdgeInsets.fromLTRB(0, 72, 0, 112),
+      padding: _phone(context) ? const EdgeInsets.fromLTRB(0, 48, 0, 64) : const EdgeInsets.fromLTRB(0, 72, 0, 112),
       child: _InView(
         child: roomy
             ? Row(
@@ -3209,7 +3383,7 @@ class _FaqItemState extends State<_FaqItem> {
         onTap: () => setState(() => _open = !_open),
         borderRadius: BorderRadius.circular(22),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          padding: EdgeInsets.symmetric(horizontal: _phone(context) ? 18 : 24, vertical: 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -3268,9 +3442,27 @@ class _Band extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final phone = _phone(context);
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(WebStrings.bandTitle, style: _titleStyle(context, WebNight.ink)),
+        const SizedBox(height: 12),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Text(
+            WebStrings.bandInfo,
+            style: TextStyle(color: WebNight.muted, fontSize: phone ? 16 : 18, height: 1.55),
+          ),
+        ),
+      ],
+    );
+    final browse = _CtaButton(label: WebStrings.browseGrounds, icon: Icons.arrow_forward_rounded, onPressed: onGrounds);
+    final signUp = _CtaButton(label: WebStrings.createAccount, light: true, onPressed: onSignUp);
+
     return _Section(
       color: _pageColor(p),
-      padding: const EdgeInsets.only(bottom: 120),
+      padding: EdgeInsets.only(bottom: phone ? 64 : 120),
       child: _InView(
         child: WebNightPanel(
           borderRadius: _panelRadius,
@@ -3285,31 +3477,29 @@ class _Band extends StatelessWidget {
             ),
           ],
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 64, vertical: 68),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            padding: phone
+                ? const EdgeInsets.symmetric(horizontal: 24, vertical: 40)
+                : const EdgeInsets.symmetric(horizontal: 64, vertical: 68),
+            // A narrow window: the buttons under the words, each across on a phone.
+            child: _narrow(context)
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(WebStrings.bandTitle, style: _titleStyle(WebNight.ink)),
-                      const SizedBox(height: 12),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        child: const Text(
-                          WebStrings.bandInfo,
-                          style: TextStyle(color: WebNight.muted, fontSize: 18, height: 1.55),
-                        ),
-                      ),
+                      words,
+                      const SizedBox(height: 28),
+                      if (phone) ...[browse, const SizedBox(height: 12), signUp] else
+                        Wrap(spacing: 12, runSpacing: 12, children: [browse, signUp]),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(child: words),
+                      const SizedBox(width: 32),
+                      browse,
+                      const SizedBox(width: 12),
+                      signUp,
                     ],
                   ),
-                ),
-                const SizedBox(width: 32),
-                _CtaButton(label: WebStrings.browseGrounds, icon: Icons.arrow_forward_rounded, onPressed: onGrounds),
-                const SizedBox(width: 12),
-                _CtaButton(label: WebStrings.createAccount, light: true, onPressed: onSignUp),
-              ],
-            ),
           ),
         ),
       ),
@@ -3341,65 +3531,74 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final narrow = _narrow(context);
+    final brand = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const WebLogo(),
+        const SizedBox(height: 18),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 300),
+          child: Text(WebStrings.footerInfo, style: TextStyle(color: p.muted, fontSize: 15, height: 1.6)),
+        ),
+        const SizedBox(height: 22),
+        const StoreBadges(height: 40),
+      ],
+    );
+    final columns = [
+      Expanded(
+        flex: 2,
+        child: _FooterColumn(title: WebStrings.footerExplore, links: [
+          (AppStrings.sportsGrounds, onGrounds),
+          (AppStrings.tournaments, onTournaments),
+          (WebStrings.navHowItWorks, onHowItWorks),
+          (WebStrings.navFaq, onFaq),
+        ]),
+      ),
+      Expanded(
+        flex: 2,
+        child: _FooterColumn(title: WebStrings.footerAccount, links: [
+          (AppStrings.logIn, onLogIn),
+          (WebStrings.createAccount, onSignUp),
+        ]),
+      ),
+      Expanded(
+        flex: 2,
+        child: _FooterColumn(title: WebStrings.footerVenues, links: [
+          (WebStrings.venuesEyebrow, onVenues),
+          (WebStrings.venuesLogIn, onLogIn),
+        ]),
+      ),
+    ];
+    final small = TextStyle(color: p.muted, fontSize: 13.5);
+
     return DecoratedBox(
       decoration: BoxDecoration(color: p.surface, border: Border(top: BorderSide(color: p.line))),
       child: _Section(
-        padding: const EdgeInsets.fromLTRB(0, 64, 0, 40),
+        padding: EdgeInsets.fromLTRB(0, narrow ? 48 : 64, 0, 40),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 4,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const WebLogo(),
-                      const SizedBox(height: 18),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 300),
-                        child: Text(WebStrings.footerInfo, style: TextStyle(color: p.muted, fontSize: 15, height: 1.6)),
-                      ),
-                      const SizedBox(height: 22),
-                      const StoreBadges(height: 40),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: _FooterColumn(title: WebStrings.footerExplore, links: [
-                    (AppStrings.sportsGrounds, onGrounds),
-                    (AppStrings.tournaments, onTournaments),
-                    (WebStrings.navHowItWorks, onHowItWorks),
-                    (WebStrings.navFaq, onFaq),
-                  ]),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: _FooterColumn(title: WebStrings.footerAccount, links: [
-                    (AppStrings.logIn, onLogIn),
-                    (WebStrings.createAccount, onSignUp),
-                  ]),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: _FooterColumn(title: WebStrings.footerVenues, links: [
-                    (WebStrings.venuesEyebrow, onVenues),
-                    (WebStrings.venuesLogIn, onLogIn),
-                  ]),
-                ),
-              ],
-            ),
-            const SizedBox(height: 52),
+            // A narrow window: the brand over the links.
+            if (narrow) ...[
+              brand,
+              const SizedBox(height: 40),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: columns),
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [Expanded(flex: 4, child: brand), ...columns],
+              ),
+            SizedBox(height: narrow ? 28 : 52),
             Divider(height: 1, color: p.line),
             const SizedBox(height: 22),
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: Space.md,
+              runSpacing: Space.xs,
               children: [
-                Text(WebStrings.copyright(DateTime.now().year), style: TextStyle(color: p.muted, fontSize: 13.5)),
-                const Spacer(),
-                Text(WebStrings.madeInBhutan, style: TextStyle(color: p.muted, fontSize: 13.5)),
+                Text(WebStrings.copyright(DateTime.now().year), style: small),
+                Text(WebStrings.madeInBhutan, style: small),
               ],
             ),
           ],

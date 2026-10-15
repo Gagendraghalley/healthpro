@@ -56,6 +56,7 @@ class Routes {
   static const venueTimings = '/venues/:id/timings';
   static const venueRecords = '/venues/:id/records';
   static const venueIncome = '/venues/:id/income';
+  static const venueInventory = '/venues/:id/inventory'; // balls, bibs, cones and other equipment
   static const venueSubscription = '/venues/:id/subscription'; // the manager reads it; admins change it
 
   static String venueManageFor(String id) => '/venues/$id';
@@ -64,6 +65,7 @@ class Routes {
   static String venueTimingsFor(String venueId) => '/venues/$venueId/timings';
   static String venueRecordsFor(String venueId) => '/venues/$venueId/records';
   static String venueIncomeFor(String venueId) => '/venues/$venueId/income';
+  static String venueInventoryFor(String venueId) => '/venues/$venueId/inventory';
   static String venueSubscriptionFor(String venueId) => '/venues/$venueId/subscription';
 
   // Tournaments: everyone sees published ones (logged in or not); players

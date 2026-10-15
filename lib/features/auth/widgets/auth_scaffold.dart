@@ -131,9 +131,10 @@ class AuthScaffold extends StatelessWidget {
   }
 }
 
-/// [AuthScaffold] in a wide browser window: Back and the [actions] across
-/// the top; the badge, [pill], [title] and [subtitle] in the page's own
-/// colours; then the form, all in the middle of the window when it fits.
+/// [AuthScaffold] in a wide browser window: the badge, [pill], [title] and
+/// [subtitle] in the page's own colours, then the form, all in the middle
+/// of the window when it fits; Back as a quiet link under the form, as web
+/// sign-in pages have it, and the [actions] in the top corner.
 class _WideAuthPage extends StatelessWidget {
   final IconData? icon;
   final String? pill;
@@ -162,82 +163,106 @@ class _WideAuthPage extends StatelessWidget {
     final title = this.title;
 
     return Scaffold(
-      body: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Space.xs, Space.lg, Space.xs, Space.xxl),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight - Space.lg - Space.xxl),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: 48,
-                  child: Row(
-                    children: [
-                      if (canGoBack)
-                        TextButton.icon(
-                          style: TextButton.styleFrom(foregroundColor: p.inkSoft),
-                          onPressed: () => Navigator.maybePop(context),
-                          icon: const Icon(Icons.arrow_back_rounded, size: 20),
-                          label: Text(MaterialLocalizations.of(context).backButtonTooltip),
+      body: Stack(
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(Space.xs, Space.xxxl, Space.xs, Space.xxxl),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: max(0.0, constraints.maxHeight - 2 * Space.xxxl)),
+                child: Column(
+                  // In the middle of the window, beside the brand's panel.
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        width: 60,
+                        height: 60,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: p.brandTint,
+                          borderRadius: BorderRadius.circular(Radii.xl + 6),
+                          border: Border.all(color: p.brand.withValues(alpha: 0.18)),
                         ),
-                      const Spacer(),
-                      ...actions,
-                    ],
-                  ),
-                ),
-                // Lower on tall windows, so the form sits near the middle.
-                SizedBox(height: max(Space.xxl, constraints.maxHeight * 0.09)),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    width: 60,
-                    height: 60,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: p.brandTint,
-                      borderRadius: BorderRadius.circular(Radii.xl + 6),
-                      border: Border.all(color: p.brand.withValues(alpha: 0.18)),
-                    ),
-                    child: icon == null
-                        ? Image.asset(AppImages.mark, height: 40, excludeFromSemantics: true)
-                        : Icon(icon, size: 28, color: p.brand),
-                  ),
-                ),
-                const SizedBox(height: Space.lg),
-                if (pill != null) ...[
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                      decoration: BoxDecoration(color: p.brandTint, borderRadius: BorderRadius.circular(Radii.pill)),
-                      child: Text(
-                        pill,
-                        style: text.labelLarge?.copyWith(color: p.onBrandTint, fontSize: 13.5, fontWeight: FontWeight.w700),
+                        child: icon == null
+                            ? Image.asset(AppImages.mark, height: 40, excludeFromSemantics: true)
+                            : Icon(icon, size: 28, color: p.brand),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: Space.sm),
-                ],
-                if (title != null) ...[
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      title,
-                      style: text.headlineMedium?.copyWith(fontSize: 32, letterSpacing: -1, height: 1.15),
-                    ),
-                  ),
-                  const SizedBox(height: Space.xs),
-                ],
-                Text(subtitle, style: text.bodyLarge?.copyWith(color: p.muted, fontSize: 16.5)),
-                const SizedBox(height: Space.xxl),
-                child,
-                const SizedBox(height: Space.xxl),
-              ],
+                    const SizedBox(height: Space.lg),
+                    if (pill != null) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          decoration:
+                              BoxDecoration(color: p.brandTint, borderRadius: BorderRadius.circular(Radii.pill)),
+                          child: Text(
+                            pill,
+                            style: text.labelLarge
+                                ?.copyWith(color: p.onBrandTint, fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: Space.sm),
+                    ],
+                    if (title != null) ...[
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          title,
+                          style: text.headlineMedium?.copyWith(fontSize: 32, letterSpacing: -1, height: 1.15),
+                        ),
+                      ),
+                      const SizedBox(height: Space.xs),
+                    ],
+                    Text(subtitle, style: text.bodyLarge?.copyWith(color: p.muted, fontSize: 16.5)),
+                    const SizedBox(height: Space.xxl),
+                    child,
+                    if (canGoBack) ...[
+                      const SizedBox(height: Space.xl),
+                      const Center(child: _BackLink()),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
+          if (actions.isNotEmpty)
+            Positioned(
+              top: Space.lg,
+              right: 0,
+              child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Back, under a form in a wide browser window: quiet, in the page's muted
+/// grey, darkening under the pointer.
+class _BackLink extends StatelessWidget {
+  const _BackLink();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return TextButton.icon(
+      style: TextButton.styleFrom(
+        foregroundColor: p.muted,
+        overlayColor: Colors.transparent,
+        textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+      ).copyWith(
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.hovered) ? p.ink : p.muted,
         ),
       ),
+      onPressed: () => Navigator.maybePop(context),
+      icon: const Icon(Icons.chevron_left_rounded, size: 20),
+      label: Text(MaterialLocalizations.of(context).backButtonTooltip),
     );
   }
 }

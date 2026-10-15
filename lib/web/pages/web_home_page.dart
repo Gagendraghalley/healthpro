@@ -35,34 +35,46 @@ class WebPlayerHome extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(Space.lg, 28, Space.lg, 48),
           children: [
-            WebHero(
-              title: WebStrings.greeting(DateTime.now(), profile?.fullName),
-              subtitle: WebStrings.playerHint,
-              child: WebSearchField(
-                hint: AppStrings.searchGrounds,
-                onTap: () => context.push(Routes.searchGrounds),
+            WebReveal(
+              child: WebHero(
+                title: WebStrings.greeting(DateTime.now(), profile?.fullName),
+                subtitle: WebStrings.playerHint,
+                child: WebSearchField(
+                  hint: AppStrings.searchGrounds,
+                  onTap: () => context.push(Routes.searchGrounds),
+                ),
               ),
             ),
             const SizedBox(height: Space.lg),
             WebRow(children: [
-              WebStatTile(
-                icon: Icons.event_available_rounded,
-                color: p.success,
-                label: WebStrings.upcomingBookings,
-                value: '${upcoming ?? '–'}',
-                onTap: () => context.go(Routes.myBookings),
+              WebReveal(
+                delay: const Duration(milliseconds: 90),
+                child: WebStatTile(
+                  icon: Icons.event_available_rounded,
+                  color: p.success,
+                  label: WebStrings.upcomingBookings,
+                  value: '${upcoming ?? '–'}',
+                  onTap: () => context.go(Routes.myBookings),
+                ),
               ),
-              WebStatTile(
-                icon: anySportIcon,
-                label: AppStrings.sportsGrounds,
-                value: '${venues ?? '–'}',
+              WebReveal(
+                delay: const Duration(milliseconds: 150),
+                child: WebStatTile(
+                  icon: anySportIcon,
+                  label: AppStrings.sportsGrounds,
+                  value: '${venues ?? '–'}',
+                  onTap: () => context.go(Routes.grounds),
+                ),
               ),
-              WebStatTile(
-                icon: Icons.emoji_events_rounded,
-                color: p.gold,
-                label: WebStrings.openTournaments,
-                value: '${openCups ?? '–'}',
-                onTap: () => context.go(Routes.tournaments),
+              WebReveal(
+                delay: const Duration(milliseconds: 210),
+                child: WebStatTile(
+                  icon: Icons.emoji_events_rounded,
+                  color: p.gold,
+                  label: WebStrings.openTournaments,
+                  value: '${openCups ?? '–'}',
+                  onTap: () => context.go(Routes.tournaments),
+                ),
               ),
             ]),
             const SizedBox(height: 36),

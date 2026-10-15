@@ -1,6 +1,6 @@
-import 'package:bhutan_services/core/constants/dzongkhags.dart';
-import 'package:bhutan_services/core/strings/app_strings.dart';
-import 'package:bhutan_services/core/utils/geo_utils.dart';
+import 'package:sports_services/core/constants/dzongkhags.dart';
+import 'package:sports_services/core/strings/app_strings.dart';
+import 'package:sports_services/core/utils/geo_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

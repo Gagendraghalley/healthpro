@@ -1,6 +1,6 @@
-import 'package:bhutan_services/core/constants/app_constants.dart';
-import 'package:bhutan_services/core/strings/app_strings.dart';
-import 'package:bhutan_services/core/theme/theme_mode.dart';
+import 'package:sports_services/core/constants/app_constants.dart';
+import 'package:sports_services/core/strings/app_strings.dart';
+import 'package:sports_services/core/theme/theme_mode.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

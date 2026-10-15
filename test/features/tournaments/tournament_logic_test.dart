@@ -1,17 +1,17 @@
 import 'dart:math';
 
-import 'package:bhutan_services/core/constants/app_constants.dart';
-import 'package:bhutan_services/core/utils/bhutan_time.dart';
-import 'package:bhutan_services/features/tournaments/logic/discipline.dart';
-import 'package:bhutan_services/features/tournaments/logic/draw.dart';
-import 'package:bhutan_services/features/tournaments/logic/fixture_plan.dart';
-import 'package:bhutan_services/features/tournaments/logic/knockout_filler.dart';
-import 'package:bhutan_services/features/tournaments/logic/match_move_check.dart';
-import 'package:bhutan_services/features/tournaments/logic/standings.dart';
-import 'package:bhutan_services/features/tournaments/logic/tournament_stats.dart';
-import 'package:bhutan_services/shared/models/tournament.dart';
-import 'package:bhutan_services/shared/models/tournament_extras.dart';
-import 'package:bhutan_services/shared/models/tournament_match.dart';
+import 'package:sports_services/core/constants/app_constants.dart';
+import 'package:sports_services/core/utils/bhutan_time.dart';
+import 'package:sports_services/features/tournaments/logic/discipline.dart';
+import 'package:sports_services/features/tournaments/logic/draw.dart';
+import 'package:sports_services/features/tournaments/logic/fixture_plan.dart';
+import 'package:sports_services/features/tournaments/logic/knockout_filler.dart';
+import 'package:sports_services/features/tournaments/logic/match_move_check.dart';
+import 'package:sports_services/features/tournaments/logic/standings.dart';
+import 'package:sports_services/features/tournaments/logic/tournament_stats.dart';
+import 'package:sports_services/shared/models/tournament.dart';
+import 'package:sports_services/shared/models/tournament_extras.dart';
+import 'package:sports_services/shared/models/tournament_match.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // The tournament logic that runs on the manager's phone: tables, fixtures,

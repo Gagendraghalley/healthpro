@@ -243,6 +243,23 @@ changed.
      tournament in the bell and by push, and their captain by email once tournament emails are
      set up (below). Files go in the public `tournament-files` bucket. Deploy `send-push` again
      for the tournament notifications' push wording.
+   - **Inventory** (section 17): a ground's manager (and admins) keeps track of the ground's
+     equipment from **Inventory** on the ground's home (on the phones, and the website's
+     sidebar): balls, bibs, cones, goals and nets, first aid, ground care and anything else,
+     by kind, with how many there are, how many are damaged, and when each is running low.
+     **+ and −** change a count with one tap. Adding an item suggests what grounds usually
+     have as the name is typed (filling in its kind and when it runs low) and guesses the kind
+     from the name; an empty inventory offers **Start with the usual**, a starter set for the
+     ground's sport (futsal or football), to untick and count. **Lending**: balls and bibs lent
+     to a team, picked from those playing today (bookings and regular bookings: their team,
+     phone and the end of their game), only from what's on the shelf; **Mark returned** says
+     how many came back damaged or not at all, and the counts follow. Lots not back by the
+     time they were due show in red, on the page and on the ground's home. **To buy** lists
+     what's running low with how many to buy, back to the most the item has had (from its
+     history) or else twice where it runs low; the list copies to send by WhatsApp, and *Got
+     them* adds what was bought. **History**: every change, who made it and when (quick taps
+     count as one). Search and filters (running low, damaged, lent out). Players never see any
+     of it; only the database's functions change it, and they check who is calling.
 
    **Ground managers' accounts** (Register a venue, and Change manager on a venue): deploy `supabase/functions/create-venue-manager/` the same way as `delete-account`
    below, named `create-venue-manager`. Only admins can call it. It makes the account
@@ -707,7 +724,7 @@ own iPhone and check it, then on the version's page pick the build → *Add for 
 | `lib/features/worker` | B1–B5: profile setup, services, verification, pending, dashboard; photos of work |
 | `lib/features/customer` | C1–C5: home, worker list, details, review, report; search by name, saved workers |
 | `lib/features/jobs` | Job requests: the request form, and the list both sides answer from |
-| `lib/features/grounds` | Sports grounds: venues, booking a ground, My bookings, venue reviews; the ground manager's home, grounds, bookings and blocked time; subscriptions and billing |
+| `lib/features/grounds` | Sports grounds: venues, booking a ground, My bookings, venue reviews; the ground manager's home, grounds, bookings and blocked time; subscriptions and billing; the ground's inventory (equipment, lending, what to buy; `logic/inventory_catalogue.dart`: what grounds usually have) |
 | `lib/features/tournaments` | Tournaments: their public pages, registering a team, and running one (setup, entries and payments, groups and the draw, fixtures, results, winners, officials, exports); `logic/` plans fixtures and works out tables, knockouts, suspensions and stats |
 | `lib/features/profile` | D1: settings, edit profile, change password, logout, delete account |
 | `lib/features/admin` | Workers awaiting approval, Sports venues, Users, Reports, and the 'Admin check' card (approve, reject, deactivate) |
