@@ -91,6 +91,14 @@ class AppStrings {
   static const savePassword = 'Save password';
   static const changePassword = 'Change password';
   static const changePasswordHint = 'Use it with your email the next time you log in.';
+  static const strongPassword = 'A strong password';
+  static String passwordCheckLength(int n) => 'At least $n characters';
+  static const passwordCheckMatch = 'Both boxes match';
+  static const passwordTipMix = 'Mix letters, numbers and a symbol';
+  static const passwordTipOwn = "Don't reuse one from another site or app";
+  static const profilePreview = 'How others see you';
+  static const profilePreviewInfo = 'Your name and photo show where others meet you in Kuzu Help, '
+      'such as your bookings and reviews.';
   static const newPassword = 'New password';
   static const confirmNewPassword = 'Confirm new password';
   static const passwordChanged = 'Your password is changed';
@@ -740,8 +748,53 @@ class AppStrings {
   static const typeAndPriceFirst = "First add the ground's type and price, then its timings.";
   static const addTypeAndPrice = 'Add type and price';
   static const setTimings = 'Set timings';
-  static const timingsHint = 'Add the times people can book on each day, Monday to Sunday: as many as you like, '
-      'e.g. 6 pm – 8 pm and 8 pm – 10 pm. A day with no times is closed. Customers book one whole time.';
+  static const timingsHint =
+      'Add the times people can book on each day, e.g. 6 – 8 pm and 8 – 10 pm. Customers book one whole time.';
+  static const weeklyHours = 'Weekly hours';
+
+  /// Under Weekly hours: 'Open every day · 14 times a week', 'Closed every day'.
+  static String weekSummary(int openDays, int times) {
+    if (openDays == 0) return 'Closed every day';
+    final days = openDays == 7 ? 'Open every day' : 'Open $openDays ${openDays == 1 ? 'day' : 'days'} a week';
+    return '$days · ${times == 1 ? '1 time' : '$times times'} a week';
+  }
+
+  /// Under a day's name: '4 times · up to Nu. 8,000'.
+  static String daySummary(int times, int upToNu) =>
+      '${times == 1 ? '1 time' : '$times times'} · up to ${PriceUtils.nu(upToNu)}';
+  static String slotLengthAndPrice(int hours, int priceNu) => '${hoursCount(hours)} · ${PriceUtils.nu(priceNu)}';
+  static const overlapsAnother = 'Overlaps another time';
+  static const copyToOtherDays = 'Copy to other days';
+  static const monToFri = 'Mon – Fri';
+  static const satAndSun = 'Sat & Sun';
+  static String copiedTimes(int fromWeekday, String to) => "${weekdayLong(fromWeekday)}'s times copied to $to";
+  static const weekAtAGlance = 'Week at a glance';
+  static const glanceBookable = 'Times to book';
+  static const glanceOverlap = 'Overlapping';
+  static String weekUpTo(int nu) => 'Up to ${PriceUtils.nu(nu)} a week, with every time booked';
+  static const leaveTimingsTitle = 'Leave without saving?';
+  static const leaveTimingsMessage = 'Your changes to the timings will be lost.';
+  static const leave = 'Leave';
+
+  // Setting up the week in one go
+  static const setUpWeek = 'Set up the week in one go';
+  static const setUpWeekInfo = 'Choose opening hours and how long each booking is; every time is made for you.';
+  static const setUpWeekHint =
+      'Choose when the ground opens and closes and how long one booking is. The times in between are made '
+      "for you, replacing the chosen days' times. You can change any of them after.";
+  static const opensAt = 'Opens at';
+  static const closesAt = 'Closes at';
+  static const eachBooking = 'Each booking';
+  static const onTheseDays = 'On these days';
+  static String setUpPreview(int count, String first, String last) => switch (count) {
+        0 => 'Too short for one booking: open longer, or make the bookings shorter.',
+        1 => '1 time a day: $first',
+        2 => '2 times a day: $first and $last',
+        _ => '$count times a day: $first … $last',
+      };
+  static String leftOut(String hours) => '$hours is left out: shorter than one booking.';
+  static String setDays(int days) => days == 7 ? 'Set every day' : 'Set ${days == 1 ? '1 day' : '$days days'}';
+
   static const addTime = 'Add a time';
   static const removeTime = 'Remove this time';
   static const copyMondayToAll = "Copy Monday's times to every day";
@@ -769,6 +822,8 @@ class AppStrings {
   static const addAtLeastOneTime = 'Please add at least one time';
   static const paused = 'Paused';
   static String weekdayName(int weekday) => const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][weekday];
+  static String weekdayLong(int weekday) =>
+      const ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][weekday];
 
   // Sports grounds: a venue's bookings, for its manager
   static const requests = 'Requests';
@@ -1413,6 +1468,12 @@ class AppStrings {
   static String hourLabel(int hour) {
     final h = hour % 24;
     return '${h % 12 == 0 ? 12 : h % 12} ${h < 12 ? 'am' : 'pm'}';
+  }
+
+  /// An hour as a clock shows it, for time fields: '6:00 pm', midnight '12:00 am'.
+  static String clockHour(int hour) {
+    final h = hour % 24;
+    return '${h % 12 == 0 ? 12 : h % 12}:00 ${h < 12 ? 'am' : 'pm'}';
   }
 
   /// A Bhutan day: 'Sat 4 Oct'.

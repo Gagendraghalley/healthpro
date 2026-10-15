@@ -430,6 +430,66 @@ class _WebRevealState extends State<WebReveal> with SingleTickerProviderStateMix
   }
 }
 
+/// The clock for something that moves on a loop: [builder] gets the seconds
+/// into a loop of [seconds], running while any of it is on screen and
+/// resting while it's scrolled away, or null when the system asks for less
+/// motion (draw it at rest). What moves listens to the clock itself
+/// (AnimatedBuilder, CustomPaint's repaint), so only that redraws.
+class WebLoop extends StatefulWidget {
+  final int seconds;
+  final Widget Function(BuildContext context, Animation<double>? clock) builder;
+
+  const WebLoop({super.key, required this.seconds, required this.builder});
+
+  @override
+  State<WebLoop> createState() => _WebLoopState();
+}
+
+class _WebLoopState extends State<WebLoop> with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(vsync: this, duration: Duration(seconds: widget.seconds));
+  late final _clock = _controller.drive(Tween<double>(begin: 0, end: widget.seconds.toDouble()));
+  ScrollPosition? _position;
+  bool _still = false;
+  double _screenHeight = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    _screenHeight = MediaQuery.sizeOf(context).height;
+    _position?.removeListener(_run);
+    _position = Scrollable.maybeOf(context)?.position;
+    _position?.addListener(_run);
+    // After layout, when where it is can be known.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+  }
+
+  void _run() {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    var inSight = false;
+    if (box is RenderBox && box.attached && box.hasSize) {
+      final top = box.localToGlobal(Offset.zero).dy;
+      inSight = top < _screenHeight && top + box.size.height > 0;
+    }
+    if (inSight && !_still) {
+      if (!_controller.isAnimating) _controller.repeat();
+    } else {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_run);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _still ? null : _clock);
+}
+
 /// A number worth a glance, with what it counts; opens where it leads.
 class WebStatTile extends StatefulWidget {
   final IconData icon;

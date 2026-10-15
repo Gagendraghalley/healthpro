@@ -47,10 +47,6 @@ class WebShell extends ConsumerWidget {
     Routes.writeVenueReview,
     Routes.addVenue,
     Routes.editVenue,
-    Routes.venueTimings,
-    Routes.settings,
-    Routes.editProfile,
-    Routes.setPassword,
     Routes.bookGround,
     Routes.registerTeam,
     Routes.addTournament,
@@ -59,8 +55,15 @@ class WebShell extends ConsumerWidget {
     Routes.notifications,
   };
 
-  /// Lists of cards, which show as a grid.
+  /// Lists of cards, which show as a grid; and pages with a panel beside
+  /// their content (a ground's timings beside the week at a glance,
+  /// settings and the profile beside who's logged in, a new password
+  /// beside its checks).
   static const _gridPages = {
+    Routes.venueTimings,
+    Routes.settings,
+    Routes.editProfile,
+    Routes.setPassword,
     Routes.customerHome,
     Routes.playerHome,
     Routes.grounds,

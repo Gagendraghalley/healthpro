@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -743,40 +744,7 @@ class _Hero extends StatelessWidget {
       child: WebNightPanel(
           borderRadius: _panelRadius,
           glow: const Alignment(0.55, -0.75),
-          art: [
-            Positioned(
-              right: -160,
-              bottom: -230,
-              width: 1040,
-              height: 600,
-              child: Transform(
-                alignment: Alignment.center,
-                transform: Matrix4.identity()
-                  ..setEntry(3, 2, 0.0011)
-                  ..rotateX(0.98)
-                  ..rotateZ(-0.12),
-                child: CourtLines(color: Colors.white.withValues(alpha: 0.075), strokeWidth: 2.4),
-              ),
-            ),
-            // The pitch fades into the night at the bottom.
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 160,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [WebNight.bottom.withValues(alpha: 0), WebNight.bottom.withValues(alpha: 0.85)],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          art: const [Positioned.fill(child: _HeroBackdrop())],
           child: _Section(
             inset: _panelInset,
             padding: EdgeInsets.fromLTRB(
@@ -798,6 +766,355 @@ class _Hero extends StatelessWidget {
                   )
                 : words,
           ),
+      ),
+    );
+  }
+}
+
+/// Behind a night panel's words, its night coming alive, lightly: [layers]
+/// drawn on the clock of a [_backdropLoop]-second loop, or at rest (null)
+/// when the system asks for less motion. It rests while scrolled out of
+/// sight, keeps out of the pointer's and screen readers' way, and is its own
+/// layer, so nothing over it is redrawn as it moves.
+class _NightBackdrop extends StatelessWidget {
+  final List<Widget> Function(Animation<double>? clock) layers;
+
+  const _NightBackdrop({required this.layers});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: RepaintBoundary(
+          child: WebLoop(
+            seconds: _backdropLoop,
+            builder: (context, clock) => Stack(children: layers(clock)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The hero's: its two lights drifting slowly about, a floodlight passing to
+/// and fro over the pitch lying away into the distance as bookings land on
+/// it, and a few embers rising; the pitch fading into the night at the foot.
+class _HeroBackdrop extends StatelessWidget {
+  const _HeroBackdrop();
+
+  /// Where on the pitch the bookings land, in turn, left and right: on the
+  /// open ground under and beside the picture of booking, above most of the
+  /// fade at the foot.
+  static const _bookings = [Offset(0.3, 0.3), Offset(0.62, 0.38), Offset(0.2, 0.34), Offset(0.72, 0.33), Offset(0.45, 0.32)];
+
+  @override
+  Widget build(BuildContext context) {
+    return _NightBackdrop(
+      layers: (clock) => [
+        Positioned.fill(child: CustomPaint(painter: _DriftingLightsPainter(clock))),
+        Positioned(
+          right: -160,
+          bottom: -230,
+          width: 1040,
+          height: 600,
+          child: Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, 0.0011)
+              ..rotateX(0.98)
+              ..rotateZ(-0.12),
+            child: _LitCourt(clock: clock, alpha: 0.075, lit: 0.22, strokeWidth: 2.4, every: 4, bookings: _bookings),
+          ),
+        ),
+        if (clock != null) Positioned.fill(child: CustomPaint(painter: _EmbersPainter(clock))),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: 160,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [WebNight.bottom.withValues(alpha: 0), WebNight.bottom.withValues(alpha: 0.85)],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The tournaments': the lights drifting, and embers rising as over a final.
+class _TournamentsBackdrop extends StatelessWidget {
+  const _TournamentsBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    return _NightBackdrop(
+      layers: (clock) => [
+        Positioned.fill(child: CustomPaint(painter: _DriftingLightsPainter(clock))),
+        if (clock != null) Positioned.fill(child: CustomPaint(painter: _EmbersPainter(clock))),
+      ],
+    );
+  }
+}
+
+/// The last call's: the lights drifting, and its court on the right lit by
+/// a passing floodlight, with bookings landing on it.
+class _BandBackdrop extends StatelessWidget {
+  const _BandBackdrop();
+
+  static const _bookings = [Offset(0.3, 0.35), Offset(0.7, 0.62), Offset(0.55, 0.24), Offset(0.22, 0.7)];
+
+  @override
+  Widget build(BuildContext context) {
+    return _NightBackdrop(
+      layers: (clock) => [
+        Positioned.fill(child: CustomPaint(painter: _DriftingLightsPainter(clock))),
+        Positioned(
+          right: -30,
+          top: 28,
+          bottom: 28,
+          width: 440,
+          child: _LitCourt(clock: clock, alpha: 0.12, lit: 0.3, strokeWidth: 1.6, every: 6, bookings: _bookings),
+        ),
+      ],
+    );
+  }
+}
+
+/// A night panel's backdrop comes round every this many seconds: each of
+/// its movements' cycles divides it, so there's no seam where it starts again.
+const _backdropLoop = 240;
+
+/// A swing of [period] seconds at [s] seconds, -1 to 1, [phase] of the way in.
+double _wave(double s, double period, [double phase = 0]) => math.sin(2 * math.pi * (s / period + phase));
+
+/// A pitch's lines in white at [alpha], with, on [clock]: a floodlight
+/// passing to and fro along them every 20 s, bringing them up to [lit] in a
+/// soft round patch; and every [every] seconds a booking landing on it, at
+/// each of [bookings] (fractions of its size) in turn. The lines alone at rest.
+class _LitCourt extends StatelessWidget {
+  final Animation<double>? clock;
+  final double alpha;
+  final double lit;
+  final double strokeWidth;
+  final int every;
+  final List<Offset> bookings;
+
+  const _LitCourt({
+    required this.clock,
+    required this.alpha,
+    required this.lit,
+    required this.strokeWidth,
+    required this.every,
+    required this.bookings,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final clock = this.clock;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CourtLines(color: Colors.white.withValues(alpha: alpha), strokeWidth: strokeWidth),
+        if (clock != null) ...[
+          AnimatedBuilder(
+            animation: clock,
+            builder: (context, lines) {
+              final s = clock.value;
+              final spot = Alignment(0.95 * _wave(s, 20), 0.3 * _wave(s, 30));
+              return ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) => RadialGradient(
+                  center: spot,
+                  radius: 0.34,
+                  colors: const [Colors.white, Color(0x00FFFFFF)],
+                ).createShader(bounds),
+                child: lines,
+              );
+            },
+            child: CourtLines(color: Colors.white.withValues(alpha: lit), strokeWidth: strokeWidth),
+          ),
+          CustomPaint(painter: _BookingsPainter(clock, every: every, at: bookings, strokeWidth: strokeWidth)),
+        ],
+      ],
+    );
+  }
+}
+
+/// A booking landing on a court every [every] seconds, at each of [at] in
+/// turn: a gold light coming up there, and two rings spreading out from it
+/// as it fades. [strokeWidth]: the court's lines', which it's sized to.
+class _BookingsPainter extends CustomPainter {
+  final Animation<double> clock;
+  final int every;
+  final List<Offset> at;
+  final double strokeWidth;
+
+  _BookingsPainter(this.clock, {required this.every, required this.at, required this.strokeWidth})
+      : super(repaint: clock);
+
+  /// How long each shows, in seconds: less than [every], so one is gone
+  /// before the next.
+  static const _shows = 2.8;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = clock.value;
+    final n = s ~/ every;
+    final t = (s - n * every) / _shows; // 0 → 1 as it shows
+    if (t >= 1) return;
+    final where = at[n % at.length];
+    final center = Offset(where.dx * size.width, where.dy * size.height);
+    // Up quickly, then fading as the rings spread.
+    final light = t < 0.12 ? t / 0.12 : 1 - (t - 0.12) / 0.88;
+    canvas.drawCircle(
+      center,
+      strokeWidth * 6,
+      Paint()
+        ..color = WebNight.gold.withValues(alpha: 0.3 * light)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, strokeWidth * 4),
+    );
+    canvas.drawCircle(center, strokeWidth * 1.6, Paint()..color = WebNight.goldLight.withValues(alpha: 0.85 * light));
+    for (final delay in const [0.0, 0.22]) {
+      final r = ((t - delay) / (1 - delay)).clamp(0.0, 1.0);
+      if (r <= 0) continue;
+      canvas.drawCircle(
+        center,
+        strokeWidth * (3 + 24 * Curves.easeOutCubic.transform(r)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth * 0.8
+          ..color = WebNight.goldLight.withValues(alpha: 0.45 * (1 - r)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BookingsPainter oldDelegate) =>
+      oldDelegate.clock != clock ||
+      oldDelegate.every != every ||
+      oldDelegate.at != at ||
+      oldDelegate.strokeWidth != strokeWidth;
+}
+
+/// Under the night's own lights: an ember one wandering high on the right,
+/// brightening and dimming a little, and a gold one, slower, low on the
+/// left. Where they start, at rest.
+class _DriftingLightsPainter extends CustomPainter {
+  final Animation<double>? clock;
+
+  _DriftingLightsPainter(this.clock) : super(repaint: clock);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = clock?.value ?? 0;
+    final rect = Offset.zero & size;
+    void light(Alignment at, double radius, Color color) {
+      final shader = RadialGradient(colors: [color, color.withValues(alpha: 0)])
+          .createShader(Rect.fromCircle(center: at.alongSize(size), radius: radius));
+      canvas.drawRect(rect, Paint()..shader = shader);
+    }
+
+    final longest = size.longestSide;
+    light(
+      Alignment(0.45 + 0.25 * _wave(s, 40), -0.45 + 0.2 * _wave(s, 24, 0.2)),
+      longest * 0.42,
+      WebNight.ember.withValues(alpha: 0.10 * (0.8 + 0.2 * _wave(s, 20))),
+    );
+    light(
+      Alignment(-0.6 + 0.2 * _wave(s, 48, 0.3), 0.3 + 0.2 * _wave(s, 30, 0.6)),
+      longest * 0.34,
+      WebNight.gold.withValues(alpha: 0.06),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DriftingLightsPainter oldDelegate) => oldDelegate.clock != clock;
+}
+
+/// A few faint embers rising slowly through the night, swaying a little,
+/// fading in at the bottom and out by the top; half as many in a narrow
+/// window.
+class _EmbersPainter extends CustomPainter {
+  final Animation<double> clock;
+
+  _EmbersPainter(this.clock) : super(repaint: clock);
+
+  static final _embers = _Ember.scatter(18);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = clock.value;
+    final count = size.width >= 1100 ? _embers.length : _embers.length ~/ 2;
+    for (final e in _embers.take(count)) {
+      final rise = (s / e.seconds + e.phase) % 1; // 0 below the bottom → 1 above the top
+      final alpha = e.alpha * math.sin(math.pi * rise);
+      final at = Offset(
+        e.x * size.width + e.sway * math.sin(2 * math.pi * (rise * e.swings + e.phase)),
+        size.height * (1.04 - 1.1 * rise),
+      );
+      canvas.drawCircle(
+        at,
+        e.size * 3,
+        Paint()
+          ..color = e.color.withValues(alpha: alpha * 0.35)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, e.size * 2),
+      );
+      canvas.drawCircle(at, e.size, Paint()..color = e.color.withValues(alpha: alpha));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_EmbersPainter oldDelegate) => oldDelegate.clock != clock;
+}
+
+/// One ember: where across it rises ([x], of the width), how long it takes
+/// ([seconds], dividing [_backdropLoop]), how far in it starts ([phase]),
+/// how wide ([sway] points) and how often ([swings] a rise) it sways, and
+/// its [size], [alpha] at its brightest and [color].
+class _Ember {
+  final double x;
+  final int seconds;
+  final double phase;
+  final double sway;
+  final int swings;
+  final double size;
+  final double alpha;
+  final Color color;
+
+  const _Ember({
+    required this.x,
+    required this.seconds,
+    required this.phase,
+    required this.sway,
+    required this.swings,
+    required this.size,
+    required this.alpha,
+    required this.color,
+  });
+
+  /// [count] of them, the same each time the page opens.
+  static List<_Ember> scatter(int count) {
+    final random = math.Random(7);
+    double between(double low, double high) => low + (high - low) * random.nextDouble();
+    const seconds = [30, 40, 48, 60];
+    const colors = [WebNight.gold, WebNight.goldLight, WebNight.ember];
+    return List.generate(
+      count,
+      (_) => _Ember(
+        x: between(0.03, 0.97),
+        seconds: seconds[random.nextInt(seconds.length)],
+        phase: random.nextDouble(),
+        sway: between(6, 18),
+        swings: 1 + random.nextInt(2),
+        size: between(0.9, 2.1),
+        alpha: between(0.18, 0.42),
+        color: colors[random.nextInt(colors.length)],
       ),
     );
   }
@@ -2508,6 +2825,7 @@ class _Tournaments extends StatelessWidget {
         glow: const Alignment(0.9, -0.2),
         art: [
           Positioned(right: -200, top: -260, child: _Glow(size: 820, color: WebNight.gold.withValues(alpha: 0.14))),
+          const Positioned.fill(child: _TournamentsBackdrop()),
         ],
         child: _Section(
           inset: _panelInset,
@@ -3651,15 +3969,7 @@ class _Band extends StatelessWidget {
         child: WebNightPanel(
           borderRadius: _panelRadius,
           glow: const Alignment(0.95, 0.2),
-          art: const [
-            Positioned(
-              right: -30,
-              top: 28,
-              bottom: 28,
-              width: 440,
-              child: CourtLines(color: Color(0x1FFFFFFF), strokeWidth: 1.6),
-            ),
-          ],
+          art: const [Positioned.fill(child: _BandBackdrop())],
           child: Padding(
             padding: phone
                 ? const EdgeInsets.symmetric(horizontal: 24, vertical: 40)

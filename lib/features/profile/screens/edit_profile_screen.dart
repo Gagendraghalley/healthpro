@@ -108,6 +108,40 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
   @override
   Widget build(BuildContext context) {
     final error = _error;
+    final photo = AvatarPicker(
+      currentUrl: widget.profile.avatarUrl,
+      picked: _photo,
+      name: widget.profile.fullName,
+      onPicked: (photo) => setState(() => _photo = photo),
+    );
+    final name = TextFormField(
+      controller: _name,
+      decoration: const InputDecoration(label: RequiredLabel(AppStrings.name)),
+      textCapitalization: TextCapitalization.words,
+      textInputAction: TextInputAction.next,
+      autofillHints: const [AutofillHints.name],
+      validator: (v) => (v ?? '').trim().length < 2 ? AppStrings.enterName : null,
+    );
+    final email = TextFormField(
+      initialValue: widget.profile.email,
+      enabled: false,
+      decoration: const InputDecoration(
+        labelText: AppStrings.email,
+        helperText: AppStrings.emailCantChange,
+        suffixIcon: Icon(Icons.lock_outline_rounded, size: 20),
+      ),
+    );
+    final dzongkhag = DzongkhagField(
+      initialValue: _dzongkhag,
+      onChanged: (d) => setState(() => _dzongkhag = d),
+    );
+    final town = TextFormField(
+      controller: _town,
+      decoration: const InputDecoration(labelText: AppStrings.town),
+      textCapitalization: TextCapitalization.words,
+      textInputAction: TextInputAction.done,
+    );
+    final errorBox = error == null ? null : FormError(error);
 
     return Column(
       children: [
@@ -115,66 +149,187 @@ class _EditProfileFormState extends ConsumerState<_EditProfileForm> {
           child: Form(
             key: _formKey,
             // Not a lazy list: every field is built, so every field is checked.
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(Space.lg, Space.xl, Space.lg, Space.xl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: AvatarPicker(
-                      currentUrl: widget.profile.avatarUrl,
-                      picked: _photo,
-                      name: widget.profile.fullName,
-                      onPicked: (photo) => setState(() => _photo = photo),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // Wide (a browser): the photo and how others see it on the
+                // left, the details in cards across the rest; narrow, one column.
+                if (constraints.maxWidth >= 900) {
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(Space.lg),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 340,
+                          child: _ProfilePreview(
+                            photo: photo,
+                            profile: widget.profile,
+                            name: _name,
+                            town: _town,
+                            dzongkhag: _dzongkhag,
+                          ),
+                        ),
+                        const SizedBox(width: Space.xl),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _Section(
+                                title: AppStrings.personalDetails,
+                                note: const RequiredNote(),
+                                children: [_pair(name, email)],
+                              ),
+                              const SizedBox(height: Space.md),
+                              _Section(title: AppStrings.location, children: [_pair(dzongkhag, town)]),
+                              if (errorBox != null) ...[const SizedBox(height: Space.lg), errorBox],
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
+                  );
+                }
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(Space.lg, Space.xl, Space.lg, Space.xl),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(child: photo),
+                      const SizedBox(height: Space.md),
+                      const RequiredNote(),
+                      const GroupLabel(AppStrings.personalDetails),
+                      name,
+                      const SizedBox(height: Space.md),
+                      email,
+                      const SizedBox(height: Space.xl),
+                      const GroupLabel(AppStrings.location),
+                      dzongkhag,
+                      const SizedBox(height: Space.md),
+                      town,
+                      if (errorBox != null) ...[const SizedBox(height: Space.lg), errorBox],
+                    ],
                   ),
-                  const SizedBox(height: Space.md),
-                  const RequiredNote(),
-                  const GroupLabel(AppStrings.personalDetails),
-                  TextFormField(
-                    controller: _name,
-                    decoration: const InputDecoration(label: RequiredLabel(AppStrings.name)),
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.name],
-                    validator: (v) => (v ?? '').trim().length < 2 ? AppStrings.enterName : null,
-                  ),
-                  const SizedBox(height: Space.md),
-                  TextFormField(
-                    initialValue: widget.profile.email,
-                    enabled: false,
-                    decoration: const InputDecoration(
-                      labelText: AppStrings.email,
-                      helperText: AppStrings.emailCantChange,
-                      suffixIcon: Icon(Icons.lock_outline_rounded, size: 20),
-                    ),
-                  ),
-                  const SizedBox(height: Space.xl),
-                  const GroupLabel(AppStrings.location),
-                  DzongkhagField(
-                    initialValue: _dzongkhag,
-                    onChanged: (d) => setState(() => _dzongkhag = d),
-                  ),
-                  const SizedBox(height: Space.md),
-                  TextFormField(
-                    controller: _town,
-                    decoration: const InputDecoration(labelText: AppStrings.town),
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.done,
-                  ),
-                  if (error != null) ...[
-                    const SizedBox(height: Space.lg),
-                    FormError(error),
-                  ],
-                ],
-              ),
+                );
+              },
             ),
           ),
         ),
-        FormFooter(
-          child: PrimaryButton(label: AppStrings.save, isLoading: _saving, onPressed: _save),
-        ),
+        FormFooter.button(PrimaryButton(label: AppStrings.save, isLoading: _saving, onPressed: _save)),
       ],
+    );
+  }
+
+  /// Two fields side by side, tops in line.
+  Widget _pair(Widget first, Widget second) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [Expanded(child: first), const SizedBox(width: Space.md), Expanded(child: second)],
+      );
+}
+
+/// A group of the form's fields on a card, under its [title] (and a [note]).
+class _Section extends StatelessWidget {
+  final String title;
+  final Widget? note;
+  final List<Widget> children;
+
+  const _Section({required this.title, this.note, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final note = this.note;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            if (note != null) note,
+            const SizedBox(height: Space.md),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The photo to change, and the profile as others see it, changing as the
+/// name and place are typed: name, email, role and where.
+class _ProfilePreview extends StatelessWidget {
+  final Widget photo;
+  final Profile profile;
+  final TextEditingController name;
+  final TextEditingController town;
+  final String? dzongkhag;
+
+  const _ProfilePreview({
+    required this.photo,
+    required this.profile,
+    required this.name,
+    required this.town,
+    required this.dzongkhag,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.xl),
+        child: ListenableBuilder(
+          listenable: Listenable.merge([name, town]),
+          builder: (context, _) {
+            final where = [town.text.trim(), dzongkhag ?? ''].where((part) => part.isNotEmpty).join(', ');
+            return Column(
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(AppStrings.profilePreview, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(height: Space.lg),
+                photo,
+                const SizedBox(height: Space.md),
+                Text(
+                  name.text.trim().isEmpty ? profile.fullName : name.text.trim(),
+                  textAlign: TextAlign.center,
+                  style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                if (profile.email != null) ...[
+                  const SizedBox(height: 2),
+                  Text(profile.email!, textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
+                ],
+                const SizedBox(height: Space.sm),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: Space.xs,
+                  runSpacing: Space.xs,
+                  children: [
+                    Chip(
+                      avatar: Icon(Icons.badge_outlined, size: 16, color: p.brand),
+                      label: Text(AppStrings.roleLabel(profile.role)),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    if (where.isNotEmpty)
+                      Chip(
+                        avatar: Icon(Icons.location_on_outlined, size: 16, color: p.brand),
+                        label: Text(where),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+                const Divider(height: Space.xxl),
+                Text(
+                  AppStrings.profilePreviewInfo,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: p.muted, fontSize: 13, height: 1.45),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }

@@ -97,57 +97,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             final isWorker = role == UserRole.worker && !WebLayout.sportsOnly;
             void editProfile() => context.push(isWorker ? Routes.workerSetup : Routes.editProfile);
 
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.xxl),
+            final adminTools = SettingsGroup(
+              title: AppStrings.adminTools,
               children: [
-                if (profile != null) ...[
-                  _ProfileHeader(profile: profile, onTap: editProfile),
-                  const SizedBox(height: Space.xl),
-                ],
-                if (role == UserRole.admin) ...[
-                  SettingsGroup(
-                    title: AppStrings.adminTools,
-                    children: [
-                      // Workers and their reports are home services, which the website leaves out.
-                      if (!WebLayout.sportsOnly)
-                        SettingsTile(
-                          icon: Icons.how_to_reg_outlined,
-                          label: AppStrings.workersAwaitingApproval,
-                          onTap: () => context.push(Routes.pendingWorkers),
-                        ),
-                      SettingsTile(
-                        icon: Icons.manage_accounts_outlined,
-                        label: AppStrings.users,
-                        onTap: () => context.push(Routes.users),
-                      ),
-                      if (!WebLayout.sportsOnly)
-                        SettingsTile(
-                          icon: Icons.flag_outlined,
-                          label: AppStrings.reports,
-                          onTap: () => context.push(Routes.reports),
-                        ),
-                      SettingsTile(
-                        icon: Icons.stadium_outlined,
-                        label: AppStrings.sportsVenues,
-                        onTap: () => context.push(Routes.adminVenues),
-                      ),
-                      SettingsTile(
-                        icon: Icons.receipt_long_outlined,
-                        label: AppStrings.billing,
-                        onTap: () => context.push(Routes.adminBilling),
-                      ),
-                    ],
+                // Workers and their reports are home services, which the website leaves out.
+                if (!WebLayout.sportsOnly)
+                  SettingsTile(
+                    icon: Icons.how_to_reg_outlined,
+                    label: AppStrings.workersAwaitingApproval,
+                    onTap: () => context.push(Routes.pendingWorkers),
                   ),
-                  const SizedBox(height: Space.xl),
-                ],
-                SettingsGroup(
+                SettingsTile(
+                  icon: Icons.manage_accounts_outlined,
+                  label: AppStrings.users,
+                  onTap: () => context.push(Routes.users),
+                ),
+                if (!WebLayout.sportsOnly)
+                  SettingsTile(
+                    icon: Icons.flag_outlined,
+                    label: AppStrings.reports,
+                    onTap: () => context.push(Routes.reports),
+                  ),
+                SettingsTile(
+                  icon: Icons.stadium_outlined,
+                  label: AppStrings.sportsVenues,
+                  onTap: () => context.push(Routes.adminVenues),
+                ),
+                SettingsTile(
+                  icon: Icons.receipt_long_outlined,
+                  label: AppStrings.billing,
+                  onTap: () => context.push(Routes.adminBilling),
+                ),
+              ],
+            );
+            // [withEdit]: Edit profile among them; wide, it's on the profile's own card.
+            SettingsGroup account({required bool withEdit}) => SettingsGroup(
                   title: AppStrings.account,
                   children: [
-                    SettingsTile(
-                      icon: Icons.person_outline_rounded,
-                      label: AppStrings.editProfile,
-                      onTap: editProfile,
-                    ),
+                    if (withEdit)
+                      SettingsTile(
+                        icon: Icons.person_outline_rounded,
+                        label: AppStrings.editProfile,
+                        onTap: editProfile,
+                      ),
                     SettingsTile(
                       icon: Icons.lock_outline_rounded,
                       label: AppStrings.changePassword,
@@ -166,36 +158,76 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ],
                   ],
+                );
+            const display = SettingsGroup(title: AppStrings.display, children: [_DarkModeSwitch()]);
+            final leave = SettingsGroup(
+              children: [
+                SettingsTile(
+                  icon: Icons.logout_rounded,
+                  label: AppStrings.logout,
+                  showChevron: false,
+                  trailing: _running == _Action.logOut ? const _Spinner() : null,
+                  onTap: _running == null ? _logOut : null,
                 ),
-                const SizedBox(height: Space.xl),
-                const SettingsGroup(
-                  title: AppStrings.display,
-                  children: [_DarkModeSwitch()],
-                ),
-                const SizedBox(height: Space.xl),
-                SettingsGroup(
-                  children: [
-                    SettingsTile(
-                      icon: Icons.logout_rounded,
-                      label: AppStrings.logout,
-                      showChevron: false,
-                      trailing: _running == _Action.logOut ? const _Spinner() : null,
-                      onTap: _running == null ? _logOut : null,
-                    ),
-                    // Admins can't delete their account, as they can't be deactivated.
-                    if (profile != null && role != UserRole.admin)
-                      SettingsTile(
-                        icon: Icons.delete_outline_rounded,
-                        label: AppStrings.deleteAccount,
-                        subtitle: AppStrings.deleteAccountHint,
-                        color: context.palette.danger,
-                        showChevron: false,
-                        trailing: _running == _Action.deleteAccount ? const _Spinner() : null,
-                        onTap: _running == null ? _deleteAccount : null,
-                      ),
-                  ],
-                ),
+                // Admins can't delete their account, as they can't be deactivated.
+                if (profile != null && role != UserRole.admin)
+                  SettingsTile(
+                    icon: Icons.delete_outline_rounded,
+                    label: AppStrings.deleteAccount,
+                    subtitle: AppStrings.deleteAccountHint,
+                    color: context.palette.danger,
+                    showChevron: false,
+                    trailing: _running == _Action.deleteAccount ? const _Spinner() : null,
+                    onTap: _running == null ? _deleteAccount : null,
+                  ),
               ],
+            );
+
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                // Wide (a browser): who's logged in on a card of its own on
+                // the left, the settings across the rest; narrow, one list.
+                if (profile != null && constraints.maxWidth >= 900) {
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(Space.lg),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(width: 340, child: _ProfilePanel(profile: profile, onEdit: editProfile)),
+                        const SizedBox(width: Space.xl),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (role == UserRole.admin) ...[adminTools, const SizedBox(height: Space.xl)],
+                              account(withEdit: false),
+                              const SizedBox(height: Space.xl),
+                              display,
+                              const SizedBox(height: Space.xl),
+                              leave,
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.xxl),
+                  children: [
+                    if (profile != null) ...[
+                      _ProfileHeader(profile: profile, onTap: editProfile),
+                      const SizedBox(height: Space.xl),
+                    ],
+                    if (role == UserRole.admin) ...[adminTools, const SizedBox(height: Space.xl)],
+                    account(withEdit: true),
+                    const SizedBox(height: Space.xl),
+                    display,
+                    const SizedBox(height: Space.xl),
+                    leave,
+                  ],
+                );
+              },
             );
           },
         ),
@@ -264,6 +296,72 @@ class _ProfileHeader extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Wide: the signed-in person on a card of their own, beside the settings:
+/// photo, name, email, role and where, and the way to edit them.
+class _ProfilePanel extends StatelessWidget {
+  final Profile profile;
+  final VoidCallback onEdit;
+
+  const _ProfilePanel({required this.profile, required this.onEdit});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    final email = profile.email;
+    final where = [profile.town ?? '', profile.dzongkhag ?? ''].where((part) => part.isNotEmpty).join(', ');
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.xl),
+        child: Column(
+          children: [
+            AvatarImage(url: profile.avatarUrl, name: profile.fullName, size: 96),
+            const SizedBox(height: Space.md),
+            Text(
+              profile.fullName,
+              textAlign: TextAlign.center,
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            if (email != null) ...[
+              const SizedBox(height: 2),
+              Text(email, textAlign: TextAlign.center, style: TextStyle(color: p.muted)),
+            ],
+            const SizedBox(height: Space.sm),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: Space.xs,
+              runSpacing: Space.xs,
+              children: [
+                Chip(
+                  avatar: Icon(Icons.badge_outlined, size: 16, color: p.brand),
+                  label: Text(AppStrings.roleLabel(profile.role)),
+                  visualDensity: VisualDensity.compact,
+                ),
+                if (where.isNotEmpty)
+                  Chip(
+                    avatar: Icon(Icons.location_on_outlined, size: 16, color: p.brand),
+                    label: Text(where),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+            const SizedBox(height: Space.lg),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text(AppStrings.editProfile),
+                onPressed: onEdit,
+              ),
+            ),
+          ],
         ),
       ),
     );

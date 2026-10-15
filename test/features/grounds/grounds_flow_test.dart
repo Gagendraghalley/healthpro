@@ -768,8 +768,7 @@ void main() {
       // (after its last); then the same every day.
       await tester.tap(find.byTooltip(AppStrings.removeTime).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text(AppStrings.addTime).first);
-      await tester.pumpAndSettle();
+      await scrollAndTap(tester, find.text(AppStrings.addTime).first);
       await scrollAndTap(tester, find.text(AppStrings.copyMondayToAll));
       await scrollAndTap(tester, find.text(AppStrings.saveTimings));
 
@@ -805,6 +804,53 @@ void main() {
       await scrollAndTap(tester, find.text(AppStrings.saveTimings));
 
       expect(find.text(AppStrings.addAtLeastOneTime), findsOneWidget);
+      expect(fakes.venues.savedSlots, isEmpty);
+    });
+
+    testWidgets('a ground manager sets up the week in one go, then copies Friday to the weekend', (tester) async {
+      final fakes = await openHome(tester, role: UserRole.groundManager, manager: me);
+      await scrollAndTap(tester, find.text(AppStrings.setTimings));
+
+      // Mon – Fri: 8 am to 10 pm as Monday is now, but a booking an hour.
+      await scrollAndTap(tester, find.text(AppStrings.setUpWeek));
+      await tester.tap(find.widgetWithText(ChoiceChip, AppStrings.hoursCount(1)));
+      await tester.pumpAndSettle();
+      for (final weekend in [6, 0]) {
+        await tester.tap(find.widgetWithText(FilterChip, AppStrings.weekdayName(weekend)));
+        await tester.pumpAndSettle();
+      }
+      expect(
+          find.text(AppStrings.setUpPreview(14, AppStrings.hoursShort(8, 9), AppStrings.hoursShort(21, 22))),
+          findsOneWidget);
+      await tester.ensureVisible(find.text(AppStrings.setDays(5)));
+      await tester.tap(find.text(AppStrings.setDays(5)));
+      await tester.pumpAndSettle();
+
+      await scrollAndTap(tester, find.text(AppStrings.copyToOtherDays).at(4)); // Friday's
+      await tester.tap(find.text(AppStrings.satAndSun));
+      await tester.pumpAndSettle();
+      await scrollAndTap(tester, find.text(AppStrings.saveTimings));
+
+      final saved = fakes.venues.savedSlots.single;
+      for (var day = 0; day < 7; day++) {
+        expect([for (final s in saved.slots) if (s.weekday == day) (s.startHour, s.endHour)],
+            [for (var h = 8; h < 22; h++) (h, h + 1)], reason: 'day $day');
+      }
+    });
+
+    testWidgets('leaving the timings with changes not saved asks first', (tester) async {
+      final fakes = await openHome(tester, role: UserRole.groundManager, manager: me);
+      await scrollAndTap(tester, find.text(AppStrings.setTimings));
+      await tester.tap(find.byTooltip(AppStrings.removeTime).first);
+      await tester.pumpAndSettle();
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.leaveTimingsTitle), findsOneWidget);
+      await tester.tap(find.text(AppStrings.leave));
+      await tester.pumpAndSettle();
+
+      expect(find.text(AppStrings.timingsHint), findsNothing);
       expect(fakes.venues.savedSlots, isEmpty);
     });
 
