@@ -36,15 +36,16 @@ void main() {
   testWidgets('Dark mode switches the whole app, and is remembered on the phone', (tester) async {
     await openSettings(tester);
     Brightness brightness() => Theme.of(tester.element(find.text(AppStrings.darkMode))).brightness;
-    expect(brightness(), Brightness.light); // light until someone turns dark on
-
-    await scrollAndTap(tester, find.text(AppStrings.darkMode));
-    expect(brightness(), Brightness.dark);
+    expect(brightness(), Brightness.dark); // dark until someone turns it off
     expect(await ThemeModeNotifier.saved(), ThemeMode.dark);
 
-    await tapAndSettle(tester, AppStrings.darkMode);
+    await scrollAndTap(tester, find.text(AppStrings.darkMode));
     expect(brightness(), Brightness.light);
     expect(await ThemeModeNotifier.saved(), ThemeMode.light);
+
+    await tapAndSettle(tester, AppStrings.darkMode);
+    expect(brightness(), Brightness.dark);
+    expect(await ThemeModeNotifier.saved(), ThemeMode.dark);
   });
 
   testWidgets('D1 edit profile saves the name and location', (tester) async {

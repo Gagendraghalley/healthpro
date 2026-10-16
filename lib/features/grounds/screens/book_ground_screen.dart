@@ -38,15 +38,17 @@ import '../widgets/sport_icon.dart';
 /// in a few taps.
 /// Visitors who haven't logged in see the free and taken times too, then
 /// log in to book and come back here, with the day and time they chose still
-/// chosen ([chosenBeforeLoginProvider]).
+/// chosen ([chosenTimeProvider]). From Play tonight it opens with the time
+/// chosen there.
 /// Backend: get_ground_availability for the day's taken times; book_ground,
 /// which works out the price and refuses a time someone else has taken or
 /// that isn't one of the ground's times.
 /// Done when: The venue's manager is notified, and the booking shows under My bookings.
-/// The day and time a visitor chose before logging in or signing up to
-/// book, kept meanwhile (as afterLoginRouteProvider keeps where to come
-/// back to), so the booking form opens with the same choice. Used once.
-final chosenBeforeLoginProvider =
+/// The day and time the booking form opens with: chosen by a visitor before
+/// logging in or signing up to book, kept meanwhile (as
+/// afterLoginRouteProvider keeps where to come back to), or tapped on Play
+/// tonight. Used once; let go if someone has booked it since.
+final chosenTimeProvider =
     StateProvider<({String groundId, DateTime day, TimeSlot? slot})?>((ref) => null);
 
 class BookGroundScreen extends ConsumerWidget {
@@ -112,16 +114,17 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
   @override
   void initState() {
     super.initState();
-    if (widget.loggedIn) _restoreChoice();
+    _restoreChoice();
   }
 
-  /// Back from logging in to book: the day and time chosen before, while
-  /// they can still be booked. One someone took meanwhile is let go, saying so.
+  /// Back from logging in to book, or from Play tonight: the day and time
+  /// chosen there, while they can still be booked. One someone took
+  /// meanwhile is let go, saying so.
   void _restoreChoice() {
-    final chosen = ref.read(chosenBeforeLoginProvider);
+    final chosen = ref.read(chosenTimeProvider);
     if (chosen == null || chosen.groundId != widget.ground.id) return;
     // Used once; not while this frame builds, which other screens may watch.
-    WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(chosenBeforeLoginProvider.notifier).state = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(chosenTimeProvider.notifier).state = null);
 
     final today = BhutanTime.today();
     final lastDay = today.add(const Duration(days: AppConstants.bookingDaysAhead - 1));
@@ -132,8 +135,8 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
     if (!BhutanTime.at(_day, slot.startHour).isAfter(DateTime.now())) return;
     _slot = slot;
 
-    // Someone may have booked it while they logged in: fetch the day's
-    // times again (what's kept may be from before), and let go of it if so.
+    // Someone may have booked it meanwhile: fetch the day's times again
+    // (what's kept may be from before), and let go of it if so.
     final key = _dayKey;
     final start = BhutanTime.at(_day, slot.startHour);
     final end = BhutanTime.at(_day, slot.endHour);
@@ -236,7 +239,7 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
   /// they're in, the splash brings them back here, to the same day and time.
   void _continueToBook({required bool signUp}) {
     ref.read(afterLoginRouteProvider.notifier).state = Routes.bookGroundFor(widget.venue.id, widget.ground.id);
-    ref.read(chosenBeforeLoginProvider.notifier).state = (groundId: widget.ground.id, day: _day, slot: _slot);
+    ref.read(chosenTimeProvider.notifier).state = (groundId: widget.ground.id, day: _day, slot: _slot);
     ref.read(chosenRoleProvider.notifier).state = signUp ? UserRole.player : null;
     context.push(Routes.login);
   }

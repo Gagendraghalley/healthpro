@@ -6,11 +6,13 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException, PostgrestException;
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/dzongkhags.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/location/my_position.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/utils/email_utils.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/geo_utils.dart';
 import '../../../core/utils/launcher_utils.dart';
@@ -27,9 +29,11 @@ import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/location_problem.dart';
 import '../../../shared/widgets/photo_picker.dart';
 import '../../../shared/widgets/primary_button.dart';
+import '../../../shared/widgets/required_label.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/text_dialog.dart';
 import '../../profile/providers/profile_providers.dart';
+import '../data/venue_application_repository.dart';
 import '../data/venue_repository.dart';
 import '../providers/venue_providers.dart';
 import '../widgets/manager_fields.dart';
@@ -73,12 +77,35 @@ class VenueFormScreen extends ConsumerWidget {
   }
 }
 
+/// Register your ground, for the person who runs it, with no account: the
+/// same details as Register a ground, sent for an admin to approve
+/// (submit_venue_application), with photos of the ground and its place on
+/// the map, which the team needs to check it, and the sender's own name,
+/// email and phone in place of a manager's: their login is emailed there
+/// once it's approved. [onSent] gets the ground's name and that email.
+class VenueApplicationForm extends StatelessWidget {
+  final void Function(String venue, String email) onSent;
+
+  const VenueApplicationForm({super.key, required this.onSent});
+
+  // With only one dzongkhag open so far, a new ground starts there.
+  @override
+  Widget build(BuildContext context) => _VenueForm(
+        existing: null,
+        ownDzongkhag: offersAllDzongkhags ? null : dzongkhagChoices.first,
+        applying: (onSent: onSent),
+      );
+}
+
+typedef _Applying = ({void Function(String venue, String email) onSent});
+
 class _VenueForm extends ConsumerStatefulWidget {
   final Venue? existing;
   final Ground? ground; // its type, price and timings, once it has them
   final String? ownDzongkhag; // a new venue starts in the admin's dzongkhag
+  final _Applying? applying; // sent for approval, not registered (VenueApplicationForm)
 
-  const _VenueForm({required this.existing, this.ground, this.ownDzongkhag});
+  const _VenueForm({required this.existing, this.ground, this.ownDzongkhag, this.applying});
 
   @override
   ConsumerState<_VenueForm> createState() => _VenueFormState();
@@ -86,8 +113,10 @@ class _VenueForm extends ConsumerStatefulWidget {
 
 class _VenueFormState extends ConsumerState<_VenueForm> {
   static const _cancelOptions = [0, 2, 6, 12, 24, 48];
+  static const _maxPhotos = 5; // as venue_applications.photo_paths allows
 
   final _formKey = GlobalKey<FormState>();
+  late final _Applying? _applying = widget.applying;
   late final Venue? _venue = widget.existing;
   late final _name = TextEditingController(text: _venue?.name);
   late String? _dzongkhag = _venue?.dzongkhag ?? widget.ownDzongkhag;
@@ -114,13 +143,20 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
   late bool _nightPrice = _ground?.eveningPriceNu != null;
   late final _eveningPrice = TextEditingController(text: _ground?.eveningPriceNu?.toString());
   late int _eveningFrom = _ground?.eveningFromHour ?? 18;
-  // The manager, when registering a new venue.
+  // The manager, when registering a new venue; the sender, when applying.
   final _managerName = TextEditingController();
   final _managerEmail = TextEditingController();
   final _managerPhone = TextEditingController();
   Uint8List? _cover;
+  // Applying: photos of the ground in place of the cover; the first becomes it.
+  final _photos = <Uint8List>[];
   bool _saving = false;
   String? _error;
+
+  /// A field's label, with a red * when applying and it must be filled in
+  /// (Register a ground and Edit ground keep their plain labels).
+  Widget _label(String text, {bool required = false}) =>
+      required && _applying != null ? RequiredLabel(text) : Text(text);
 
   @override
   void dispose() {
@@ -142,7 +178,13 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
 
   Future<void> _save() async {
     if (_saving) return;
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      if (_applying != null) {
+        setState(() => _error = AppStrings.fixFieldsMarked);
+        revealFirstError(_formKey);
+      }
+      return;
+    }
 
     final whatsapp = _whatsapp.text.orNull;
     final draft = VenueDraft(
@@ -177,6 +219,19 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
     });
     final repo = ref.read(venueRepositoryProvider);
     try {
+      if (_applying case final applying?) {
+        final email = _managerEmail.text.trim().toLowerCase();
+        await ref.read(venueApplicationRepositoryProvider).submit(
+              venue: draft,
+              ground: ground,
+              managerName: _managerName.text.trim(),
+              managerEmail: email,
+              managerPhone: PhoneUtils.toInternational(_managerPhone.text),
+              photos: _photos,
+            );
+        if (mounted) applying.onSent(draft.name, email);
+        return;
+      }
       final venue = _venue;
       if (venue == null) {
         final managerName = _managerName.text.trim();
@@ -212,6 +267,10 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
     } catch (e) {
       if (mounted) {
         setState(() => _error = switch (e) {
+              // Applying: the database says what's missing, that one sent with
+              // this email is waiting already, or that many were sent lately.
+              PostgrestException(code: '22023' || '23505' || 'KH429', :final message) when _applying != null =>
+                message,
               PostgrestException(code: '22023') => AppStrings.managerNotAllowed,
               FunctionException(status: 404) => AppStrings.managerSetupMissing,
               _ => ErrorMessages.from(e),
@@ -235,32 +294,57 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _PhotoCard(
-              title: AppStrings.coverPhoto,
-              hint: AppStrings.coverPhotoHint,
-              icon: Icons.add_a_photo_outlined,
-              preview: cover != null
-                  ? Image.memory(cover, fit: BoxFit.cover)
-                  : coverUrl != null
-                      ? Image.network(coverUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox())
-                      : null,
-              onTap: () async {
-                final picked = await pickPhoto(context);
-                if (picked != null) setState(() => _cover = picked);
-              },
-            ),
+            if (_applying != null) ...[
+              const InfoNote(icon: Icons.verified_outlined, text: AppStrings.registerGroundIntro),
+              const SizedBox(height: 16),
+              const RequiredNote(),
+              // The team checks the ground from them; the first is its cover.
+              FormField<int>(
+                validator: (_) => _photos.isEmpty ? AppStrings.addGroundPhotos : null,
+                builder: (field) => _GroundPhotos(
+                  photos: _photos,
+                  max: _maxPhotos,
+                  errorText: field.errorText,
+                  onAdd: () async {
+                    final picked = await pickPhoto(context);
+                    if (picked == null) return;
+                    setState(() => _photos.add(picked));
+                    _recheck(field);
+                  },
+                  onRemove: (i) {
+                    setState(() => _photos.removeAt(i));
+                    _recheck(field);
+                  },
+                ),
+              ),
+            ] else
+              _PhotoCard(
+                title: AppStrings.coverPhoto,
+                hint: AppStrings.coverPhotoHint,
+                icon: Icons.add_a_photo_outlined,
+                preview: cover != null
+                    ? Image.memory(cover, fit: BoxFit.cover)
+                    : coverUrl != null
+                        ? Image.network(coverUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox())
+                        : null,
+                onTap: () async {
+                  final picked = await pickPhoto(context);
+                  if (picked != null) setState(() => _cover = picked);
+                },
+              ),
             const SizedBox(height: 20),
             TextFormField(
               controller: _name,
               maxLength: 80,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: AppStrings.venueName, hintText: AppStrings.venueNameHint),
+              decoration: InputDecoration(label: _label(AppStrings.venueName, required: true), hintText: AppStrings.venueNameHint),
               validator: (v) => (v?.trim().length ?? 0) < 2 ? AppStrings.enterVenueName : null,
             ),
             const SizedBox(height: 8),
             DzongkhagField(
               initialValue: _dzongkhag,
               required: true,
+              markRequired: _applying != null,
               onChanged: (value) => setState(() => _dzongkhag = value),
             ),
             const SizedBox(height: 16),
@@ -278,14 +362,26 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
               decoration: const InputDecoration(labelText: AppStrings.venueAddress, hintText: AppStrings.venueAddressHint),
             ),
             const SizedBox(height: 4),
-            _MapLocation(value: _coordinates, onChanged: (place) => setState(() => _coordinates = place)),
+            FormField<GeoPoint>(
+              // Applying: the team needs to see where the ground is.
+              validator: (_) => _applying != null && _coordinates == null ? AppStrings.putOnMap : null,
+              builder: (field) => _MapLocation(
+                value: _coordinates,
+                required: _applying != null,
+                errorText: field.errorText,
+                onChanged: (place) {
+                  setState(() => _coordinates = place);
+                  _recheck(field);
+                },
+              ),
+            ),
             const SizedBox(height: 20),
             TextFormField(
               controller: _phone,
               keyboardType: TextInputType.phone,
               inputFormatters: PhoneUtils.inputFormatters,
-              decoration: const InputDecoration(
-                labelText: AppStrings.venuePhone,
+              decoration: InputDecoration(
+                label: _label(AppStrings.venuePhone, required: true),
                 hintText: AppStrings.mobileHint,
                 prefixText: '${AppConstants.countryCode} ',
               ),
@@ -364,7 +460,10 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
             TextFormField(
               controller: _price,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: AppStrings.pricePerHour, prefixText: '${PriceUtils.currency} '),
+              decoration: InputDecoration(
+                label: _label(AppStrings.pricePerHour, required: true),
+                prefixText: '${PriceUtils.currency} ',
+              ),
               validator: _priceError,
             ),
             const SizedBox(height: 8),
@@ -381,7 +480,10 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
               TextFormField(
                 controller: _eveningPrice,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: AppStrings.eveningPrice, prefixText: '${PriceUtils.currency} '),
+                decoration: InputDecoration(
+                  label: _label(AppStrings.eveningPrice, required: true),
+                  prefixText: '${PriceUtils.currency} ',
+                ),
                 validator: _priceError,
               ),
               const SizedBox(height: 16),
@@ -447,7 +549,41 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
               minLines: 1,
               decoration: const InputDecoration(labelText: AppStrings.paymentInfo, hintText: AppStrings.paymentInfoHint),
             ),
-            if (isNew) ...[
+            if (_applying != null) ...[
+              // They will run it: their name, and where their login is emailed.
+              const SizedBox(height: 20),
+              const SectionHeader(AppStrings.aboutYou),
+              const SizedBox(height: 10),
+              const InfoNote(icon: Icons.key_outlined, text: AppStrings.aboutYouHint),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _managerName,
+                maxLength: 100,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(label: _label(AppStrings.yourName, required: true)),
+                validator: (v) => (v?.trim() ?? '').isEmpty ? AppStrings.enterYourName : null,
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _managerEmail,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                decoration: InputDecoration(label: _label(AppStrings.yourEmail, required: true)),
+                validator: (v) => EmailUtils.isValid(v ?? '') ? null : AppStrings.invalidEmail,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _managerPhone,
+                keyboardType: TextInputType.phone,
+                inputFormatters: PhoneUtils.inputFormatters,
+                decoration: InputDecoration(
+                  label: _label(AppStrings.yourMobile, required: true),
+                  hintText: AppStrings.mobileHint,
+                  prefixText: '${AppConstants.countryCode} ',
+                ),
+                validator: (v) => PhoneUtils.isValidMobile(v ?? '') ? null : AppStrings.invalidMobile,
+              ),
+            ] else if (isNew) ...[
               const SizedBox(height: 20),
               const SectionHeader(AppStrings.groundManager),
               const SizedBox(height: 10),
@@ -459,13 +595,125 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
             ],
             const SizedBox(height: 24),
             PrimaryButton(
-              label: isNew ? AppStrings.registerVenue : AppStrings.save,
+              label: _applying != null
+                  ? AppStrings.sendForApproval
+                  : isNew
+                      ? AppStrings.registerVenue
+                      : AppStrings.save,
               isLoading: _saving,
               onPressed: _save,
             ),
           ],
         ),
       ),
+    );
+  }
+
+  /// After a change, a field showing what's wrong checks itself again, so
+  /// the message goes once it's put right.
+  void _recheck(FormFieldState<Object?> field) {
+    if (field.hasError) field.validate();
+  }
+}
+
+/// Photos of the ground sent for approval: those added so far, the first
+/// marked as the cover, each with a way to take it off; then 'Add a photo'
+/// until there are [max]. [errorText]: none added yet.
+class _GroundPhotos extends StatelessWidget {
+  final List<Uint8List> photos;
+  final int max;
+  final String? errorText;
+  final VoidCallback onAdd;
+  final ValueChanged<int> onRemove;
+
+  const _GroundPhotos({
+    required this.photos,
+    required this.max,
+    required this.errorText,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  static const _size = 96.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final errorText = this.errorText;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader(AppStrings.groundPhotos, required: true),
+        const SizedBox(height: 6),
+        Text(AppStrings.groundPhotosHint(max), style: TextStyle(color: p.muted)),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final (i, photo) in photos.indexed)
+              SizedBox.square(
+                dimension: _size,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.memory(photo, fit: BoxFit.cover)),
+                    if (i == 0)
+                      Positioned(
+                        left: 6,
+                        bottom: 6,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(color: p.gold, borderRadius: BorderRadius.circular(Radii.sm)),
+                          // Dark ink on gold in both modes.
+                          child: Text(
+                            AppStrings.coverLabel,
+                            style: TextStyle(color: AppPalette.light.ink, fontWeight: FontWeight.w700, fontSize: 12),
+                          ),
+                        ),
+                      ),
+                    Positioned(
+                      top: 2,
+                      right: 2,
+                      child: IconButton.filledTonal(
+                        tooltip: AppStrings.removePhoto,
+                        visualDensity: VisualDensity.compact,
+                        iconSize: 18,
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => onRemove(i),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (photos.length < max)
+              SizedBox.square(
+                dimension: _size,
+                child: Material(
+                  color: p.brandTint,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: onAdd,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.add_a_photo_outlined, color: p.brand),
+                        const SizedBox(height: 6),
+                        Text(
+                          AppStrings.addGroundPhoto,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: p.onBrandTint, fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (errorText != null) InlineError(errorText),
+      ],
     );
   }
 }
@@ -502,12 +750,15 @@ class _Timings extends StatelessWidget {
 
 /// Where the ground is on the map, for customers' distances and directions:
 /// from the phone's location while standing at the ground, or a pasted
-/// Google Maps link. Saved with the form.
+/// Google Maps link. Saved with the form. [required] when applying, with
+/// [errorText] while it's missing.
 class _MapLocation extends ConsumerStatefulWidget {
   final GeoPoint? value;
   final ValueChanged<GeoPoint?> onChanged;
+  final bool required;
+  final String? errorText;
 
-  const _MapLocation({required this.value, required this.onChanged});
+  const _MapLocation({required this.value, required this.onChanged, this.required = false, this.errorText});
 
   @override
   ConsumerState<_MapLocation> createState() => _MapLocationState();
@@ -577,7 +828,9 @@ class _MapLocationState extends ConsumerState<_MapLocation> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(AppStrings.mapLocation),
+        widget.required
+            ? const SectionHeader(AppStrings.mapLocationNeeded, required: true)
+            : const SectionHeader(AppStrings.mapLocation),
         const SizedBox(height: 8),
         const InfoNote(icon: Icons.near_me_outlined, text: AppStrings.mapLocationHint),
         const SizedBox(height: 10),
@@ -598,6 +851,7 @@ class _MapLocationState extends ConsumerState<_MapLocation> {
                   ),
           ),
         ),
+        if (widget.errorText case final error?) InlineError(error),
         if (place != null)
           Align(
             alignment: Alignment.centerLeft,

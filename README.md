@@ -279,11 +279,73 @@ changed.
      them* adds what was bought. **History**: every change, who made it and when (quick taps
      count as one). Search and filters (running low, damaged, lent out). Players never see any
      of it; only the database's functions change it, and they check who is calling.
+   - **Opponents** (section 19): for a team that has the ground but no one to play. Its
+     manager opens the booking (in the app or by phone) and taps **Find an opponent**, or
+     uses **Opponents** on the ground's home (on the phones, and the website's sidebar) to
+     pick one of the games in the week ahead (regular bookings' days too) or another time by
+     hand: the team's name and a note for other teams (e.g. *Friendly, 5-a-side, we share the
+     fee*). It's then public, like the grounds: everyone sees it under **Find a match** (below
+     the grounds, and in the website's sidebar) and on the ground's page, with the team, the
+     time, the note and how many teams have asked, never a phone number. Players tap **We'll
+     play** with their team and a mobile number for the manager (visitors sign up or log in
+     first); the manager sees each team with Call and WhatsApp, and **Chooses** one, or **Puts
+     in a team that called**. The chosen team is told, the others are told the match is taken,
+     and the booking shows *vs* the opponent. A chosen team that can't play after all takes
+     its request back (*Your requests* on Find a match), or the manager taps *Opponent can't
+     play*: the search is open again. A team that booked in the app can ask from My bookings,
+     **Find us an opponent**: the manager is told, and posts it (as it is or changed) or says
+     no with a reason; the team can stop looking at any time. Cancelling or rejecting the
+     booking stops its search. One search at a time for each game; phone numbers stay with
+     the manager. Everyone hears in the bell and by push: deploy `send-push` again for the
+     opponent notifications' push wording.
+   - **Game reminders** (section 20): about **2 hours before** each game, a notification (in
+     the bell, and by push) with when and where: to the player who booked (confirmed
+     bookings, with the opponent once one is found), to a team chosen to play under Find a
+     match, and to the player who registered each tournament team, before its match. A
+     ground's manager is also reminded of a booking request still unanswered, about 2 hours
+     before it's cancelled for that. Each goes once; a game arranged less than 3 hours ahead
+     gets none. Tapping one opens My bookings, Your requests, the match, or the ground's
+     bookings. **They need pg_cron**: Database → Extensions → turn on pg_cron, then run
+     `updates.sql` again (it checks every 15 minutes). Deploy `send-push` again for their
+     push wording.
+   - **Play tonight** (section 21): for someone who wants to play now. **Play tonight**, at
+     the top of the grounds (on the phones, and the website's sidebar), lists every time still
+     free **today**, or **tomorrow**, at the grounds in *Your area*, by ground: the times that
+     haven't started, less those booked, waiting for an answer, or held by a regular booking,
+     each with its price; nearest ground first once the phone's place is known, and by sport
+     when there's more than one. Tapping a time opens the booking form with it chosen (if
+     someone booked it meanwhile, the form says so). Visitors who haven't logged in see it
+     too, and log in to book. The database works it all out in one call
+     (`free_ground_times`).
 
    **Ground managers' accounts** (Register a venue, and Change manager on a venue): deploy `supabase/functions/create-venue-manager/` the same way as `delete-account`
    below, named `create-venue-manager`. Only admins can call it. It makes the account
    (already confirmed), or finds the one that uses the email, and the app then gives it
    the venue.
+
+   **Grounds sent by the people who run them** (section 22): as well as admins registering
+   grounds, anyone who runs one taps **Register your ground** on the app's Welcome or the
+   website's 'For venue owners', with **no account**, and sends everything an admin fills
+   in on Register a ground, with 1 to 5 photos of the ground (the first becomes its
+   cover), its place on the map, and their name, email and phone. Admins are notified and
+   answer it from Settings → Sports grounds → **Ground applications**:
+   - **Approve and list it**: their account is made (already confirmed, with a temporary
+     password), the ground registered with them as its manager (its free month starts),
+     and their login **emailed** to them. They log in with it, choose their own password,
+     and run the ground. An email that has an account already keeps it (they log in as
+     before). The admin also sees the login, to pass on if the email didn't go.
+   - **Send back** with a note, which is emailed to them; they can send it again.
+
+   One application waits at a time for each email, and at most 20 an hour are taken from
+   everyone together. To set it up:
+   1. Run the latest `updates.sql` (it makes the private `venue-applications` bucket too).
+   2. Deploy `supabase/functions/review-venue-application/` as for `create-venue-manager`,
+      named `review-venue-application`, leaving *Enforce JWT verification* **on**.
+   3. Emails use the SMTP secrets of **Invoice emails** (below): with those set, nothing more
+      is needed. Optionally add the secret `APP_URL` (your website's address), which the
+      emails name as where to log in. Without SMTP, grounds are still approved and sent
+      back; only the emails don't go, and the admin passes the login on themselves.
+   4. Deploy `send-push` again, so the new notification's push wording is right.
 
    **Deleting accounts** (Settings → Delete account; Apple and Google require it for apps
    with sign-up): deploy the Edge Function in `supabase/functions/delete-account/`. In
@@ -743,7 +805,7 @@ own iPhone and check it, then on the version's page pick the build → *Add for 
 | `lib/features/worker` | B1–B5: profile setup, services, verification, pending, dashboard; photos of work |
 | `lib/features/customer` | C1–C5: home, worker list, details, review, report; search by name, saved workers |
 | `lib/features/jobs` | Job requests: the request form, and the list both sides answer from |
-| `lib/features/grounds` | Sports grounds: venues, booking a ground, My bookings, venue reviews; the ground manager's home, grounds, bookings and blocked time; subscriptions and billing; the ground's inventory (equipment, lending, what to buy; `logic/inventory_catalogue.dart`: what grounds usually have) |
+| `lib/features/grounds` | Sports grounds: venues, booking a ground, My bookings, venue reviews; the ground manager's home, grounds, bookings and blocked time; subscriptions and billing; the ground's inventory (equipment, lending, what to buy; `logic/inventory_catalogue.dart`: what grounds usually have); opponents (posting a game that needs one, Find a match, asking to play) |
 | `lib/features/tournaments` | Tournaments: their public pages, registering a team, and running one (setup, entries and payments, groups and the draw, fixtures, results, winners, officials, exports); `logic/` plans fixtures and works out tables, knockouts, suspensions and stats |
 | `lib/features/profile` | D1: settings, edit profile, change password, logout, delete account |
 | `lib/features/admin` | Workers awaiting approval, Sports venues, Users, Reports, and the 'Admin check' card (approve, reject, deactivate) |
@@ -752,7 +814,7 @@ own iPhone and check it, then on the version's page pick the build → *Add for 
 | `lib/web` | The website in a wide browser window: its landing page, frames, sidebar, theme and typeface (only the web build uses it; phones and narrow windows get the app's screens) |
 | `web/fonts` | The website's typeface, Inter (SIL Open Font License), cut down to Latin letters. The website serves it, so the phone apps don't carry it; they stay in Plus Jakarta Sans (`assets/fonts`) |
 | `web/badges` | Google Play's and the App Store's own badges, for the website's "Get the app" section, footer and phone-browser card. The store links they open are in `lib/web/web_get_app.dart` (`AppStores`) |
-| `supabase/` | `schema.sql` (run once), `updates.sql` (run after it; safe to re-run), and the Edge Functions: delete-account (Settings → Delete account), send-push (push notifications), send-invoice (payment invoices by email), send-tournament-email (tournament news to teams' captains) and create-venue-manager (ground managers' accounts) |
+| `supabase/` | `schema.sql` (run once), `updates.sql` (run after it; safe to re-run), and the Edge Functions: delete-account (Settings → Delete account), send-push (push notifications), send-invoice (payment invoices by email), send-tournament-email (tournament news to teams' captains), create-venue-manager (ground managers' accounts) and review-venue-application (approving grounds sent from Register your ground, and emailing their login) |
 | `scripts/` | `release.sh`: build and upload to both stores in one command; `play_upload.mjs`: its Google Play upload; `build_web.sh`: the website's build on Cloudflare |
 | `.github/workflows/` | `backup.yml`: the weekly backup to Cloudflare R2 (see Backups) |
 

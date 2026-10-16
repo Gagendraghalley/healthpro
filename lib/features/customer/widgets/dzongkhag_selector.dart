@@ -6,8 +6,9 @@ import '../../../core/strings/app_strings.dart';
 import '../../../shared/widgets/choice_sheet.dart';
 import '../providers/search_providers.dart';
 
-/// Button showing the chosen dzongkhag; opens 'All dzongkhags' and a list of
-/// all 20, narrowed by typing (a name, another spelling or a town).
+/// Button showing the chosen dzongkhag; opens 'All dzongkhags' (once more
+/// than one is open) and a list of all 20, narrowed by typing (a name, another
+/// spelling or a town); those not open yet say 'Coming soon'.
 /// Remembers the last choice on the phone (C1, C2). [onBrand] on a BrandPanel.
 class DzongkhagSelector extends ConsumerWidget {
   final bool onBrand;
@@ -33,11 +34,12 @@ class DzongkhagSelector extends ConsumerWidget {
                 final choice = await showChoiceSheet<String>(
                   context,
                   title: AppStrings.chooseArea,
-                  options: const [kAllDzongkhags, ...kDzongkhags],
+                  options: areaChoices,
                   selected: selected,
                   labelOf: _label,
                   searchHint: AppStrings.searchDzongkhags,
                   searchTermsOf: (d) => d == kAllDzongkhags ? const [] : dzongkhagSearchTerms(d),
+                  unavailableOf: (d) => dzongkhagIsOpen(d) ? null : AppStrings.dzongkhagComingSoon,
                 );
                 if (choice != null) ref.read(selectedDzongkhagProvider.notifier).select(choice);
               },

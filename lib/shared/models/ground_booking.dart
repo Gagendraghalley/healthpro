@@ -221,3 +221,7 @@ class GroundBooking {
 /// booking (false: a request waiting for the manager's answer), and whether
 /// it's a regular booking (every week).
 typedef BusyTime = ({DateTime start, DateTime end, bool blocked, bool confirmed, bool regular});
+
+/// A time still free on a ground, from free_ground_times (Play tonight):
+/// which venue and ground, its sport, when, and its price.
+typedef FreeTime = ({String venueId, String groundId, String sport, DateTime start, DateTime end, int priceNu});

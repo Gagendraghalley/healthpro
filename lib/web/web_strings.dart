@@ -107,8 +107,9 @@ abstract final class WebStrings {
     'Income and booking records',
     'Tournaments on your grounds',
   ];
+  static const venuesRegister = 'Register your ground';
   static const venuesLogIn = 'Log in to your venue';
-  static const venuesNote = 'Venue accounts are set up by the Kuzu Help team.';
+  static const venuesNote = 'The Kuzu Help team checks every ground before players can book it.';
 
   // The phone apps (web_get_app.dart).
   static const navApp = 'Get the app';

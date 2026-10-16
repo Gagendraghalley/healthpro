@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../utils/geo_utils.dart';
 
 /// C1/C2 search choice for every dzongkhag at once (never a real dzongkhag name).
@@ -26,6 +28,31 @@ const List<String> kDzongkhags = [
   'Wangdue Phodrang',
   'Zhemgang',
 ];
+
+/// The dzongkhags Kuzu Help is open in so far. The others show in every
+/// dzongkhag picker as 'Coming soon' and can't be chosen. Add one to open it.
+const Set<String> kLiveDzongkhags = {'Thimphu'};
+
+Set<String> _open = kLiveDzongkhags;
+
+/// Tests: open [dzongkhags] instead of [kLiveDzongkhags] (null: back to those).
+@visibleForTesting
+void debugOpenDzongkhags(Set<String>? dzongkhags) => _open = dzongkhags ?? kLiveDzongkhags;
+
+/// Whether [choice] can be picked: an open dzongkhag, or 'All dzongkhags'.
+bool dzongkhagIsOpen(String choice) => choice == kAllDzongkhags || _open.contains(choice);
+
+/// 'All dzongkhags' is offered once more than one is open.
+bool get offersAllDzongkhags => _open.length > 1;
+
+/// The 20 for a picker: the open ones first, then those coming soon.
+List<String> get dzongkhagChoices => [
+      ...kDzongkhags.where(_open.contains),
+      ...kDzongkhags.where((d) => !_open.contains(d)),
+    ];
+
+/// C1/C2 search choices: 'All dzongkhags' (when offered), then [dzongkhagChoices].
+List<String> get areaChoices => [if (offersAllDzongkhags) kAllDzongkhags, ...dzongkhagChoices];
 
 /// Main towns, with where they are: typing one finds its dzongkhag, and the
 /// nearest one tells which dzongkhag the phone is in (dzongkhagAt).

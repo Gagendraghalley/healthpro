@@ -22,7 +22,8 @@ final categoriesProvider = FutureProvider.autoDispose<List<ServiceCategory>>(
 /// the app opens it is the one the phone is in, once that's known (myPosition);
 /// until then the last one picked (remembered on the phone), their own, or
 /// Thimphu. One picked by hand stays until the app is closed, wherever the
-/// phone goes.
+/// phone goes. Only open ones count (kLiveDzongkhags): in one not open yet,
+/// the search stays where it was.
 final selectedDzongkhagProvider =
     AsyncNotifierProvider<SelectedDzongkhag, String>(SelectedDzongkhag.new);
 
@@ -41,15 +42,21 @@ class SelectedDzongkhag extends AsyncNotifier<String> {
     return _dzongkhagHere(ref.read(myPositionProvider).valueOrNull) ?? fallback;
   }
 
-  static String? _dzongkhagHere(GeoPoint? place) => place == null ? null : dzongkhagAt(place);
+  static String? _dzongkhagHere(GeoPoint? place) {
+    final here = place == null ? null : dzongkhagAt(place);
+    return _canSearch(here) ? here : null;
+  }
+
+  /// One of the choices offered, and open.
+  static bool _canSearch(String? area) => area != null && areaChoices.contains(area) && dzongkhagIsOpen(area);
 
   Future<String> _savedOrOwn() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_key);
-    if (saved == kAllDzongkhags || kDzongkhags.contains(saved)) return saved!;
+    if (_canSearch(saved)) return saved!;
     try {
       final own = (await ref.read(profileRepositoryProvider).getMyProfile())?.dzongkhag;
-      if (own != null && kDzongkhags.contains(own)) return own;
+      if (_canSearch(own)) return own!;
     } catch (_) {
       // Offline: use the default. The search itself shows the error.
     }

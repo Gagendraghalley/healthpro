@@ -46,6 +46,13 @@ final venueDetailsProvider = FutureProvider.autoDispose.family<VenueDetails?, St
 final availabilityProvider = FutureProvider.autoDispose.family<List<BusyTime>, ({String groundId, DateTime day})>(
     (ref, key) => ref.watch(venueRepositoryProvider).getAvailability(key.groundId, key.day));
 
+/// Play tonight: the times still free on a Bhutan day at every listed
+/// ground in the area chosen for grounds, soonest first.
+final freeTimesProvider = FutureProvider.autoDispose.family<List<FreeTime>, DateTime>((ref, day) async {
+  final area = await ref.watch(selectedDzongkhagProvider.future);
+  return ref.watch(venueRepositoryProvider).getFreeTimes(day, dzongkhag: area == kAllDzongkhags ? null : area);
+});
+
 final venueReviewsProvider = FutureProvider.autoDispose.family<List<VenueReview>, String>(
     (ref, venueId) => ref.watch(venueRepositoryProvider).getReviews(venueId));
 

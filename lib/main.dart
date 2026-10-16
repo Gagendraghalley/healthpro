@@ -21,7 +21,7 @@ Future<void> main() async {
   final webFonts = kIsWeb ? WebFonts.load() : null;
   await Supabase.initialize(url: Env.supabaseUrl, publishableKey: Env.supabaseAnonKey);
   await PushRepository.initialize(); // does nothing without Firebase keys in config/dev.json
-  // Light or dark as chosen in Settings, before the first frame so it doesn't flash.
+  // Dark, or light if chosen in Settings, before the first frame so it doesn't flash.
   final themeMode = await ThemeModeNotifier.saved();
   await webFonts;
   runApp(ProviderScope(

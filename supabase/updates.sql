@@ -6632,6 +6632,1273 @@ create policy "storage: payment proofs delete own unused"
     and not exists (select 1 from public.venue_payment_claims c where c.proof_path = objects.name)
   );
 
+-- ---------------------------------------------------------------------
+-- 19. Opponents: a team that has the ground but no one to play
+-- ---------------------------------------------------------------------
+-- A team has booked the ground (in the app or by phone, or it's their
+-- regular booking that day) but has no other team to play. The ground's
+-- manager posts that it needs an opponent (post_opponent_wanted): the team,
+-- the time and a note, e.g. 'Friendly, 5-a-side, we share the fee'.
+-- Everyone, logged in or not, sees open posts (opponent_wanted) under Find a
+-- match and on the ground's page; players ask to play (reply_to_opponent_post)
+-- with their team and a phone number for the manager. The manager chooses one
+-- (choose_opponent), or puts in a team that called (set_opponent); the
+-- other teams are told the match is taken. A team that booked in the app can
+-- ask the manager to find it one (ask_for_opponent): the manager posts it,
+-- as it is or changed (publish_opponent_post), or says no
+-- (close_opponent_post, which also stops a search). A chosen team that can't
+-- play after all takes its request back (withdraw_opponent_reply), or the
+-- manager opens the search again (reopen_opponent_post). The team that asked
+-- can stop the search (withdraw_opponent_request). Cancelling or rejecting
+-- the booking stops its search too.
+-- One search at a time for each game: two can't share any time on a ground.
+-- Phone numbers go only to the manager (and admins): the team that booked
+-- sees which team it plays, not their number.
+-- Errors the app explains: KH431, the match isn't looking for an opponent
+-- (any more): taken, stopped, or its time has come; 23505, this player has
+-- asked to play it already; 23P01, the game has a search already; KH402, the
+-- ground's subscription has ended (as for bookings).
+-- Notifications (each with the game's time, 13e's 'starts_at' and 'hours'):
+--   the manager:           a team asks for an opponent ('opponent_requested');
+--                          a team wants to play ('opponent_reply'); the chosen
+--                          team pulled out, or the team that asked doesn't need
+--                          one any more ('opponent_withdrawn', 'by')
+--   the team that booked   the search is posted, an opponent is chosen, the
+--   (in the app):          search stopped, or it's open again ('opponent_status')
+--   teams that asked       chosen, another team was chosen, or the match is
+--   to play:               off ('opponent_answer', 'status')
+
+-- 19a. Tables.
+create table if not exists public.opponent_posts (
+  id              uuid primary key default gen_random_uuid(),
+  venue_id        uuid not null references public.venues (id) on delete cascade,
+  ground_id       uuid not null references public.grounds (id) on delete cascade,
+  booking_id      uuid references public.ground_bookings (id) on delete set null, -- the game, when it's a booking
+  starts_at       timestamptz not null,
+  ends_at         timestamptz not null,
+  team_name       text not null check (char_length(trim(team_name)) between 1 and 60),
+  contact_name    text check (char_length(contact_name) <= 100),  -- who to call: the manager's eyes only
+  contact_phone   text check (contact_phone ~ '^\+[0-9]{8,15}$'),
+  note            text check (char_length(note) <= 300),          -- for everyone, e.g. 'Friendly, 5-a-side'
+  status          text not null default 'open' check (status in ('requested', 'open', 'matched', 'closed')),
+  requested_by    uuid references public.profiles (id) on delete set null, -- the player who asked in the app
+  opponent_reply  uuid,                                           -- the request to play that was chosen
+  opponent_team   text check (char_length(opponent_team) <= 60),
+  opponent_name   text check (char_length(opponent_name) <= 100),
+  opponent_phone  text check (opponent_phone ~ '^\+[0-9]{8,15}$'),
+  manager_note    text check (char_length(manager_note) <= 300),  -- why the manager said no, or stopped
+  created_by      uuid references public.profiles (id) on delete set null,
+  created_at      timestamptz not null default now(),
+  published_at    timestamptz,
+  matched_at      timestamptz,
+  closed_at       timestamptz,
+  updated_at      timestamptz not null default now(),
+  check (ends_at > starts_at),
+  check (status <> 'matched' or opponent_team is not null),
+  constraint opponent_posts_one_per_game exclude using gist (
+    ground_id with =,
+    tstzrange(starts_at, ends_at, '[)') with &&
+  ) where (status in ('requested', 'open', 'matched'))
+);
+create index if not exists opponent_posts_venue_idx on public.opponent_posts (venue_id, starts_at);
+create index if not exists opponent_posts_open_idx on public.opponent_posts (starts_at) where status = 'open';
+create index if not exists opponent_posts_booking_idx on public.opponent_posts (booking_id);
+
+drop trigger if exists opponent_posts_updated_at on public.opponent_posts;
+create trigger opponent_posts_updated_at before update on public.opponent_posts
+  for each row execute function public.set_updated_at();
+
+-- A team asking to play a post's match, with a phone for the manager. One
+-- waiting (or chosen) at a time for each player and post.
+create table if not exists public.opponent_replies (
+  id            uuid primary key default gen_random_uuid(),
+  post_id       uuid not null references public.opponent_posts (id) on delete cascade,
+  user_id       uuid not null references public.profiles (id) on delete cascade,
+  team_name     text not null check (char_length(trim(team_name)) between 1 and 60),
+  contact_name  text not null default '',                       -- copied in, as for bookings
+  phone         text not null check (phone ~ '^\+[0-9]{8,15}$'),
+  note          text check (char_length(note) <= 300),
+  status        text not null default 'pending' check (status in ('pending', 'accepted', 'declined', 'withdrawn')),
+  created_at    timestamptz not null default now(),
+  decided_at    timestamptz
+);
+create index if not exists opponent_replies_post_idx on public.opponent_replies (post_id, created_at);
+create index if not exists opponent_replies_user_idx on public.opponent_replies (user_id, created_at desc);
+create unique index if not exists opponent_replies_one_each
+  on public.opponent_replies (post_id, user_id) where status in ('pending', 'accepted');
+
+alter table public.opponent_posts drop constraint if exists opponent_posts_opponent_reply_fkey;
+alter table public.opponent_posts add constraint opponent_posts_opponent_reply_fkey
+  foreign key (opponent_reply) references public.opponent_replies (id) on delete set null;
+
+-- 19b. Who can do what: the ground's manager and admins read its posts and
+-- the requests to play them; a player reads their own requests. Everyone
+-- else sees open posts through opponent_wanted, and the team that booked
+-- its own through my_opponent_posts. Only the functions in 19c change them.
+alter table public.opponent_posts   enable row level security;
+alter table public.opponent_replies enable row level security;
+revoke all on public.opponent_posts, public.opponent_replies from anon, authenticated;
+grant select on public.opponent_posts, public.opponent_replies to authenticated;
+
+drop policy if exists "opponent_posts: the manager and admins read" on public.opponent_posts;
+create policy "opponent_posts: the manager and admins read"
+  on public.opponent_posts for select to authenticated
+  using (public.can_manage_venue(venue_id));
+
+drop policy if exists "opponent_replies: the team, the manager and admins read" on public.opponent_replies;
+create policy "opponent_replies: the team, the manager and admins read"
+  on public.opponent_replies for select to authenticated
+  using (
+    user_id = (select auth.uid())
+    or exists (select 1 from public.opponent_posts p where p.id = post_id and public.can_manage_venue(p.venue_id))
+  );
+
+-- Like the views in 13b, these run with the owner's rights and choose their
+-- rows themselves (keep security_invoker off).
+-- opponent_wanted: open posts still to come at listed grounds (as
+-- is_listed_venue), for everyone: the team, the time, the note and how many
+-- teams have asked to play, never a phone number. [my_reply_id] and
+-- [my_reply_status]: the caller's own request to play it, if any; [is_mine]:
+-- it's the caller's own game (their booking, or their ground).
+create or replace view public.opponent_wanted with (security_invoker = false) as
+select
+  p.id,
+  p.venue_id,
+  p.ground_id,
+  p.starts_at,
+  p.ends_at,
+  p.team_name,
+  p.note,
+  p.published_at,
+  g.name        as ground_name,
+  g.sport,
+  g.format      as ground_format,
+  v.name        as venue_name,
+  v.town        as venue_town,
+  v.dzongkhag   as venue_dzongkhag,
+  (select count(*) from public.opponent_replies r where r.post_id = p.id and r.status = 'pending')::int
+                as reply_count,
+  mine.id       as my_reply_id,
+  mine.status   as my_reply_status,
+  coalesce((select auth.uid()) in (p.requested_by, v.manager_id, b.booked_by), false) as is_mine
+from public.opponent_posts p
+join public.grounds g on g.id = p.ground_id
+join public.venues v on v.id = p.venue_id
+join public.profiles m on m.id = v.manager_id
+left join public.ground_bookings b on b.id = p.booking_id and b.kind = 'customer'
+left join lateral (
+  select r.id, r.status from public.opponent_replies r
+  where r.post_id = p.id and r.user_id = (select auth.uid()) and r.status in ('pending', 'accepted')
+  limit 1
+) mine on true
+where p.status = 'open'
+  and p.starts_at > now()
+  and v.is_active and m.is_active and v.subscription_ends_at > now();
+
+-- my_opponent_replies: a player's requests to play, with the match they're
+-- for and the ground (to call it).
+create or replace view public.my_opponent_replies with (security_invoker = false) as
+select
+  r.id,
+  r.post_id,
+  r.team_name,
+  r.phone,
+  r.note,
+  r.status,
+  r.created_at,
+  r.decided_at,
+  p.status            as post_status,
+  p.starts_at,
+  p.ends_at,
+  p.team_name         as post_team_name,
+  p.note              as post_note,
+  p.venue_id,
+  p.ground_id,
+  g.name              as ground_name,
+  g.sport,
+  v.name              as venue_name,
+  v.town              as venue_town,
+  v.dzongkhag         as venue_dzongkhag,
+  v.phone             as venue_phone,
+  v.whatsapp_number   as venue_whatsapp
+from public.opponent_replies r
+join public.opponent_posts p on p.id = r.post_id
+join public.grounds g on g.id = p.ground_id
+join public.venues v on v.id = p.venue_id
+where r.user_id = (select auth.uid());
+
+-- my_opponent_posts: searches for the caller's own bookings (asked for in
+-- the app, or posted by the manager), without phone numbers.
+create or replace view public.my_opponent_posts with (security_invoker = false) as
+select
+  p.id,
+  p.venue_id,
+  p.ground_id,
+  p.booking_id,
+  p.starts_at,
+  p.ends_at,
+  p.team_name,
+  p.note,
+  p.status,
+  p.requested_by,
+  p.opponent_team,
+  p.manager_note,
+  p.created_at,
+  p.published_at,
+  p.matched_at,
+  p.closed_at,
+  (select count(*) from public.opponent_replies r where r.post_id = p.id and r.status = 'pending')::int as reply_count
+from public.opponent_posts p
+join public.ground_bookings b on b.id = p.booking_id
+where b.booked_by = (select auth.uid()) and b.kind = 'customer';
+
+revoke all on public.opponent_wanted, public.my_opponent_replies, public.my_opponent_posts from anon, authenticated;
+grant select on public.opponent_wanted to anon, authenticated;
+grant select on public.my_opponent_replies, public.my_opponent_posts to authenticated;
+
+-- 19c. Functions the app calls, and their helpers.
+
+-- Only they call it: the player told about [p] as the team that booked
+-- (the one who asked for it, or whose booking it is); null for a game
+-- booked by phone or a regular booking.
+create or replace function public.opponent_post_team(p public.opponent_posts)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(p.requested_by,
+    (select b.booked_by from public.ground_bookings b where b.id = p.booking_id and b.kind = 'customer'));
+$$;
+
+-- Only they call it: what a post's notifications say (where, when, who),
+-- with [extra] on top.
+create or replace function public.opponent_notice(p public.opponent_posts, extra jsonb default '{}')
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'post_id', p.id,
+    'booking_id', p.booking_id,
+    'venue_id', v.id,
+    'venue_name', v.name,
+    'ground_name', g.name,
+    'team_name', p.team_name,
+    'opponent_team', p.opponent_team,
+    'starts_at', p.starts_at,
+    'hours', (extract(epoch from p.ends_at - p.starts_at) / 3600)::int,
+    'status', p.status) || coalesce(extra, '{}')
+  from public.grounds g join public.venues v on v.id = g.venue_id
+  where g.id = p.ground_id;
+$$;
+
+-- Only they call it: every request to play [post] still waiting or chosen,
+-- apart from [kept], is turned down, and its team told: 'declined' when
+-- another team got the match ([taken]), else 'closed' (the match is off).
+create or replace function public.end_opponent_replies(post uuid, kept uuid, taken boolean, actor uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  p public.opponent_posts;
+  r record;
+begin
+  select * into p from public.opponent_posts x where x.id = post;
+  for r in
+    with ended as (
+      select x.id, x.status as was from public.opponent_replies x
+      where x.post_id = post and x.status in ('pending', 'accepted') and x.id is distinct from kept
+    )
+    update public.opponent_replies x
+    set status = 'declined', decided_at = now()
+    from ended
+    where x.id = ended.id
+    returning x.id, x.user_id, x.team_name, ended.was
+  loop
+    perform public.add_notification(r.user_id, 'opponent_answer',
+      public.opponent_notice(p, jsonb_build_object(
+        'reply_id', r.id,
+        'reply_team', r.team_name,
+        'status', case when taken and r.was = 'pending' then 'declined' else 'closed' end,
+        'was_chosen', r.was = 'accepted')),
+      actor);
+  end loop;
+end;
+$$;
+
+-- Only they call it: the caller runs [venue] and isn't deactivated; and,
+-- unless an admin, the ground's subscription hasn't ended (KH402).
+create or replace function public.check_opponent_access(venue uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if venue is null or not public.can_manage_venue(venue) or not public.is_active_profile((select auth.uid())) then
+    raise exception 'Only the ground''s manager finds opponents for its games' using errcode = '42501';
+  end if;
+  if not public.is_admin() and not exists (
+    select 1 from public.venues v where v.id = venue and v.subscription_ends_at > now()
+  ) then
+    raise exception 'This ground''s subscription has ended' using errcode = 'KH402';
+  end if;
+end;
+$$;
+
+-- A player asks the ground's manager to find an opponent for their
+-- booking, still to come (waiting for the manager's answer or confirmed):
+-- [team] is their team's name, [note] anything the manager should know. The
+-- manager is told, and posts it (publish_opponent_post) or says no
+-- (close_opponent_post). Returns the post's ID. KH431: the booking's time
+-- has come, or it's cancelled; 23P01: its game has a search already.
+create or replace function public.ask_for_opponent(booking uuid, team text, note text default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  b public.ground_bookings;
+  v public.venues;
+  p public.opponent_posts;
+begin
+  if me is null or not public.is_active_profile(me) then
+    raise exception 'This account can''t ask for an opponent' using errcode = '42501';
+  end if;
+  select * into b from public.ground_bookings x where x.id = booking;
+  if not found or b.booked_by <> me or b.kind <> 'customer' then
+    raise exception 'No booking with this ID' using errcode = 'P0002';
+  end if;
+  if b.status not in ('pending', 'confirmed') or b.starts_at <= now() then
+    raise exception 'Only a booking still to come can look for an opponent' using errcode = 'KH431';
+  end if;
+  if nullif(trim(team), '') is null then
+    raise exception 'Enter your team''s name' using errcode = '22023';
+  end if;
+  select x.* into v from public.venues x join public.grounds g on g.venue_id = x.id where g.id = b.ground_id;
+
+  insert into public.opponent_posts (venue_id, ground_id, booking_id, starts_at, ends_at, team_name, contact_name,
+                                     contact_phone, note, status, requested_by, created_by)
+  values (v.id, b.ground_id, b.id, b.starts_at, b.ends_at, left(trim(team), 60), nullif(b.contact_name, ''),
+          b.contact_phone, left(nullif(trim(note), ''), 300), 'requested', me, me)
+  returning * into p;
+  perform public.add_notification(v.manager_id, 'opponent_requested',
+    public.opponent_notice(p, jsonb_build_object('note', p.note)), me);
+  return p.id;
+exception when exclusion_violation then
+  raise exception 'This game is looking for an opponent already' using errcode = '23P01';
+end;
+$$;
+
+-- The team that booked stops the search for its game (it found a team
+-- itself, say): any team that asked to play, or was chosen, is told it's
+-- off, and so is the manager. KH431: it's over already.
+create or replace function public.withdraw_opponent_request(post uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  p public.opponent_posts;
+  was text;
+begin
+  select * into p from public.opponent_posts x where x.id = post for update;
+  if not found or me is null or public.opponent_post_team(p) is distinct from me then
+    raise exception 'No search with this ID' using errcode = 'P0002';
+  end if;
+  if not public.is_active_profile(me) then
+    raise exception 'This account is deactivated' using errcode = '42501';
+  end if;
+  if p.status not in ('requested', 'open', 'matched') or p.starts_at <= now() then
+    raise exception 'This search is over' using errcode = 'KH431';
+  end if;
+  was := p.status;
+  update public.opponent_posts x set status = 'closed', closed_at = now() where x.id = post returning * into p;
+  perform public.end_opponent_replies(post, null, false, me);
+  perform public.add_notification((select manager_id from public.venues where id = p.venue_id), 'opponent_withdrawn',
+    public.opponent_notice(p, jsonb_build_object('by', 'team', 'was', was)), me);
+end;
+$$;
+
+-- The manager (or an admin) posts that a game needs an opponent: [team] at
+-- [ground] from [start_time] to [end_time] (on the hour, up to 60 days
+-- ahead), with a [note] for everyone. [booking]: the game is that booking (in
+-- the app or by phone), whose time it takes; [contact] and [phone] (who to
+-- call; only the manager sees them) come from it unless given. Open at once;
+-- the team that booked in the app is told. Returns the post's ID. KH431: the
+-- game's time has come, or the booking is cancelled; 23P01: it has a search
+-- already.
+create or replace function public.post_opponent_wanted(
+  ground uuid,
+  start_time timestamptz,
+  end_time timestamptz,
+  team text,
+  note text default null,
+  booking uuid default null,
+  contact text default null,
+  phone text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  b public.ground_bookings;
+  venue uuid := (select g.venue_id from public.grounds g where g.id = ground);
+  starts timestamptz := start_time;
+  ends timestamptz := end_time;
+  who text := left(nullif(trim(contact), ''), 100);
+  mobile text := nullif(trim(phone), '');
+  p public.opponent_posts;
+begin
+  perform public.check_opponent_access(venue);
+  if nullif(trim(team), '') is null then
+    raise exception 'Enter the team''s name' using errcode = '22023';
+  end if;
+  if booking is not null then
+    select * into b from public.ground_bookings x where x.id = booking;
+    if not found or b.ground_id <> ground or b.kind not in ('customer', 'phone') then
+      raise exception 'No booking with this ID' using errcode = 'P0002';
+    end if;
+    if b.status not in ('pending', 'confirmed') then
+      raise exception 'This booking is cancelled' using errcode = 'KH431';
+    end if;
+    starts := b.starts_at;
+    ends := b.ends_at;
+    who := coalesce(who, nullif(b.contact_name, ''));
+    mobile := coalesce(mobile, b.contact_phone);
+  end if;
+  if starts is null or ends is null
+     or date_trunc('hour', starts at time zone 'Asia/Thimphu') <> starts at time zone 'Asia/Thimphu'
+     or date_trunc('hour', ends at time zone 'Asia/Thimphu') <> ends at time zone 'Asia/Thimphu'
+     or ends <= starts or ends - starts > interval '24 hours' or starts > now() + interval '60 days' then
+    raise exception 'A game starts and ends on the hour, up to 24 hours long and 60 days ahead' using errcode = '22023';
+  end if;
+  if starts <= now() then
+    raise exception 'This game has started already' using errcode = 'KH431';
+  end if;
+  if mobile is not null and mobile !~ '^\+[0-9]{8,15}$' then
+    raise exception 'The phone number is not valid' using errcode = '22023';
+  end if;
+
+  insert into public.opponent_posts (venue_id, ground_id, booking_id, starts_at, ends_at, team_name, contact_name,
+                                     contact_phone, note, status, created_by, published_at)
+  values (venue, ground, booking, starts, ends, left(trim(team), 60), who, mobile,
+          left(nullif(trim(note), ''), 300), 'open', me, now())
+  returning * into p;
+  perform public.add_notification(public.opponent_post_team(p), 'opponent_status', public.opponent_notice(p), me);
+  return p.id;
+exception when exclusion_violation then
+  raise exception 'This game is looking for an opponent already' using errcode = '23P01';
+end;
+$$;
+
+-- The manager posts a search a team asked for (it's open from now on, and
+-- the team is told), or changes an open one: its [team] name and [note].
+create or replace function public.publish_opponent_post(post uuid, team text, note text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  p public.opponent_posts;
+  was text;
+begin
+  select * into p from public.opponent_posts x where x.id = post for update;
+  if not found then
+    raise exception 'No search with this ID' using errcode = 'P0002';
+  end if;
+  perform public.check_opponent_access(p.venue_id);
+  if p.status not in ('requested', 'open') or p.starts_at <= now() then
+    raise exception 'This search is over' using errcode = 'KH431';
+  end if;
+  if nullif(trim(team), '') is null then
+    raise exception 'Enter the team''s name' using errcode = '22023';
+  end if;
+  was := p.status;
+  update public.opponent_posts x
+  set team_name = left(trim(publish_opponent_post.team), 60),
+      note = left(nullif(trim(publish_opponent_post.note), ''), 300),
+      status = 'open',
+      published_at = coalesce(x.published_at, now())
+  where x.id = post
+  returning * into p;
+  if was = 'requested' then
+    perform public.add_notification(public.opponent_post_team(p), 'opponent_status', public.opponent_notice(p),
+      (select auth.uid()));
+  end if;
+end;
+$$;
+
+-- A player asks to play an open post's match: their [team], a [phone] for
+-- the manager to call, and a [note]. The manager is told. Returns the
+-- request's ID. KH431: it isn't open (any more); 23505: they've asked
+-- already; 22023: it's their own game.
+create or replace function public.reply_to_opponent_post(post uuid, team text, phone text, note text default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  p public.opponent_posts;
+  mobile text := nullif(trim(phone), '');
+  reply uuid;
+begin
+  if me is null or not public.is_active_profile(me) then
+    raise exception 'This account can''t ask to play' using errcode = '42501';
+  end if;
+  if not public.has_role('player') then
+    raise exception 'Add sports grounds to this account first (add_my_role)' using errcode = '42501';
+  end if;
+  select * into p from public.opponent_posts x where x.id = post;
+  if not found or not public.is_listed_venue(p.venue_id) then
+    raise exception 'No match with this ID' using errcode = 'P0002';
+  end if;
+  if p.status <> 'open' or p.starts_at <= now() then
+    raise exception 'This match isn''t looking for an opponent any more' using errcode = 'KH431';
+  end if;
+  if me = public.opponent_post_team(p) or public.can_manage_venue(p.venue_id) then
+    raise exception 'This is your own game' using errcode = '22023';
+  end if;
+  if nullif(trim(team), '') is null then
+    raise exception 'Enter your team''s name' using errcode = '22023';
+  end if;
+  if mobile is null or mobile !~ '^\+[0-9]{8,15}$' then
+    raise exception 'Enter a phone number the manager can call' using errcode = '22023';
+  end if;
+
+  begin
+    insert into public.opponent_replies (post_id, user_id, team_name, contact_name, phone, note)
+    values (post, me, left(trim(team), 60), coalesce((select full_name from public.profiles where id = me), ''),
+            mobile, left(nullif(trim(note), ''), 300))
+    returning id into reply;
+  exception when unique_violation then
+    raise exception 'You have asked to play this match already' using errcode = '23505';
+  end;
+  perform public.add_notification((select manager_id from public.venues where id = p.venue_id), 'opponent_reply',
+    public.opponent_notice(p, jsonb_build_object('reply_id', reply, 'reply_team', left(trim(team), 60),
+                                                 'note', left(nullif(trim(note), ''), 300))),
+    me);
+  return reply;
+end;
+$$;
+
+-- A player takes back their request to play: one waiting, or one chosen
+-- before the match starts (they can't play after all). A chosen team pulling
+-- out opens the search again; the manager and the team that booked are told.
+create or replace function public.withdraw_opponent_reply(reply uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  r public.opponent_replies;
+  p public.opponent_posts;
+begin
+  select * into r from public.opponent_replies x where x.id = reply for update;
+  if not found or me is null or r.user_id <> me or r.status not in ('pending', 'accepted') then
+    raise exception 'No request to play with this ID' using errcode = 'P0002';
+  end if;
+  if not public.is_active_profile(me) then
+    raise exception 'This account is deactivated' using errcode = '42501';
+  end if;
+  select * into p from public.opponent_posts x where x.id = r.post_id for update;
+  if r.status = 'accepted' and p.starts_at <= now() then
+    raise exception 'The match has started' using errcode = 'KH431';
+  end if;
+  update public.opponent_replies x set status = 'withdrawn', decided_at = now() where x.id = reply;
+  if r.status = 'accepted' and p.status = 'matched' and p.opponent_reply = reply then
+    update public.opponent_posts x
+    set status = 'open', opponent_reply = null, opponent_team = null, opponent_name = null, opponent_phone = null,
+        matched_at = null
+    where x.id = p.id
+    returning * into p;
+    perform public.add_notification((select manager_id from public.venues where id = p.venue_id), 'opponent_withdrawn',
+      public.opponent_notice(p, jsonb_build_object('by', 'opponent', 'reply_team', r.team_name)), me);
+    perform public.add_notification(public.opponent_post_team(p), 'opponent_status',
+      public.opponent_notice(p, jsonb_build_object('reopened', true, 'reply_team', r.team_name)), me);
+  end if;
+end;
+$$;
+
+-- The manager chooses [reply]'s team as [post]'s opponent: they're told,
+-- and so is the team that booked; every other team that asked is told the
+-- match is taken. KH431: the search isn't open, or its time has come.
+create or replace function public.choose_opponent(post uuid, reply uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  p public.opponent_posts;
+  r public.opponent_replies;
+begin
+  select * into p from public.opponent_posts x where x.id = post for update;
+  if not found then
+    raise exception 'No search with this ID' using errcode = 'P0002';
+  end if;
+  perform public.check_opponent_access(p.venue_id);
+  if p.status <> 'open' or p.starts_at <= now() then
+    raise exception 'This search isn''t open' using errcode = 'KH431';
+  end if;
+  select * into r from public.opponent_replies x where x.id = reply and x.post_id = post for update;
+  if not found or r.status <> 'pending' then
+    raise exception 'No request to play with this ID' using errcode = 'P0002';
+  end if;
+
+  update public.opponent_replies x set status = 'accepted', decided_at = now() where x.id = reply;
+  update public.opponent_posts x
+  set status = 'matched', opponent_reply = reply, opponent_team = r.team_name, opponent_name = nullif(r.contact_name, ''),
+      opponent_phone = r.phone, matched_at = now()
+  where x.id = post
+  returning * into p;
+  perform public.end_opponent_replies(post, reply, true, me);
+  perform public.add_notification(r.user_id, 'opponent_answer',
+    public.opponent_notice(p, jsonb_build_object('status', 'accepted', 'reply_id', reply, 'reply_team', r.team_name)),
+    me);
+  perform public.add_notification(public.opponent_post_team(p), 'opponent_status', public.opponent_notice(p), me);
+end;
+$$;
+
+-- The manager puts in [team] as the opponent by hand (a team that called):
+-- [contact] and [phone] are who to call. From a search that's open, or one
+-- a team asked for. As choose_opponent, every team that asked is told the
+-- match is taken.
+create or replace function public.set_opponent(post uuid, team text, contact text default null, phone text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  p public.opponent_posts;
+  mobile text := nullif(trim(phone), '');
+begin
+  select * into p from public.opponent_posts x where x.id = post for update;
+  if not found then
+    raise exception 'No search with this ID' using errcode = 'P0002';
+  end if;
+  perform public.check_opponent_access(p.venue_id);
+  if p.status not in ('requested', 'open') or p.starts_at <= now() then
+    raise exception 'This search isn''t open' using errcode = 'KH431';
+  end if;
+  if nullif(trim(team), '') is null then
+    raise exception 'Enter the other team''s name' using errcode = '22023';
+  end if;
+  if mobile is not null and mobile !~ '^\+[0-9]{8,15}$' then
+    raise exception 'The phone number is not valid' using errcode = '22023';
+  end if;
+
+  update public.opponent_posts x
+  set status = 'matched', opponent_reply = null, opponent_team = left(trim(set_opponent.team), 60),
+      opponent_name = left(nullif(trim(contact), ''), 100), opponent_phone = mobile, matched_at = now()
+  where x.id = post
+  returning * into p;
+  perform public.end_opponent_replies(post, null, true, me);
+  perform public.add_notification(public.opponent_post_team(p), 'opponent_status', public.opponent_notice(p), me);
+end;
+$$;
+
+-- The manager opens a matched search again: the opponent can't play after
+-- all (they called). A team chosen in the app is told the match is off; the
+-- team that booked, that it's looking again.
+create or replace function public.reopen_opponent_post(post uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  p public.opponent_posts;
+  dropped_team text;
+begin
+  select * into p from public.opponent_posts x where x.id = post for update;
+  if not found then
+    raise exception 'No search with this ID' using errcode = 'P0002';
+  end if;
+  perform public.check_opponent_access(p.venue_id);
+  if p.status <> 'matched' or p.starts_at <= now() then
+    raise exception 'This search has no opponent to take off' using errcode = 'KH431';
+  end if;
+  dropped_team := p.opponent_team;
+  -- The chosen team is turned down (and told) by end_opponent_replies below.
+  update public.opponent_posts x
+  set status = 'open', opponent_reply = null, opponent_team = null, opponent_name = null, opponent_phone = null,
+      matched_at = null, published_at = coalesce(x.published_at, now())
+  where x.id = post
+  returning * into p;
+  perform public.end_opponent_replies(post, null, false, me);
+  perform public.add_notification(public.opponent_post_team(p), 'opponent_status',
+    public.opponent_notice(p, jsonb_build_object('reopened', true, 'reply_team', dropped_team)), me);
+end;
+$$;
+
+-- The manager stops a search, or says no to one a team asked for: [reason]
+-- is shown to the team that booked. Teams that asked to play, or were
+-- chosen, are told the match is off.
+create or replace function public.close_opponent_post(post uuid, reason text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  p public.opponent_posts;
+  was text;
+begin
+  select * into p from public.opponent_posts x where x.id = post for update;
+  if not found then
+    raise exception 'No search with this ID' using errcode = 'P0002';
+  end if;
+  if not public.can_manage_venue(p.venue_id) or not public.is_active_profile(me) then
+    raise exception 'Only the ground''s manager finds opponents for its games' using errcode = '42501';
+  end if;
+  if p.status not in ('requested', 'open', 'matched') then
+    raise exception 'This search is over' using errcode = 'KH431';
+  end if;
+  was := p.status;
+  update public.opponent_posts x
+  set status = 'closed', closed_at = now(), manager_note = left(nullif(trim(reason), ''), 300)
+  where x.id = post
+  returning * into p;
+  perform public.end_opponent_replies(post, null, false, me);
+  if p.starts_at > now() then
+    perform public.add_notification(public.opponent_post_team(p), 'opponent_status',
+      public.opponent_notice(p, jsonb_build_object('was', was, 'note', p.manager_note)), me);
+  end if;
+end;
+$$;
+
+-- A booking cancelled or rejected: its search stops, and teams that asked
+-- to play (or were chosen) are told the match is off. The team that booked
+-- hears about the booking itself (13e).
+create or replace function public.handle_booking_ended_for_opponents()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  ended uuid;
+begin
+  for ended in
+    update public.opponent_posts x
+    set status = 'closed', closed_at = now()
+    where x.booking_id = new.id and x.status in ('requested', 'open', 'matched')
+    returning x.id
+  loop
+    perform public.end_opponent_replies(ended, null, false, coalesce(new.cancelled_by, (select auth.uid())));
+  end loop;
+  return new;
+end;
+$$;
+
+drop trigger if exists ground_bookings_end_opponent_posts on public.ground_bookings;
+create trigger ground_bookings_end_opponent_posts
+  after update of status on public.ground_bookings
+  for each row when (old.status is distinct from new.status and new.status in ('cancelled', 'rejected'))
+  execute function public.handle_booking_ended_for_opponents();
+
+revoke execute on function
+  public.opponent_post_team(public.opponent_posts),
+  public.opponent_notice(public.opponent_posts, jsonb),
+  public.end_opponent_replies(uuid, uuid, boolean, uuid),
+  public.check_opponent_access(uuid),
+  public.handle_booking_ended_for_opponents()
+  from public, anon, authenticated;
+revoke execute on function
+  public.ask_for_opponent(uuid, text, text),
+  public.withdraw_opponent_request(uuid),
+  public.post_opponent_wanted(uuid, timestamptz, timestamptz, text, text, uuid, text, text),
+  public.publish_opponent_post(uuid, text, text),
+  public.reply_to_opponent_post(uuid, text, text, text),
+  public.withdraw_opponent_reply(uuid),
+  public.choose_opponent(uuid, uuid),
+  public.set_opponent(uuid, text, text, text),
+  public.reopen_opponent_post(uuid),
+  public.close_opponent_post(uuid, text)
+  from public, anon;
+grant execute on function
+  public.ask_for_opponent(uuid, text, text),
+  public.withdraw_opponent_request(uuid),
+  public.post_opponent_wanted(uuid, timestamptz, timestamptz, text, text, uuid, text, text),
+  public.publish_opponent_post(uuid, text, text),
+  public.reply_to_opponent_post(uuid, text, text, text),
+  public.withdraw_opponent_reply(uuid),
+  public.choose_opponent(uuid, uuid),
+  public.set_opponent(uuid, text, text, text),
+  public.reopen_opponent_post(uuid),
+  public.close_opponent_post(uuid, text)
+  to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 20. Game reminders
+-- ---------------------------------------------------------------------
+-- A notification (in the bell, and by push) about 2 hours before each
+-- game, so nobody forgets it:
+--   the player who booked:  their confirmed booking ('booking_reminder'),
+--                           with its opponent, once one is found (section 19)
+--   a team chosen to play:  the match it asked to play in the app
+--                           ('opponent_reminder')
+--   tournament teams:       the player who registered each team, before its
+--                           match ('tournament_match_reminder'); teams the
+--                           manager added by hand have no player to tell
+--   the ground's manager:   a booking request still unanswered, about 2
+--                           hours before it's cancelled for that (12 hours
+--                           after it came, or when its time comes)
+--                           ('booking_request_expiring'), once it has
+--                           waited an hour
+-- Each goes once (game_reminders_sent). A game booked (or matched) less
+-- than 3 hours ahead gets none: it was only just arranged.
+-- send_game_reminders sends them every 15 minutes once pg_cron is on, as
+-- section 14's reminders: Database -> Extensions -> turn on pg_cron, then
+-- run this file again. Without it there are no reminders; nothing else changes.
+
+-- 20a. The reminders sent: only send_game_reminders reads or writes it.
+create table if not exists public.game_reminders_sent (
+  kind     text not null,  -- its notification type
+  ref_id   uuid not null,  -- the booking, search or match it was about
+  user_id  uuid not null references public.profiles (id) on delete cascade,
+  sent_at  timestamptz not null default now(),
+  primary key (kind, ref_id, user_id)
+);
+alter table public.game_reminders_sent enable row level security;
+revoke all on public.game_reminders_sent from anon, authenticated;
+
+-- 20b. Sends the reminders that are due. Returns how many were sent.
+create or replace function public.send_game_reminders()
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  ahead constant interval := interval '2 hours';
+  b public.ground_bookings;
+  p public.opponent_posts;
+  m public.tournament_matches;
+  who uuid;
+  team uuid;
+  lapses timestamptz;
+  sent int := 0;
+begin
+  -- Bookings, for the player who booked.
+  for b in
+    select * from public.ground_bookings x
+    where x.kind = 'customer' and x.status = 'confirmed'
+      and x.starts_at > now() and x.starts_at <= now() + ahead
+      and x.created_at <= x.starts_at - interval '3 hours'
+  loop
+    insert into public.game_reminders_sent (kind, ref_id, user_id) values ('booking_reminder', b.id, b.booked_by)
+    on conflict do nothing;
+    continue when not found; -- already sent
+    perform public.add_notification(b.booked_by, 'booking_reminder',
+      (public.booking_notification_data(b) - 'note') || jsonb_build_object('opponent_team',
+        (select o.opponent_team from public.opponent_posts o where o.booking_id = b.id and o.status = 'matched' limit 1)));
+    sent := sent + 1;
+  end loop;
+
+  -- Teams chosen in the app to play a match (section 19).
+  for p in
+    select * from public.opponent_posts x
+    where x.status = 'matched' and x.opponent_reply is not null
+      and x.starts_at > now() and x.starts_at <= now() + ahead
+      and x.matched_at <= x.starts_at - interval '3 hours'
+  loop
+    select r.user_id into who from public.opponent_replies r where r.id = p.opponent_reply and r.status = 'accepted';
+    continue when who is null;
+    insert into public.game_reminders_sent (kind, ref_id, user_id) values ('opponent_reminder', p.id, who)
+    on conflict do nothing;
+    continue when not found;
+    perform public.add_notification(who, 'opponent_reminder', public.opponent_notice(p));
+    sent := sent + 1;
+  end loop;
+
+  -- Tournament matches whose fixtures are out, for both teams.
+  for m in
+    select x.* from public.tournament_matches x join public.tournaments t on t.id = x.tournament_id
+    where t.status = 'published' and t.fixtures_published_at is not null and x.status = 'scheduled'
+      and x.starts_at > now() and x.starts_at <= now() + ahead
+  loop
+    foreach team in array array_remove(array[m.home_team_id, m.away_team_id], null) loop
+      select tt.registered_by into who from public.tournament_teams tt where tt.id = team;
+      continue when who is null;
+      insert into public.game_reminders_sent (kind, ref_id, user_id) values ('tournament_match_reminder', m.id, who)
+      on conflict do nothing;
+      continue when not found;
+      perform public.notify_team(team, 'tournament_match_reminder', public.match_notice(m), null, false);
+      sent := sent + 1;
+    end loop;
+  end loop;
+
+  -- Requests still unanswered, for the ground's manager, before they lapse
+  -- (as expire_stale_ground_bookings, 13d).
+  for b in
+    select * from public.ground_bookings x
+    where x.kind = 'customer' and x.status = 'pending'
+      and x.created_at <= now() - interval '1 hour'
+      and least(x.created_at + interval '12 hours', x.starts_at) > now()
+      and least(x.created_at + interval '12 hours', x.starts_at) <= now() + ahead
+  loop
+    select v.manager_id into who from public.grounds g join public.venues v on v.id = g.venue_id where g.id = b.ground_id;
+    continue when who is null;
+    lapses := least(b.created_at + interval '12 hours', b.starts_at);
+    insert into public.game_reminders_sent (kind, ref_id, user_id) values ('booking_request_expiring', b.id, who)
+    on conflict do nothing;
+    continue when not found;
+    perform public.add_notification(who, 'booking_request_expiring',
+      public.booking_notification_data(b) || jsonb_build_object('lapses_at', lapses));
+    sent := sent + 1;
+  end loop;
+  return sent;
+end;
+$$;
+
+revoke execute on function public.send_game_reminders() from public, anon, authenticated;
+
+-- Every 15 minutes once pg_cron is on (scheduling it again just updates it).
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('game-reminders', '*/15 * * * *', 'select public.send_game_reminders()');
+  end if;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 21. Play tonight: every free time left today (or tomorrow)
+-- ---------------------------------------------------------------------
+-- Play tonight lists the times still free on a Bhutan [day] at every
+-- listed ground (as venue_directory: with an active manager, not paused,
+-- subscribed), in [dzongkhag] (null: all of Bhutan), in one call: the
+-- ground's time slots that haven't started, less those a regular booking
+-- holds that day and those a booking (waiting for an answer, or confirmed)
+-- has some of, as get_ground_availability (13d) shows them. Each with its
+-- price, worked out as ground_slot_price does. Everyone, logged in or not,
+-- can ask; booking one is book_ground, as from the ground's page, which
+-- checks again that it's free.
+create or replace function public.free_ground_times(day date, dzongkhag text default null)
+returns table (venue_id uuid, ground_id uuid, sport text, start_time timestamptz, end_time timestamptz, price_nu int)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select g.venue_id, g.id, g.sport, x.starts, x.ends,
+         (select sum(case when g.evening_price_nu is not null and h >= g.evening_from_hour then g.evening_price_nu
+                          else g.price_per_hour_nu end)
+          from generate_series(s.start_hour, s.end_hour - 1) h)::int
+  from public.ground_time_slots s
+  join public.grounds g on g.id = s.ground_id and g.is_active
+  join public.venues v on v.id = g.venue_id
+  join public.profiles m on m.id = v.manager_id
+  cross join lateral (
+    select (free_ground_times.day + make_interval(hours => s.start_hour))::timestamp at time zone 'Asia/Thimphu' as starts,
+           (free_ground_times.day + make_interval(hours => s.end_hour))::timestamp at time zone 'Asia/Thimphu' as ends
+  ) x
+  where s.weekday = extract(dow from free_ground_times.day)::int
+    and v.venue_type = 'sports_ground' and v.is_active and m.is_active and v.subscription_ends_at > now()
+    and (free_ground_times.dzongkhag is null or v.dzongkhag = free_ground_times.dzongkhag)
+    and x.starts > now() and x.starts <= now() + interval '7 days'
+    and not exists (
+      select 1 from public.ground_regular_bookings r
+      where r.ground_id = g.id and r.weekday = s.weekday
+        and int4range(r.start_hour, r.end_hour) && int4range(s.start_hour, s.end_hour)
+    )
+    and not exists (
+      select 1 from public.ground_bookings b
+      where b.ground_id = g.id
+        and b.status in ('pending', 'confirmed')
+        and not (b.status = 'pending' and (b.created_at < now() - interval '12 hours' or b.starts_at <= now()))
+        and tstzrange(b.starts_at, b.ends_at, '[)') && tstzrange(x.starts, x.ends, '[)')
+    )
+  order by x.starts, g.venue_id, x.ends;
+$$;
+
+revoke execute on function public.free_ground_times(date, text) from public;
+grant execute on function public.free_ground_times(date, text) to anon, authenticated;
+
+
+-- ---------------------------------------------------------------------
+-- 22. Registering a ground: applications from the public
+-- ---------------------------------------------------------------------
+-- Anyone who runs a sports ground can ask to list it, as well as admins
+-- registering grounds themselves (add_venue, 13d), from the website or the
+-- app's Welcome ('Register your ground'), without an account. They send
+-- what an admin fills in on Register a ground (add_venue's [details], with
+-- its 'ground'), 1 to 5 photos of the ground (the private
+-- venue-applications bucket), its place on the map, and their name, email
+-- and phone (submit_venue_application). Admins are told
+-- (venue_application). Nothing else happens until an admin answers it,
+-- with the review-venue-application Edge Function (README):
+--   approved:  it makes their account (confirmed, with a temporary password
+--              they replace when they first log in; or the account their
+--              email has already), puts the first photo up as the ground's
+--              cover, registers the ground with them as its manager
+--              (review_venue_application, as the admin: add_venue), and
+--              emails them how to log in. Then they run it in the app.
+--   sent back: with the admin's note, which the function emails them; they
+--              can send a new one.
+-- Only these functions write applications.
+
+-- A first draft of this section had applicants sign up first, and kept
+-- their account in applicant_id: its table and functions go.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'venue_applications' and column_name = 'applicant_id') then
+    drop function if exists public.submit_venue_application(jsonb, text, text, text[]);
+    drop function if exists public.review_venue_application(uuid, boolean, text);
+    drop table public.venue_applications;
+  end if;
+end;
+$$;
+drop policy if exists "storage: venue photos upload by applicants" on storage.objects;
+
+create table if not exists public.venue_applications (
+  id             uuid primary key default gen_random_uuid(),
+  status         text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  details        jsonb not null check (jsonb_typeof(details) = 'object'),
+  manager_name   text not null check (char_length(trim(manager_name)) between 1 and 100),
+  manager_email  text not null check (manager_email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' and char_length(manager_email) <= 200),
+  manager_phone  text not null check (manager_phone ~ '^\+[0-9]{8,15}$'),
+  photo_paths    text[] not null check (cardinality(photo_paths) between 1 and 5), -- in venue-applications
+  admin_note     text check (char_length(admin_note) <= 500),               -- why it was sent back
+  venue_id       uuid references public.venues (id) on delete set null,     -- once approved
+  manager_id     uuid references public.profiles (id) on delete set null,   -- the account that runs it
+  reviewed_by    uuid references public.profiles (id) on delete set null,
+  reviewed_at    timestamptz,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
+);
+-- One waiting at a time for each email.
+create unique index if not exists venue_applications_one_waiting_idx
+  on public.venue_applications (lower(manager_email)) where status = 'pending';
+create index if not exists venue_applications_status_idx on public.venue_applications (status, created_at desc);
+
+drop trigger if exists venue_applications_updated_at on public.venue_applications;
+create trigger venue_applications_updated_at before update on public.venue_applications
+  for each row execute function public.set_updated_at();
+
+-- Admins read them; nobody else (whoever sent one has no account yet).
+alter table public.venue_applications enable row level security;
+revoke all on public.venue_applications from anon, authenticated;
+grant select on public.venue_applications to authenticated;
+
+drop policy if exists "venue_applications: admins read" on public.venue_applications;
+create policy "venue_applications: admins read"
+  on public.venue_applications for select to authenticated
+  using ((select public.is_admin()));
+
+-- Storage: venue-applications (private) for the photos sent. Anyone,
+-- logged in or not, uploads them, under new/<a random id>/photo_<n>.jpg
+-- (StoragePaths.venueApplicationPhoto), up to 200 an hour from everyone
+-- together, so the bucket can't be flooded; only admins read them. The
+-- cover is copied to venue-photos once the ground is approved.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('venue-applications', 'venue-applications', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do nothing;
+
+create or replace function public.recent_application_photos()
+returns int
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select count(*)::int from storage.objects
+  where bucket_id = 'venue-applications' and created_at > now() - interval '1 hour';
+$$;
+
+revoke execute on function public.recent_application_photos() from public;
+grant execute on function public.recent_application_photos() to anon, authenticated;
+
+drop policy if exists "storage: ground application photos upload by anyone" on storage.objects;
+create policy "storage: ground application photos upload by anyone"
+  on storage.objects for insert to anon, authenticated
+  with check (
+    bucket_id = 'venue-applications'
+    and name ~ '^new/[0-9a-f-]{36}/photo_[0-9]\.jpg$'
+    and (select public.recent_application_photos()) < 200
+  );
+
+drop policy if exists "storage: ground application photos admins read" on storage.objects;
+create policy "storage: ground application photos admins read"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'venue-applications' and (select public.is_admin()));
+
+-- Anyone sends a ground for approval: [details] is add_venue's; [photo_paths]
+-- are 1 to 5 photos they uploaded (the rule above), the first to become its
+-- cover; [manager_name], [manager_email] and [manager_phone] are theirs, for
+-- the account it will be run with. The admins are told. Returns its ID.
+-- Postgres error 23505: one sent with this email is waiting already; KH429:
+-- more than 20 were sent by everyone in the last hour (try again later),
+-- which stops a flood of them.
+create or replace function public.submit_venue_application(
+  details jsonb, manager_name text, manager_email text, manager_phone text, photo_paths text[])
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v public.venues;
+  g public.grounds;
+  who text := trim(coalesce(submit_venue_application.manager_name, ''));
+  email text := lower(trim(coalesce(submit_venue_application.manager_email, '')));
+  application uuid;
+begin
+  -- What the ground needs before it can be checked; add_venue checks the rest.
+  if jsonb_typeof(submit_venue_application.details) is distinct from 'object'
+     or jsonb_typeof(submit_venue_application.details -> 'ground') is distinct from 'object' then
+    raise exception 'The ground''s details are missing' using errcode = '22023';
+  end if;
+  v := jsonb_populate_record(null::public.venues, submit_venue_application.details);
+  g := jsonb_populate_record(null::public.grounds, submit_venue_application.details -> 'ground');
+  if char_length(trim(coalesce(v.name, ''))) not between 2 and 80 then
+    raise exception 'Enter the ground''s name' using errcode = '22023';
+  end if;
+  if trim(coalesce(v.dzongkhag, '')) = '' then
+    raise exception 'Choose the ground''s dzongkhag' using errcode = '22023';
+  end if;
+  if coalesce(v.phone, '') !~ '^\+[0-9]{8,15}$' then
+    raise exception 'Enter the ground''s phone number' using errcode = '22023';
+  end if;
+  if v.latitude is null or v.longitude is null then
+    raise exception 'Put the ground on the map' using errcode = '22023';
+  end if;
+  if g.price_per_hour_nu is null or g.price_per_hour_nu not between 1 and 100000 then
+    raise exception 'Enter the ground''s price per hour' using errcode = '22023';
+  end if;
+  if coalesce(cardinality(submit_venue_application.photo_paths), 0) not between 1 and 5
+     or exists (
+       select 1 from unnest(submit_venue_application.photo_paths) path
+       where path !~ '^new/[0-9a-f-]{36}/photo_[0-9]\.jpg$'
+          or not exists (select 1 from storage.objects o where o.bucket_id = 'venue-applications' and o.name = path)
+     ) then
+    raise exception 'Add 1 to 5 photos of the ground' using errcode = '22023';
+  end if;
+  if char_length(who) not between 1 and 100 then
+    raise exception 'Enter your name' using errcode = '22023';
+  end if;
+  if email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or char_length(email) > 200 then
+    raise exception 'Enter your email' using errcode = '22023';
+  end if;
+  if coalesce(submit_venue_application.manager_phone, '') !~ '^\+[0-9]{8,15}$' then
+    raise exception 'Enter your mobile number' using errcode = '22023';
+  end if;
+  if (select count(*) from public.venue_applications a where a.created_at > now() - interval '1 hour') >= 20 then
+    raise exception 'Many grounds were sent in the last hour. Please try again later' using errcode = 'KH429';
+  end if;
+
+  begin
+    insert into public.venue_applications (details, manager_name, manager_email, manager_phone, photo_paths)
+    values (submit_venue_application.details, who, email, submit_venue_application.manager_phone,
+            submit_venue_application.photo_paths)
+    returning id into application;
+  exception when unique_violation then
+    raise exception 'A ground sent with this email is waiting to be checked already' using errcode = '23505';
+  end;
+
+  perform public.add_admin_notification('venue_application', jsonb_build_object(
+    'application_id', application, 'venue_name', trim(v.name), 'name', who));
+  return application;
+end;
+$$;
+
+revoke execute on function public.submit_venue_application(jsonb, text, text, text, text[]) from public;
+grant execute on function public.submit_venue_application(jsonb, text, text, text, text[]) to anon, authenticated;
+
+-- Admins answer an application that is waiting; the review-venue-application
+-- Edge Function calls it as the admin, after making the account. [approve]:
+-- the ground is made from it (add_venue) with [manager], that account, as
+-- its manager, who is told when they log in; [cover_url] is its cover
+-- (the first photo, copied to venue-photos); their name and phone go on the
+-- account where it has none. Returns the new ground's ID. Otherwise it's
+-- sent back with [note], the reason; returns null. Postgres error 22023:
+-- answered already, or that account can't run a ground (set_venue_manager).
+create or replace function public.review_venue_application(
+  application uuid, approve boolean, note text default null, manager uuid default null, cover_url text default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  a public.venue_applications;
+  venue uuid;
+begin
+  if not public.is_admin() or not public.is_active_profile(me) then
+    raise exception 'Only admins can answer ground applications' using errcode = '42501';
+  end if;
+  select * into a from public.venue_applications where id = application for update;
+  if not found then
+    raise exception 'No application with this ID' using errcode = 'P0002';
+  end if;
+  if a.status <> 'pending' then
+    raise exception 'This application has been answered already' using errcode = '22023';
+  end if;
+
+  if not approve then
+    if nullif(trim(coalesce(note, '')), '') is null then
+      raise exception 'Say what they should change' using errcode = '22023';
+    end if;
+    update public.venue_applications
+    set status = 'rejected', admin_note = left(trim(note), 500), reviewed_by = me, reviewed_at = now()
+    where id = a.id;
+    return null;
+  end if;
+
+  if manager is null then
+    raise exception 'The account that runs it is needed' using errcode = '22023';
+  end if;
+  update public.profiles
+  set full_name = case when trim(full_name) = '' then a.manager_name else full_name end,
+      phone = coalesce(phone, a.manager_phone)
+  where id = manager;
+  venue := public.add_venue(
+    a.details || jsonb_build_object('venue_type', 'sports_ground', 'cover_url', review_venue_application.cover_url),
+    manager);
+  -- add_venue's set_venue_manager told them they run it now: it says their
+  -- ground is approved (its push, sent after this, reads it so too).
+  update public.notifications n
+  set data = n.data || jsonb_build_object('approved', true)
+  where n.user_id = manager and n.type = 'venue_assigned' and n.data ->> 'venue_id' = venue::text;
+  update public.venue_applications
+  set status = 'approved', venue_id = venue, manager_id = manager, admin_note = null,
+      reviewed_by = me, reviewed_at = now()
+  where id = a.id;
+  return venue;
+end;
+$$;
+
+revoke execute on function public.review_venue_application(uuid, boolean, text, uuid, text) from public, anon;
+grant execute on function public.review_venue_application(uuid, boolean, text, uuid, text) to authenticated;
+
 
 -- Make the app's API see the new functions now, not in a few minutes.
 notify pgrst, 'reload schema';

@@ -11,6 +11,7 @@ import '../../../core/utils/price_utils.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/ground.dart';
 import '../../../shared/models/ground_booking.dart';
+import '../../../shared/models/opponent_post.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
@@ -26,10 +27,12 @@ import '../../../web/web_widgets.dart';
 import '../data/booking_repository.dart';
 import '../logic/booking_insights.dart';
 import '../providers/booking_providers.dart';
+import '../providers/opponent_providers.dart';
 import '../providers/venue_providers.dart';
 import '../widgets/booking_actions.dart';
 import '../widgets/contact_row.dart';
 import '../widgets/fact_row.dart';
+import '../widgets/opponent_manager_sheets.dart';
 import '../widgets/phone_booking_sheet.dart';
 import '../widgets/status_pill.dart';
 
@@ -375,6 +378,9 @@ class _OwnerBookingTileState extends ConsumerState<_OwnerBookingTile> {
     final within = BookingInsights.answerWithin(booking);
     final toAnswer = waiting && !booking.hasStarted();
     final toCollect = booking.isOwed && booking.hasStarted();
+    final opponent = booking.isBlock
+        ? null
+        : ref.watch(bookingOpponentPostProvider((venueId: booking.venueId, bookingId: booking.id)));
 
     final Widget trailing;
     if (_busy) {
@@ -449,6 +455,13 @@ class _OwnerBookingTileState extends ConsumerState<_OwnerBookingTile> {
                 if (!booking.isBlock)
                   Text('${PriceUtils.nu(booking.priceNu)} · ${AppStrings.paymentStatusLabel(booking.paymentStatus)}',
                       style: muted),
+                if (opponent != null && OpponentStatus.isLive(opponent.status))
+                  Text(
+                    opponent.isMatched && opponent.opponentTeam != null
+                        ? AppStrings.vsTeam(opponent.opponentTeam!)
+                        : AppStrings.needsOpponent,
+                    style: muted.copyWith(color: p.brand, fontWeight: FontWeight.w600),
+                  ),
               ],
             ),
           ],
@@ -572,6 +585,10 @@ class _OwnerBookingDetailsState extends ConsumerState<_OwnerBookingDetails> {
     // The regular booking holding its day and time every week, if any.
     final regulars = booking.isBlock ? null : ref.watch(regularBookingsProvider(booking.groundId)).valueOrNull;
     final regular = regulars?.where((r) => r.slot == booking.weeklyTime).firstOrNull;
+    // Its search for an opponent, if it has one.
+    final opponent = booking.isBlock
+        ? null
+        : ref.watch(bookingOpponentPostProvider((venueId: booking.venueId, bookingId: booking.id)));
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -619,6 +636,16 @@ class _OwnerBookingDetailsState extends ConsumerState<_OwnerBookingDetails> {
                   value: [AppStrings.everyWeekday(regular.weekday, regular.startHour, regular.endHour), regular.name]
                       .join(' · '),
                 ),
+              if (opponent != null && OpponentStatus.isLive(opponent.status))
+                FactRow(
+                  icon: opponentIcon,
+                  label: AppStrings.opponentLabel,
+                  value: switch (opponent.status) {
+                    OpponentStatus.matched => opponent.opponentTeam ?? '',
+                    OpponentStatus.requested => AppStrings.askedInApp,
+                    _ => '${AppStrings.lookingForOpponent} · ${AppStrings.teamsWantToPlay(opponent.waitingCount).toLowerCase()}',
+                  },
+                ),
               if (customerNote.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 MessageBox(title: AppStrings.messageFromCustomer, message: customerNote),
@@ -632,14 +659,37 @@ class _OwnerBookingDetailsState extends ConsumerState<_OwnerBookingDetails> {
             if (_saving)
               const Center(child: CircularProgressIndicator())
             else
-              ..._actions(booking, canMakeRegular: regulars != null && regular == null && booking.canBeMadeRegular),
+              ..._actions(booking,
+                  canMakeRegular: regulars != null && regular == null && booking.canBeMadeRegular, opponent: opponent),
           ],
         ),
       ),
     );
   }
 
-  List<Widget> _actions(GroundBooking booking, {required bool canMakeRegular}) {
+  /// Opens the search for its opponent over this sheet, or starts one.
+  void _openOpponent(GroundBooking booking, OpponentPost? post) {
+    if (post != null) {
+      showOpponentPost(context, booking.venueId, post);
+      return;
+    }
+    final ground = ref
+        .read(venueDetailsProvider(booking.venueId))
+        .valueOrNull
+        ?.grounds
+        .where((g) => g.id == booking.groundId)
+        .firstOrNull;
+    if (ground == null) return;
+    showAppSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => FindOpponentSheet(venueId: booking.venueId, ground: ground, booking: booking),
+    );
+  }
+
+  List<Widget> _actions(GroundBooking booking, {required bool canMakeRegular, OpponentPost? opponent}) {
     const gap = SizedBox(height: 10);
     final outlined = OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54));
     final phone = booking.contactPhone;
@@ -700,6 +750,19 @@ class _OwnerBookingDetailsState extends ConsumerState<_OwnerBookingDetails> {
           icon: Icon(booking.paymentStatus == PaymentStatus.paid ? Icons.money_off_outlined : Icons.paid_outlined),
           label: Text(booking.paymentStatus == PaymentStatus.paid ? AppStrings.markNotPaid : AppStrings.markPaid),
           onPressed: () => _setPaid(booking.paymentStatus != PaymentStatus.paid),
+        ),
+        gap,
+      ],
+      // No one to play: find them an opponent, or see the search going on.
+      if (booking.isOpen && !started) ...[
+        OutlinedButton.icon(
+          style: outlined,
+          icon: const Icon(opponentIcon),
+          label: Text(opponent != null && OpponentStatus.isLive(opponent.status)
+              ? AppStrings.seeSearch
+              : AppStrings.findOpponent),
+          onPressed: () =>
+              _openOpponent(booking, opponent != null && OpponentStatus.isLive(opponent.status) ? opponent : null),
         ),
         gap,
       ],

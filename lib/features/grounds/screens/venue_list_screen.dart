@@ -9,6 +9,7 @@ import '../../../core/location/my_position.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/utils/bhutan_time.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../shared/models/venue.dart';
 import '../../../shared/widgets/empty_state.dart';
@@ -27,9 +28,12 @@ import '../../auth/data/auth_repository.dart';
 import '../../customer/providers/search_providers.dart';
 import '../../customer/widgets/dzongkhag_selector.dart';
 import '../providers/booking_providers.dart';
+import '../providers/opponent_providers.dart';
 import '../providers/venue_providers.dart';
+import '../widgets/opponent_manager_sheets.dart' show opponentIcon;
 import '../widgets/sport_icon.dart';
 import '../widgets/venue_card.dart';
+import 'play_tonight_screen.dart' show playTonightIcon;
 
 /// Sports grounds, on their own screen (workers, whose home is their
 /// dashboard, and visitors from Welcome who haven't logged in). Customers see
@@ -85,9 +89,12 @@ class VenueListScreen extends ConsumerWidget {
 }
 
 /// Pull to refresh on a list of sports grounds: the venues, the customer's
-/// bookings, and where the phone is now (it may have moved).
+/// bookings, the free times and open matches, and where the phone is now (it
+/// may have moved).
 Future<void> refreshSportsGrounds(WidgetRef ref) {
   ref.invalidate(myPositionProvider);
+  ref.invalidate(openMatchesProvider);
+  ref.invalidate(freeTimesProvider);
   return Future.wait([ref.refresh(venuesProvider.future), ref.refresh(myBookingsProvider.future)]);
 }
 
@@ -113,6 +120,9 @@ class SportsGroundsSection extends ConsumerWidget {
           const _MyBookingsCard(),
           const SizedBox(height: 28),
         ],
+        // Wants to play now: every free time left today, a tap from booking.
+        const _PlayTonightCard(),
+        const SizedBox(height: 20),
         if (showTitle) ...[
           const SectionHeader(AppStrings.sportsGrounds),
           const SizedBox(height: 10),
@@ -138,6 +148,8 @@ class SportsGroundsSection extends ConsumerWidget {
         ),
         // Below the grounds, so finding a ground stays as it was.
         const SizedBox(height: 16),
+        const _FindMatchCard(),
+        const SizedBox(height: 12),
         const _TournamentsCard(),
       ],
     );
@@ -311,6 +323,59 @@ class _DistancePrompt extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Every time still free today at the grounds in the chosen area: how many,
+/// and the way to them.
+class _PlayTonightCard extends ConsumerWidget {
+  const _PlayTonightCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final free = ref.watch(freeTimesProvider(BhutanTime.today())).valueOrNull?.length ?? 0;
+    final p = context.palette;
+    return Card(
+      color: p.brandTint,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: p.brand.withValues(alpha: 0.3)),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: const IconTile(icon: playTonightIcon, size: 44),
+        title: const Text(AppStrings.playTonight, style: TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Text(AppStrings.freeTimesToday(free)),
+        trailing: Icon(Icons.chevron_right_rounded, color: p.brand),
+        onTap: () => context.push(Routes.playTonight),
+      ),
+    );
+  }
+}
+
+/// Teams that have a ground but no one to play, in the chosen area: how
+/// many, and the way to ask to play them.
+class _FindMatchCard extends ConsumerWidget {
+  const _FindMatchCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final open = ref.watch(openMatchesProvider).valueOrNull?.where((m) => !m.isMine).length ?? 0;
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: Badge(
+          isLabelVisible: open > 0,
+          backgroundColor: context.palette.brand,
+          label: Text('$open'),
+          child: const IconTile(icon: opponentIcon, size: 44),
+        ),
+        title: const Text(AppStrings.findMatch, style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(AppStrings.openMatchesCount(open)),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
+        onTap: () => context.push(Routes.findMatch),
       ),
     );
   }

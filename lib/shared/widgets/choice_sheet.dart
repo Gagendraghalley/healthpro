@@ -9,6 +9,8 @@ import 'app_sheet.dart';
 /// With [searchHint], a box at the top narrows the list as you type: to
 /// options whose label, or one of [searchTermsOf] (other spellings, towns),
 /// contains what's typed; a match on one of those is shown under the label.
+/// An option [unavailableOf] gives a note for (e.g. 'Coming soon') is greyed
+/// out with that note beside it, and can't be tapped.
 Future<T?> showChoiceSheet<T>(
   BuildContext context, {
   required String title,
@@ -17,6 +19,7 @@ Future<T?> showChoiceSheet<T>(
   required String Function(T option) labelOf,
   String? searchHint,
   List<String> Function(T option)? searchTermsOf,
+  String? Function(T option)? unavailableOf,
 }) {
   return showAppSheet<T>(
     context: context,
@@ -31,6 +34,7 @@ Future<T?> showChoiceSheet<T>(
       labelOf: labelOf,
       searchHint: searchHint,
       searchTermsOf: searchTermsOf,
+      unavailableOf: unavailableOf,
     ),
   );
 }
@@ -42,6 +46,7 @@ class _ChoiceSheet<T> extends StatefulWidget {
   final String Function(T option) labelOf;
   final String? searchHint;
   final List<String> Function(T option)? searchTermsOf;
+  final String? Function(T option)? unavailableOf;
 
   const _ChoiceSheet({
     required this.title,
@@ -50,6 +55,7 @@ class _ChoiceSheet<T> extends StatefulWidget {
     required this.labelOf,
     required this.searchHint,
     required this.searchTermsOf,
+    required this.unavailableOf,
   });
 
   @override
@@ -114,9 +120,11 @@ class _ChoiceSheetState<T> extends State<_ChoiceSheet<T>> {
                       prefixIcon: const Icon(Icons.search_rounded),
                     ),
                     onChanged: (text) => setState(() => _query = text),
-                    // Enter picks the only one left.
+                    // Enter picks the only one left, if it can be picked.
                     onSubmitted: (_) {
-                      if (shown.length == 1) Navigator.pop(context, shown.single.$1);
+                      if (shown.length == 1 && widget.unavailableOf?.call(shown.single.$1) == null) {
+                        Navigator.pop(context, shown.single.$1);
+                      }
                     },
                   ),
                 ),
@@ -132,22 +140,52 @@ class _ChoiceSheetState<T> extends State<_ChoiceSheet<T>> {
                         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                         children: [
                           for (final (option, matchedBy) in shown)
-                            ListTile(
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                              selectedTileColor: context.palette.brandTint,
-                              title: Text(widget.labelOf(option)),
-                              subtitle: matchedBy == null ? null : Text(matchedBy),
-                              selected: option == widget.selected,
-                              trailing: option == widget.selected ? const Icon(Icons.check_rounded) : null,
-                              onTap: () => Navigator.pop(context, option),
-                            ),
+                            if (widget.unavailableOf?.call(option) case final note?)
+                              ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                enabled: false,
+                                title: Text(widget.labelOf(option)),
+                                subtitle: matchedBy == null ? null : Text(matchedBy),
+                                trailing: _UnavailableBadge(note),
+                              )
+                            else
+                              ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                selectedTileColor: context.palette.brandTint,
+                                title: Text(widget.labelOf(option)),
+                                subtitle: matchedBy == null ? null : Text(matchedBy),
+                                selected: option == widget.selected,
+                                trailing: option == widget.selected ? const Icon(Icons.check_rounded) : null,
+                                onTap: () => Navigator.pop(context, option),
+                              ),
                         ],
                       ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 'Coming soon' beside an option that can't be picked yet: dark ink on gold
+/// in both modes, like the 'Soon' badge on Customer Home.
+class _UnavailableBadge extends StatelessWidget {
+  final String note;
+
+  const _UnavailableBadge(this.note);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(color: context.palette.gold, borderRadius: BorderRadius.circular(Radii.sm)),
+      child: Text(
+        note,
+        style: TextStyle(color: AppPalette.light.ink, fontWeight: FontWeight.w700, fontSize: 12),
       ),
     );
   }

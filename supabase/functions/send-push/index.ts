@@ -196,6 +196,15 @@ function matchDayTime(iso: unknown): string | undefined {
   return `${dayLabel(t)}, ${clock}`;
 }
 
+/** When [iso] is on the clock: 'at 6 pm', 'at 9:30 am' (Bhutan time); 'soon' if it doesn't say, as AppStrings._noticeClock. */
+function noticeClock(iso: unknown): string {
+  const ms = Date.parse(str(iso) ?? "");
+  if (Number.isNaN(ms)) return "soon";
+  const t = bhutan(ms);
+  const h = t.getUTCHours(), m = t.getUTCMinutes();
+  return `at ${m === 0 ? hourLabel(h) : `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`}`;
+}
+
 /** 'Nu. 1,500', as PriceUtils.nu. */
 const nu = (amount: number) => `Nu. ${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
 const num = (value: unknown) => (typeof value === "number" ? value : undefined);
@@ -253,7 +262,10 @@ export function pushTitle(type: string, data: Data): string {
       return data.by === "worker"
         ? `${text(data, "worker_name", "The worker")} marked your job as done`
         : `${text(data, "customer_name", "The customer")} marked the job as done`;
-    case "venue_assigned": return `You now run ${text(data, "venue_name", "a ground")}`;
+    case "venue_assigned":
+      return data.approved === true
+        ? `${text(data, "venue_name", "Your ground")} is approved!`
+        : `You now run ${text(data, "venue_name", "a ground")}`;
     case "booking_new":
       return data.status === "confirmed"
         ? `${text(data, "customer_name", "A customer")} booked ${text(data, "ground_name", "your ground")}`
@@ -310,6 +322,33 @@ export function pushTitle(type: string, data: Data): string {
       return (str(data.champion) ?? "").trim() !== ""
         ? `${text(data, "champion", "")} won ${text(data, "tournament_name", "the tournament")}!`
         : `${text(data, "tournament_name", "The tournament")} is over`;
+    case "opponent_requested": return `${text(data, "team_name", "A team")} asks for an opponent`;
+    case "opponent_reply": return `${text(data, "reply_team", "A team")} wants to play ${text(data, "team_name", "your game")}`;
+    case "opponent_withdrawn":
+      return data.by === "opponent"
+        ? `${text(data, "reply_team", "The opponent")} can't play ${text(data, "team_name", "the match")}`
+        : `${text(data, "team_name", "A team")} doesn't need an opponent any more`;
+    case "opponent_status":
+      if (data.status === "matched") return `You play ${text(data, "opponent_team", "a team")}!`;
+      if (data.status === "open") {
+        return data.reopened === true
+          ? `${text(data, "reply_team", "Your opponent")} can't play`
+          : `${text(data, "venue_name", "The ground")} is finding you an opponent`;
+      }
+      if (data.was === "requested") return `${text(data, "venue_name", "The ground")} can't find you an opponent`;
+      if (data.was === "matched") return `Your match with ${text(data, "opponent_team", "the other team")} is off`;
+      return `${text(data, "venue_name", "The ground")} stopped looking for an opponent`;
+    case "opponent_answer":
+      if (data.status === "accepted") return `You play ${text(data, "team_name", "the match")}!`;
+      if (data.status === "declined") return `${text(data, "team_name", "The team")} has an opponent`;
+      return data.was_chosen === true
+        ? `Your match with ${text(data, "team_name", "the other team")} is off`
+        : `${text(data, "team_name", "The team")} doesn't need an opponent any more`;
+    case "booking_reminder": return `Your game at ${text(data, "venue_name", "the ground")} starts ${noticeClock(data.starts_at)}`;
+    case "opponent_reminder": return `You play ${text(data, "team_name", "your match")} ${noticeClock(data.starts_at)}`;
+    case "tournament_match_reminder": return `Match ${num(data.match_number) ?? ""} starts ${noticeClock(data.starts_at)}`;
+    case "booking_request_expiring": return `Answer ${text(data, "customer_name", "a customer")}'s request`;
+    case "venue_application": return `${text(data, "name", "Someone")} wants to list ${text(data, "venue_name", "their ground")}`;
     default: return "Kuzu Help";
   }
 }
@@ -352,7 +391,10 @@ export function pushBody(type: string, data: Data): string {
     case "job_accepted": return note || "They'll call you on the number you gave.";
     case "job_declined": return note || "Try another worker for this job.";
     case "job_completed": return data.by === "worker" ? "How did it go? Leave a review." : "";
-    case "venue_assigned": return "Answer its bookings, and keep its type, price and timings up to date here.";
+    case "venue_assigned":
+      return data.approved === true
+        ? "You run it now. Set its timings so players can book it."
+        : "Answer its bookings, and keep its type, price and timings up to date here.";
     case "booking_new":
       return [bookingTime(data), data.status === "pending" ? "Tap to confirm or reject." : ""]
         .filter((s) => s !== "").join(" · ");
@@ -446,6 +488,36 @@ export function pushBody(type: string, data: Data): string {
     case "tournament_announcement": return str(data.body) ?? "";
     case "tournament_cancelled": return "Sorry: the organiser cancelled it.";
     case "tournament_completed": return "Tap to see the results and winners.";
+    case "opponent_requested": return [bookingTime(data), note, "Tap to post it."].filter((s) => s !== "").join(" · ");
+    case "opponent_reply": return [bookingTime(data), note, "Tap to choose a team."].filter((s) => s !== "").join(" · ");
+    case "opponent_withdrawn":
+      return data.by === "opponent"
+        ? [bookingTime(data), "The search is open again."].filter((s) => s !== "").join(" · ")
+        : bookingTime(data);
+    case "opponent_status":
+      if (data.status === "open") {
+        return data.reopened === true
+          ? ["The ground is looking for another opponent.", bookingTime(data)].filter((s) => s !== "").join(" · ")
+          : [bookingTime(data), "Teams can now ask to play you."].filter((s) => s !== "").join(" · ");
+      }
+      if (data.status === "matched") return bookingTime(data);
+      return note || bookingTime(data);
+    case "opponent_answer":
+      return data.status === "declined" ? "Another team was chosen. Find another match." : bookingTime(data);
+    case "booking_reminder": {
+      const opponent = str(data.opponent_team)?.trim();
+      return [bookingTime(data), opponent ? `vs ${opponent}` : ""].filter((s) => s !== "").join(" · ");
+    }
+    case "opponent_reminder": return [str(data.venue_name) ?? "", bookingTime(data)].filter((s) => s !== "").join(" · ");
+    case "tournament_match_reminder":
+      return [
+        `${text(data, "home_name", "To be decided")} v ${text(data, "away_name", "To be decided")}`,
+        str(data.ground_name),
+        str(data.tournament_name),
+      ].filter((s) => s !== undefined).join(" · ");
+    case "booking_request_expiring":
+      return [bookingTime(data), `Unanswered, it's cancelled ${noticeClock(data.lapses_at)}.`].filter((s) => s !== "").join(" · ");
+    case "venue_application": return "Tap to check it, then approve it or send it back.";
     default: return "";
   }
 }

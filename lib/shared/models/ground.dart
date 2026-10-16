@@ -167,6 +167,19 @@ class GroundDraft {
     this.eveningFromHour = 17,
   });
 
+  /// What [toJson] made, read back (a ground application's 'ground').
+  factory GroundDraft.fromJson(Map<String, dynamic> json) => GroundDraft(
+        name: json['name'] as String? ?? '',
+        sport: json['sport'] as String? ?? Sport.futsal,
+        format: json['format'] as String?,
+        surface: json['surface'] as String?,
+        isIndoor: json['is_indoor'] as bool? ?? false,
+        hasFloodlights: json['has_floodlights'] as bool? ?? true,
+        pricePerHourNu: json['price_per_hour_nu'] as int? ?? 0,
+        eveningPriceNu: json['evening_price_nu'] as int?,
+        eveningFromHour: json['evening_from_hour'] as int? ?? 17,
+      );
+
   /// The grounds columns the manager may change (not venue_id once it's made).
   Map<String, dynamic> toJson() => {
         'name': name.length > 60 ? name.substring(0, 60).trim() : name, // the column's limit

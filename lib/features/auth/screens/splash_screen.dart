@@ -42,10 +42,13 @@ class SplashScreen extends ConsumerWidget {
       }
     });
     final start = ref.watch(startRouteProvider);
+    final failed = start.hasError && !start.isLoading;
 
     return Scaffold(
-      backgroundColor: context.palette.surface,
-      body: start.hasError && !start.isLoading
+      // The logo on white, in dark mode too: as the launch screens (and the
+      // website's loader) show it, and its dark brown name needs.
+      backgroundColor: failed ? context.palette.surface : Colors.white,
+      body: failed
           ? SafeArea(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

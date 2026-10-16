@@ -41,13 +41,16 @@ void main() {
     await enterField(tester, AppStrings.mobileNumber, '17123456');
     await enterField(tester, AppStrings.yearsExperience, '8');
     await scrollAndTap(tester, find.byType(DzongkhagField));
-    await tester.tap(find.text('Chhukha').last);
+    await tester.tap(find.text('Chhukha').last); // 'Coming soon': only Thimphu is open so far
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.dzongkhagComingSoon), findsWidgets);
+    await tester.tap(find.text('Thimphu').last);
     await tester.pumpAndSettle();
     await scrollAndTap(tester, find.text(AppStrings.saveAndContinue));
 
     expect(fakes.worker.workerProfile?.whatsappNumber, '+97517123456');
     expect(fakes.worker.workerProfile?.yearsExperience, 8);
-    expect(fakes.profile.profile.dzongkhag, 'Chhukha');
+    expect(fakes.profile.profile.dzongkhag, 'Thimphu');
 
     // B2: at least one service, with an optional price.
     expect(find.text(AppStrings.setupStep(2, 3)), findsOneWidget);

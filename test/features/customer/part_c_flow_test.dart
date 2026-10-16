@@ -76,6 +76,7 @@ void main() {
 
   testWidgets('C2 lists only workers offering the service in the chosen dzongkhag',
       (tester) async {
+    openAllDzongkhags();
     await openHome(tester);
 
     await tapAndSettle(tester, 'Plumber');
@@ -96,6 +97,7 @@ void main() {
 
   testWidgets('C2 "All dzongkhags" lists workers from everywhere, and is remembered',
       (tester) async {
+    openAllDzongkhags();
     await openHome(tester);
 
     await tapAndSettle(tester, 'Plumber');
@@ -110,6 +112,7 @@ void main() {
   });
 
   testWidgets('the dzongkhag list narrows as you type: a name, another spelling or a town', (tester) async {
+    openAllDzongkhags();
     await openHome(tester);
     await tapAndSettle(tester, 'Thimphu'); // 'Your area'
     final typing = find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField));
@@ -133,6 +136,7 @@ void main() {
   });
 
   testWidgets('C2 says so when there is nobody in that dzongkhag yet', (tester) async {
+    openAllDzongkhags();
     await openHome(tester);
 
     await tapAndSettle(tester, 'Plumber');
@@ -142,6 +146,7 @@ void main() {
   });
 
   testWidgets('the chosen dzongkhag is remembered after a restart', (tester) async {
+    openAllDzongkhags();
     await pumpApp(
       tester,
       loggedIn: true,
@@ -153,6 +158,60 @@ void main() {
 
     await tapAndSettle(tester, 'Plumber');
     expect(find.text('Karma Wangdi'), findsOneWidget);
+  });
+
+  group('only Thimphu is open so far', () {
+    testWidgets('the other dzongkhags say "Coming soon" and can\'t be picked; there is no "All dzongkhags"',
+        (tester) async {
+      await openHome(tester);
+      await tapAndSettle(tester, 'Plumber');
+      await tapAndSettle(tester, 'Thimphu');
+      final sheet = find.byType(BottomSheet);
+      expect(find.descendant(of: sheet, matching: find.text(AppStrings.allDzongkhags)), findsNothing);
+      final thimphu = find.descendant(of: sheet, matching: find.widgetWithText(ListTile, 'Thimphu'));
+      final bumthang = find.descendant(of: sheet, matching: find.widgetWithText(ListTile, 'Bumthang'));
+      expect(tester.getTopLeft(thimphu).dy, lessThan(tester.getTopLeft(bumthang).dy)); // the open one first
+      expect(find.descendant(of: thimphu, matching: find.text(AppStrings.dzongkhagComingSoon)), findsNothing);
+      expect(tester.widget<ListTile>(bumthang).enabled, isFalse);
+      expect(find.descendant(of: bumthang, matching: find.text(AppStrings.dzongkhagComingSoon)), findsOneWidget);
+
+      await tester.tap(bumthang);
+      await tester.pumpAndSettle();
+      expect(sheet, findsOneWidget); // nothing picked
+
+      // Typed down to one not open yet, Enter doesn't pick it either.
+      final typing = find.descendant(of: sheet, matching: find.byType(TextField));
+      await tester.enterText(typing, 'paro');
+      await tester.pump(); // narrowed to Paro
+      expect(find.descendant(of: sheet, matching: find.byType(ListTile)), findsOneWidget);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(sheet, findsOneWidget);
+
+      await tester.enterText(typing, 'thim');
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+      expect(find.text('Pema Dorji'), findsOneWidget);
+    });
+
+    for (final saved in ['Paro', kAllDzongkhags]) {
+      testWidgets('a search area remembered from before ("$saved") goes back to Thimphu', (tester) async {
+        await pumpApp(
+          tester,
+          loggedIn: true,
+          hasPassword: true,
+          directory: directory(),
+          savedSettings: {'selected_dzongkhag': saved},
+        );
+        expect(find.text('Thimphu'), findsOneWidget);
+
+        await tapAndSettle(tester, 'Plumber');
+        expect(find.text('Pema Dorji'), findsOneWidget);
+        expect(find.text('Karma Wangdi'), findsNothing); // Paro
+      });
+    }
   });
 
   testWidgets('C3 shows services, reviews and the Call and WhatsApp buttons', (tester) async {

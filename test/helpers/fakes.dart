@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:sports_services/app.dart';
 import 'package:sports_services/core/constants/app_constants.dart';
+import 'package:sports_services/core/constants/dzongkhags.dart';
 import 'package:sports_services/core/location/location_service.dart';
 import 'package:sports_services/core/sharing/file_sharer.dart';
 import 'package:sports_services/core/location/my_position.dart';
@@ -16,8 +17,10 @@ import 'package:sports_services/features/customer/data/review_repository.dart';
 import 'package:sports_services/features/customer/data/saved_workers_repository.dart';
 import 'package:sports_services/features/grounds/data/booking_repository.dart';
 import 'package:sports_services/features/grounds/data/inventory_repository.dart';
+import 'package:sports_services/features/grounds/data/opponent_repository.dart';
 import 'package:sports_services/features/grounds/logic/inventory_catalogue.dart';
 import 'package:sports_services/features/grounds/data/subscription_repository.dart';
+import 'package:sports_services/features/grounds/data/venue_application_repository.dart';
 import 'package:sports_services/features/grounds/data/venue_repository.dart';
 import 'package:sports_services/features/jobs/data/job_repository.dart';
 import 'package:sports_services/features/notifications/data/notification_repository.dart';
@@ -33,6 +36,7 @@ import 'package:sports_services/shared/models/ground_booking.dart';
 import 'package:sports_services/shared/models/income.dart';
 import 'package:sports_services/shared/models/inventory_item.dart';
 import 'package:sports_services/shared/models/job_request.dart';
+import 'package:sports_services/shared/models/opponent_post.dart';
 import 'package:sports_services/shared/models/profile.dart';
 import 'package:sports_services/shared/models/regular_booking.dart';
 import 'package:sports_services/shared/models/report.dart';
@@ -44,6 +48,7 @@ import 'package:sports_services/shared/models/tournament_extras.dart';
 import 'package:sports_services/shared/models/tournament_match.dart';
 import 'package:sports_services/shared/models/tournament_team.dart';
 import 'package:sports_services/shared/models/venue.dart';
+import 'package:sports_services/shared/models/venue_application.dart';
 import 'package:sports_services/shared/models/venue_review.dart';
 import 'package:sports_services/shared/models/verification.dart';
 import 'package:sports_services/shared/models/work_photo.dart';
@@ -56,7 +61,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart' show GoogleSignInAccount;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, OAuthProvider, PostgrestException;
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, FunctionException, OAuthProvider, PostgrestException;
 
 // The whole app with Supabase replaced by in-memory fakes.
 
@@ -856,6 +861,30 @@ class FakeVenueRepository implements VenueRepository {
             ),
       ];
 
+  /// Like free_ground_times: each listed ground's times on [day] that
+  /// haven't started, less those a regular booking or an open booking has
+  /// some of.
+  @override
+  Future<List<FreeTime>> getFreeTimes(DateTime day, {String? dzongkhag}) async {
+    final now = DateTime.now();
+    final free = <FreeTime>[];
+    for (final v in venues.where((v) => _listed(v) && (dzongkhag == null || v.dzongkhag == dzongkhag))) {
+      for (final g in grounds.where((g) => g.venueId == v.id && g.isActive)) {
+        for (final slot in g.slotsOn(day)) {
+          final start = BhutanTime.at(day, slot.startHour);
+          final end = BhutanTime.at(day, slot.endHour);
+          final taken = regulars.any((r) =>
+                  r.groundId == g.id && r.weekday == slot.weekday && r.startHour < slot.endHour && slot.startHour < r.endHour) ||
+              bookings.any((b) => b.groundId == g.id && b.isOpen && b.startsAt.isBefore(end) && b.endsAt.isAfter(start));
+          if (start.isAfter(now) && !taken) {
+            free.add((venueId: v.id, groundId: g.id, sport: g.sport, start: start, end: end, priceNu: g.priceOf(slot)));
+          }
+        }
+      }
+    }
+    return free..sort((a, b) => a.start.compareTo(b.start));
+  }
+
   @override
   Future<List<VenueReview>> getReviews(String venueId) async => reviews.where((r) => r.venueId == venueId).toList();
 
@@ -987,6 +1016,112 @@ class FakeVenueRepository implements VenueRepository {
 /// manager and admins read its billing; only admins ([viewerIsAdmin]) change
 /// it (42501). Each period follows on from the last; payments are one month
 /// at a time, in the last week (KH409).
+/// Grounds sent for approval (supabase/updates.sql, section 22), as the
+/// database and the review-venue-application Edge Function keep them: one
+/// waiting at a time for each email; approving registers the ground (as
+/// add_venue) with the account made for its sender, and "emails" their login.
+class FakeVenueApplicationRepository implements VenueApplicationRepository {
+  FakeVenueApplicationRepository(this.venues, {List<VenueApplication> applications = const []})
+      : applications = [...applications];
+
+  static const temporaryPassword = 'Ab3k-Xm9p-Qr7t';
+
+  final FakeVenueRepository venues;
+  final List<VenueApplication> applications;
+  final sent = <({VenueDraft venue, GroundDraft ground, String name, String email, String phone, int photos})>[];
+  String? emailError; // why emails can't go (SMTP isn't set up); null: they do
+  bool emailHasAccount = false; // the email has an account already, so no temporary password
+  String? refusal; // what the Edge Function says when it won't approve (409)
+
+  void _save(VenueApplication a) {
+    final i = applications.indexWhere((x) => x.id == a.id);
+    i == -1 ? applications.add(a) : applications[i] = a;
+  }
+
+  VenueApplication _with(VenueApplication a, {required String status, String? adminNote, String? venueId}) =>
+      VenueApplication(
+        id: a.id,
+        status: status,
+        venue: a.venue,
+        ground: a.ground,
+        managerName: a.managerName,
+        managerEmail: a.managerEmail,
+        managerPhone: a.managerPhone,
+        photoPaths: a.photoPaths,
+        photoUrls: a.photoUrls,
+        adminNote: adminNote,
+        venueId: venueId,
+        createdAt: a.createdAt,
+      );
+
+  @override
+  Future<void> submit({
+    required VenueDraft venue,
+    required GroundDraft ground,
+    required String managerName,
+    required String managerEmail,
+    required String managerPhone,
+    required List<Uint8List> photos,
+  }) async {
+    if (applications.any((a) => a.isPending && a.managerEmail == managerEmail)) {
+      throw const PostgrestException(message: 'A ground sent with this email is waiting to be checked already', code: '23505');
+    }
+    sent.add((venue: venue, ground: ground, name: managerName, email: managerEmail, phone: managerPhone, photos: photos.length));
+    final id = 'application-${applications.length + 1}';
+    _save(VenueApplication(
+      id: id,
+      status: VerificationStatus.pending,
+      venue: venue,
+      ground: ground,
+      managerName: managerName,
+      managerEmail: managerEmail,
+      managerPhone: managerPhone,
+      photoPaths: [for (var i = 0; i < photos.length; i++) 'new/$id/photo_$i.jpg'],
+      createdAt: DateTime.now(),
+    ));
+  }
+
+  @override
+  Future<List<VenueApplication>> getAll() async {
+    final all = [...applications]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return [...all.where((a) => a.isPending).toList().reversed, ...all.where((a) => !a.isPending)];
+  }
+
+  @override
+  Future<VenueApplication?> getOne(String id) async => applications.where((a) => a.id == id).firstOrNull;
+
+  VenueApplication _waiting(String id) {
+    final a = applications.firstWhere((a) => a.id == id);
+    if (!a.isPending) {
+      throw const FunctionException(
+          status: 409, details: {'error': 'answered', 'message': 'This application has been answered already.'});
+    }
+    return a;
+  }
+
+  @override
+  Future<GroundApproval> approve(String id) async {
+    final a = _waiting(id);
+    if (refusal case final message?) {
+      throw FunctionException(status: 409, details: {'error': 'not_allowed', 'message': message});
+    }
+    final venueId = await venues.addVenue(a.venue, managerId: 'manager-of-$id', ground: a.ground);
+    _save(_with(a, status: VerificationStatus.approved, venueId: venueId));
+    return (
+      venueId: venueId,
+      email: a.managerEmail,
+      password: emailHasAccount ? null : temporaryPassword,
+      emailError: emailError,
+    );
+  }
+
+  @override
+  Future<String?> reject(String id, String note) async {
+    _save(_with(_waiting(id), status: VerificationStatus.rejected, adminNote: note));
+    return emailError;
+  }
+}
+
 class FakeSubscriptionRepository implements SubscriptionRepository {
   FakeSubscriptionRepository(this.venues,
       {required this.periods, required this.settings, required this.viewerIsAdmin, List<PaymentClaim> claims = const []})
@@ -2447,6 +2582,267 @@ class FakeBookingRepository implements BookingRepository {
     ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
 }
 
+/// Like section 19 of updates.sql: one search at a time for each game
+/// (23P01), one request to play each per player (23505), and only open
+/// matches still to come take requests (KH431). [replyUsers]: who sent each
+/// request to play (anyone but the test user unless set).
+class FakeOpponentRepository implements OpponentRepository {
+  FakeOpponentRepository(this.bookings, this.venues, {required this.userId, List<OpponentPost> posts = const []})
+      : posts = [...posts];
+
+  final List<GroundBooking> bookings; // the booking fake's
+  final FakeVenueRepository venues;
+  final String? Function() userId;
+  final List<OpponentPost> posts; // with every request to play them
+  final replyUsers = <String, String>{};
+  var _next = 1;
+
+  static const _over = PostgrestException(message: "This match isn't looking for an opponent any more", code: 'KH431');
+  static const _taken = PostgrestException(message: 'This game is looking for an opponent already', code: '23P01');
+
+  OpponentPost byId(String id) => posts.firstWhere((p) => p.id == id);
+  void _put(OpponentPost p) => posts[posts.indexWhere((x) => x.id == p.id)] = p;
+
+  bool _overlaps(String groundId, DateTime start, DateTime end) => posts.any((p) =>
+      p.groundId == groundId && OpponentStatus.isLive(p.status) && p.startsAt.isBefore(end) && p.endsAt.isAfter(start));
+
+  /// Every request still waiting or chosen turned down, apart from [kept].
+  List<OpponentReply> _endReplies(OpponentPost p, {String? kept}) => [
+        for (final r in p.replies)
+          r.id != kept && OpponentReplyStatus.isActive(r.status) ? r.withStatus(OpponentReplyStatus.declined) : r,
+      ];
+
+  GroundBooking? _booking(String? id) => id == null ? null : bookings.where((b) => b.id == id).firstOrNull;
+
+  /// The player whose game it is: who asked, or whose booking it is.
+  String? _teamOf(OpponentPost p) => p.requestedBy ?? switch (_booking(p.bookingId)) {
+        final b? when b.kind == BookingKind.customer => b.bookedBy,
+        _ => null,
+      };
+
+  @override
+  Future<List<OpenMatch>> getOpenMatches({String? dzongkhag, String? venueId}) async {
+    final me = userId();
+    return [
+      for (final p in posts..sort((a, b) => a.startsAt.compareTo(b.startsAt)))
+        if (p.isOpen && !p.hasStarted() && (venueId == null || p.venueId == venueId))
+          if (venues.venues.firstWhere((v) => v.id == p.venueId) case final v
+              when dzongkhag == null || v.dzongkhag == dzongkhag)
+            OpenMatch(
+              id: p.id,
+              venueId: p.venueId,
+              groundId: p.groundId,
+              startsAt: p.startsAt,
+              endsAt: p.endsAt,
+              teamName: p.teamName,
+              note: p.note,
+              groundName: venues.grounds.firstWhere((g) => g.id == p.groundId).name,
+              venueName: v.name,
+              venueDzongkhag: v.dzongkhag,
+              replyCount: p.waiting.length,
+              myReplyId: p.replies
+                  .where((r) => replyUsers[r.id] == me && OpponentReplyStatus.isActive(r.status))
+                  .firstOrNull
+                  ?.id,
+              myReplyStatus: p.replies
+                  .where((r) => replyUsers[r.id] == me && OpponentReplyStatus.isActive(r.status))
+                  .firstOrNull
+                  ?.status,
+              isMine: me != null && (_teamOf(p) == me || v.managerId == me),
+            ),
+    ];
+  }
+
+  @override
+  Future<String> reply({required String postId, required String team, required String phone, String? note}) async {
+    final p = byId(postId);
+    final me = userId()!;
+    if (!p.isOpen || p.hasStarted()) throw _over;
+    if (_teamOf(p) == me) throw const PostgrestException(message: 'This is your own game', code: '22023');
+    if (p.replies.any((r) => replyUsers[r.id] == me && OpponentReplyStatus.isActive(r.status))) {
+      throw const PostgrestException(message: 'You have asked to play this match already', code: '23505');
+    }
+    final id = 'reply-${_next++}';
+    replyUsers[id] = me;
+    _put(p.copyWith(replies: [
+      ...p.replies,
+      OpponentReply(
+          id: id, postId: postId, teamName: team, contactName: 'Test', phone: phone, note: note, createdAt: DateTime.now()),
+    ]));
+    return id;
+  }
+
+  @override
+  Future<void> withdrawReply(String replyId) async {
+    final p = posts.firstWhere((p) => p.replies.any((r) => r.id == replyId));
+    final r = p.replies.firstWhere((r) => r.id == replyId);
+    final replies = [for (final x in p.replies) x.id == replyId ? x.withStatus(OpponentReplyStatus.withdrawn) : x];
+    _put(r.isChosen && p.isMatched
+        ? p.copyWith(status: OpponentStatus.open, replies: replies, clearOpponent: true)
+        : p.copyWith(replies: replies));
+  }
+
+  @override
+  Future<List<MyOpponentReply>> getMyReplies() async {
+    final me = userId();
+    return [
+      for (final p in posts)
+        for (final r in p.replies)
+          if (replyUsers[r.id] == me)
+            MyOpponentReply(
+              reply: r,
+              postStatus: p.status,
+              startsAt: p.startsAt,
+              endsAt: p.endsAt,
+              postTeamName: p.teamName,
+              venueId: p.venueId,
+              venueName: venues.venues.firstWhere((v) => v.id == p.venueId).name,
+              venuePhone: venues.venues.firstWhere((v) => v.id == p.venueId).phone,
+            ),
+    ];
+  }
+
+  @override
+  Future<List<OpponentPost>> getMyBookingPosts() async {
+    final me = userId();
+    return [
+      for (final p in posts.reversed)
+        if (_booking(p.bookingId) case final b? when b.bookedBy == me && b.kind == BookingKind.customer) p,
+    ];
+  }
+
+  @override
+  Future<String> askForOpponent({required String bookingId, required String team, String? note}) async {
+    final b = _booking(bookingId)!;
+    if (!b.isOpen || b.hasStarted()) throw _over;
+    if (_overlaps(b.groundId, b.startsAt, b.endsAt)) throw _taken;
+    final id = 'post-${_next++}';
+    posts.add(OpponentPost(
+      id: id,
+      venueId: b.venueId,
+      groundId: b.groundId,
+      bookingId: b.id,
+      startsAt: b.startsAt,
+      endsAt: b.endsAt,
+      teamName: team,
+      contactName: b.contactName,
+      contactPhone: b.contactPhone,
+      note: note,
+      status: OpponentStatus.requested,
+      requestedBy: userId(),
+      createdAt: DateTime.now(),
+    ));
+    return id;
+  }
+
+  @override
+  Future<void> withdrawRequest(String postId) async {
+    final p = byId(postId);
+    _put(p.copyWith(status: OpponentStatus.closed, replies: _endReplies(p)));
+  }
+
+  @override
+  Future<List<OpponentPost>> getVenuePosts(String venueId) async =>
+      [for (final p in posts) if (p.venueId == venueId) p]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+
+  @override
+  Future<String> post({
+    required String groundId,
+    required DateTime start,
+    required DateTime end,
+    required String team,
+    String? note,
+    String? bookingId,
+    String? contact,
+    String? phone,
+  }) async {
+    final b = _booking(bookingId);
+    final (from, to) = b == null ? (start, end) : (b.startsAt, b.endsAt);
+    if (!from.isAfter(DateTime.now())) throw _over;
+    if (_overlaps(groundId, from, to)) throw _taken;
+    final id = 'post-${_next++}';
+    posts.add(OpponentPost(
+      id: id,
+      venueId: venues.grounds.firstWhere((g) => g.id == groundId).venueId,
+      groundId: groundId,
+      bookingId: bookingId,
+      startsAt: from,
+      endsAt: to,
+      teamName: team,
+      contactName: contact ?? b?.contactName,
+      contactPhone: phone ?? b?.contactPhone,
+      note: note,
+      createdAt: DateTime.now(),
+    ));
+    return id;
+  }
+
+  @override
+  Future<void> publish(String postId, {required String team, String? note}) async {
+    final p = byId(postId);
+    if (!(p.isRequested || p.isOpen) || p.hasStarted()) throw _over;
+    _put(OpponentPost(
+      id: p.id,
+      venueId: p.venueId,
+      groundId: p.groundId,
+      bookingId: p.bookingId,
+      startsAt: p.startsAt,
+      endsAt: p.endsAt,
+      teamName: team,
+      contactName: p.contactName,
+      contactPhone: p.contactPhone,
+      note: note,
+      status: OpponentStatus.open,
+      requestedBy: p.requestedBy,
+      createdAt: p.createdAt,
+      replies: p.replies,
+    ));
+  }
+
+  @override
+  Future<void> choose(String postId, String replyId) async {
+    final p = byId(postId);
+    if (!p.isOpen || p.hasStarted()) throw _over;
+    final r = p.replies.firstWhere((r) => r.id == replyId);
+    _put(p.copyWith(
+      status: OpponentStatus.matched,
+      opponentReplyId: r.id,
+      opponentTeam: r.teamName,
+      opponentName: r.contactName,
+      opponentPhone: r.phone,
+      replies: [
+        for (final x in _endReplies(p, kept: replyId)) x.id == replyId ? x.withStatus(OpponentReplyStatus.accepted) : x,
+      ],
+    ));
+  }
+
+  @override
+  Future<void> setOpponent(String postId, {required String team, String? contact, String? phone}) async {
+    final p = byId(postId);
+    if (!(p.isRequested || p.isOpen) || p.hasStarted()) throw _over;
+    _put(p.copyWith(
+      status: OpponentStatus.matched,
+      opponentTeam: team,
+      opponentName: contact,
+      opponentPhone: phone,
+      replies: _endReplies(p),
+    ));
+  }
+
+  @override
+  Future<void> reopen(String postId) async {
+    final p = byId(postId);
+    if (!p.isMatched || p.hasStarted()) throw _over;
+    _put(p.copyWith(status: OpponentStatus.open, clearOpponent: true, replies: _endReplies(p)));
+  }
+
+  @override
+  Future<void> close(String postId, {String? reason}) async {
+    final p = byId(postId);
+    _put(p.copyWith(status: OpponentStatus.closed, managerNote: reason, replies: _endReplies(p)));
+  }
+}
+
 // Test data.
 
 const plumber = ServiceCategory(id: 'cat-plumber', name: 'Plumber', icon: 'plumber', isActive: true);
@@ -2622,6 +3018,49 @@ GroundBooking groundBooking({
       freeCancelHours: venue.freeCancelHours,
     );
 
+/// [team] looking for an opponent for [booking]'s game (or, without one,
+/// tomorrow 6-8 pm at the test ground), posted by its manager unless
+/// [status] says otherwise; [replies] are other teams asking to play.
+OpponentPost opponentPost({
+  String id = 'post-1',
+  GroundBooking? booking,
+  String team = 'Karma FC',
+  String status = OpponentStatus.open,
+  String? requestedBy,
+  String? note,
+  String? opponentTeam,
+  List<OpponentReply> replies = const [],
+}) =>
+    OpponentPost(
+      id: id,
+      venueId: booking?.venueId ?? 'venue-1',
+      groundId: booking?.groundId ?? 'ground-1',
+      bookingId: booking?.id,
+      startsAt: booking?.startsAt ?? tomorrowAt(18),
+      endsAt: booking?.endsAt ?? tomorrowAt(20),
+      teamName: team,
+      contactName: booking?.contactName ?? 'Karma',
+      contactPhone: booking?.contactPhone ?? '+97517555555',
+      note: note,
+      status: status,
+      requestedBy: requestedBy,
+      opponentTeam: opponentTeam,
+      createdAt: DateTime.now().subtract(const Duration(hours: 1)),
+      replies: replies,
+    );
+
+/// [team] asking to play [postId]'s match.
+OpponentReply opponentReply(String id, String team, {String postId = 'post-1', String phone = '+97577123456', String? note}) =>
+    OpponentReply(
+      id: id,
+      postId: postId,
+      teamName: team,
+      contactName: 'Pema',
+      phone: phone,
+      note: note,
+      createdAt: DateTime.now().subtract(const Duration(minutes: 30)),
+    );
+
 WorkerService offers(String workerId, ServiceCategory category, {String? price}) => WorkerService(
       workerId: workerId,
       categoryId: category.id,
@@ -2647,12 +3086,14 @@ class Fakes {
     required this.jobs,
     required this.push,
     required this.venues,
+    required this.venueApplications,
     required this.bookings,
     required this.subscriptions,
     required this.location,
     required this.files,
     required this.tournaments,
     required this.inventory,
+    required this.opponents,
   });
 
   final FakeAuthRepository auth;
@@ -2669,12 +3110,14 @@ class Fakes {
   final FakeJobRepository jobs;
   final FakePushRepository push;
   final FakeVenueRepository venues;
+  final FakeVenueApplicationRepository venueApplications;
   final FakeBookingRepository bookings;
   final FakeSubscriptionRepository subscriptions;
   final FakeLocationService location;
   final FakeFileSharer files;
   final FakeTournamentRepository tournaments;
   final FakeInventoryRepository inventory;
+  final FakeOpponentRepository opponents;
 }
 
 Future<Fakes> pumpApp(
@@ -2714,6 +3157,10 @@ Future<Fakes> pumpApp(
   List<InventoryItem> inventory = const [], // grounds' equipment
   List<InventoryLoan> inventoryLoans = const [], // and what's lent out
   List<PaymentClaim> paymentClaims = const [], // managers' 'I've paid', latest first
+  List<OpponentPost> opponentPosts = const [], // games looking for an opponent, with their requests to play
+  List<RegularBooking> regularBookings = const [], // times held every week
+  List<VenueApplication> venueApplications = const [], // grounds sent for approval
+  Widget? app, // what to show with the fakes, if not the whole app (e.g. one web page)
 }) async {
   // A phone-sized screen (iPhone 16).
   tester.view.physicalSize = const Size(1179, 2556);
@@ -2732,7 +3179,7 @@ Future<Fakes> pumpApp(
     reviews: [...venueReviews],
     bookings: [...bookings],
     viewerIsAdmin: role == UserRole.admin,
-  );
+  )..regulars.addAll(regularBookings);
   final fakes = Fakes(
     auth: auth,
     profile: FakeProfileRepository(Profile(
@@ -2756,6 +3203,7 @@ Future<Fakes> pumpApp(
     jobs: FakeJobRepository([...jobs]),
     push: FakePushRepository(),
     venues: venueFake,
+    venueApplications: FakeVenueApplicationRepository(venueFake, applications: venueApplications),
     bookings: FakeBookingRepository(venueFake.bookings, venueFake),
     subscriptions: FakeSubscriptionRepository(
       venueFake,
@@ -2777,6 +3225,7 @@ Future<Fakes> pumpApp(
       busy: busy,
     ),
     inventory: FakeInventoryRepository(inventory, loans: inventoryLoans),
+    opponents: FakeOpponentRepository(venueFake.bookings, venueFake, userId: () => auth.userId, posts: opponentPosts),
   );
   await tester.pumpWidget(ProviderScope(
     overrides: [
@@ -2794,16 +3243,19 @@ Future<Fakes> pumpApp(
       jobRepositoryProvider.overrideWithValue(fakes.jobs),
       pushRepositoryProvider.overrideWithValue(fakes.push),
       venueRepositoryProvider.overrideWithValue(fakes.venues),
+      venueApplicationRepositoryProvider.overrideWithValue(fakes.venueApplications),
       bookingRepositoryProvider.overrideWithValue(fakes.bookings),
       subscriptionRepositoryProvider.overrideWithValue(fakes.subscriptions),
       locationServiceProvider.overrideWithValue(fakes.location),
       fileSharerProvider.overrideWithValue(fakes.files),
       tournamentRepositoryProvider.overrideWithValue(fakes.tournaments),
       inventoryRepositoryProvider.overrideWithValue(fakes.inventory),
+      opponentRepositoryProvider.overrideWithValue(fakes.opponents),
     ],
-    child: const BhutanServicesApp(),
+    child: app ?? const BhutanServicesApp(),
   ));
-  await tester.pumpAndSettle();
+  // The website's pages keep moving (their lights drift), so never settle: a frame is enough.
+  app == null ? await tester.pumpAndSettle() : await tester.pump(const Duration(seconds: 1));
   return fakes;
 }
 
@@ -2821,4 +3273,11 @@ Future<void> scrollAndTap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle(); // let the drag's fling stop, so the tap lands where the widget is
   await tester.tap(finder);
   await tester.pumpAndSettle();
+}
+
+/// For the rest of this test, every dzongkhag is open, not only those in
+/// kLiveDzongkhags: for how picking and searching work across dzongkhags.
+void openAllDzongkhags() {
+  debugOpenDzongkhags(kDzongkhags.toSet());
+  addTearDown(() => debugOpenDzongkhags(null));
 }

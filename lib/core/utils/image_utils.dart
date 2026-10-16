@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -7,7 +6,13 @@ import 'package:image_picker/image_picker.dart';
 class ImageUtils {
   static final _picker = ImagePicker();
 
+  /// Tests: what picking a photo gives instead of the camera or gallery
+  /// (null: those, as in the app).
+  @visibleForTesting
+  static Future<Uint8List?> Function(ImageSource source)? debugPicker;
+
   static Future<Uint8List?> pickAndCompress({required ImageSource source}) async {
+    if (debugPicker case final pick?) return pick(source);
     final file = await _picker.pickImage(source: source, maxWidth: 1280);
     if (file == null) return null;
     return FlutterImageCompress.compressWithFile(file.path, quality: 70, minWidth: 800);

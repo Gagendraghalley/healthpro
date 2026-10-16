@@ -159,6 +159,30 @@ class VenueDraft {
     this.coordinates,
   });
 
+  /// What [toJson] made, read back (a ground application's details).
+  factory VenueDraft.fromJson(Map<String, dynamic> json) {
+    final latitude = (json['latitude'] as num?)?.toDouble();
+    final longitude = (json['longitude'] as num?)?.toDouble();
+    return VenueDraft(
+      name: json['name'] as String? ?? '',
+      dzongkhag: json['dzongkhag'] as String? ?? '',
+      town: json['town'] as String?,
+      address: json['address'] as String?,
+      phone: json['phone'] as String? ?? '',
+      whatsappNumber: json['whatsapp_number'] as String?,
+      description: json['description'] as String?,
+      autoConfirm: json['auto_confirm'] as bool? ?? false,
+      freeCancelHours: json['free_cancel_hours'] as int? ?? 24,
+      cancellationPolicy: json['cancellation_policy'] as String?,
+      paymentInfo: json['payment_info'] as String?,
+      coordinates: latitude == null || longitude == null ? null : GeoPoint(latitude, longitude),
+    );
+  }
+
+  /// 'Town, Dzongkhag', or whichever of the two is known.
+  String get location =>
+      [town, dzongkhag].where((part) => part != null && part.trim().isNotEmpty).join(', ');
+
   Map<String, dynamic> toJson() => {
         'name': name,
         'dzongkhag': dzongkhag,

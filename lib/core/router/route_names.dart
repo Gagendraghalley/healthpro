@@ -40,6 +40,11 @@ class Routes {
   static const venueDetails = '/grounds/venue/:id';
   static const bookGround = '/grounds/venue/:id/book/:groundId';
   static const writeVenueReview = '/grounds/venue/:id/review';
+  // Teams that need an opponent, for everyone; ?tab=mine: the player's requests to play.
+  static const findMatch = '/grounds/matches';
+  static const myMatchRequests = '/grounds/matches?tab=mine';
+  // Every free time left today (or tomorrow), for everyone.
+  static const playTonight = '/grounds/tonight';
 
   static String venueDetailsFor(String id) => '/grounds/venue/$id';
   static String bookGroundFor(String venueId, String groundId) => '/grounds/venue/$venueId/book/$groundId';
@@ -57,6 +62,7 @@ class Routes {
   static const venueRecords = '/venues/:id/records';
   static const venueIncome = '/venues/:id/income';
   static const venueInventory = '/venues/:id/inventory'; // balls, bibs, cones and other equipment
+  static const venueOpponents = '/venues/:id/opponents'; // finding opponents for teams with no one to play
   static const venueSubscription = '/venues/:id/subscription'; // the manager reads it; admins change it
 
   static String venueManageFor(String id) => '/venues/$id';
@@ -66,6 +72,7 @@ class Routes {
   static String venueRecordsFor(String venueId) => '/venues/$venueId/records';
   static String venueIncomeFor(String venueId) => '/venues/$venueId/income';
   static String venueInventoryFor(String venueId) => '/venues/$venueId/inventory';
+  static String venueOpponentsFor(String venueId) => '/venues/$venueId/opponents';
   static String venueSubscriptionFor(String venueId) => '/venues/$venueId/subscription';
 
   // Tournaments: everyone sees published ones (logged in or not); players
@@ -115,4 +122,11 @@ class Routes {
   static const reports = '/admin/reports';
   static const adminVenues = '/admin/venues';
   static const adminBilling = '/admin/billing'; // every ground's subscription and billing
+  static const venueApplications = '/admin/venues/applications'; // grounds sent for approval
+  static const venueApplication = '/admin/venues/applications/:id';
+
+  static String venueApplicationFor(String id) => '/admin/venues/applications/$id';
+
+  // Registering a ground: sent for approval by the person who runs it
+  static const registerGround = '/register-ground';
 }

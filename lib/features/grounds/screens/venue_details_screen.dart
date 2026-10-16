@@ -24,7 +24,9 @@ import '../../admin/providers/admin_providers.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/venue_repository.dart';
 import '../providers/booking_providers.dart';
+import '../providers/opponent_providers.dart';
 import '../providers/venue_providers.dart';
+import '../widgets/open_match_widgets.dart';
 import '../widgets/sport_icon.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/venue_card.dart';
@@ -132,6 +134,7 @@ class _VenuePage extends ConsumerWidget {
         const InfoNote(icon: Icons.schedule_rounded, text: AppStrings.noTimingsYet)
       else
         _GroundCard(ground: ground), // booked from the bar at the foot
+      _OpenMatchesHere(venueId: venue.id),
       const SizedBox(height: 28),
       const SectionHeader(AppStrings.cancelling),
       const SizedBox(height: 10),
@@ -159,8 +162,35 @@ class _VenuePage extends ConsumerWidget {
       onRefresh: () => Future.wait([
         ref.refresh(venueDetailsProvider(venue.id).future),
         ref.refresh(venueReviewsProvider(venue.id).future),
+        ref.refresh(venueOpenMatchesProvider(venue.id).future),
       ]),
       child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), children: children),
+    );
+  }
+}
+
+/// Teams that have this ground booked but no one to play, with "We'll
+/// play"; nothing when there are none.
+class _OpenMatchesHere extends ConsumerWidget {
+  final String venueId;
+
+  const _OpenMatchesHere({required this.venueId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final matches = ref.watch(venueOpenMatchesProvider(venueId)).valueOrNull ?? const [];
+    if (matches.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 28),
+        const SectionHeader(AppStrings.playHere),
+        const SizedBox(height: 10),
+        for (final m in matches) ...[
+          OpenMatchCard(match: m, showVenue: false, returnTo: Routes.venueDetailsFor(venueId)),
+          const SizedBox(height: 10),
+        ],
+      ],
     );
   }
 }

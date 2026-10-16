@@ -43,7 +43,10 @@ class WebWelcomePage extends ConsumerStatefulWidget {
   /// Opens sign-up, to book grounds.
   final VoidCallback onSignUp;
 
-  const WebWelcomePage({super.key, required this.onLogIn, required this.onSignUp});
+  /// Opens Register your ground, for someone who runs one (no account needed).
+  final VoidCallback onRegisterGround;
+
+  const WebWelcomePage({super.key, required this.onLogIn, required this.onSignUp, required this.onRegisterGround});
 
   @override
   ConsumerState<WebWelcomePage> createState() => _WebWelcomePageState();
@@ -138,7 +141,7 @@ class _WebWelcomePageState extends ConsumerState<WebWelcomePage> {
                   _HowItWorks(key: _howKey),
                   _Tournaments(onTournaments: _tournaments),
                   _GetTheApp(key: _appKey),
-                  _ForVenues(key: _venuesKey, onLogIn: widget.onLogIn),
+                  _ForVenues(key: _venuesKey, onLogIn: widget.onLogIn, onRegister: widget.onRegisterGround),
                   _Faq(key: _faqKey),
                   _Band(onGrounds: () => _grounds(), onSignUp: widget.onSignUp),
                   _Footer(
@@ -167,6 +170,7 @@ class _WebWelcomePageState extends ConsumerState<WebWelcomePage> {
               onApp: () => _scrollTo(_appKey),
               onVenues: () => _scrollTo(_venuesKey),
               onFaq: () => _scrollTo(_faqKey),
+              onRegister: widget.onRegisterGround,
               onLogIn: widget.onLogIn,
               onGetStarted: widget.onSignUp,
             ),
@@ -357,7 +361,8 @@ enum _NavTone {
 }
 
 /// Across the top, over the hero's night; frosted once the page scrolls
-/// ([tone]).
+/// ([tone]). Register your ground is always in it: the last of the links
+/// on the bar, or in the menu in a narrow window.
 class _NavBar extends StatelessWidget {
   final _NavTone tone;
   final VoidCallback onLogo;
@@ -367,6 +372,7 @@ class _NavBar extends StatelessWidget {
   final VoidCallback onApp;
   final VoidCallback onVenues;
   final VoidCallback onFaq;
+  final VoidCallback onRegister;
   final VoidCallback onLogIn;
   final VoidCallback onGetStarted;
 
@@ -379,6 +385,7 @@ class _NavBar extends StatelessWidget {
     required this.onApp,
     required this.onVenues,
     required this.onFaq,
+    required this.onRegister,
     required this.onLogIn,
     required this.onGetStarted,
   });
@@ -386,7 +393,8 @@ class _NavBar extends StatelessWidget {
   /// Lower in a narrow window, where the page has less room under it.
   static double heightOf(BuildContext context) => _narrow(context) ? 64 : 76;
 
-  /// A narrow window: the bar's links and Get started, in a sheet.
+  /// A window not roomy enough for all the links: every one in a sheet,
+  /// with Get started and Log in when the bar has no room for them.
   void _openMenu(BuildContext context) {
     final links = [
       (Icons.stadium_outlined, WebStrings.navGrounds, onGrounds),
@@ -394,8 +402,10 @@ class _NavBar extends StatelessWidget {
       (Icons.route_outlined, WebStrings.navHowItWorks, onHowItWorks),
       (Icons.phone_iphone_rounded, WebStrings.navApp, onApp),
       (Icons.storefront_outlined, WebStrings.navVenues, onVenues),
+      (Icons.add_business_outlined, AppStrings.registerGround, onRegister),
       (Icons.help_outline_rounded, WebStrings.navFaq, onFaq),
     ];
+    final withGetStarted = _narrow(context);
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -422,14 +432,16 @@ class _NavBar extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
                     onTap: () => go(onTap),
                   ),
-                const SizedBox(height: Space.md),
-                _CtaButton(label: WebStrings.getStarted, onPressed: () => go(onGetStarted)),
-                const SizedBox(height: Space.xs),
-                TextButton(
-                  style: TextButton.styleFrom(foregroundColor: p.ink, minimumSize: const Size.fromHeight(48)),
-                  onPressed: () => go(onLogIn),
-                  child: const Text(AppStrings.logIn),
-                ),
+                if (withGetStarted) ...[
+                  const SizedBox(height: Space.md),
+                  _CtaButton(label: WebStrings.getStarted, onPressed: () => go(onGetStarted)),
+                  const SizedBox(height: Space.xs),
+                  TextButton(
+                    style: TextButton.styleFrom(foregroundColor: p.ink, minimumSize: const Size.fromHeight(48)),
+                    onPressed: () => go(onLogIn),
+                    child: const Text(AppStrings.logIn),
+                  ),
+                ],
               ],
             ),
           ),
@@ -441,6 +453,7 @@ class _NavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final width = MediaQuery.sizeOf(context).width;
     final roomy = _roomy(context);
     final narrow = _narrow(context);
     final night = tone.onNight;
@@ -477,14 +490,17 @@ class _NavBar extends StatelessWidget {
               SizedBox(width: roomy ? 44 : 24),
               _NavLink(label: WebStrings.navGrounds, onNight: night, onTap: onGrounds),
               _NavLink(label: AppStrings.tournaments, onNight: night, onTap: onTournaments),
-              _NavLink(label: WebStrings.navHowItWorks, onNight: night, onTap: onHowItWorks),
-              // Where there's room for one more.
-              if (MediaQuery.sizeOf(context).width >= 1280)
-                _NavLink(label: WebStrings.navApp, onNight: night, onTap: onApp),
+              // The others as there's room for them (measured in Inter); when
+              // not all, the menu has them.
               if (roomy) ...[
-                _NavLink(label: WebStrings.navVenues, onNight: night, onTap: onVenues),
+                _NavLink(label: WebStrings.navHowItWorks, onNight: night, onTap: onHowItWorks),
+                if (width >= 1280) ...[
+                  _NavLink(label: WebStrings.navApp, onNight: night, onTap: onApp),
+                  _NavLink(label: WebStrings.navVenues, onNight: night, onTap: onVenues),
+                ],
                 _NavLink(label: WebStrings.navFaq, onNight: night, onTap: onFaq),
               ],
+              _NavLink(label: AppStrings.registerGround, onNight: night, onTap: onRegister),
             ],
             const Spacer(),
             TextButton(
@@ -497,7 +513,9 @@ class _NavBar extends StatelessWidget {
               child: const Text(AppStrings.logIn),
             ),
             const SizedBox(width: Space.xs),
-            if (narrow)
+            if (!narrow) _CtaButton(label: WebStrings.getStarted, compact: true, onPressed: onGetStarted),
+            if (!roomy) ...[
+              if (!narrow) const SizedBox(width: Space.xs),
               IconButton(
                 tooltip: WebStrings.menu,
                 style: IconButton.styleFrom(
@@ -507,9 +525,8 @@ class _NavBar extends StatelessWidget {
                 ),
                 icon: const Icon(Icons.menu_rounded, size: 22),
                 onPressed: () => _openMenu(context),
-              )
-            else
-              _CtaButton(label: WebStrings.getStarted, compact: true, onPressed: onGetStarted),
+              ),
+            ],
           ],
         ),
       ),
@@ -1224,11 +1241,12 @@ class _SearchBarState extends ConsumerState<_SearchBar> {
     final choice = await showChoiceSheet<String>(
       context,
       title: AppStrings.chooseArea,
-      options: const [kAllDzongkhags, ...kDzongkhags],
+      options: areaChoices,
       selected: selected,
       labelOf: _areaLabel,
       searchHint: AppStrings.searchDzongkhags,
       searchTermsOf: (d) => d == kAllDzongkhags ? const [] : dzongkhagSearchTerms(d),
+      unavailableOf: (d) => dzongkhagIsOpen(d) ? null : AppStrings.dzongkhagComingSoon,
     );
     if (choice != null) ref.read(selectedDzongkhagProvider.notifier).select(choice);
   }
@@ -3570,8 +3588,9 @@ class _NearbyCard extends StatelessWidget {
 
 class _ForVenues extends StatelessWidget {
   final VoidCallback onLogIn;
+  final VoidCallback onRegister; // send a ground for approval
 
-  const _ForVenues({super.key, required this.onLogIn});
+  const _ForVenues({super.key, required this.onLogIn, required this.onRegister});
 
   @override
   Widget build(BuildContext context) {
@@ -3599,10 +3618,12 @@ class _ForVenues extends StatelessWidget {
           runSpacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            _CtaButton(label: WebStrings.venuesLogIn, icon: Icons.arrow_forward_rounded, onPressed: onLogIn),
-            Text(WebStrings.venuesNote, style: TextStyle(color: p.muted, fontSize: 14)),
+            _CtaButton(label: WebStrings.venuesRegister, icon: Icons.arrow_forward_rounded, onPressed: onRegister),
+            _ArrowLink(label: WebStrings.venuesLogIn, onTap: onLogIn),
           ],
         ),
+        const SizedBox(height: 16),
+        Text(WebStrings.venuesNote, style: TextStyle(color: p.muted, fontSize: 14)),
       ],
     );
 
@@ -4035,8 +4056,6 @@ class _Footer extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 300),
           child: Text(WebStrings.footerInfo, style: TextStyle(color: p.muted, fontSize: 15, height: 1.6)),
         ),
-        const SizedBox(height: 22),
-        const StoreBadges(height: 40),
       ],
     );
     final columns = [

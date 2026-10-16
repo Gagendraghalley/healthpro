@@ -8,6 +8,8 @@ import '../../features/admin/screens/billing_screen.dart';
 import '../../features/admin/screens/pending_workers_screen.dart';
 import '../../features/admin/screens/reports_screen.dart';
 import '../../features/admin/screens/users_screen.dart';
+import '../../features/admin/screens/venue_application_screen.dart';
+import '../../features/admin/screens/venue_applications_screen.dart';
 import '../../features/admin/screens/venues_screen.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/screens/deactivated_screen.dart';
@@ -25,10 +27,14 @@ import '../../features/customer/screens/worker_list_screen.dart';
 import '../../features/customer/screens/write_review_screen.dart';
 import '../../features/grounds/screens/book_ground_screen.dart';
 import '../../features/grounds/screens/booking_records_screen.dart';
+import '../../features/grounds/screens/find_match_screen.dart';
 import '../../features/grounds/screens/ground_timings_screen.dart';
 import '../../features/grounds/screens/income_screen.dart';
 import '../../features/grounds/screens/inventory_screen.dart';
 import '../../features/grounds/screens/my_bookings_screen.dart';
+import '../../features/grounds/screens/opponents_screen.dart';
+import '../../features/grounds/screens/play_tonight_screen.dart';
+import '../../features/grounds/screens/register_ground_screen.dart';
 import '../../features/grounds/screens/player_home_screen.dart';
 import '../../features/grounds/screens/manager_home_screen.dart';
 import '../../features/grounds/screens/search_venues_screen.dart';
@@ -120,6 +126,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.grounds, builder: (_, __) => const VenueListScreen()),
       GoRoute(path: Routes.myBookings, builder: (_, __) => const MyBookingsScreen()),
       GoRoute(path: Routes.searchGrounds, builder: (_, __) => const SearchVenuesScreen()),
+      GoRoute(path: Routes.playTonight, builder: (_, __) => const PlayTonightScreen()),
+      GoRoute(
+        path: Routes.findMatch,
+        builder: (_, s) => FindMatchScreen(showMine: s.uri.queryParameters['tab'] == 'mine'),
+      ),
       GoRoute(
         path: Routes.venueDetails,
         builder: (_, s) => VenueDetailsScreen(venueId: s.pathParameters['id']!),
@@ -167,6 +178,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.venueSubscription,
         builder: (_, s) => SubscriptionScreen(venueId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.venueOpponents,
+        builder: (_, s) => OpponentsScreen(venueId: s.pathParameters['id']!),
       ),
 
       GoRoute(path: Routes.tournaments, builder: (_, __) => const TournamentListScreen()),
@@ -244,6 +259,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.reports, builder: (_, __) => const ReportsScreen()),
       GoRoute(path: Routes.adminVenues, builder: (_, __) => const AdminVenuesScreen()),
       GoRoute(path: Routes.adminBilling, builder: (_, __) => const BillingScreen()),
+      GoRoute(path: Routes.venueApplications, builder: (_, __) => const VenueApplicationsScreen()),
+      GoRoute(
+        path: Routes.venueApplication,
+        builder: (_, s) => VenueApplicationScreen(applicationId: s.pathParameters['id']!),
+      ),
+      GoRoute(path: Routes.registerGround, builder: (_, __) => const RegisterGroundScreen()),
     ]),
   );
 });
@@ -252,10 +273,14 @@ const _loggedOutRoutes = {Routes.welcome, Routes.login, Routes.verifyOtp};
 
 /// Sports grounds and tournaments, for everyone: logged-out visitors look
 /// at and search venues and their free times, then log in to book; they
-/// follow tournaments, then log in to register a team.
+/// follow tournaments, then log in to register a team. And whoever runs a
+/// ground sends it for approval, with no account (Register your ground).
 const _publicRoutes = {
+  Routes.registerGround,
   Routes.grounds,
   Routes.searchGrounds,
+  Routes.findMatch,
+  Routes.playTonight,
   Routes.venueDetails,
   Routes.bookGround,
   Routes.tournaments,

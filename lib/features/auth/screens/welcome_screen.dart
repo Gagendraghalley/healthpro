@@ -23,10 +23,11 @@ import '../widgets/dzong_hero.dart';
 /// A2 Welcome
 /// Purpose: What people come to do comes first, explained before they
 /// choose. Sports lead: book a ground (browsing needs no account), straight
-/// to one sport if they like, or follow the tournaments. Home services comes
-/// after, and splits into finding a worker (signs up a customer) and
-/// offering services (signs up a worker). Logging in, for everyone with an
-/// account, closes the page.
+/// to one sport if they like, or follow the tournaments; or, for those who
+/// run a ground, send it for approval (no account needed).
+/// Home services comes after, and splits into finding a worker (signs up a
+/// customer) and offering services (signs up a worker). Logging in, for
+/// everyone with an account, closes the page.
 /// Layout: the brand's roof (as on log in, so the two read as one app) with
 /// the logo and Log in across the top, staying there while the rest scrolls,
 /// then a sports headline and why to trust it; then Book a sports ground as the featured card, with a tile for
@@ -46,6 +47,9 @@ class WelcomeScreen extends ConsumerWidget {
       context.push(Routes.login);
     }
 
+    // Someone who runs a ground sends it for approval, with no account.
+    void registerGround() => context.push(Routes.registerGround);
+
     final p = context.palette;
     final text = Theme.of(context).textTheme;
     final barExtent = MediaQuery.paddingOf(context).top + _TopBar.height;
@@ -60,7 +64,11 @@ class WelcomeScreen extends ConsumerWidget {
     // the web's theme by itself (WebTheme.scope), so the page brings it.
     // The phone apps keep the screen below.
     if (WebLayout.sportsOnly) {
-      final page = WebWelcomePage(onLogIn: () => continueAs(null), onSignUp: () => continueAs(UserRole.player));
+      final page = WebWelcomePage(
+        onLogIn: () => continueAs(null),
+        onSignUp: () => continueAs(UserRole.player),
+        onRegisterGround: registerGround,
+      );
       if (WebLayout.isWide(context)) return page;
       final dark = Theme.of(context).brightness == Brightness.dark;
       return Theme(data: dark ? WebTheme.dark : WebTheme.light, child: page);
@@ -149,6 +157,13 @@ class WelcomeScreen extends ConsumerWidget {
                         title: AppStrings.tournaments,
                         info: AppStrings.tournamentsInfo,
                         onTap: () => context.push(Routes.tournaments),
+                      ),
+                      const SizedBox(height: Space.sm),
+                      _ChoiceCard(
+                        icon: Icons.add_business_rounded,
+                        title: AppStrings.registerGround,
+                        info: AppStrings.registerGroundInfo,
+                        onTap: registerGround,
                       ),
                       // In a phone's browser: the app, which has the rest.
                       if (WebLayout.sportsOnly) ...[

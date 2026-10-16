@@ -14,6 +14,12 @@ class StoragePaths {
 
   static String venueCover(String userId) => '$userId/venue_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
+  /// A photo of a ground sent for approval (private venue-applications),
+  /// sent by someone with no account: under [folder], a random ID for that
+  /// one application, as the upload rule expects (supabase/updates.sql,
+  /// section 22). [index]: 0 to 4.
+  static String venueApplicationPhoto(String folder, int index) => 'new/$folder/photo_$index.jpg';
+
   /// A photo of a receipt for a ground's subscription (private).
   static String paymentProof(String userId) => '$userId/receipt_${DateTime.now().millisecondsSinceEpoch}.jpg';
 

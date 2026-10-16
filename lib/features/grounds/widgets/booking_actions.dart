@@ -10,6 +10,7 @@ import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/text_dialog.dart';
 import '../data/booking_repository.dart';
 import '../providers/booking_providers.dart';
+import '../providers/opponent_providers.dart';
 import '../providers/venue_providers.dart';
 
 // What the venue does with a booking, from wherever it's shown: its
@@ -32,6 +33,7 @@ Future<bool> runBookingAction(
     ref.invalidate(venueBookingsProvider(booking.venueId));
     ref.invalidate(dayBookingsProvider); // what was collected that day
     ref.invalidate(incomeReportProvider);
+    ref.invalidate(venueOpponentPostsProvider(booking.venueId)); // cancelling or rejecting stops its search
     ref.invalidate(availabilityProvider((groundId: booking.groundId, day: BhutanTime.dayOf(booking.startsAt))));
     messenger.hideCurrentSnackBar(); // the news now, not after the last message
     messenger.showSnackBar(SnackBar(content: Text(done)));

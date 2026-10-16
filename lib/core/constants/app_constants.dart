@@ -40,6 +40,7 @@ class Buckets {
   static const venuePhotos = 'venue-photos';           // public: venues' cover photos
   static const tournamentFiles = 'tournament-files';   // public: banners, logos, team logos, rules
   static const paymentProofs = 'payment-proofs';       // private: photos of receipts; the manager, admins
+  static const venueApplications = 'venue-applications'; // private: photos of grounds sent for approval; admins
 }
 
 /// venues.venue_type values (supabase/updates.sql, section 13).
@@ -149,6 +150,28 @@ class InventoryEventKind {
   static const lent = 'lent';
   static const returned = 'returned';
   static const lost = 'lost';
+}
+
+/// opponent_posts.status values (supabase/updates.sql, section 19): a game
+/// whose team needs someone to play.
+class OpponentStatus {
+  static const requested = 'requested'; // the team that booked asked; the manager hasn't posted it yet
+  static const open = 'open';           // posted: other teams ask to play
+  static const matched = 'matched';     // the manager chose the opponent
+  static const closed = 'closed';       // stopped: by the manager or the team, or the booking was cancelled
+
+  /// Still going on: the game has a search, so it can't get another.
+  static bool isLive(String status) => status == requested || status == open || status == matched;
+}
+
+/// opponent_replies.status values: a team asking to play a post's match.
+class OpponentReplyStatus {
+  static const pending = 'pending';     // waiting for the manager
+  static const accepted = 'accepted';   // chosen: they play
+  static const declined = 'declined';   // another team was chosen, or the match is off
+  static const withdrawn = 'withdrawn'; // the team took it back
+
+  static bool isActive(String status) => status == pending || status == accepted;
 }
 
 /// tournaments.sport values (supabase/updates.sql, section 16): the two
@@ -306,7 +329,7 @@ class NotificationTypes {
   static const jobCancelled = 'job_cancelled'; // the worker
   static const jobCompleted = 'job_completed'; // whoever didn't mark it done
   // Sports grounds (supabase/updates.sql, section 13)
-  static const venueAssigned = 'venue_assigned';             // the new manager
+  static const venueAssigned = 'venue_assigned';             // the new manager ('approved': their application)
   static const bookingNew = 'booking_new';                   // the manager
   static const bookingConfirmed = 'booking_confirmed';       // the customer
   static const bookingRejected = 'booking_rejected';         // the customer
@@ -340,6 +363,19 @@ class NotificationTypes {
   static const tournamentAnnouncement = 'tournament_announcement';      // the team
   static const tournamentCancelled = 'tournament_cancelled';            // the team
   static const tournamentCompleted = 'tournament_completed';            // the team: who won ('champion')
+  // Opponents (supabase/updates.sql, section 19)
+  static const opponentRequested = 'opponent_requested'; // the manager: a team asks for an opponent
+  static const opponentReply = 'opponent_reply';         // the manager: a team wants to play
+  static const opponentWithdrawn = 'opponent_withdrawn'; // the manager: the chosen team pulled out, or the team stopped ('by')
+  static const opponentStatus = 'opponent_status';       // the team that booked: posted, matched, stopped, open again
+  static const opponentAnswer = 'opponent_answer';       // a team that asked to play: chosen, or not ('status')
+  // Game reminders (supabase/updates.sql, section 20), about 2 hours before
+  static const bookingReminder = 'booking_reminder';                   // the player who booked
+  static const opponentReminder = 'opponent_reminder';                 // a team chosen to play in the app
+  static const tournamentMatchReminder = 'tournament_match_reminder';  // the player who registered each team
+  static const bookingRequestExpiring = 'booking_request_expiring';    // the manager: a request about to lapse ('lapses_at')
+  // Registering a ground (supabase/updates.sql, section 22)
+  static const venueApplication = 'venue_application'; // admins: a ground sent for approval
 }
 
 /// C3: which contact button a customer tapped (record_contact in updates.sql).
@@ -363,6 +399,9 @@ class AppConstants {
   static const bookingDaysAhead = 7;
   // How far ahead a manager can block time (repairs, a tournament).
   static const blockDaysAhead = 60;
+  // Match post_opponent_wanted in supabase/updates.sql, section 19: a game
+  // posted by hand is up to 60 days ahead.
+  static const opponentDaysAhead = 60;
   // Match record_subscription_payment and send_subscription_notices in
   // supabase/updates.sql, section 14: the next month can be paid, and the
   // manager is reminded, in a subscription's last 7 days.

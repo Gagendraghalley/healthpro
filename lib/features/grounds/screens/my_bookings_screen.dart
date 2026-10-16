@@ -10,6 +10,7 @@ import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/launcher_utils.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../shared/models/ground_booking.dart';
+import '../../../shared/models/opponent_post.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
@@ -19,8 +20,12 @@ import '../../../shared/widgets/text_dialog.dart';
 import '../../../web/web_card_grid.dart';
 import '../../../web/web_widgets.dart';
 import '../data/booking_repository.dart';
+import '../data/opponent_repository.dart';
 import '../providers/booking_providers.dart';
+import '../providers/opponent_providers.dart';
 import '../widgets/fact_row.dart';
+import '../widgets/open_match_widgets.dart';
+import '../widgets/opponent_manager_sheets.dart' show opponentIcon;
 import '../widgets/sport_icon.dart';
 import '../widgets/status_pill.dart';
 
@@ -100,14 +105,15 @@ class _MyBookingsScreenState extends ConsumerState<MyBookingsScreen> {
   }
 }
 
-class _BookingTile extends StatelessWidget {
+class _BookingTile extends ConsumerWidget {
   final GroundBooking booking;
 
   const _BookingTile({required this.booking});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final muted = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13.5);
+    final opponent = ref.watch(myBookingOpponentsProvider).valueOrNull?[booking.id];
     return Card(
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
@@ -127,6 +133,13 @@ class _BookingTile extends StatelessWidget {
               children: [
                 BookingStatusChip(booking: booking),
                 Text(PriceUtils.nu(booking.priceNu), style: muted),
+                if (opponent != null && OpponentStatus.isLive(opponent.status) && booking.isUpcoming())
+                  Text(
+                    opponent.isMatched && opponent.opponentTeam != null
+                        ? AppStrings.vsTeam(opponent.opponentTeam!)
+                        : AppStrings.needsOpponent,
+                    style: muted.copyWith(color: context.palette.brand, fontWeight: FontWeight.w600),
+                  ),
               ],
             ),
           ],
@@ -165,6 +178,7 @@ class _BookingDetailsState extends ConsumerState<_BookingDetails> {
     try {
       await action(ref.read(bookingRepositoryProvider));
       ref.invalidate(myBookingsProvider);
+      ref.invalidate(myBookingOpponentsProvider); // cancelling stops its search
       navigator.pop();
       messenger.showSnackBar(SnackBar(content: Text(done)));
     } catch (e) {
@@ -208,6 +222,7 @@ class _BookingDetailsState extends ConsumerState<_BookingDetails> {
     final text = Theme.of(context).textTheme;
     final ownerNote = booking.ownerNote?.trim() ?? '';
     final reference = booking.paymentReference;
+    final opponent = ref.watch(myBookingOpponentsProvider).valueOrNull?[booking.id];
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -245,20 +260,47 @@ class _BookingDetailsState extends ConsumerState<_BookingDetails> {
             if (booking.playersCount case final players?)
               FactRow(icon: Icons.person_outline, label: AppStrings.playersLabel, value: '$players'),
             if (booking.customerNote case final note?) FactRow(icon: Icons.notes, label: AppStrings.noteLabel, value: note),
+            if (opponent != null)
+              FactRow(icon: opponentIcon, label: AppStrings.opponentLabel, value: AppStrings.myOpponentLabel(opponent)),
             if (ownerNote.isNotEmpty) ...[
               const SizedBox(height: 8),
               MessageBox(title: AppStrings.messageFromVenue, message: ownerNote),
             ],
             const SizedBox(height: 16),
-            if (_saving) const Center(child: CircularProgressIndicator()) else ..._actions(booking),
+            if (_saving) const Center(child: CircularProgressIndicator()) else ..._actions(booking, opponent),
           ],
         ),
       ),
     );
   }
 
-  List<Widget> _actions(GroundBooking booking) {
+  /// Stops the search for an opponent for this booking.
+  Future<void> _stopSearch(OpponentPost post) async {
+    final ok = await confirm(
+      context,
+      title: AppStrings.stopSearchTitle,
+      message: AppStrings.stopSearchMessage,
+      confirmLabel: AppStrings.stopLooking,
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(opponentRepositoryProvider).withdrawRequest(post.id);
+      invalidateOpponents(ref.invalidate, venueId: post.venueId);
+      messenger.hideCurrentSnackBar(); // the news now, not after the last message
+      messenger.showSnackBar(const SnackBar(content: Text(AppStrings.searchStoppedByTeam)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(ErrorMessages.from(e))));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  List<Widget> _actions(GroundBooking booking, OpponentPost? opponent) {
     const gap = SizedBox(height: 10);
+    final searching = opponent != null && OpponentStatus.isLive(opponent.status);
     final outlined = OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54));
     // The website has no Call, so without a WhatsApp number it messages the phone.
     final whatsapp = booking.venueWhatsapp ??
@@ -299,6 +341,22 @@ class _BookingDetailsState extends ConsumerState<_BookingDetails> {
         ),
         gap,
       ],
+      // No one to play: the ground finds them an opponent.
+      if (booking.isOpen && !booking.hasStarted() && !searching) ...[
+        OutlinedButton.icon(
+          style: outlined,
+          icon: const Icon(opponentIcon),
+          label: const Text(AppStrings.findUsOpponent),
+          onPressed: () => showAppSheet<void>(
+            context: context,
+            showDragHandle: true,
+            isScrollControlled: true,
+            useSafeArea: true,
+            builder: (_) => AskForOpponentSheet(booking: booking),
+          ),
+        ),
+        gap,
+      ],
       if (booking.canBeReviewed) ...[
         FilledButton.icon(
           icon: const Icon(Icons.rate_review_outlined),
@@ -321,6 +379,12 @@ class _BookingDetailsState extends ConsumerState<_BookingDetails> {
       ),
       if (booking.isOpen && !booking.hasStarted()) ...[
         gap,
+        if (searching)
+          TextButton.icon(
+            icon: const Icon(Icons.person_off_outlined),
+            label: const Text(AppStrings.stopLooking),
+            onPressed: () => _stopSearch(opponent),
+          ),
         TextButton.icon(
           style: TextButton.styleFrom(foregroundColor: context.palette.danger),
           icon: const Icon(Icons.cancel_outlined),

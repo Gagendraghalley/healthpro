@@ -6,6 +6,7 @@ import '../../core/router/route_names.dart';
 import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../features/grounds/providers/booking_providers.dart';
+import '../../features/grounds/providers/opponent_providers.dart';
 import '../../features/grounds/providers/venue_providers.dart';
 import '../../features/grounds/screens/venue_list_screen.dart';
 import '../../features/grounds/widgets/sport_icon.dart';
@@ -16,8 +17,8 @@ import '../web_widgets.dart';
 
 /// Player's home in a wide browser window, and on the website everyone's
 /// but a venue manager's (WebLayout.sportsOnly): the greeting and search,
-/// their bookings and the tournaments at a glance, then every ground near
-/// them.
+/// their bookings, the tournaments and the teams needing an opponent at a
+/// glance, then every ground near them.
 class WebPlayerHome extends ConsumerWidget {
   const WebPlayerHome({super.key});
 
@@ -28,6 +29,7 @@ class WebPlayerHome extends ConsumerWidget {
     final upcoming = ref.watch(myBookingsProvider).valueOrNull?.where((b) => b.isUpcoming()).length;
     final openCups = ref.watch(tournamentsProvider).valueOrNull?.where((t) => t.registrationOpen()).length;
     final venues = ref.watch(venuesProvider).valueOrNull?.length;
+    final openMatches = ref.watch(openMatchesProvider).valueOrNull?.where((m) => !m.isMine).length;
 
     return Scaffold(
       body: RefreshIndicator(
@@ -74,6 +76,15 @@ class WebPlayerHome extends ConsumerWidget {
                   label: WebStrings.openTournaments,
                   value: '${openCups ?? '–'}',
                   onTap: () => context.go(Routes.tournaments),
+                ),
+              ),
+              WebReveal(
+                delay: const Duration(milliseconds: 270),
+                child: WebStatTile(
+                  icon: Icons.handshake_rounded,
+                  label: AppStrings.findMatch,
+                  value: '${openMatches ?? '–'}',
+                  onTap: () => context.go(Routes.findMatch),
                 ),
               ),
             ]),

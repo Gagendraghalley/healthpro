@@ -32,12 +32,14 @@ import '../data/booking_repository.dart';
 import '../data/venue_repository.dart';
 import '../providers/booking_providers.dart';
 import '../providers/inventory_providers.dart';
+import '../providers/opponent_providers.dart';
 import '../providers/venue_providers.dart';
 import '../widgets/contact_row.dart';
 import '../widgets/edit_regular_sheet.dart';
 import '../widgets/fact_row.dart';
 import '../widgets/inventory_icon.dart';
 import '../widgets/manager_fields.dart';
+import '../widgets/opponent_manager_sheets.dart';
 import '../widgets/phone_booking_sheet.dart';
 import '../widgets/sport_icon.dart';
 import '../widgets/status_pill.dart';
@@ -86,6 +88,7 @@ class VenueManagePanel extends ConsumerWidget {
                 ref.refresh(venueDetailsProvider(venueId).future),
                 ref.refresh(venueBookingsProvider(venueId).future),
                 ref.refresh(dayBookingsProvider((venueId: venueId, day: BhutanTime.today())).future),
+                ref.refresh(venueOpponentPostsProvider(venueId).future),
               ]),
               child: _Manage(details: details),
             ),
@@ -130,13 +133,14 @@ class _Manage extends ConsumerWidget {
           _ManagerCard(venue: venue),
         ],
         const SizedBox(height: 12),
-        // A wide browser window: the four used every day side by side.
+        // A wide browser window: the ones used every day side by side.
         if (WebLayout.isWide(context))
           WebRow(gap: 12, children: [
             _BookingsCard(venueId: venue.id),
             _IncomeCard(venueId: venue.id),
             _TournamentsCard(venueId: venue.id),
             _InventoryCard(venueId: venue.id),
+            _OpponentsCard(venueId: venue.id),
           ])
         else ...[
           _BookingsCard(venueId: venue.id),
@@ -146,6 +150,8 @@ class _Manage extends ConsumerWidget {
           _TournamentsCard(venueId: venue.id),
           const SizedBox(height: 12),
           _InventoryCard(venueId: venue.id),
+          const SizedBox(height: 12),
+          _OpponentsCard(venueId: venue.id),
         ],
         const SizedBox(height: 28),
         // A wide browser window: timings beside regular bookings, the
@@ -732,6 +738,57 @@ class _BookingsCard extends ConsumerWidget {
         ),
         trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => context.push(Routes.venueBookingsFor(venueId)),
+      ),
+    );
+  }
+}
+
+/// Teams with no one to play: how many ask for an opponent, and how many
+/// games have teams waiting for an answer, and the way to the Opponents page.
+class _OpponentsCard extends ConsumerWidget {
+  final String venueId;
+
+  const _OpponentsCard({required this.venueId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final posts = ref.watch(venueOpponentPostsProvider(venueId)).valueOrNull ?? const [];
+    final now = DateTime.now();
+    final asking = posts.where((p) => p.isRequested && p.isUpcoming(now)).length;
+    final answering = posts.where((p) => p.isOpen && p.isUpcoming(now) && p.waitingCount > 0).length;
+    final waiting = asking + answering; // what needs the manager
+    final summary = AppStrings.opponentsSummary(asking: asking, answering: answering);
+    if (WebLayout.isWide(context)) {
+      return HubTile(
+        icon: opponentIcon,
+        title: AppStrings.opponents,
+        subtitle: summary,
+        badge: waiting,
+        onTap: () => context.push(Routes.venueOpponentsFor(venueId)),
+      );
+    }
+    return Card(
+      color: waiting > 0 ? context.palette.highlight : null,
+      shape: waiting > 0
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: context.palette.accent.withValues(alpha: 0.4)),
+            )
+          : null,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: Badge(
+          isLabelVisible: waiting > 0,
+          label: Text('$waiting'),
+          child: const IconTile(icon: opponentIcon, size: 44),
+        ),
+        title: const Text(AppStrings.opponents, style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(
+          summary,
+          style: waiting > 0 ? TextStyle(color: context.palette.brand, fontWeight: FontWeight.w600) : null,
+        ),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
+        onTap: () => context.push(Routes.venueOpponentsFor(venueId)),
       ),
     );
   }

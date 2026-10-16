@@ -91,6 +91,27 @@ class VenueRepository {
     ];
   }
 
+  /// The times still free on the Bhutan [day] at every listed ground in
+  /// [dzongkhag] (null: all of Bhutan), soonest first (free_ground_times):
+  /// for Play tonight. Visitors who haven't logged in can ask too.
+  Future<List<FreeTime>> getFreeTimes(DateTime day, {String? dzongkhag}) async {
+    final rows = await _db.rpc('free_ground_times', params: {
+      'day': BhutanTime.isoDate(day),
+      'dzongkhag': dzongkhag,
+    }) as List;
+    return [
+      for (final row in rows.cast<Map<String, dynamic>>())
+        (
+          venueId: row['venue_id'] as String,
+          groundId: row['ground_id'] as String,
+          sport: row['sport'] as String? ?? Sport.futsal,
+          start: DateTime.parse(row['start_time'] as String),
+          end: DateTime.parse(row['end_time'] as String),
+          priceNu: row['price_nu'] as int? ?? 0,
+        ),
+    ];
+  }
+
   Future<List<VenueReview>> getReviews(String venueId) async {
     final rows = await _db
         .from('venue_reviews')

@@ -92,6 +92,12 @@ class _NotificationTile extends ConsumerWidget {
         NotificationTypes.jobDeclined => Icons.event_busy,
         NotificationTypes.jobCancelled => Icons.cancel_outlined,
         NotificationTypes.jobCompleted => Icons.task_alt,
+        NotificationTypes.bookingReminder ||
+        NotificationTypes.opponentReminder ||
+        NotificationTypes.tournamentMatchReminder ||
+        NotificationTypes.bookingRequestExpiring =>
+          Icons.alarm_rounded,
+        NotificationTypes.venueApplication => Icons.add_business_outlined,
         _ => Icons.notifications_none,
       };
 

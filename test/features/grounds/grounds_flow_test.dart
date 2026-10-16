@@ -75,7 +75,7 @@ Future<void> openSettingsItem(WidgetTester tester, String item) async {
 /// Slot labels, as the booking screen shows them.
 String times(int start, int end) => AppStrings.hoursRange(start, end);
 
-/// Register a ground: Dechen Futsal in Bumthang, Nu 1,200 an hour, run by Sonam Choden.
+/// Register a ground: Dechen Futsal in Thimphu, Nu 1,200 an hour, run by Sonam Choden.
 Future<void> fillInVenueAndManager(WidgetTester tester) async {
   await enterField(tester, AppStrings.venueName, 'Dechen Futsal');
   await tester.pumpAndSettle();
@@ -84,7 +84,7 @@ Future<void> fillInVenueAndManager(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(dzongkhag);
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Bumthang').last);
+  await tester.tap(find.text('Thimphu').last);
   await tester.pumpAndSettle();
   await enterField(tester, AppStrings.venuePhone, '17123456');
   await enterField(tester, AppStrings.pricePerHour, '1200');
@@ -757,8 +757,10 @@ void main() {
 
     testWidgets('a ground manager sets several times a day, Monday to Sunday', (tester) async {
       final fakes = await openHome(tester, role: UserRole.groundManager, manager: me);
-      expect(find.text(AppStrings.everyDay), findsOneWidget);
       expect(find.text(AppStrings.takingBookingsHint), findsOneWidget);
+      // Under the cards used every day.
+      await tester.scrollUntilVisible(find.text(AppStrings.everyDay), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.text(AppStrings.everyDay), findsOneWidget);
 
       await scrollAndTap(tester, find.text(AppStrings.setTimings));
       expect(find.text(AppStrings.timingsHint), findsOneWidget);
@@ -1230,7 +1232,8 @@ void main() {
       final fakes = await openGrounds(tester);
       expect(find.text(AppStrings.distancePrompt), findsOneWidget);
 
-      await tapAndSettle(tester, AppStrings.distancePrompt);
+      // Under Play tonight, which says more once today's times are past.
+      await scrollAndTap(tester, find.text(AppStrings.distancePrompt));
       expect(fakes.location.asked, 1);
       expect(find.text(toBabesa), findsOneWidget);
       expect(find.text(AppStrings.distancePrompt), findsNothing); // done its job
@@ -1238,6 +1241,8 @@ void main() {
 
     testWidgets('closing the offer hides it without asking', (tester) async {
       final fakes = await openGrounds(tester);
+      await tester.ensureVisible(find.byTooltip(AppStrings.close)); // under Play tonight
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(AppStrings.close));
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.distancePrompt), findsNothing);
@@ -1308,6 +1313,7 @@ void main() {
           );
 
       testWidgets('starts as the dzongkhag the phone is in; one picked by hand stays', (tester) async {
+        openAllDzongkhags();
         await openNearParo(tester);
         await openSportsGrounds(tester);
         expect(area('Paro'), findsOneWidget);
@@ -1329,12 +1335,21 @@ void main() {
       });
 
       testWidgets('the first time, the app asks for the location by itself, once', (tester) async {
+        openAllDzongkhags();
         final fakes = await openNearParo(tester, askedBefore: false);
         expect(fakes.location.asked, 1);
         await openSportsGrounds(tester);
         expect(area('Paro'), findsOneWidget);
         final prefs = await SharedPreferences.getInstance();
         expect(prefs.getBool(MyPosition.askedKey), isTrue); // not again
+      });
+
+      testWidgets('in a dzongkhag not open yet, it stays Thimphu', (tester) async {
+        await openNearParo(tester);
+        await openSportsGrounds(tester);
+        expect(area('Thimphu'), findsOneWidget);
+        expect(find.text('Changli Futsal'), findsOneWidget);
+        expect(find.text('Paro Arena'), findsNothing);
       });
     });
 

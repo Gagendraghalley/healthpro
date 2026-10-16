@@ -3,19 +3,24 @@ import 'package:flutter/material.dart';
 import '../../core/constants/dzongkhags.dart';
 import '../../core/strings/app_strings.dart';
 import 'choice_sheet.dart';
+import 'required_label.dart';
 
 /// The 20 dzongkhags for forms (B1, D1): looks like a dropdown, and opens a
 /// list to pick from, narrowed by typing a name, another spelling or a town.
+/// Only the open ones (kLiveDzongkhags) can be picked; the rest say 'Coming
+/// soon'. One saved before stays until another is picked.
 class DzongkhagField extends StatelessWidget {
   final String? initialValue;
   final ValueChanged<String?> onChanged;
   final bool required;
+  final bool markRequired; // a red * on the label, in forms that mark theirs
 
   const DzongkhagField({
     super.key,
     required this.initialValue,
     required this.onChanged,
     this.required = false,
+    this.markRequired = false,
   });
 
   @override
@@ -31,11 +36,12 @@ class DzongkhagField extends StatelessWidget {
             final choice = await showChoiceSheet<String>(
               context,
               title: AppStrings.dzongkhag,
-              options: kDzongkhags,
+              options: dzongkhagChoices,
               selected: value,
               labelOf: (d) => d,
               searchHint: AppStrings.searchDzongkhags,
               searchTermsOf: dzongkhagSearchTerms,
+              unavailableOf: (d) => dzongkhagIsOpen(d) ? null : AppStrings.dzongkhagComingSoon,
             );
             if (choice == null) return;
             field.didChange(choice);
@@ -44,7 +50,7 @@ class DzongkhagField extends StatelessWidget {
           child: InputDecorator(
             isEmpty: value == null,
             decoration: InputDecoration(
-              labelText: AppStrings.dzongkhag,
+              label: markRequired ? const RequiredLabel(AppStrings.dzongkhag) : const Text(AppStrings.dzongkhag),
               errorText: field.errorText,
               suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded),
             ),

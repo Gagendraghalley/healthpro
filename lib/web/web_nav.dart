@@ -94,6 +94,12 @@ List<WebNavSection> webNavFor(Profile profile, {List<Venue> venues = const []}) 
             route: Routes.venueTournamentsFor(venue.id),
           ),
           WebNavItem(
+            icon: Icons.handshake_outlined,
+            activeIcon: Icons.handshake_rounded,
+            label: AppStrings.opponents,
+            route: Routes.venueOpponentsFor(venue.id),
+          ),
+          WebNavItem(
             icon: Icons.inventory_2_outlined,
             activeIcon: Icons.inventory_2_rounded,
             label: AppStrings.inventory,
@@ -129,6 +135,18 @@ List<WebNavSection> webNavFor(Profile profile, {List<Venue> venues = const []}) 
         activeIcon: Icons.event_available_rounded,
         label: AppStrings.myBookings,
         route: Routes.myBookings,
+      ),
+      WebNavItem(
+        icon: Icons.nights_stay_outlined,
+        activeIcon: Icons.nights_stay_rounded,
+        label: AppStrings.playTonight,
+        route: Routes.playTonight,
+      ),
+      WebNavItem(
+        icon: Icons.handshake_outlined,
+        activeIcon: Icons.handshake_rounded,
+        label: AppStrings.findMatch,
+        route: Routes.findMatch,
       ),
       WebNavItem(
         icon: Icons.emoji_events_outlined,
