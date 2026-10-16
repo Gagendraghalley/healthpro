@@ -361,8 +361,9 @@ enum _NavTone {
 }
 
 /// Across the top, over the hero's night; frosted once the page scrolls
-/// ([tone]). Register your ground is always in it: the last of the links
-/// on the bar, or in the menu in a narrow window.
+/// ([tone]). Its links are as many as fit ([_NavLinks]), the others in the
+/// menu; Register your ground, the last, is the last to go there. In a
+/// narrow window they're all in the menu.
 class _NavBar extends StatelessWidget {
   final _NavTone tone;
   final VoidCallback onLogo;
@@ -393,8 +394,8 @@ class _NavBar extends StatelessWidget {
   /// Lower in a narrow window, where the page has less room under it.
   static double heightOf(BuildContext context) => _narrow(context) ? 64 : 76;
 
-  /// A window not roomy enough for all the links: every one in a sheet,
-  /// with Get started and Log in when the bar has no room for them.
+  /// Every link in a sheet, when the bar hasn't room for all of them; with
+  /// Get started and Log in in a narrow window, whose bar hasn't them.
   void _openMenu(BuildContext context) {
     final links = [
       (Icons.stadium_outlined, WebStrings.navGrounds, onGrounds),
@@ -453,10 +454,19 @@ class _NavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final width = MediaQuery.sizeOf(context).width;
     final roomy = _roomy(context);
     final narrow = _narrow(context);
     final night = tone.onNight;
+    final menu = IconButton(
+      tooltip: WebStrings.menu,
+      style: IconButton.styleFrom(
+        foregroundColor: night ? WebNight.ink : p.ink,
+        backgroundColor: night ? Colors.white.withValues(alpha: 0.10) : p.surfaceSunken,
+        shape: const CircleBorder(),
+      ),
+      icon: const Icon(Icons.menu_rounded, size: 22),
+      onPressed: () => _openMenu(context),
+    );
     final bar = AnimatedContainer(
       duration: const Duration(milliseconds: 260),
       curve: Curves.easeOut,
@@ -486,23 +496,37 @@ class _NavBar extends StatelessWidget {
         child: Row(
           children: [
             WebLogo(onTap: onLogo, onNight: night, size: narrow ? 30 : 34),
-            if (!narrow) ...[
-              SizedBox(width: roomy ? 44 : 24),
-              _NavLink(label: WebStrings.navGrounds, onNight: night, onTap: onGrounds),
-              _NavLink(label: AppStrings.tournaments, onNight: night, onTap: onTournaments),
-              // The others as there's room for them (measured in Inter); when
-              // not all, the menu has them.
-              if (roomy) ...[
-                _NavLink(label: WebStrings.navHowItWorks, onNight: night, onTap: onHowItWorks),
-                if (width >= 1280) ...[
-                  _NavLink(label: WebStrings.navApp, onNight: night, onTap: onApp),
-                  _NavLink(label: WebStrings.navVenues, onNight: night, onTap: onVenues),
-                ],
-                _NavLink(label: WebStrings.navFaq, onNight: night, onTap: onFaq),
-              ],
-              _NavLink(label: AppStrings.registerGround, onNight: night, onTap: onRegister),
-            ],
-            const Spacer(),
+            if (narrow)
+              const Spacer()
+            else
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(left: roomy ? 44 : 24, right: Space.xs),
+                  child: _NavLinks(
+                    onNight: night,
+                    menu: menu,
+                    links: [
+                      (WebStrings.navGrounds, onGrounds),
+                      (AppStrings.tournaments, onTournaments),
+                      (WebStrings.navHowItWorks, onHowItWorks),
+                      (WebStrings.navApp, onApp),
+                      (WebStrings.navVenues, onVenues),
+                      (WebStrings.navFaq, onFaq),
+                      (AppStrings.registerGround, onRegister),
+                    ],
+                    // Into the menu first when not all fit; Register your
+                    // ground, the last of the links, goes last.
+                    dropFirst: const [
+                      WebStrings.navVenues,
+                      WebStrings.navApp,
+                      WebStrings.navHowItWorks,
+                      WebStrings.navFaq,
+                      AppStrings.tournaments,
+                      WebStrings.navGrounds,
+                    ],
+                  ),
+                ),
+              ),
             TextButton(
               style: TextButton.styleFrom(
                 foregroundColor: night ? WebNight.ink : p.ink,
@@ -513,20 +537,7 @@ class _NavBar extends StatelessWidget {
               child: const Text(AppStrings.logIn),
             ),
             const SizedBox(width: Space.xs),
-            if (!narrow) _CtaButton(label: WebStrings.getStarted, compact: true, onPressed: onGetStarted),
-            if (!roomy) ...[
-              if (!narrow) const SizedBox(width: Space.xs),
-              IconButton(
-                tooltip: WebStrings.menu,
-                style: IconButton.styleFrom(
-                  foregroundColor: night ? WebNight.ink : p.ink,
-                  backgroundColor: night ? Colors.white.withValues(alpha: 0.10) : p.surfaceSunken,
-                  shape: const CircleBorder(),
-                ),
-                icon: const Icon(Icons.menu_rounded, size: 22),
-                onPressed: () => _openMenu(context),
-              ),
-            ],
+            if (narrow) menu else _CtaButton(label: WebStrings.getStarted, compact: true, onPressed: onGetStarted),
           ],
         ),
       ),
@@ -538,12 +549,71 @@ class _NavBar extends StatelessWidget {
   }
 }
 
+/// The bar's [links], in their order, as many as fit its width in the text
+/// as it's drawn (the browser's text size, and the font it has so far);
+/// the others go, [dropFirst]'s first, then from the end, and [menu] after
+/// them has every link. So the bar never runs out of room.
+class _NavLinks extends StatelessWidget {
+  final List<(String, VoidCallback)> links;
+  final List<String> dropFirst;
+  final bool onNight;
+  final Widget menu;
+
+  const _NavLinks({required this.links, required this.dropFirst, required this.onNight, required this.menu});
+
+  static const _menuWidth = 48.0 + Space.xs; // an IconButton, after a gap
+
+  @override
+  Widget build(BuildContext context) {
+    final style = DefaultTextStyle.of(context).style.merge(_NavLink.textStyle);
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final widths = {
+      for (final (label, _) in links)
+        label: (TextPainter(
+                  text: TextSpan(text: label, style: style),
+                  textScaler: scaler,
+                  textDirection: direction,
+                  maxLines: 1,
+                )..layout())
+                .width
+                .ceilToDouble() +
+            _NavLink.around,
+    };
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final shown = [...links];
+        double needed() =>
+            shown.fold(0.0, (sum, link) => sum + widths[link.$1]!) + (shown.length < links.length ? _menuWidth : 0);
+        for (final label in dropFirst) {
+          if (needed() <= constraints.maxWidth) break;
+          shown.removeWhere((link) => link.$1 == label);
+        }
+        while (shown.isNotEmpty && needed() > constraints.maxWidth) {
+          shown.removeLast();
+        }
+        return Row(
+          children: [
+            for (final (label, onTap) in shown) _NavLink(label: label, onNight: onNight, onTap: onTap),
+            if (shown.length < links.length) ...[const SizedBox(width: Space.xs), menu],
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _NavLink extends StatefulWidget {
   final String label;
   final bool onNight;
   final VoidCallback onTap;
 
   const _NavLink({required this.label, required this.onNight, required this.onTap});
+
+  /// Its label's look, besides colour; and how much wider it is than the
+  /// label (its padding and margin), for [_NavLinks] to measure it.
+  static const textStyle = TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5);
+  static const around = 2 * (14.0 + 2);
 
   @override
   State<_NavLink> createState() => _NavLinkState();
@@ -574,12 +644,11 @@ class _NavLinkState extends State<_NavLink> {
             ),
             child: Text(
               widget.label,
-              style: TextStyle(
+              maxLines: 1,
+              style: _NavLink.textStyle.copyWith(
                 color: night
                     ? (_hovered ? WebNight.ink : WebNight.inkSoft.withValues(alpha: 0.78))
                     : (_hovered ? p.onBrandTint : p.inkSoft),
-                fontWeight: FontWeight.w600,
-                fontSize: 14.5,
               ),
             ),
           ),

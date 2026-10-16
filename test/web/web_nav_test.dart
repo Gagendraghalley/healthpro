@@ -38,6 +38,20 @@ void main() {
       ),
     );
 
+    // Larger text too, as a browser set to bigger text, or before the font has come.
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final scale in [1.3, 1.6]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      for (final width in [900.0, 1000.0, 1104.0, 1280.0, 1920.0]) {
+        tester.view.physicalSize = Size(width, 900);
+        tester.view.devicePixelRatio = 1;
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(tester.takeException(), isNull, reason: 'the bar fits at $width, text at $scale');
+        expect(onBar(tester, AppStrings.registerGround), findsOneWidget, reason: 'on the bar at $width, text at $scale');
+      }
+    }
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+
     for (final width in [900.0, 1000.0, 1100.0, 1280.0, 1920.0]) {
       tester.view.physicalSize = Size(width, 900);
       tester.view.devicePixelRatio = 1;
