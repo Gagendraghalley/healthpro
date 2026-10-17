@@ -171,7 +171,7 @@ void main() {
       await scrollAndTap(tester, find.text(times(18, 20)));
       expect(find.text(PriceUtils.nu(3000)), findsOneWidget); // two evening hours at Nu. 1,500
       await enterField(tester, AppStrings.teamName, 'Changzamtog FC');
-      await enterField(tester, AppStrings.jobPhone, '17999999');
+      await enterField(tester, bookingPhone, '17999999');
       await tester.pumpAndSettle(); // the page stops scrolling to the field typed in
       await scrollAndTap(tester, find.text(AppStrings.sendBookingRequest));
 
@@ -262,7 +262,7 @@ void main() {
       await scrollAndTap(tester, find.text(AppStrings.book));
       await tapAndSettle(tester, AppStrings.tomorrow);
       await scrollAndTap(tester, find.text(times(8, 10)));
-      await enterField(tester, AppStrings.jobPhone, '17999999');
+      await enterField(tester, bookingPhone, '17999999');
       await tester.pumpAndSettle();
       await scrollAndTap(tester, find.text(AppStrings.sendBookingRequest));
 
@@ -314,7 +314,7 @@ void main() {
 
       await tapAndSettle(tester, AppStrings.tomorrow);
       await scrollAndTap(tester, find.text(times(8, 10)));
-      await enterField(tester, AppStrings.jobPhone, '17999999');
+      await enterField(tester, bookingPhone, '17999999');
       await tester.pumpAndSettle();
       await scrollAndTap(tester, find.text(AppStrings.sendBookingRequest));
 
@@ -376,7 +376,7 @@ void main() {
       await scrollAndTap(tester, find.text(AppStrings.book));
       await tapAndSettle(tester, AppStrings.tomorrow);
       expect(find.text('${times(18, 20)} · Booked'), findsOneWidget);
-      expect(find.widgetWithText(TextFormField, AppStrings.jobPhone), findsNothing);
+      expect(find.widgetWithText(TextFormField, bookingPhone), findsNothing);
       // First time here: how to get an account, or log in.
       expect(find.text(AppStrings.logInToBookNote), findsOneWidget);
       expect(find.text(AppStrings.createAccountToBook), findsOneWidget);
@@ -405,7 +405,7 @@ void main() {
     Future<void> expectBackOnChangli(WidgetTester tester, {bool playerHome = false}) async {
       expect(find.text(AppStrings.bookGround), findsOneWidget);
       expect(find.text('Changli Futsal'), findsOneWidget);
-      expect(find.widgetWithText(TextFormField, AppStrings.jobPhone), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, bookingPhone), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.byType(PlayerHomeScreen), playerHome ? findsOneWidget : findsNothing);
@@ -460,7 +460,7 @@ void main() {
 
       // Home services only so far: sports grounds are their own service.
       expect(find.text(AppStrings.addGroundsNote), findsOneWidget);
-      expect(find.widgetWithText(TextFormField, AppStrings.jobPhone), findsNothing);
+      expect(find.widgetWithText(TextFormField, bookingPhone), findsNothing);
       await scrollAndTap(tester, find.text(AppStrings.addService(UserRole.player)));
       expect(fakes.profile.addedRoles, [UserRole.player]);
       expect(fakes.profile.profile.roles, containsAll([UserRole.customer, UserRole.player]));
@@ -496,7 +496,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, AppStrings.logIn));
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(TextFormField, AppStrings.jobPhone), findsOneWidget); // the form now
+      expect(find.widgetWithText(TextFormField, bookingPhone), findsOneWidget); // the form now
       expect(chosenEightToTen, findsOneWidget);
       expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, times(20, 22))).selected, isTrue);
     });

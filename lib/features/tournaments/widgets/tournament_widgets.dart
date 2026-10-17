@@ -222,16 +222,29 @@ class _PodiumStep extends StatelessWidget {
 }
 
 /// A tournament's state for everyone: registration open, coming up, on now,
-/// finished, cancelled (and a draft, for its manager).
+/// finished, cancelled (and a draft, for its organizer). A player's draft:
+/// where its request for the ground stands ([forGround]: as its ground's
+/// manager sees it).
 class TournamentStatusPill extends StatelessWidget {
   final Tournament tournament;
+  final bool forGround;
 
-  const TournamentStatusPill({super.key, required this.tournament});
+  const TournamentStatusPill({super.key, required this.tournament, this.forGround = false});
 
   @override
   Widget build(BuildContext context) {
     final t = tournament;
     final p = context.palette;
+    if (t.isDraft && t.isPlayerRun) {
+      return StatusPill(
+        label: forGround && t.groundPending ? AppStrings.asksForYourGround : AppStrings.groundRequestLabel(t),
+        color: t.groundApproved
+            ? p.success
+            : t.groundDeclined
+                ? p.danger
+                : p.brand,
+      );
+    }
     final color = t.isDraft
         ? p.disabled
         : t.isCancelled
@@ -469,12 +482,14 @@ class _HeroLine extends StatelessWidget {
 }
 
 /// A tournament in a list: its cover with how it stands, its logo, name,
-/// when and where, and its teams.
+/// when and where, and its teams ([forGround]: in its ground's manager's
+/// list, where a player's request says it asks for the ground).
 class TournamentCard extends StatelessWidget {
   final Tournament tournament;
   final VoidCallback onTap;
+  final bool forGround;
 
-  const TournamentCard({super.key, required this.tournament, required this.onTap});
+  const TournamentCard({super.key, required this.tournament, required this.onTap, this.forGround = false});
 
   @override
   Widget build(BuildContext context) {
@@ -494,7 +509,7 @@ class TournamentCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   TournamentCover(url: t.bannerUrl, scrim: true),
-                  Positioned(left: 12, top: 12, child: TournamentStatusPill(tournament: t)),
+                  Positioned(left: 12, top: 12, child: TournamentStatusPill(tournament: t, forGround: forGround)),
                   Positioned(
                     right: 12,
                     top: 12,
@@ -541,6 +556,19 @@ class TournamentCard extends StatelessWidget {
                             ),
                           ],
                         ),
+                        if (t.isPlayerRun) ...[
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              Icon(Icons.person_outline_rounded, size: 15, color: p.muted),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(AppStrings.organizedBy(t.organizerName),
+                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),

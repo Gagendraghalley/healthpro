@@ -19,6 +19,7 @@ import '../../auth/data/auth_repository.dart';
 import '../../customer/providers/search_providers.dart';
 import '../../customer/widgets/dzongkhag_selector.dart';
 import '../data/opponent_repository.dart';
+import '../providers/booking_providers.dart';
 import '../providers/opponent_providers.dart';
 import '../widgets/contact_row.dart';
 import '../widgets/open_match_widgets.dart';
@@ -113,8 +114,33 @@ class _OpenMatches extends ConsumerWidget {
               )
             else
               ...webCards(context, [for (final m in matches) OpenMatchCard(key: ValueKey(m.id), match: m)], gap: 10),
+            const SizedBox(height: 16),
+            const _PostYourGameCard(),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A team with a ground booked but no one to play: how to post their game
+/// (from My bookings), so other teams ask to play them. Visitors and
+/// players without a booking: book a ground first.
+class _PostYourGameCard extends ConsumerWidget {
+  const _PostYourGameCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final loggedIn = ref.watch(authRepositoryProvider).isLoggedIn;
+    final booked = loggedIn && (ref.watch(myBookingsProvider).valueOrNull?.any((b) => b.isUpcoming()) ?? false);
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: const IconTile(icon: Icons.campaign_outlined, size: 44),
+        title: const Text(AppStrings.needAnOpponent, style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(booked ? AppStrings.postYourGameHint : AppStrings.bookThenPostHint),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
+        onTap: () => context.push(booked ? Routes.myBookings : Routes.grounds),
       ),
     );
   }
@@ -244,8 +270,17 @@ class _MyRequestCardState extends ConsumerState<_MyRequestCard> {
                 if (_saving)
                   const Center(child: CircularProgressIndicator())
                 else ...[
-                  // Chosen: talk to the ground about the match.
-                  if (r.reply.isChosen && r.venuePhone.isNotEmpty) ...[
+                  // Chosen: talk to the team they play (or, for a game the
+                  // manager set up by phone, the ground).
+                  if (r.reply.isChosen && r.teamPhone != null) ...[
+                    Text(
+                      AppStrings.talkTo(AppStrings.teamAndContact(r.postTeamName, r.teamContact)),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    ContactRow(phone: r.teamPhone!, greeting: AppStrings.matchGreeting),
+                    const SizedBox(height: 4),
+                  ] else if (r.reply.isChosen && r.venuePhone.isNotEmpty) ...[
                     ContactRow(phone: r.venuePhone),
                     const SizedBox(height: 4),
                   ],

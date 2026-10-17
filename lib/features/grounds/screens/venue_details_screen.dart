@@ -17,11 +17,13 @@ import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/location_problem.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../../shared/widgets/share_sheet.dart';
 import '../../../shared/widgets/star_rating.dart';
 import '../../../web/web_layout.dart';
 import '../../../web/web_widgets.dart';
 import '../../admin/providers/admin_providers.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../tournaments/widgets/ground_request_widgets.dart' show startOrganizing;
 import '../data/venue_repository.dart';
 import '../providers/booking_providers.dart';
 import '../providers/opponent_providers.dart';
@@ -116,6 +118,25 @@ class _VenuePage extends ConsumerWidget {
         const SizedBox(height: 16),
       ],
       _Header(venue: venue, showStatus: isManager || isAdmin),
+      // Friends and teammates book it too: on WhatsApp, or anywhere. And a
+      // player can ask for it for their own tournament.
+      if (venue.isListed)
+        Wrap(
+          children: [
+            TextButton.icon(
+              icon: const Icon(Icons.share_outlined),
+              label: const Text(AppStrings.shareThisGround),
+              onPressed: () => shareMessage(context, ShareMessages.venue(venue)),
+            ),
+            if (!isManager && !isAdmin)
+              TextButton.icon(
+                icon: const Icon(Icons.emoji_events_outlined),
+                label: const Text(AppStrings.organizeHere),
+                onPressed: () =>
+                    startOrganizing(context, ref, venueId: venue.id, returnTo: Routes.venueDetailsFor(venue.id)),
+              ),
+          ],
+        ),
       if (about.isNotEmpty) ...[
         const SizedBox(height: 28),
         const SectionHeader(AppStrings.about),

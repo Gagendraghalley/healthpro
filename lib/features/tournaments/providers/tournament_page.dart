@@ -9,11 +9,15 @@ import '../logic/knockout_filler.dart';
 import '../logic/standings.dart';
 
 /// Everything about one tournament its screens show: its page for everyone,
-/// and the screens its manager runs it from ([canManage]: then [teams] has
-/// every entry, with contacts and fees; otherwise the confirmed teams).
+/// and the screens it's run from ([canManage], its organizer: then [teams]
+/// has every entry, with contacts and fees; otherwise the confirmed teams).
+/// A player's tournament: [isGroundManager] for its ground's manager, who
+/// answers its request, and [groundRequest] for the two of them.
 class TournamentPage {
   final Tournament tournament;
   final bool canManage;
+  final bool isGroundManager;
+  final GroundRequest? groundRequest;
   final List<TournamentTeam> teams;
   final List<TournamentGroup> groups; // with their teams
   final List<TournamentMatch> matches; // in order of kick-off
@@ -25,6 +29,8 @@ class TournamentPage {
   TournamentPage({
     required this.tournament,
     this.canManage = false,
+    this.isGroundManager = false,
+    this.groundRequest,
     this.teams = const [],
     List<TournamentGroup> groups = const [],
     this.matches = const [],

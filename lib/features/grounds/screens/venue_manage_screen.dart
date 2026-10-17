@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException, PostgrestException;
 
 import '../../../core/router/route_names.dart';
+import '../../../core/sharing/file_sharer.dart';
+import '../../../core/sharing/share_links.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/bhutan_time.dart';
@@ -24,11 +26,14 @@ import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../../shared/widgets/share_sheet.dart';
 import '../../../shared/widgets/sheet_title.dart';
 import '../../../web/web_layout.dart';
 import '../../../web/web_widgets.dart';
 import '../../admin/providers/admin_providers.dart';
+import '../../tournaments/providers/tournament_providers.dart';
 import '../data/booking_repository.dart';
+import '../data/venue_poster_pdf.dart';
 import '../data/venue_repository.dart';
 import '../providers/booking_providers.dart';
 import '../providers/inventory_providers.dart';
@@ -181,12 +186,39 @@ class _Manage extends ConsumerWidget {
                 const Divider(indent: 70, endIndent: 16),
                 link(Icons.visibility_outlined, AppStrings.seePublicVenue,
                     () => context.push(Routes.venueDetailsFor(venue.id))),
+                // Bring players in: on WhatsApp, and on a poster at the ground.
+                if (venue.isListed) ...[
+                  const Divider(indent: 70, endIndent: 16),
+                  link(Icons.share_outlined, AppStrings.shareMyGround,
+                      () => shareMessage(context, ShareMessages.venue(venue))),
+                ],
+                if (ShareLinks.venue(venue.id, permanent: true) case final page? when venue.isListed) ...[
+                  const Divider(indent: 70, endIndent: 16),
+                  ListTile(
+                    leading: const IconTile(icon: Icons.qr_code_2_rounded),
+                    title: const Text(AppStrings.posterTitle),
+                    subtitle: const Text(AppStrings.posterHint),
+                    trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
+                    onTap: () => _sharePoster(context, ref, venue, page),
+                  ),
+                ],
               ],
             ),
           ),
         ], phoneGap: 16),
       ],
     );
+  }
+
+  /// The ground's poster with its QR code ([page]), as a PDF to print or send on.
+  static Future<void> _sharePoster(BuildContext context, WidgetRef ref, Venue venue, String page) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final pdf = await VenuePosterPdf.build(venueName: venue.name, place: venue.location, link: page);
+      await ref.read(fileSharerProvider).share(pdf, fileName: AppStrings.posterFileName(venue.name), mimeType: 'application/pdf');
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(ErrorMessages.from(e))));
+    }
   }
 }
 
@@ -794,28 +826,46 @@ class _OpponentsCard extends ConsumerWidget {
   }
 }
 
-/// The venue's tournaments: running them, and starting a new one.
-class _TournamentsCard extends StatelessWidget {
+/// The venue's tournaments: running them, starting a new one, and how many
+/// players ask for the ground for theirs.
+class _TournamentsCard extends ConsumerWidget {
   final String venueId;
 
   const _TournamentsCard({required this.venueId});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final waiting = ref.watch(groundRequestsWaitingProvider(venueId));
+    final summary = waiting > 0 ? AppStrings.groundRequestsWaiting(waiting) : AppStrings.runTournamentsHint;
     if (WebLayout.isWide(context)) {
       return HubTile(
         icon: Icons.emoji_events_outlined,
         title: AppStrings.tournaments,
-        subtitle: AppStrings.runTournamentsHint,
+        subtitle: summary,
+        badge: waiting,
         onTap: () => context.push(Routes.venueTournamentsFor(venueId)),
       );
     }
     return Card(
+      color: waiting > 0 ? context.palette.highlight : null,
+      shape: waiting > 0
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: context.palette.accent.withValues(alpha: 0.4)),
+            )
+          : null,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: const IconTile(icon: Icons.emoji_events_outlined, size: 44),
+        leading: Badge(
+          isLabelVisible: waiting > 0,
+          label: Text('$waiting'),
+          child: const IconTile(icon: Icons.emoji_events_outlined, size: 44),
+        ),
         title: const Text(AppStrings.tournaments, style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: const Text(AppStrings.runTournamentsHint),
+        subtitle: Text(
+          summary,
+          style: waiting > 0 ? TextStyle(color: context.palette.brand, fontWeight: FontWeight.w600) : null,
+        ),
         trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => context.push(Routes.venueTournamentsFor(venueId)),
       ),

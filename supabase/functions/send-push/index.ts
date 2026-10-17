@@ -205,6 +205,17 @@ function noticeClock(iso: unknown): string {
   return `at ${m === 0 ? hourLabel(h) : `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`}`;
 }
 
+/** A tournament's days, 'Sat 7 Nov 2026' or 'Sat 7 Nov – Sun 8 Nov 2026', as AppStrings._noticeDates. */
+function noticeDates(data: Data): string {
+  const first = Date.parse(`${str(data.starts_on) ?? ""}T00:00:00Z`);
+  const last = Date.parse(`${str(data.ends_on) ?? ""}T00:00:00Z`);
+  if (Number.isNaN(first) || Number.isNaN(last)) return "";
+  const a = new Date(first), b = new Date(last);
+  return first === last
+    ? `${dayLabel(a)} ${a.getUTCFullYear()}`
+    : `${dayLabel(a)} – ${dayLabel(b)} ${b.getUTCFullYear()}`;
+}
+
 /** 'Nu. 1,500', as PriceUtils.nu. */
 const nu = (amount: number) => `Nu. ${String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
 const num = (value: unknown) => (typeof value === "number" ? value : undefined);
@@ -322,7 +333,20 @@ export function pushTitle(type: string, data: Data): string {
       return (str(data.champion) ?? "").trim() !== ""
         ? `${text(data, "champion", "")} won ${text(data, "tournament_name", "the tournament")}!`
         : `${text(data, "tournament_name", "The tournament")} is over`;
-    case "opponent_requested": return `${text(data, "team_name", "A team")} asks for an opponent`;
+    case "tournament_ground_request":
+      return data.again === true
+        ? `${text(data, "organizer_name", "A player")} changed their request for your ground`
+        : `${text(data, "organizer_name", "A player")} wants your ground for a tournament`;
+    case "tournament_ground_answer":
+      return data.status === "approved"
+        ? `${text(data, "venue_name", "The ground")} agreed: ${text(data, "tournament_name", "your tournament")} is on`
+        : `${text(data, "venue_name", "The ground")} can't host ${text(data, "tournament_name", "your tournament")}`;
+    case "tournament_ground_withdrawn":
+      return `${text(data, "organizer_name", "A player")} cancelled ${text(data, "tournament_name", "their tournament")}`;
+    case "opponent_requested":
+      return data.posted === true
+        ? `${text(data, "team_name", "A team")} is looking for an opponent`
+        : `${text(data, "team_name", "A team")} asks for an opponent`;
     case "opponent_reply": return `${text(data, "reply_team", "A team")} wants to play ${text(data, "team_name", "your game")}`;
     case "opponent_withdrawn":
       return data.by === "opponent"
@@ -488,7 +512,20 @@ export function pushBody(type: string, data: Data): string {
     case "tournament_announcement": return str(data.body) ?? "";
     case "tournament_cancelled": return "Sorry: the organiser cancelled it.";
     case "tournament_completed": return "Tap to see the results and winners.";
-    case "opponent_requested": return [bookingTime(data), note, "Tap to post it."].filter((s) => s !== "").join(" · ");
+    case "tournament_ground_request":
+      return [str(data.tournament_name) ?? "", noticeDates(data), "Tap to agree or decline."]
+        .filter((s) => s !== "").join(" · ");
+    case "tournament_ground_answer": {
+      const price = num(data.price_nu);
+      return data.status === "approved"
+        ? [price === undefined ? "" : `Ground: ${nu(price)}`, note, "Publish it so teams can register."]
+          .filter((s) => s !== "").join(" · ")
+        : note || "Change its days or times and send it again, or choose another ground.";
+    }
+    case "tournament_ground_withdrawn":
+      return [noticeDates(data), "The time it held on your ground is free again."].filter((s) => s !== "").join(" · ");
+    case "opponent_requested":
+      return [bookingTime(data), note, data.posted === true ? "" : "Tap to post it."].filter((s) => s !== "").join(" · ");
     case "opponent_reply": return [bookingTime(data), note, "Tap to choose a team."].filter((s) => s !== "").join(" · ");
     case "opponent_withdrawn":
       return data.by === "opponent"
@@ -497,7 +534,7 @@ export function pushBody(type: string, data: Data): string {
     case "opponent_status":
       if (data.status === "open") {
         return data.reopened === true
-          ? ["The ground is looking for another opponent.", bookingTime(data)].filter((s) => s !== "").join(" · ")
+          ? ["Teams can ask to play you again.", bookingTime(data)].filter((s) => s !== "").join(" · ")
           : [bookingTime(data), "Teams can now ask to play you."].filter((s) => s !== "").join(" · ");
       }
       if (data.status === "matched") return bookingTime(data);

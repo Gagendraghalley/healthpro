@@ -118,11 +118,11 @@ class SportsGroundsSection extends ConsumerWidget {
         // A wide browser window has My bookings in its sidebar already.
         if (loggedIn && !WebLayout.isWide(context)) ...[
           const _MyBookingsCard(),
-          const SizedBox(height: 28),
+          const SizedBox(height: 12),
         ],
-        // Wants to play now: every free time left today, a tap from booking.
-        const _PlayTonightCard(),
-        const SizedBox(height: 20),
+        // Play tonight, Find a match and Tournaments, in view from the start.
+        const _Shortcuts(),
+        const SizedBox(height: 24),
         if (showTitle) ...[
           const SectionHeader(AppStrings.sportsGrounds),
           const SizedBox(height: 10),
@@ -146,11 +146,6 @@ class SportsGroundsSection extends ConsumerWidget {
           iconColor: context.palette.success,
           text: AppStrings.venuesCheckedNote,
         ),
-        // Below the grounds, so finding a ground stays as it was.
-        const SizedBox(height: 16),
-        const _FindMatchCard(),
-        const SizedBox(height: 12),
-        const _TournamentsCard(),
       ],
     );
   }
@@ -328,96 +323,143 @@ class _DistancePrompt extends StatelessWidget {
   }
 }
 
-/// Every time still free today at the grounds in the chosen area: how many,
-/// and the way to them.
-class _PlayTonightCard extends ConsumerWidget {
-  const _PlayTonightCard();
+/// The other ways to play, side by side above the grounds so they're never
+/// scrolled out of sight: every time still free today (Play tonight), teams
+/// that need an opponent (Find a match), and tournaments, each with how many
+/// there are in the chosen area.
+class _Shortcuts extends ConsumerWidget {
+  const _Shortcuts();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final free = ref.watch(freeTimesProvider(BhutanTime.today())).valueOrNull?.length ?? 0;
-    final p = context.palette;
-    return Card(
-      color: p.brandTint,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: p.brand.withValues(alpha: 0.3)),
-      ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: const IconTile(icon: playTonightIcon, size: 44),
-        title: const Text(AppStrings.playTonight, style: TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: Text(AppStrings.freeTimesToday(free)),
-        trailing: Icon(Icons.chevron_right_rounded, color: p.brand),
-        onTap: () => context.push(Routes.playTonight),
-      ),
-    );
-  }
-}
-
-/// Teams that have a ground but no one to play, in the chosen area: how
-/// many, and the way to ask to play them.
-class _FindMatchCard extends ConsumerWidget {
-  const _FindMatchCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(openMatchesProvider).valueOrNull?.where((m) => !m.isMine).length ?? 0;
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: Badge(
-          isLabelVisible: open > 0,
-          backgroundColor: context.palette.brand,
-          label: Text('$open'),
-          child: const IconTile(icon: opponentIcon, size: 44),
-        ),
-        title: const Text(AppStrings.findMatch, style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(AppStrings.openMatchesCount(open)),
-        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
-        onTap: () => context.push(Routes.findMatch),
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _ShortcutTile(
+              icon: playTonightIcon,
+              title: AppStrings.playTonight,
+              subtitle: AppStrings.playTonightShort(free),
+              highlighted: free > 0,
+              onTap: () => context.push(Routes.playTonight),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _ShortcutTile(
+              icon: opponentIcon,
+              title: AppStrings.findMatch,
+              subtitle: AppStrings.findMatchShort(open),
+              badge: open,
+              onTap: () => context.push(Routes.findMatch),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _ShortcutTile(
+              icon: Icons.emoji_events_outlined,
+              title: AppStrings.tournaments,
+              subtitle: AppStrings.tournamentsShort,
+              onTap: () => context.push(Routes.tournaments),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Football and futsal tournaments at the grounds: fixtures, tables, and
-/// registering a team.
-class _TournamentsCard extends StatelessWidget {
-  const _TournamentsCard();
+class _ShortcutTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final int badge;
+  final bool highlighted;
+  final VoidCallback onTap;
+
+  const _ShortcutTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.badge = 0,
+    this.highlighted = false,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: const IconTile(icon: Icons.emoji_events_outlined, size: 44),
-        title: const Text(AppStrings.tournaments, style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: const Text(AppStrings.tournamentsCardHint),
-        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
-        onTap: () => context.push(Routes.tournaments),
+      margin: EdgeInsets.zero,
+      color: highlighted ? p.brandTint : null,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: highlighted ? p.brand.withValues(alpha: 0.3) : p.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
+          child: Column(
+            children: [
+              Badge(
+                isLabelVisible: badge > 0,
+                backgroundColor: p.brand,
+                label: Text('$badge'),
+                child: IconTile(icon: icon, size: 44),
+              ),
+              const SizedBox(height: 8),
+              // One line, a little smaller on a narrow phone rather than broken mid-word.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, height: 1.2),
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: highlighted ? p.brand : p.muted, fontSize: 12.5, height: 1.25),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-/// The customer's bookings, with how many are still to come.
+/// The customer's bookings: how many are still to come, and when the next is.
 class _MyBookingsCard extends ConsumerWidget {
   const _MyBookingsCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final upcoming = ref.watch(myBookingsProvider).valueOrNull?.where((b) => b.isUpcoming()).length ?? 0;
+    final upcoming = [...?ref.watch(myBookingsProvider).valueOrNull?.where((b) => b.isUpcoming())]
+      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    final next = upcoming.firstOrNull;
     return Card(
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         leading: Badge(
-          isLabelVisible: upcoming > 0,
+          isLabelVisible: upcoming.isNotEmpty,
           backgroundColor: context.palette.brand,
-          label: Text('$upcoming'),
+          label: Text('${upcoming.length}'),
           child: const IconTile(icon: Icons.event_available_rounded, size: 44),
         ),
         title: const Text(AppStrings.myBookings, style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: next == null
+            ? null
+            : Text(AppStrings.nextBooking(AppStrings.bookingTime(next.startsAt, next.endsAt), next.venueName)),
         trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => context.push(Routes.myBookings),
       ),

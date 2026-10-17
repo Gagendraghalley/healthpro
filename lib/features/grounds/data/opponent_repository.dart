@@ -33,7 +33,8 @@ class OpponentRepository {
   // Players
 
   /// Asks to play an open match as [team], with a [phone] (+975XXXXXXXX)
-  /// for the manager to call. Returns the request's ID.
+  /// for the team they'd play (once chosen) and the manager. Returns the
+  /// request's ID.
   Future<String> reply({required String postId, required String team, required String phone, String? note}) async {
     final id = await _db.rpc('reply_to_opponent_post', params: {
       'post': postId,
@@ -57,14 +58,26 @@ class OpponentRepository {
 
   // The team that booked
 
-  /// Searches for the player's own bookings, latest first.
+  /// Searches for the player's own bookings, latest first, each with the
+  /// teams that asked to play it (a team's number only once it's chosen) and,
+  /// once there is one, its opponent's number.
   Future<List<OpponentPost>> getMyBookingPosts() async {
     final rows = await _db.from('my_opponent_posts').select().order('created_at', ascending: false).limit(100);
-    return rows.map(OpponentPost.fromJson).toList();
+    if (rows.isEmpty) return const [];
+    final replies = await _db
+        .from('my_opponent_post_replies')
+        .select()
+        .inFilter('post_id', [for (final row in rows) row['id'] as String])
+        .order('created_at');
+    final byPost = <String, List<OpponentReply>>{};
+    for (final reply in replies.map(OpponentReply.fromJson)) {
+      byPost.putIfAbsent(reply.postId, () => []).add(reply);
+    }
+    return [for (final row in rows) OpponentPost.fromJson(row, replies: byPost[row['id']] ?? const [])];
   }
 
-  /// Asks the ground's manager to find an opponent for a booking still to
-  /// come. Returns the search's ID.
+  /// Posts the player's booking still to come for an opponent: open at once,
+  /// under Find a match. Returns the search's ID.
   Future<String> askForOpponent({required String bookingId, required String team, String? note}) async {
     final id = await _db.rpc('ask_for_opponent', params: {'booking': bookingId, 'team': team, 'note': note});
     return id as String;
@@ -132,7 +145,8 @@ class OpponentRepository {
     await _db.rpc('publish_opponent_post', params: {'post': postId, 'team': team, 'note': note});
   }
 
-  /// [replyId]'s team plays: everyone is told.
+  /// [replyId]'s team plays: everyone is told. The team that booked, or the
+  /// ground's manager.
   Future<void> choose(String postId, String replyId) async {
     await _db.rpc('choose_opponent', params: {'post': postId, 'reply': replyId});
   }
@@ -142,7 +156,8 @@ class OpponentRepository {
     await _db.rpc('set_opponent', params: {'post': postId, 'team': team, 'contact': contact, 'phone': phone});
   }
 
-  /// The opponent can't play after all: the search is open again.
+  /// The opponent can't play after all: the search is open again. The team
+  /// that booked, or the ground's manager.
   Future<void> reopen(String postId) async {
     await _db.rpc('reopen_opponent_post', params: {'post': postId});
   }

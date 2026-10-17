@@ -76,7 +76,7 @@ void main() {
     expect(find.text(AppStrings.bookGround), findsOneWidget);
     expect(find.text(AppStrings.bookingTime(tomorrowAt(20), tomorrowAt(22))), findsOneWidget); // chosen
     expect(find.text(PriceUtils.nu(3000)), findsOneWidget);
-    await enterField(tester, AppStrings.jobPhone, '17999999');
+    await enterField(tester, bookingPhone, '17999999');
     await tester.pumpAndSettle();
     await scrollAndTap(tester, find.text(AppStrings.sendBookingRequest));
 

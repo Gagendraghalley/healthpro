@@ -10,6 +10,7 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/bhutan_time.dart';
 import '../../../core/utils/error_messages.dart';
+import '../../../core/utils/phone_utils.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/tournament.dart';
@@ -21,18 +22,22 @@ import '../../../shared/widgets/photo_picker.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/required_label.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../profile/providers/profile_providers.dart';
 import '../data/tournament_repository.dart';
 import '../providers/tournament_providers.dart';
 import '../widgets/tournament_widgets.dart';
 
-/// A new tournament (from a venue), or changes to one (its manager, and admins)
+/// A new tournament (from a venue), or changes to one (its organizer, and admins)
 /// Purpose: What it is (name, sport, banner, logo), when (days and daily
 /// times), how it's played (format, match length, breaks, rest), how many
-/// teams, on which of their grounds, when registration opens and closes, its
-/// fees, rules and terms, and card bans. A season of a tournament played
-/// every year keeps these for the next one.
+/// teams, on which grounds, when registration opens and closes, its fees,
+/// rules and terms, and card bans. A season of a tournament played every
+/// year keeps these for the next one. A player organizing one at someone
+/// else's ground also gives their mobile and a message: saving asks the
+/// ground's manager for the ground on those days and times.
 /// Backend: Uploads the banner and logo to tournament-files; save_tournament.
-/// Done when: The new draft opens, ready to publish.
+/// Done when: The new draft opens, ready to publish (a player's, once the
+/// ground's manager agrees).
 class TournamentFormScreen extends ConsumerWidget {
   final String? venueId; // a new tournament at this venue
   final String? tournamentId; // changes to this one
@@ -42,29 +47,48 @@ class TournamentFormScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final id = tournamentId;
+    final asPlayer = id == null ? ref.watch(organizesAsPlayerProvider(venueId!)).valueOrNull ?? false : null;
     return Scaffold(
-      appBar: AppBar(title: Text(id == null ? AppStrings.newTournament : AppStrings.editTournament)),
+      appBar: AppBar(
+        title: Text(id != null
+            ? AppStrings.editTournament
+            : asPlayer!
+                ? AppStrings.organizeTournament
+                : AppStrings.newTournament),
+      ),
       body: SafeArea(
         child: id == null
-            ? _Choices(venueId: venueId!, existing: null)
+            ? AsyncView(
+                value: ref.watch(organizesAsPlayerProvider(venueId!)),
+                onRetry: () => ref.invalidate(organizesAsPlayerProvider(venueId!)),
+                data: (asPlayer) => _Choices(venueId: venueId!, existing: null, asPlayer: asPlayer),
+              )
             : AsyncView(
                 value: ref.watch(tournamentPageProvider(id)),
                 onRetry: () => ref.invalidate(tournamentPageProvider(id)),
                 data: (page) => page == null || !page.canManage
                     ? const EmptyState(icon: tournamentIcon, message: AppStrings.tournamentNotFound)
-                    : _Choices(venueId: page.tournament.venueId, existing: page.tournament),
+                    : _Choices(
+                        venueId: page.tournament.venueId,
+                        existing: page.tournament,
+                        asPlayer: page.tournament.isPlayerRun,
+                        groundRequest: page.groundRequest,
+                      ),
               ),
       ),
     );
   }
 }
 
-/// Loads the grounds to choose from, then the form.
+/// Loads the grounds to choose from (and a player's profile, for their
+/// mobile), then the form.
 class _Choices extends ConsumerWidget {
   final String venueId;
   final Tournament? existing;
+  final bool asPlayer;
+  final GroundRequest? groundRequest;
 
-  const _Choices({required this.venueId, required this.existing});
+  const _Choices({required this.venueId, required this.existing, required this.asPlayer, this.groundRequest});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -74,6 +98,9 @@ class _Choices extends ConsumerWidget {
       data: (choices) => _TournamentForm(
         venueId: venueId,
         existing: existing,
+        asPlayer: asPlayer,
+        groundRequest: groundRequest,
+        myPhone: asPlayer ? ref.watch(myProfileProvider).valueOrNull?.phone : null,
         // The grounds it's on already stay choosable, whoever is editing.
         choices: [
           ...choices,
@@ -106,8 +133,18 @@ class _TournamentForm extends ConsumerStatefulWidget {
   final String venueId;
   final Tournament? existing;
   final List<TournamentPitch> choices;
+  final bool asPlayer; // a player's: asks the ground's manager for the ground
+  final GroundRequest? groundRequest;
+  final String? myPhone; // the player's, to start with
 
-  const _TournamentForm({required this.venueId, required this.existing, required this.choices});
+  const _TournamentForm({
+    required this.venueId,
+    required this.existing,
+    required this.choices,
+    required this.asPlayer,
+    this.groundRequest,
+    this.myPhone,
+  });
 
   @override
   ConsumerState<_TournamentForm> createState() => _TournamentFormState();
@@ -152,12 +189,21 @@ class _TournamentFormState extends ConsumerState<_TournamentForm> {
   late int _maxTeams = _t?.maxTeams ?? 16;
   late int _squadMin = _t?.squadMin ?? 5;
   late int _squadMax = _t?.squadMax ?? 12;
+  // A manager's new tournament starts on all their venue's grounds; a
+  // player's chooses, unless the venue has just the one.
   late final Set<String> _pitches = {
     ...?_t?.pitches.map((p) => p.groundId),
-    if (_t == null)
+    if (_t == null && (!widget.asPlayer || widget.choices.length == 1))
       for (final c in widget.choices)
         if (c.venueId == widget.venueId) c.groundId,
   };
+  late final _phone = TextEditingController(
+      text: (_t?.organizerPhone ?? widget.myPhone)?.replaceFirst(AppConstants.countryCode, ''));
+  late final _groundMessage = TextEditingController(text: widget.groundRequest?.message);
+  // A player's published tournament keeps the days, times and grounds its
+  // ground's manager agreed to.
+  late final bool _groundLocked = widget.asPlayer && _t != null && !_t.isDraft;
+  late final String _venueName = _t?.venueName ?? widget.choices.firstOrNull?.venueName ?? '';
   late DateTime? _opensOn = _t?.registrationOpensAt == null ? null : BhutanTime.dayOf(_t!.registrationOpensAt!);
   // Registration closes at the end of this day.
   late DateTime? _closesAfter = _t?.registrationClosesAt == null
@@ -183,7 +229,7 @@ class _TournamentFormState extends ConsumerState<_TournamentForm> {
 
   @override
   void dispose() {
-    for (final c in [_name, _season, _about, _entryFee, _paymentInfo, _rules, _terms]) {
+    for (final c in [_name, _season, _about, _entryFee, _paymentInfo, _rules, _terms, _phone, _groundMessage]) {
       c.dispose();
     }
     for (final f in _fees) {
@@ -270,11 +316,14 @@ class _TournamentFormState extends ConsumerState<_TournamentForm> {
               TournamentFee(
                   id: f.id, name: f.name.text.trim(), amountNu: int.parse(f.amount.text.trim()), optional: f.optional),
         ],
+        organizerPhone: widget.asPlayer ? PhoneUtils.toInternational(_phone.text.trim()) : null,
+        groundMessage: widget.asPlayer ? _groundMessage.text.trim() : null,
       );
       final id = await repo.saveTournament(existing?.id, draft);
       ref.invalidate(venueTournamentsProvider(widget.venueId));
       ref.invalidate(tournamentPageProvider(id));
       ref.invalidate(tournamentsProvider);
+      ref.invalidate(myTournamentsProvider);
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       if (existing == null) {
@@ -282,13 +331,18 @@ class _TournamentFormState extends ConsumerState<_TournamentForm> {
       } else {
         context.pop();
       }
-      messenger.showSnackBar(
-          SnackBar(content: Text(existing == null ? AppStrings.tournamentCreated : AppStrings.tournamentSaved)));
+      messenger.showSnackBar(SnackBar(
+        content: Text(switch (existing) {
+          null when widget.asPlayer => AppStrings.requestSentTo(_venueName),
+          null => AppStrings.tournamentCreated,
+          _ => AppStrings.tournamentSaved,
+        }),
+      ));
     } catch (e) {
       if (mounted) {
         setState(() => _error = switch (e) {
               // The database's own reason, in plain words.
-              PostgrestException(code: '22023' || '42501', :final message) => message,
+              PostgrestException(code: '22023' || '42501' || 'KH402' || 'KH409', :final message) => message,
               _ => ErrorMessages.from(e),
             });
       }
@@ -297,12 +351,16 @@ class _TournamentFormState extends ConsumerState<_TournamentForm> {
     }
   }
 
-  Future<DateTime?> _pickDay(DateTime initial, {DateTime? first}) => showDatePicker(
-        context: context,
-        initialDate: initial,
-        firstDate: first ?? DateTime.utc(2024),
-        lastDate: BhutanTime.today().add(const Duration(days: 730)),
-      ).then((d) => d == null ? null : DateTime.utc(d.year, d.month, d.day));
+  // A player asks for days from today on.
+  Future<DateTime?> _pickDay(DateTime initial, {DateTime? first}) {
+    final earliest = first ?? (widget.asPlayer ? BhutanTime.today() : DateTime.utc(2024));
+    return showDatePicker(
+      context: context,
+      initialDate: initial.isBefore(earliest) ? earliest : initial,
+      firstDate: earliest,
+      lastDate: BhutanTime.today().add(const Duration(days: 730)),
+    ).then((d) => d == null ? null : DateTime.utc(d.year, d.month, d.day));
+  }
 
   Future<int?> _pickMinute(int minute) => showTimePicker(
         context: context,
@@ -323,8 +381,9 @@ class _TournamentFormState extends ConsumerState<_TournamentForm> {
         onChanged: (v) => setState(() => onChanged(v ?? value)),
       );
 
-  Widget _picker(IconData icon, String label, String value, VoidCallback onTap, {VoidCallback? onClear}) => Card(
+  Widget _picker(IconData icon, String label, String value, VoidCallback? onTap, {VoidCallback? onClear}) => Card(
         child: ListTile(
+          enabled: onTap != null,
           leading: Icon(icon, color: context.palette.brand),
           title: Text(label),
           subtitle: Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -374,6 +433,18 @@ class _TournamentFormState extends ConsumerState<_TournamentForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // A player's: what saving does with the ground.
+            if (widget.asPlayer) ...[
+              InfoNote(
+                icon: Icons.stadium_outlined,
+                text: _groundLocked
+                    ? AppStrings.groundLockedNote
+                    : _t?.groundApproved ?? false
+                        ? AppStrings.changeAsksAgain
+                        : AppStrings.askGroundNote(_venueName),
+              ),
+              const SizedBox(height: 12),
+            ],
             const RequiredNote(),
             _photo(AppStrings.banner, AppStrings.bannerHint, _banner, _bannerUrl, (b) => _banner = b),
             const SizedBox(height: 8),
@@ -424,35 +495,45 @@ class _TournamentFormState extends ConsumerState<_TournamentForm> {
             section,
             const SectionHeader(AppStrings.whenLabel),
             const SizedBox(height: 10),
-            _picker(Icons.event_outlined, AppStrings.firstDay, AppStrings.dayLabel(_startsOn), () async {
-              final d = await _pickDay(_startsOn);
-              if (d != null) {
-                setState(() {
-                  final length = _endsOn.difference(_startsOn);
-                  _startsOn = d;
-                  _endsOn = d.add(length.isNegative ? Duration.zero : length);
-                });
-              }
-            }),
-            _picker(Icons.event_available_outlined, AppStrings.lastDay, AppStrings.dayLabel(_endsOn), () async {
-              final d = await _pickDay(_endsOn.isBefore(_startsOn) ? _startsOn : _endsOn, first: _startsOn);
-              if (d != null) setState(() => _endsOn = d);
-            }),
+            _picker(Icons.event_outlined, AppStrings.firstDay, AppStrings.dayLabel(_startsOn),
+                _groundLocked
+                    ? null
+                    : () async {
+                        final d = await _pickDay(_startsOn);
+                        if (d != null) {
+                          setState(() {
+                            final length = _endsOn.difference(_startsOn);
+                            _startsOn = d;
+                            _endsOn = d.add(length.isNegative ? Duration.zero : length);
+                          });
+                        }
+                      }),
+            _picker(Icons.event_available_outlined, AppStrings.lastDay, AppStrings.dayLabel(_endsOn),
+                _groundLocked
+                    ? null
+                    : () async {
+                        final d = await _pickDay(_endsOn.isBefore(_startsOn) ? _startsOn : _endsOn, first: _startsOn);
+                        if (d != null) setState(() => _endsOn = d);
+                      }),
             Row(
               children: [
                 Expanded(
                   child: _picker(Icons.wb_sunny_outlined, AppStrings.firstKickOff, AppStrings.minuteOfDay(_dayStart),
-                      () async {
-                    final m = await _pickMinute(_dayStart);
-                    if (m != null) setState(() => _dayStart = m);
-                  }),
+                      _groundLocked
+                          ? null
+                          : () async {
+                              final m = await _pickMinute(_dayStart);
+                              if (m != null) setState(() => _dayStart = m);
+                            }),
                 ),
                 Expanded(
                   child: _picker(Icons.nights_stay_outlined, AppStrings.lastWhistle, AppStrings.minuteOfDay(_dayEnd),
-                      () async {
-                    final m = await _pickMinute(_dayEnd);
-                    if (m != null) setState(() => _dayEnd = m == 0 ? 24 * 60 : m);
-                  }),
+                      _groundLocked
+                          ? null
+                          : () async {
+                              final m = await _pickMinute(_dayEnd);
+                              if (m != null) setState(() => _dayEnd = m == 0 ? 24 * 60 : m);
+                            }),
                 ),
               ],
             ),
@@ -542,7 +623,8 @@ class _TournamentFormState extends ConsumerState<_TournamentForm> {
             section,
             const SectionHeader(AppStrings.groundsLabel, required: true),
             const SizedBox(height: 4),
-            Text(AppStrings.groundsHint, style: TextStyle(color: context.palette.muted)),
+            Text(widget.asPlayer ? AppStrings.playerGroundsHint : AppStrings.groundsHint,
+                style: TextStyle(color: context.palette.muted)),
             const SizedBox(height: 10),
             if (widget.choices.isEmpty)
               const InfoNote(icon: Icons.stadium_outlined, text: AppStrings.noGroundsToUse)
@@ -555,13 +637,50 @@ class _TournamentFormState extends ConsumerState<_TournamentForm> {
                         value: _pitches.contains(c.groundId),
                         title: Text(c.groundName),
                         subtitle: c.venueName == null || c.venueName == c.groundName ? null : Text(c.venueName!),
-                        onChanged: (on) =>
-                            setState(() => on == true ? _pitches.add(c.groundId) : _pitches.remove(c.groundId)),
+                        onChanged: _groundLocked
+                            ? null
+                            : (on) => setState(() => on == true ? _pitches.add(c.groundId) : _pitches.remove(c.groundId)),
                       ),
                   ],
                 ),
               ),
             if (_groundsMissing && _pitches.isEmpty) const InlineError(AppStrings.chooseAGround),
+            // A player's: how the ground's manager reaches them, and what they'd like to say.
+            if (widget.asPlayer) ...[
+              section,
+              const SectionHeader(AppStrings.bookingTheGround),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                inputFormatters: PhoneUtils.inputFormatters,
+                decoration: const InputDecoration(
+                  label: RequiredLabel(AppStrings.yourMobile),
+                  hintText: AppStrings.mobileHint,
+                  helperText: AppStrings.organizerPhoneHint,
+                  helperMaxLines: 2,
+                  prefixText: '${AppConstants.countryCode} ',
+                ),
+                validator: (v) {
+                  final text = v?.trim() ?? '';
+                  if (text.isEmpty) return AppStrings.enterMobile;
+                  return PhoneUtils.isValidMobile(text) ? null : AppStrings.invalidMobile;
+                },
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _groundMessage,
+                maxLength: 500,
+                minLines: 2,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: AppStrings.groundMessageLabel,
+                  hintText: AppStrings.groundMessageHint,
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ],
             section,
             const SectionHeader(AppStrings.registration),
             const SizedBox(height: 10),
@@ -720,7 +839,11 @@ class _TournamentFormState extends ConsumerState<_TournamentForm> {
             ],
             const SizedBox(height: 24),
             PrimaryButton(
-              label: _t == null ? AppStrings.createTournament : AppStrings.save,
+              label: _t != null
+                  ? AppStrings.save
+                  : widget.asPlayer
+                      ? AppStrings.sendRequest
+                      : AppStrings.createTournament,
               isLoading: _saving,
               onPressed: _save,
             ),

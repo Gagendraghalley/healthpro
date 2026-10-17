@@ -22,18 +22,23 @@ import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/loading_view.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../../shared/widgets/share_sheet.dart';
+import '../../grounds/widgets/contact_row.dart';
 import '../../grounds/widgets/fact_row.dart';
 import '../data/tournament_repository.dart';
 import '../logic/tournament_stats.dart';
 import '../providers/tournament_page.dart';
 import '../providers/tournament_providers.dart';
+import '../widgets/ground_request_widgets.dart';
 import '../widgets/tournament_widgets.dart';
 
 /// A tournament's page
 /// Purpose: Everything about a tournament, for everyone, logged in or not:
-/// what it is, registration (and the player's own team), announcements,
-/// rules, fixtures, tables, teams, results, stats and winners. Its manager
-/// sees it as everyone does, with the way to run it.
+/// what it is, registration (and the player's own team), who organizes it
+/// (a player's), announcements, rules, fixtures, tables, teams, results,
+/// stats and winners. Its organizer sees it as everyone does, with the way
+/// to run it; for a player's, the ground's manager answers its request for
+/// the ground here.
 /// Layout: its banner on top, folding into the bar as the page scrolls, with
 /// the tabs kept in view under it.
 /// Backend: Reads tournament_list and the tables under it (section 16).
@@ -90,6 +95,17 @@ class TournamentScreen extends ConsumerWidget {
                 backgroundColor: p.bar,
                 systemOverlayStyle: SystemUiOverlayStyle.light,
                 actions: [
+                  // Teams hear of it from each other: on WhatsApp, or anywhere.
+                  if (!t.isDraft)
+                    IconButton(
+                      tooltip: AppStrings.share,
+                      icon: const Icon(Icons.share_outlined),
+                      onPressed: () => shareMessage(
+                        context,
+                        ShareMessages.tournament(
+                            id: t.id, name: t.name, venueName: t.venueName, startsOn: t.startsOn, endsOn: t.endsOn),
+                      ),
+                    ),
                   if (page.canManage)
                     IconButton(
                       tooltip: AppStrings.runTournament,
@@ -239,9 +255,17 @@ class _Overview extends _Section {
     final played = page.matches.where((m) => m.isCompleted).length;
 
     return [
+      // A player's tournament, for its ground's manager: the request to answer.
+      if (page.isGroundManager) ...[
+        GroundRequestReviewCard(page: page),
+        const SizedBox(height: 16),
+      ],
       if (page.canManage) ...[
         if (t.isDraft) ...[
-          const InfoNote(icon: Icons.visibility_off_outlined, text: AppStrings.draftOnlyYou),
+          InfoNote(
+            icon: Icons.visibility_off_outlined,
+            text: t.isPlayerRun ? AppStrings.draftYouAndGround : AppStrings.draftOnlyYou,
+          ),
           const SizedBox(height: 12),
         ],
         OutlinedButton.icon(
@@ -286,6 +310,11 @@ class _Overview extends _Section {
       if (!t.isCancelled && !t.isCompleted && !t.isDraft) ...[
         const SizedBox(height: 16),
         _Registration(page: page),
+      ],
+      // A player runs it: teams reach them, not the ground.
+      if (t.isPlayerRun && !t.isDraft && !page.canManage && !page.isGroundManager) ...[
+        const SizedBox(height: 16),
+        _OrganizerCard(tournament: t),
       ],
       if (t.isCancelled) ...[
         const SizedBox(height: 16),
@@ -395,6 +424,48 @@ class _Overview extends _Section {
         ),
       ],
     ];
+  }
+}
+
+/// Who runs a player's tournament, and the way to call or message them.
+class _OrganizerCard extends StatelessWidget {
+  final Tournament tournament;
+
+  const _OrganizerCard({required this.tournament});
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = tournament.organizerPhone;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const IconTile(icon: Icons.person_outline_rounded, size: 44),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(AppStrings.organizer, style: TextStyle(color: context.palette.muted, fontSize: 13)),
+                      Text(AppStrings.organizedBy(tournament.organizerName),
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (phone != null) ...[
+              const SizedBox(height: 12),
+              ContactRow(phone: phone, greeting: AppStrings.aboutYourTournament(tournament.name)),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 

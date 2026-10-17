@@ -7,8 +7,9 @@ import '../../../core/utils/launcher_utils.dart';
 /// Call or WhatsApp someone who booked, side by side (on the website, WhatsApp).
 class ContactRow extends StatelessWidget {
   final String phone; // +975XXXXXXXX
+  final String greeting; // typed in on WhatsApp, ready to send
 
-  const ContactRow({super.key, required this.phone});
+  const ContactRow({super.key, required this.phone, this.greeting = AppStrings.whatsappGreeting});
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +30,7 @@ class ContactRow extends StatelessWidget {
             style: FilledButton.styleFrom(backgroundColor: context.palette.whatsapp),
             icon: const Icon(Icons.chat),
             label: const Text(AppStrings.whatsapp),
-            onPressed: () => LauncherUtils.whatsapp(phone),
+            onPressed: () => LauncherUtils.whatsapp(phone, greeting: greeting),
           ),
         ),
       ],

@@ -19,14 +19,16 @@ import '../../../shared/widgets/section_header.dart';
 import '../data/tournament_repository.dart';
 import '../providers/tournament_page.dart';
 import '../providers/tournament_providers.dart';
+import '../widgets/ground_request_widgets.dart';
 import '../widgets/manage_sheets.dart';
 import '../widgets/tournament_widgets.dart';
 
-/// Running a tournament (its ground's manager, and admins)
+/// Running a tournament (its organizer: the ground's manager, or a player;
+/// and admins)
 /// Purpose: Everything about one tournament in one place: publishing it,
 /// its entries and payments, groups and the draw, fixtures, results,
 /// winners, officials, announcements, documents, exports and the next
-/// season.
+/// season. A player's also shows where its request for the ground stands.
 /// Backend: set_tournament_status, delete_tournament, post_announcement,
 /// add_tournament_document, start_next_season; the rest on their screens.
 /// Done when: A manager runs a tournament from start to finish from here.
@@ -73,6 +75,7 @@ class _HubState extends ConsumerState<_Hub> {
     ref.invalidate(tournamentPageProvider(t.id));
     ref.invalidate(venueTournamentsProvider(t.venueId));
     ref.invalidate(tournamentsProvider);
+    ref.invalidate(myTournamentsProvider);
   }
 
   Future<void> _setStatus(String status) async {
@@ -127,6 +130,7 @@ class _HubState extends ConsumerState<_Hub> {
     try {
       await ref.read(tournamentRepositoryProvider).deleteTournament(t.id);
       ref.invalidate(venueTournamentsProvider(t.venueId));
+      ref.invalidate(myTournamentsProvider);
       router.pop();
       messenger.showSnackBar(const SnackBar(content: Text(AppStrings.draftDeleted)));
     } catch (e) {
@@ -213,6 +217,12 @@ class _HubState extends ConsumerState<_Hub> {
                       const SizedBox(height: 14),
                       if (_saving)
                         const Center(child: CircularProgressIndicator(color: Colors.white))
+                      else if (!t.canPublish)
+                        // A player's: once the ground's manager agrees.
+                        Text(
+                          AppStrings.publishAfterGround,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                        )
                       else
                         FilledButton.icon(
                           style: FilledButton.styleFrom(
@@ -231,6 +241,10 @@ class _HubState extends ConsumerState<_Hub> {
             ],
           ),
         ),
+        if (t.isPlayerRun && !t.isCancelled) ...[
+          const SizedBox(height: 16),
+          OrganizerGroundCard(page: page),
+        ],
         const SizedBox(height: 16),
         _TileGrid(
           tiles: [
@@ -379,7 +393,8 @@ class _HubState extends ConsumerState<_Hub> {
                 ),
                 if (t.isDraft) ...[
                   const SizedBox(height: 10),
-                  Text(AppStrings.draftOnlyYou, style: TextStyle(color: p.inkSoft)),
+                  Text(t.isPlayerRun ? AppStrings.draftYouAndGround : AppStrings.draftOnlyYou,
+                      style: TextStyle(color: p.inkSoft)),
                   const SizedBox(height: 4),
                   TextButton.icon(
                     style: TextButton.styleFrom(foregroundColor: p.danger),

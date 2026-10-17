@@ -19,6 +19,7 @@ import '../../../shared/widgets/form_error.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/primary_button.dart';
+import '../../../shared/widgets/required_label.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../web/web_widgets.dart';
 import '../../auth/data/auth_repository.dart';
@@ -114,7 +115,20 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
   @override
   void initState() {
     super.initState();
+    _day = _firstOpenDay();
     _restoreChoice();
+  }
+
+  /// The first day, from today, with a time still to come: late in the
+  /// evening, the form opens on tomorrow rather than a day with nothing left.
+  DateTime _firstOpenDay() {
+    final today = BhutanTime.today();
+    final now = DateTime.now();
+    for (var i = 0; i < AppConstants.bookingDaysAhead; i++) {
+      final day = today.add(Duration(days: i));
+      if (widget.ground.slotsOn(day).any((s) => BhutanTime.at(day, s.startHour).isAfter(now))) return day;
+    }
+    return today;
   }
 
   /// Back from logging in to book, or from Play tonight: the day and time
@@ -352,11 +366,15 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
                 keyboardType: TextInputType.phone,
                 inputFormatters: PhoneUtils.inputFormatters,
                 decoration: const InputDecoration(
-                  labelText: AppStrings.jobPhone,
+                  label: RequiredLabel(AppStrings.jobPhone),
                   hintText: AppStrings.mobileHint,
+                  helperText: AppStrings.bookingPhoneHint,
+                  helperMaxLines: 2,
                   prefixText: '${AppConstants.countryCode} ',
                 ),
-                validator: (v) => PhoneUtils.isValidMobile(v ?? '') ? null : AppStrings.invalidMobile,
+                validator: (v) => (v ?? '').trim().isEmpty
+                    ? AppStrings.enterMobile
+                    : PhoneUtils.isValidMobile(v!) ? null : AppStrings.invalidMobile,
               ),
               const SizedBox(height: 20),
               Text(AppStrings.howWillYouPay, style: Theme.of(context).textTheme.labelLarge),

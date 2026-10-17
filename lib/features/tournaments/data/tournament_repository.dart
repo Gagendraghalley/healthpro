@@ -13,9 +13,9 @@ import '../../../shared/models/tournament_match.dart';
 import '../../../shared/models/tournament_team.dart';
 
 /// Talks to Supabase about tournaments (supabase/updates.sql, section 16):
-/// what everyone sees on a tournament's page, a team's entry, and what its
-/// manager runs. Every change goes through the database's functions, which
-/// check who is asking.
+/// what everyone sees on a tournament's page, a team's entry, what its
+/// organizer runs, and a player's request for a ground. Every change goes
+/// through the database's functions, which check who is asking.
 class TournamentRepository {
   final SupabaseClient _db;
   TournamentRepository(this._db);
@@ -185,9 +185,11 @@ class TournamentRepository {
     return bucket.getPublicUrl(path);
   }
 
-  // Managers (and admins)
+  // Whoever runs a tournament: its organizer (a player, or the ground's
+  // manager), and admins
 
-  /// The tournaments at [venueId], drafts too, the latest first.
+  /// The tournaments at [venueId], drafts and players' requests too, the
+  /// latest first (its manager's list).
   Future<List<Tournament>> getVenueTournaments(String venueId) async {
     final rows = await _db
         .from('tournament_list')
@@ -207,7 +209,10 @@ class TournamentRepository {
     return rows.map(TournamentTeam.fromJson).toList();
   }
 
-  /// A new tournament ([id] null) or changes to one. Returns its ID.
+  /// A new tournament ([id] null) or changes to one; a player's asks the
+  /// ground's manager for the ground. Returns its ID. Postgres errors besides
+  /// 22023 and 42501: KH402 the ground isn't taking bookings; KH409 its days
+  /// can't change now, or too many requests wait.
   Future<String> saveTournament(String? id, TournamentDraft draft) async {
     final saved = await _db.rpc('save_tournament', params: {'tournament': id, 'details': draft.toJson()});
     return saved as String;
@@ -243,6 +248,40 @@ class TournamentRepository {
       'extras': extraFeeIds.toList(),
     });
     return id as String;
+  }
+
+  // A player's tournament and its ground
+
+  /// The tournaments this player runs, drafts and requests too, the latest first.
+  Future<List<Tournament>> getMyTournaments() async {
+    final userId = _userId;
+    if (userId == null) return const [];
+    final rows = await _db
+        .from('tournament_list')
+        .select()
+        .eq('organizer_id', userId)
+        .order('starts_on', ascending: false);
+    return rows.map(Tournament.fromJson).toList();
+  }
+
+  /// What the player and the ground's manager said about the request (only
+  /// they see it); null for anyone else.
+  Future<GroundRequest?> getGroundRequest(String tournamentId) async {
+    final row =
+        await _db.from('tournament_ground_requests').select().eq('tournament_id', tournamentId).maybeSingle();
+    return row == null ? null : GroundRequest.fromJson(row);
+  }
+
+  /// The ground's manager agrees ([approve]) or declines. Postgres errors:
+  /// 23P01 a booking has some of its times; KH409 answered already, or
+  /// cancelled.
+  Future<void> answerGroundRequest(String tournamentId, {required bool approve, String? note, int? priceNu}) async {
+    await _db.rpc('answer_ground_request', params: {
+      'tournament': tournamentId,
+      'approve': approve,
+      'note': note,
+      'price': priceNu,
+    });
   }
 
   /// A team's logo on its own (null: none).

@@ -81,7 +81,12 @@ void openNotification(BuildContext context, WidgetRef ref, AppNotification n) {
       ref.invalidate(myBookingsProvider);
       context.push(Routes.myBookings);
     // Opponents. The manager: the ground's Opponents page. The team that
-    // booked: My bookings. A team that asked to play: its requests.
+    // booked: My bookings, where it chooses who to play. A team that asked
+    // to play: its requests.
+    case NotificationTypes.opponentReply when n.data['to_team'] == true:
+      invalidateOpponents(ref.invalidate);
+      ref.invalidate(myBookingsProvider);
+      context.push(Routes.myBookings);
     case NotificationTypes.opponentRequested || NotificationTypes.opponentReply || NotificationTypes.opponentWithdrawn
         when venueId != null:
       invalidateOpponents(ref.invalidate, venueId: venueId);
@@ -110,9 +115,17 @@ void openNotification(BuildContext context, WidgetRef ref, AppNotification n) {
       ref.invalidate(subscriptionPeriodsProvider(venueId));
       ref.invalidate(paymentClaimsProvider(venueId));
       context.push(Routes.venueSubscriptionFor(venueId));
+    // A player's tournament has gone (cancelled or deleted): the ground's
+    // manager sees their venue's tournaments, as the time it held is free.
+    case NotificationTypes.tournamentGroundWithdrawn when venueId != null:
+      ref.invalidate(venueTournamentsProvider(venueId));
+      ref.invalidate(venueBookingsProvider(venueId));
+      context.push(Routes.venueTournamentsFor(venueId));
     // Tournaments: an entry or payment opens the team (the manager answers
-    // it there; the team sees where it stands), a match its page, the rest
-    // the tournament. Reloaded, as they have changed.
+    // it there; the team sees where it stands), a match its page, the
+    // manager's answer about the ground where the player runs it, the rest
+    // the tournament (a request for the ground: its manager answers it
+    // there). Reloaded, as they have changed.
     case _ when n.type.startsWith('tournament_') && n.tournamentId != null:
       final tournamentId = n.tournamentId!;
       final teamId = n.teamId;
@@ -136,6 +149,12 @@ void openNotification(BuildContext context, WidgetRef ref, AppNotification n) {
               NotificationTypes.tournamentPayment
             when teamId != null:
           context.push(Routes.tournamentTeamFor(tournamentId, teamId));
+        case NotificationTypes.tournamentGroundAnswer:
+          ref.invalidate(myTournamentsProvider);
+          context.push(Routes.manageTournamentFor(tournamentId));
+        case NotificationTypes.tournamentGroundRequest when venueId != null:
+          ref.invalidate(venueTournamentsProvider(venueId));
+          context.push(Routes.tournamentFor(tournamentId));
         default:
           context.push(Routes.tournamentFor(tournamentId));
       }

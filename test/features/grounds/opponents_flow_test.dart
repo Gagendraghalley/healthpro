@@ -11,10 +11,11 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/fakes.dart';
 
 // Opponents (supabase/updates.sql, section 19): a team has the ground but no
-// one to play. Its manager posts the game, other teams ask to play under
-// Find a match, and the manager chooses one; a team that booked in the app
-// can ask the ground to find it one. On a phone-sized screen, as the Android
-// and iPhone apps show it.
+// one to play. A team that booked in the app posts its game itself, other
+// teams ask to play under Find a match, and it chooses one: the two teams
+// then get each other's number. The manager posts the others' games, and
+// can choose too. On a phone-sized screen, as the Android and iPhone apps
+// show it.
 
 /// Scrolls the screen (or open sheet) until [finder] shows, then taps it,
 /// with the keyboard down as someone done typing would have it.
@@ -262,7 +263,7 @@ void main() {
   group('players', () {
     testWidgets('a player finds a team that needs an opponent and asks to play', (tester) async {
       final fakes = await openPlayerHome(tester, posts: [opponentPost(note: 'Friendly, 5-a-side.')]);
-      expect(find.text(AppStrings.openMatchesCount(1)), findsOneWidget); // under the grounds
+      expect(find.text(AppStrings.findMatchShort(1)), findsOneWidget); // above the grounds, in view
       await scrollAndTap(tester, find.text(AppStrings.findMatch));
 
       expect(find.text(AppStrings.needsAnOpponent('Karma FC')), findsOneWidget);
@@ -275,7 +276,7 @@ void main() {
       expect(find.text(AppStrings.enterGameTeam), findsOneWidget);
       expect(find.text(AppStrings.enterMobile), findsOneWidget);
       await tester.enterText(requiredField(AppStrings.ourTeam), 'Dragons');
-      await tester.enterText(requiredField(AppStrings.phoneForManager), '17123456');
+      await tester.enterText(requiredField(AppStrings.yourMobile), '17123456');
       await tapShown(tester, find.text(AppStrings.askToPlay));
 
       final reply = fakes.opponents.byId('post-1').replies.single;
@@ -304,12 +305,13 @@ void main() {
       // Another team is chosen while they fill it in.
       fakes.opponents.posts[0] = fakes.opponents.byId('post-1').copyWith(status: OpponentStatus.matched, opponentTeam: 'Tigers');
       await tester.enterText(requiredField(AppStrings.ourTeam), 'Dragons');
-      await tester.enterText(requiredField(AppStrings.phoneForManager), '17123456');
+      await tester.enterText(requiredField(AppStrings.yourMobile), '17123456');
       await tapShown(tester, find.text(AppStrings.askToPlay));
       expect(find.text(AppStrings.matchTaken), findsOneWidget);
     });
 
-    testWidgets('a team with no one to play asks the ground to find an opponent, then stops looking', (tester) async {
+    testWidgets('a team with no one to play posts its game itself: open at once, then it stops looking',
+        (tester) async {
       final game = karmasGame(bookedBy: me, team: null);
       final fakes = await openPlayerHome(tester, bookings: [game]);
       await scrollAndTap(tester, find.text(AppStrings.myBookings));
@@ -317,19 +319,20 @@ void main() {
       await tapShown(tester, find.text(AppStrings.findUsOpponent));
 
       expect(find.text(AppStrings.findUsOpponentHint), findsOneWidget);
-      await tapShown(tester, find.text(AppStrings.askTheGround));
+      await tapShown(tester, find.text(AppStrings.postMyGame));
       expect(find.text(AppStrings.enterGameTeam), findsOneWidget); // the booking has no team name
       await tester.enterText(requiredField(AppStrings.ourTeam), 'Changzam FC');
-      await tester.enterText(optionalField(AppStrings.noteForManager), 'We are 7 players.');
-      await tapShown(tester, find.text(AppStrings.askTheGround));
+      await tester.enterText(optionalField(AppStrings.noteForTeams), 'We are 7 players.');
+      await tapShown(tester, find.text(AppStrings.postMyGame));
 
       final post = fakes.opponents.posts.single;
       expect((post.status, post.bookingId, post.teamName, post.note, post.requestedBy),
-          (OpponentStatus.requested, game.id, 'Changzam FC', 'We are 7 players.', me));
-      expect(find.text(AppStrings.askedForOpponent), findsOneWidget);
+          (OpponentStatus.open, game.id, 'Changzam FC', 'We are 7 players.', me));
+      expect(find.text(AppStrings.gamePosted), findsOneWidget);
       // The booking says where it stands, on its card and in its details.
       expect(find.text(AppStrings.needsOpponent), findsOneWidget);
       expect(find.text('${AppStrings.opponentLabel}: ${AppStrings.myOpponentLabel(post)}'), findsOneWidget);
+      expect(find.text(AppStrings.teamsWantToPlay(0)), findsOneWidget); // no one has asked yet
       expect(find.text(AppStrings.findUsOpponent), findsNothing);
 
       await tapShown(tester, find.text(AppStrings.stopLooking));
@@ -337,6 +340,87 @@ void main() {
       await tester.pumpAndSettle();
       expect(fakes.opponents.byId(post.id).status, OpponentStatus.closed);
       expect(find.text(AppStrings.searchStoppedByTeam), findsOneWidget);
+    });
+
+    testWidgets('teams ask to play their game: they choose one, and both teams get each other\'s number',
+        (tester) async {
+      final game = karmasGame(bookedBy: me);
+      final fakes = await openPlayerHome(tester, bookings: [game], posts: [
+        opponentPost(booking: game, requestedBy: me, replies: [
+          opponentReply('reply-dragons', 'Dragons', note: 'We have our own bibs.'),
+          opponentReply('reply-tigers', 'Tigers'),
+        ]),
+      ]);
+      await scrollAndTap(tester, find.text(AppStrings.myBookings));
+      await tapAndSettle(tester, 'Changli Futsal');
+      await tapShown(tester, find.text(AppStrings.seeWhoWantsToPlay(2)));
+
+      // Who asked, and what they said; no numbers before choosing.
+      expect(find.text(AppStrings.teamsWantToPlayTitle(2)), findsOneWidget);
+      expect(find.text('We have our own bibs.'), findsOneWidget);
+      expect(find.textContaining('+97577123456'), findsNothing);
+
+      await tapShown(tester, find.text(AppStrings.choose).first); // Dragons, who asked first
+      expect(find.text(AppStrings.chooseTheirTeamMessage('Dragons')), findsOneWidget);
+      await tester.tap(inDialog(AppStrings.choose));
+      await tester.pumpAndSettle();
+
+      final post = fakes.opponents.byId('post-1');
+      expect((post.status, post.opponentTeam), (OpponentStatus.matched, 'Dragons'));
+      expect([for (final r in post.replies) r.status], [OpponentReplyStatus.accepted, OpponentReplyStatus.declined]);
+      expect(find.text(AppStrings.youPlayTeam('Dragons')), findsOneWidget);
+      // Now they talk to Dragons directly.
+      expect(find.text(AppStrings.talkTo(AppStrings.teamAndContact('Dragons', 'Pema'))), findsOneWidget);
+      expect(find.text(AppStrings.whatsapp), findsWidgets);
+    });
+
+    testWidgets("their opponent can't play after all: they open their game again", (tester) async {
+      final game = karmasGame(bookedBy: me);
+      final fakes = await openPlayerHome(tester, bookings: [game], posts: [
+        opponentPost(booking: game, requestedBy: me, status: OpponentStatus.matched, opponentTeam: 'Dragons', replies: [
+          opponentReply('reply-dragons', 'Dragons').withStatus(OpponentReplyStatus.accepted),
+        ]),
+      ]);
+      await scrollAndTap(tester, find.text(AppStrings.myBookings));
+      await tapAndSettle(tester, 'Changli Futsal');
+      await tapShown(tester, find.text(AppStrings.lookAgain));
+      expect(find.text(AppStrings.lookAgainMessage('Dragons')), findsOneWidget);
+      await tester.tap(inDialog(AppStrings.lookAgainConfirm));
+      await tester.pumpAndSettle();
+
+      expect(fakes.opponents.byId('post-1').status, OpponentStatus.open);
+      expect(find.text(AppStrings.lookingAgain), findsOneWidget);
+    });
+
+    testWidgets('a team asking to play their game is a notification that opens My bookings', (tester) async {
+      final game = karmasGame(bookedBy: me);
+      await pumpApp(
+        tester,
+        role: UserRole.player,
+        loggedIn: true,
+        hasPassword: true,
+        venues: [tashisChangli],
+        grounds: [court],
+        bookings: [game],
+        opponentPosts: [opponentPost(booking: game, requestedBy: me, replies: [opponentReply('reply-dragons', 'Dragons')])],
+        notifications: [
+          notice(NotificationTypes.opponentReply, data: {
+            'venue_id': 'venue-1',
+            'post_id': 'post-1',
+            'team_name': 'Karma FC',
+            'reply_team': 'Dragons',
+            'to_team': true,
+            'ground_name': 'Court A',
+            'starts_at': tomorrowAt(18).toIso8601String(),
+            'hours': 2,
+          }),
+        ],
+      );
+      await tester.tap(find.byTooltip(AppStrings.notifications));
+      await tester.pumpAndSettle();
+      await tapAndSettle(tester, 'Dragons wants to play Karma FC');
+      expect(find.text(AppStrings.myBookings), findsWidgets); // its page, with the game on it
+      expect(find.text('Changli Futsal'), findsWidgets);
     });
 
     testWidgets('their own game shows as theirs, with no way to ask to play it', (tester) async {
@@ -383,6 +467,8 @@ void main() {
       expect(
           find.text(AppStrings.myReplyStatusLabel(OpponentReplyStatus.accepted, postStatus: OpponentStatus.matched, over: false)),
           findsOneWidget);
+      // Chosen: they talk to the team that booked.
+      expect(find.text(AppStrings.talkTo(AppStrings.teamAndContact('Karma FC', 'Karma Wangdi'))), findsOneWidget);
     });
   });
 
@@ -406,6 +492,10 @@ void main() {
       final when = {'starts_at': tomorrowAt(18).toIso8601String(), 'hours': 2, 'ground_name': 'Court A'};
       expect(AppStrings.notificationTitle(NotificationTypes.opponentRequested, {'team_name': 'Karma FC'}),
           'Karma FC asks for an opponent');
+      expect(AppStrings.notificationTitle(NotificationTypes.opponentRequested, {'team_name': 'Karma FC', 'posted': true}),
+          'Karma FC is looking for an opponent');
+      expect(AppStrings.notificationBody(NotificationTypes.opponentRequested, {...when, 'posted': true}),
+          'Court A · ${AppStrings.bookingTime(tomorrowAt(18), tomorrowAt(20))}'); // nothing for the manager to do
       expect(AppStrings.notificationTitle(NotificationTypes.opponentStatus, {'status': OpponentStatus.matched, 'opponent_team': 'Dragons'}),
           'You play Dragons!');
       expect(

@@ -22,6 +22,7 @@ flutter build web --release \
   --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
   --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID:-}" \
   --dart-define=APPLE_ON_WEB="${APPLE_ON_WEB:-false}" \
+  --dart-define=SITE_URL="${SITE_URL:-}" \
   "$@"
 
 # Plain pages of the grounds, which Google can read, with sitemap.xml and

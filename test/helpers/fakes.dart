@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:sports_services/app.dart';
 import 'package:sports_services/core/constants/app_constants.dart';
 import 'package:sports_services/core/constants/dzongkhags.dart';
+import 'package:sports_services/core/strings/app_strings.dart';
 import 'package:sports_services/core/location/location_service.dart';
 import 'package:sports_services/core/sharing/file_sharer.dart';
 import 'package:sports_services/core/location/my_position.dart';
@@ -1428,14 +1429,21 @@ class FakeTournamentRepository implements TournamentRepository {
   final savedFixtures = <List<TournamentMatch>>[];
   final results = <({String matchId, MatchResult result, List<MatchFill> fills})>[];
   final uploads = <String>[];
+  // Players' requests for grounds (tournament_ground_requests), and the managers' answers.
+  final groundRequests = <String, GroundRequest>{};
+  final groundAnswers = <({String tournamentId, bool approve, String? note, int? priceNu})>[];
   int _next = 0;
 
   String _id(String kind) => '$kind-new-${++_next}';
 
+  /// The logged-in user runs [t]'s venue.
+  bool _runsVenue(Tournament t) => venues.venues.any((v) => v.id == t.venueId && v.managerId == userId());
+
+  /// Whoever runs it: the player who organizes it, or the venue's manager; or an admin.
   bool _manages(String tournamentId) {
     final t = tournaments.where((x) => x.id == tournamentId).firstOrNull;
     if (t == null || userId() == null) return false;
-    return viewerIsAdmin || venues.venues.any((v) => v.id == t.venueId && v.managerId == userId());
+    return viewerIsAdmin || (t.isPlayerRun ? t.organizerId == userId() : _runsVenue(t));
   }
 
   Tournament _shown(Tournament t) {
@@ -1448,7 +1456,8 @@ class FakeTournamentRepository implements TournamentRepository {
     );
   }
 
-  bool _visible(Tournament t) => !t.isDraft || _manages(t.id);
+  // A player's draft (its request) shows to its ground's manager too.
+  bool _visible(Tournament t) => !t.isDraft || _manages(t.id) || (userId() != null && _runsVenue(t));
 
   Tournament _tournament(String id) => tournaments.firstWhere((t) => t.id == id);
 
@@ -1642,6 +1651,30 @@ class FakeTournamentRepository implements TournamentRepository {
     savedDrafts.add(draft);
     final tid = id ?? _id('tournament');
     final before = id == null ? null : _tournament(id);
+    // A player's: one at a venue they don't run asks its manager for the ground (as save_tournament).
+    final organizer = before != null
+        ? before.organizerId
+        : !viewerIsAdmin && !venues.venues.any((v) => v.id == draft.venueId && v.managerId == userId())
+            ? userId()
+            : null;
+    var request = before?.groundRequest;
+    if (organizer != null) {
+      final changed = before == null ||
+          before.startsOn != draft.startsOn ||
+          before.endsOn != draft.endsOn ||
+          before.dayStartMinute != draft.dayStartMinute ||
+          before.dayEndMinute != draft.dayEndMinute ||
+          before.pitches.length != draft.pitchIds.length ||
+          !before.pitches.every((p) => draft.pitchIds.contains(p.groundId));
+      if (changed && before != null && !before.isDraft) {
+        throw const PostgrestException(message: "Its days stay as the ground's manager agreed", code: 'KH409');
+      }
+      if (changed || before.groundDeclined) {
+        request = GroundRequestStatus.pending;
+        final message = draft.groundMessage ?? '';
+        groundRequests[tid] = GroundRequest(message: message.isEmpty ? null : message, askedAt: DateTime.now());
+      }
+    }
     final made = tournamentFromDraft(
       draft,
       id: tid,
@@ -1651,6 +1684,10 @@ class FakeTournamentRepository implements TournamentRepository {
           TournamentPitch(groundId: g, groundName: venues.grounds.firstWhere((x) => x.id == g).name),
       ],
       seriesId: before?.seriesId,
+      organizerId: organizer,
+      organizerName: organizer == null ? null : before?.organizerName ?? 'Test',
+      organizerPhone: organizer == null ? null : draft.organizerPhone,
+      groundRequest: request,
     );
     if (before == null) {
       tournaments.add(made);
@@ -1661,7 +1698,36 @@ class FakeTournamentRepository implements TournamentRepository {
   }
 
   @override
+  Future<List<Tournament>> getMyTournaments() async =>
+      [for (final t in tournaments) if (t.organizerId != null && t.organizerId == userId()) _shown(t)]
+        ..sort((a, b) => b.startsOn.compareTo(a.startsOn));
+
+  @override
+  Future<GroundRequest?> getGroundRequest(String tournamentId) async {
+    final t = _tournament(tournamentId);
+    return _manages(tournamentId) || _runsVenue(t) ? groundRequests[tournamentId] : null;
+  }
+
+  @override
+  Future<void> answerGroundRequest(String tournamentId, {required bool approve, String? note, int? priceNu}) async {
+    final t = _tournament(tournamentId);
+    if (!t.groundPending) throw const PostgrestException(message: 'This request has been answered already', code: 'KH409');
+    groundAnswers.add((tournamentId: tournamentId, approve: approve, note: note, priceNu: priceNu));
+    groundRequests[tournamentId] = GroundRequest(
+      message: groundRequests[tournamentId]?.message,
+      note: note,
+      priceNu: approve ? priceNu : null,
+      answeredAt: DateTime.now(),
+    );
+    _setTournament(tournamentId,
+        (x) => tournamentCopy(x, groundRequest: approve ? GroundRequestStatus.approved : GroundRequestStatus.declined));
+  }
+
+  @override
   Future<void> setStatus(String id, String status) async {
+    if (status == TournamentStatus.published && !_tournament(id).canPublish) {
+      throw const PostgrestException(message: "You can publish it once the ground's manager agrees", code: 'KH409');
+    }
     if (status == TournamentStatus.completed) _checkAllPlayed(id);
     statusChanges.add((tournamentId: id, status: status));
     _setTournament(id, (t) => tournamentCopy(t, status: status));
@@ -1934,6 +2000,7 @@ Tournament tournamentCopy(
   DateTime? startsOn,
   DateTime? endsOn,
   DateTime? fixturesPublishedAt,
+  String? groundRequest,
 }) =>
     Tournament(
       id: id ?? t.id,
@@ -1979,21 +2046,33 @@ Tournament tournamentCopy(
       redCardBan: t.redCardBan,
       fixturesPublishedAt: fixturesPublishedAt ?? t.fixturesPublishedAt,
       teamCount: teamCount ?? t.teamCount,
+      organizerId: t.organizerId,
+      organizerName: t.organizerName,
+      organizerPhone: t.organizerPhone,
+      groundRequest: groundRequest ?? t.groundRequest,
       pitches: t.pitches,
       fees: t.fees,
     );
 
-/// A tournament made from what its manager filled in.
+/// A tournament made from what its organizer filled in.
 Tournament tournamentFromDraft(
   TournamentDraft d, {
   required String id,
   String status = TournamentStatus.draft,
   List<TournamentPitch> pitches = const [],
   String? seriesId,
+  String? organizerId,
+  String? organizerName,
+  String? organizerPhone,
+  String? groundRequest,
 }) =>
     Tournament(
       id: id,
       venueId: d.venueId,
+      organizerId: organizerId,
+      organizerName: organizerName,
+      organizerPhone: organizerPhone,
+      groundRequest: groundRequest,
       seriesId: seriesId,
       season: d.season,
       isRecurring: d.isRecurring,
@@ -2087,10 +2166,16 @@ Tournament cup({
   String? seriesId,
   bool isRecurring = false,
   int startsInDays = 14,
+  String? organizerId, // a player's, asking for the ground ([groundRequest])
+  String? groundRequest,
 }) =>
     Tournament(
       id: id,
       venueId: 'venue-1',
+      organizerId: organizerId,
+      organizerName: organizerId == null ? null : 'Karma Dorji',
+      organizerPhone: organizerId == null ? null : '+97517123456',
+      groundRequest: groundRequest,
       name: name,
       sport: TournamentSport.futsal,
       status: status,
@@ -2148,10 +2233,14 @@ TournamentTeam cupTeam(
 /// The share sheet: every file the app handed it.
 class FakeFileSharer implements FileSharer {
   final shared = <({Uint8List bytes, String fileName, String mimeType})>[];
+  final messages = <String>[]; // shared to More apps
 
   @override
   Future<void> share(Uint8List bytes, {required String fileName, required String mimeType, Rect? origin}) async =>
       shared.add((bytes: bytes, fileName: fileName, mimeType: mimeType));
+
+  @override
+  Future<void> shareText(String text, {Rect? origin}) async => messages.add(text);
 }
 
 /// A ground's inventory (supabase/updates.sql, section 17), as the
@@ -2725,16 +2814,36 @@ class FakeOpponentRepository implements OpponentRepository {
               venueId: p.venueId,
               venueName: venues.venues.firstWhere((v) => v.id == p.venueId).name,
               venuePhone: venues.venues.firstWhere((v) => v.id == p.venueId).phone,
+              // Like my_opponent_replies: who to call in the team they play, once chosen.
+              teamContact: r.isChosen ? p.contactName : null,
+              teamPhone: r.isChosen ? p.contactPhone : null,
             ),
     ];
   }
 
+  /// Like my_opponent_posts and my_opponent_post_replies: the teams that
+  /// asked, each one's number only once it's chosen.
   @override
   Future<List<OpponentPost>> getMyBookingPosts() async {
     final me = userId();
     return [
       for (final p in posts.reversed)
-        if (_booking(p.bookingId) case final b? when b.bookedBy == me && b.kind == BookingKind.customer) p,
+        if (_booking(p.bookingId) case final b? when b.bookedBy == me && b.kind == BookingKind.customer)
+          p.copyWith(replies: [
+            for (final r in p.replies)
+              r.isChosen
+                  ? r
+                  : OpponentReply(
+                      id: r.id,
+                      postId: r.postId,
+                      teamName: r.teamName,
+                      contactName: r.contactName,
+                      phone: '',
+                      note: r.note,
+                      status: r.status,
+                      createdAt: r.createdAt,
+                    ),
+          ]),
     ];
   }
 
@@ -2755,8 +2864,7 @@ class FakeOpponentRepository implements OpponentRepository {
       contactName: b.contactName,
       contactPhone: b.contactPhone,
       note: note,
-      status: OpponentStatus.requested,
-      requestedBy: userId(),
+      requestedBy: userId(), // open at once, as ask_for_opponent posts it
       createdAt: DateTime.now(),
     ));
     return id;
@@ -3286,6 +3394,9 @@ Future<Fakes> pumpApp(
   app == null ? await tester.pumpAndSettle() : await tester.pump(const Duration(seconds: 1));
   return fakes;
 }
+
+/// The booking form's phone field, as its label shows: required.
+const bookingPhone = '${AppStrings.jobPhone} *';
 
 Future<void> enterField(WidgetTester tester, String label, String value) =>
     tester.enterText(find.widgetWithText(TextFormField, label), value);

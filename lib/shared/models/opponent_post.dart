@@ -3,8 +3,9 @@ import '../../core/constants/app_constants.dart';
 // Opponents (supabase/updates.sql, section 19): a team that has the ground
 // but no one to play, and the teams that ask to play it.
 
-/// A team asking to play a post's match (opponent_replies), with a phone for
-/// the manager to call.
+/// A team asking to play a post's match (opponent_replies), with a phone:
+/// the manager sees it, the team that booked once this team is chosen ('',
+/// before).
 class OpponentReply {
   final String id;
   final String postId;
@@ -54,8 +55,9 @@ class OpponentReply {
 
 /// A game whose team needs an opponent (opponent_posts), as its manager sees
 /// it: who to call, and every team that asked to play it ([replies], earliest
-/// first). The team that booked reads it without phone numbers or replies
-/// (my_opponent_posts), with how many teams are waiting ([replyCount]).
+/// first). The team that booked reads it too (my_opponent_posts), with the
+/// teams that asked, to choose one: a team's number, and its opponent's,
+/// only once chosen.
 class OpponentPost {
   final String id;
   final String venueId;
@@ -270,6 +272,8 @@ class MyOpponentReply {
   final String venueDzongkhag;
   final String venuePhone;
   final String? venueWhatsapp;
+  final String? teamContact; // who to call in the team they play, once chosen
+  final String? teamPhone;
 
   const MyOpponentReply({
     required this.reply,
@@ -286,6 +290,8 @@ class MyOpponentReply {
     this.venueDzongkhag = '',
     this.venuePhone = '',
     this.venueWhatsapp,
+    this.teamContact,
+    this.teamPhone,
   });
 
   factory MyOpponentReply.fromJson(Map<String, dynamic> json) => MyOpponentReply(
@@ -303,6 +309,8 @@ class MyOpponentReply {
         venueDzongkhag: json['venue_dzongkhag'] as String? ?? '',
         venuePhone: json['venue_phone'] as String? ?? '',
         venueWhatsapp: json['venue_whatsapp'] as String?,
+        teamContact: json['team_contact'] as String?,
+        teamPhone: json['team_phone'] as String?,
       );
 
   bool hasStarted([DateTime? now]) => !startsAt.isAfter(now ?? DateTime.now());

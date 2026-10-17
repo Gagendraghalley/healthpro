@@ -16,6 +16,7 @@ import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/icon_tile.dart';
+import '../../../shared/widgets/share_sheet.dart';
 import '../../../shared/widgets/text_dialog.dart';
 import '../../../web/web_card_grid.dart';
 import '../../../web/web_widgets.dart';
@@ -23,6 +24,7 @@ import '../data/booking_repository.dart';
 import '../data/opponent_repository.dart';
 import '../providers/booking_providers.dart';
 import '../providers/opponent_providers.dart';
+import '../widgets/contact_row.dart';
 import '../widgets/fact_row.dart';
 import '../widgets/open_match_widgets.dart';
 import '../widgets/opponent_manager_sheets.dart' show opponentIcon;
@@ -298,6 +300,29 @@ class _BookingDetailsState extends ConsumerState<_BookingDetails> {
     }
   }
 
+  /// Their opponent can't play after all: the game is open again for other teams.
+  Future<void> _lookAgain(OpponentPost post) async {
+    final ok = await confirm(
+      context,
+      title: AppStrings.lookAgainTitle,
+      message: AppStrings.lookAgainMessage(post.opponentTeam ?? ''),
+      confirmLabel: AppStrings.lookAgainConfirm,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _saving = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(opponentRepositoryProvider).reopen(post.id);
+      invalidateOpponents(ref.invalidate, venueId: post.venueId);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(const SnackBar(content: Text(AppStrings.lookingAgain)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(ErrorMessages.from(e))));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   List<Widget> _actions(GroundBooking booking, OpponentPost? opponent) {
     const gap = SizedBox(height: 10);
     final searching = opponent != null && OpponentStatus.isLive(opponent.status);
@@ -341,7 +366,54 @@ class _BookingDetailsState extends ConsumerState<_BookingDetails> {
         ),
         gap,
       ],
-      // No one to play: the ground finds them an opponent.
+      // Their game is posted: they choose who plays it from the teams that ask.
+      if (opponent != null && opponent.isOpen && booking.isOpen && !booking.hasStarted()) ...[
+        FilledButton.icon(
+          icon: const Icon(opponentIcon),
+          label: Text(opponent.waitingCount == 0
+              ? AppStrings.teamsWantToPlay(0)
+              : AppStrings.seeWhoWantsToPlay(opponent.waitingCount)),
+          onPressed: opponent.waitingCount == 0
+              ? null
+              : () => showAppSheet<void>(
+                    context: context,
+                    showDragHandle: true,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    builder: (_) => ChooseOpponentSheet(post: opponent),
+                  ),
+        ),
+        gap,
+        // More teams ask when they hear of it: on WhatsApp groups, or anywhere.
+        OutlinedButton.icon(
+          style: outlined,
+          icon: const Icon(Icons.share_outlined),
+          label: const Text(AppStrings.shareMyGame),
+          onPressed: () => shareMessage(
+            context,
+            ShareMessages.match(
+              team: opponent.teamName,
+              venueId: booking.venueId,
+              venueName: booking.venueName,
+              startsAt: opponent.startsAt,
+              endsAt: opponent.endsAt,
+            ),
+          ),
+        ),
+        gap,
+      ],
+      // Matched: talk to the team they play.
+      if (opponent != null && opponent.isMatched && !booking.hasStarted())
+        if (opponent.opponentPhone case final phone?) ...[
+          Text(
+            AppStrings.talkTo(AppStrings.teamAndContact(opponent.opponentTeam ?? '', opponent.opponentName)),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          ContactRow(phone: phone, greeting: AppStrings.matchGreeting),
+          gap,
+        ],
+      // No one to play: they post their game for an opponent.
       if (booking.isOpen && !booking.hasStarted() && !searching) ...[
         OutlinedButton.icon(
           style: outlined,
@@ -379,6 +451,12 @@ class _BookingDetailsState extends ConsumerState<_BookingDetails> {
       ),
       if (booking.isOpen && !booking.hasStarted()) ...[
         gap,
+        if (opponent != null && opponent.isMatched)
+          TextButton.icon(
+            icon: const Icon(Icons.person_search_outlined),
+            label: const Text(AppStrings.lookAgain),
+            onPressed: () => _lookAgain(opponent),
+          ),
         if (searching)
           TextButton.icon(
             icon: const Icon(Icons.person_off_outlined),

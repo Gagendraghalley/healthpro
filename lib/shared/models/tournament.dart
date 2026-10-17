@@ -84,6 +84,12 @@ class Tournament {
   final int redCardBan; // matches missed after a red card
   final DateTime? fixturesPublishedAt;
   final int teamCount; // confirmed teams
+  // A player's tournament: who runs it, and their request for the ground (a
+  // GroundRequestStatus value). Null: the ground's manager runs it.
+  final String? organizerId;
+  final String? organizerName;
+  final String? organizerPhone;
+  final String? groundRequest;
   final List<TournamentPitch> pitches;
   final List<TournamentFee> fees;
 
@@ -131,6 +137,10 @@ class Tournament {
     this.redCardBan = 1,
     this.fixturesPublishedAt,
     this.teamCount = 0,
+    this.organizerId,
+    this.organizerName,
+    this.organizerPhone,
+    this.groundRequest,
     this.pitches = const [],
     this.fees = const [],
   });
@@ -185,10 +195,27 @@ class Tournament {
       redCardBan: json['red_card_ban'] as int? ?? 1,
       fixturesPublishedAt: instant('fixtures_published_at'),
       teamCount: json['team_count'] as int? ?? 0,
+      organizerId: json['organizer_id'] as String?,
+      organizerName: json['organizer_name'] as String?,
+      organizerPhone: json['organizer_phone'] as String?,
+      groundRequest: json['ground_request'] as String?,
       pitches: pitches,
       fees: fees,
     );
   }
+
+  /// A player runs it, at a ground whose manager lets them have it.
+  bool get isPlayerRun => organizerId != null;
+  bool get groundPending => isPlayerRun && groundRequest == GroundRequestStatus.pending;
+  bool get groundApproved => isPlayerRun && groundRequest == GroundRequestStatus.approved;
+  bool get groundDeclined => isPlayerRun && groundRequest == GroundRequestStatus.declined;
+
+  /// It can be published: a manager's any time, a player's once the
+  /// ground's manager agrees.
+  bool get canPublish => !isPlayerRun || groundApproved;
+
+  /// Who runs it: the player who organizes it, or the ground's manager.
+  bool isRunBy(String? userId) => userId != null && (isPlayerRun ? organizerId == userId : venueManagerId == userId);
 
   bool get isDraft => status == TournamentStatus.draft;
   bool get isPublished => status == TournamentStatus.published;
@@ -254,8 +281,32 @@ class Tournament {
   TournamentPitch? pitch(String? groundId) => pitches.where((p) => p.groundId == groundId).firstOrNull;
 }
 
-/// What the manager fills in for a new tournament or changes in one
-/// (save_tournament).
+/// What a player and the ground's manager say about the player's request for
+/// the ground (tournament_ground_requests): only the two of them see it.
+class GroundRequest {
+  final String? message; // the player's
+  final String? note; // the manager's answer: why they declined, or anything to know
+  final int? priceNu; // what the ground costs, if the manager said
+  final DateTime? askedAt;
+  final DateTime? answeredAt;
+
+  const GroundRequest({this.message, this.note, this.priceNu, this.askedAt, this.answeredAt});
+
+  factory GroundRequest.fromJson(Map<String, dynamic> json) {
+    DateTime? instant(String key) => switch (json[key]) { final String s => DateTime.parse(s), _ => null };
+    return GroundRequest(
+      message: json['message'] as String?,
+      note: json['note'] as String?,
+      priceNu: json['price_nu'] as int?,
+      askedAt: instant('asked_at'),
+      answeredAt: instant('answered_at'),
+    );
+  }
+}
+
+/// What the organizer fills in for a new tournament or changes in one
+/// (save_tournament). A player also gives their mobile and a message for
+/// the ground's manager.
 class TournamentDraft {
   final String venueId;
   final String name;
@@ -293,6 +344,8 @@ class TournamentDraft {
   final String? season;
   final List<String> pitchIds; // ground IDs, in order
   final List<TournamentFee> fees;
+  final String? organizerPhone; // a player's
+  final String? groundMessage; // a player's, for the ground's manager
 
   const TournamentDraft({
     required this.venueId,
@@ -331,6 +384,8 @@ class TournamentDraft {
     this.season,
     required this.pitchIds,
     this.fees = const [],
+    this.organizerPhone,
+    this.groundMessage,
   });
 
   Map<String, dynamic> toJson() => {
@@ -370,5 +425,7 @@ class TournamentDraft {
         'season': season,
         'pitches': pitchIds,
         'fees': [for (final f in fees) f.toJson()],
+        if (organizerPhone != null) 'organizer_phone': organizerPhone,
+        if (groundMessage != null) 'ground_message': groundMessage,
       };
 }

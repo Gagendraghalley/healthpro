@@ -531,6 +531,19 @@ class AppStrings {
   static const playTonight = 'Play tonight';
   static const playTonightHint = 'Every free time left today, a tap from booking';
   /// On the grounds' list: '6 free times left today'.
+  // The shortcuts above the grounds: Play tonight, Find a match, Tournaments.
+  static String playTonightShort(int n) => n == 0 ? "See what's free" : '$n free today';
+  static String findMatchShort(int n) => switch (n) {
+        0 => 'Play another team',
+        1 => '1 team waiting',
+        _ => '$n teams waiting',
+      };
+  static const tournamentsShort = 'Join or organize';
+  static const needAnOpponent = 'Need an opponent yourself?';
+  static const postYourGameHint = 'Open your booking in My bookings and post your game: teams ask to play you.';
+  static const bookThenPostHint = 'Book a ground, then post your game from My bookings: teams ask to play you.';
+  static String nextBooking(String when, String venue) => 'Next: $when · $venue';
+
   static String freeTimesToday(int n) => switch (n) {
         0 => playTonightHint,
         1 => '1 free time left today',
@@ -637,6 +650,7 @@ class AppStrings {
       "code to your email, then you choose a password. You'll come straight back here to book.";
   static const chooseATime = 'Please choose a time';
   static const yourBooking = 'Your booking';
+  static const bookingPhoneHint = "The ground's manager calls you on it if anything changes.";
   static const teamName = 'Team name (optional)';
   static const teamNameHint = 'e.g. Changzamtog FC';
   static const playersCount = 'Number of players (optional)';
@@ -1318,7 +1332,7 @@ class AppStrings {
   static const noRepliesYet = 'No team has asked yet. Teams see this game under Find a match.';
   static const opponentLabel = 'Opponent';
   static const contactLabel = 'Contact';
-  static const askedInApp = 'The team asked in the app';
+  static const askedInApp = 'The team posted it in the app';
   static const choose = 'Choose';
   static String chooseOpponentTitle(String team) => 'Choose $team?';
   static String chooseOpponentMessage(String team, String opponent) =>
@@ -1347,27 +1361,35 @@ class AppStrings {
   static String searchStopped({required bool wasRequested}) =>
       wasRequested ? 'Done. The team is told in the app.' : 'Stopped. Teams that asked are told.';
   static const seeSearch = 'See the search';
-  // The team that booked, on My bookings.
+  // The team that booked, on My bookings: it posts its game, sees who asks
+  // to play, and chooses.
   static const findUsOpponent = 'Find us an opponent';
-  static const findUsOpponentHint = 'We ask the ground manager to find a team to play you. They post your game for '
-      'other teams, and you are told here who you play.';
+  static const findUsOpponentHint = 'Your game shows under Find a match. Teams ask to play you; you choose one, and '
+      'you both get each other\'s number to set up the match.';
   static const ourTeam = 'Your team';
-  static const noteForManager = 'Message for the ground manager (optional)';
-  static const noteForManagerHint = 'e.g. We are 7 players, happy with any level.';
-  static const askTheGround = 'Ask the ground';
-  static const askedForOpponent = 'Asked. The ground manager is told.';
+  static const postMyGame = 'Post my game';
+  static const gamePosted = 'Posted. Teams can now ask to play you, under Find a match.';
   static String myOpponentLabel(OpponentPost post) => switch (post.status) {
         OpponentStatus.requested => 'Waiting for the ground to post it',
-        OpponentStatus.open => 'The ground is looking · ${teamsWantToPlay(post.waitingCount).toLowerCase()}',
+        OpponentStatus.open => 'Looking · ${teamsWantToPlay(post.waitingCount).toLowerCase()}',
         OpponentStatus.matched => post.opponentTeam ?? 'Found',
         _ => [
             'No opponent found',
             if (post.managerNote?.trim() case final note? when note.isNotEmpty) note,
           ].join(' · '),
       };
+  static String seeWhoWantsToPlay(int n) => 'See who wants to play ($n)';
+  static String chooseTheirTeamMessage(String team) =>
+      "$team gets your number and you get theirs, to set up the match. Other teams that asked are told it's taken.";
+  static String youPlayTeam(String team) => 'You play $team! Call them to set up the match.';
+  /// Who to talk to about the match: 'Dragons (Dorji)'.
+  static String teamAndContact(String team, String? contact) =>
+      contact == null || contact.trim().isEmpty ? team : '$team (${contact.trim()})';
+  static const matchGreeting = "Kuzuzangpo! We're playing you on Kuzu Help. Shall we sort out the match?";
+  static String talkTo(String who) => 'Talk to $who';
   static const stopSearchTitle = 'Stop looking for an opponent?';
-  static const stopSearchMessage = 'The ground manager is told, and so are teams that asked to play you.';
-  static const searchStoppedByTeam = 'Stopped. The ground manager is told.';
+  static const stopSearchMessage = 'Teams that asked to play you are told, and so is the ground manager.';
+  static const searchStoppedByTeam = 'Stopped. Teams that asked are told.';
   // Find a match: everyone, logged in or not.
   static const findMatch = 'Find a match';
   static const findMatchHint = 'Teams looking for an opponent';
@@ -1393,12 +1415,13 @@ class AppStrings {
         OpponentReplyStatus.accepted => 'You play!',
         _ => 'You asked: waiting',
       };
-  static const willPlayHint = 'The ground manager calls you on this number to set up the match. Only they see it.';
-  static const phoneForManager = 'Mobile number for the manager';
+  static const willPlayHint = 'If they choose you, the team you play and the ground manager get this number, to '
+      'set up the match.';
   static const enterMobile = 'Please enter your mobile number';
   static const willPlayNoteHint = 'e.g. We have 7 players and our own bibs.';
+  static const noteForTheTeam = 'Message for the team (optional)';
   static const askToPlay = 'Ask to play';
-  static const askedToPlay = "Asked to play. We'll let you know when the ground manager answers.";
+  static const askedToPlay = "Asked to play. We'll let you know when they answer.";
   static const matchTaken = 'Sorry, this match has just been taken, or its time has come.';
   static const askedAlready = 'You have asked to play this match already.';
   static const ownGame = 'This is your own game.';
@@ -1410,14 +1433,14 @@ class AppStrings {
   /// A request to play, for the player: where it stands.
   static String myReplyStatusLabel(String status, {required String postStatus, required bool over}) => switch (status) {
         OpponentReplyStatus.accepted => over ? 'Played' : 'You play!',
-        OpponentReplyStatus.pending => over ? 'No answer' : 'Waiting for the ground',
+        OpponentReplyStatus.pending => over ? 'No answer' : 'Waiting for an answer',
         OpponentReplyStatus.withdrawn => 'Taken back',
         _ when postStatus == OpponentStatus.matched => 'Another team was chosen',
         _ => 'Match is off',
       };
   static const takeBack = 'Take back';
   static const takeBackTitle = 'Take back your request?';
-  static const takeBackChosenMessage = "The ground manager is told you can't play, and looks for another team.";
+  static const takeBackChosenMessage = "The team is told you can't play, and their game is open again for other teams.";
   static const takenBack = 'Taken back.';
 
   // Admin: sports venues and the people who run them
@@ -1833,7 +1856,8 @@ class AppStrings {
   static const requiredNote = 'Fields marked * are required; the rest are optional.';
 
   // Tournaments (supabase/updates.sql, section 16): everyone follows them;
-  // players register teams; a ground's manager (and admins) runs them.
+  // players register teams; a ground's manager (and admins) runs them, and
+  // so does a player whose request for a ground its manager agreed to.
   static const tournaments = 'Tournaments';
   static const tournamentsCardHint = 'Fixtures, tables and results. Register your team.';
   static const runTournamentsHint = 'Run a football or futsal tournament here';
@@ -1880,6 +1904,83 @@ class AppStrings {
         _ => 'Back to a draft.',
       };
 
+  // A player's tournament: they organize it at any ground, once its manager
+  // lets them have the ground on its days (supabase/updates.sql, section 16).
+  static const organizeTournament = 'Organize a tournament';
+  static const logInToOrganize = 'Log in to organize a tournament';
+  static const logInToOrganizeNote =
+      'Create a free account with your name and email, or log in. You come straight back here.';
+  static const createAccountToOrganize = 'Create a free account';
+  static const addGroundsToOrganize = 'Add sports grounds to this account to organize a tournament.';
+  static const organizeTournamentHint = 'Choose a ground and your days; once its manager agrees, teams register here.';
+  static const organizeHere = 'Hold a tournament here';
+  static const organizeHereHint = "Ask this ground's manager for it on your days";
+  static const chooseGroundTitle = 'Where will it be played?';
+  static const chooseGroundHint = "Its manager gets your request for the days and times you choose.";
+  static const searchGroundsField = 'Search grounds';
+  static const noGroundsMatch = 'No grounds match. Try another name or place.';
+  static const yourTournaments = 'Your tournaments';
+  static String askGroundNote(String venue) =>
+      "Saving sends your request to $venue's manager. Once they agree, the ground is yours on these days and "
+      'times, and you can publish the tournament.';
+  static const bookingTheGround = 'Booking the ground';
+  static const playerGroundsHint =
+      "The grounds you'd like. Once the manager agrees, they're yours on the days and times above.";
+  static const organizerPhoneHint = "The ground's manager and teams call you on it. It's shown on the tournament's page.";
+  static const groundMessageLabel = "Message for the ground's manager";
+  static const groundMessageHint = 'e.g. 8 teams; we bring our own referees';
+  static String requestSentTo(String venue) => "Request sent to $venue. We'll tell you when its manager answers.";
+  static const groundLockedNote =
+      "Its days, times and grounds are what the ground's manager agreed to, so they stay as they are now.";
+  static const changeAsksAgain = "Changing its days, times or grounds asks the ground's manager again.";
+  static String groundCost(int nu) => 'Ground: ${PriceUtils.nu(nu)}';
+  static const organizer = 'Organizer';
+  static String organizedBy(String? name) => 'Organized by ${name?.trim().isNotEmpty ?? false ? name!.trim() : 'a player'}';
+
+  /// Where a player's request for the ground stands, for its organizer.
+  static String groundRequestLabel(Tournament t) => switch (t.groundRequest) {
+        GroundRequestStatus.approved => 'Ground booked',
+        GroundRequestStatus.declined => 'Ground declined',
+        _ => 'Waiting for the ground',
+      };
+  static String groundPendingTitle(String venue) => "Waiting for $venue's manager";
+  static const groundPendingHint = "They'll agree or decline, and you'll be told. You can publish it once they agree.";
+  static String groundBookedTitle(String venue) => '$venue is booked for it';
+  static const groundApprovedHint = "The ground is yours on its days and times: players can't book them.";
+  static String groundDeclinedTitle(String venue) => "$venue can't host it";
+  static const groundDeclinedHint = 'Change its days or times and send it again, or choose another ground.';
+  static const changeAndAskAgain = 'Change and ask again';
+  static const publishAfterGround = "You can publish it once the ground's manager agrees.";
+  static const managerNote = "The manager's note";
+
+  // The ground's manager answers a player's request
+  static const asksForYourGround = 'Asks for your ground';
+  static String groundRequestFrom(String? name) =>
+      '${name?.trim().isNotEmpty ?? false ? name!.trim() : 'A player'} wants to hold this tournament here';
+  static const groundRequestHint =
+      "Agreeing holds these days and times on your ground, so players can't book them. The player runs the tournament.";
+  static const playersAskingTitle = 'Players asking for your ground';
+  static String groundRequestsWaiting(int n) =>
+      n == 1 ? '1 player asks for your ground' : '$n players ask for your ground';
+  static const agree = 'Agree';
+  static const decline = 'Decline';
+  static const agreeTitle = 'Let them have the ground?';
+  static const declineTitle = 'Decline this request?';
+  static const groundCostLabel = 'What the ground costs';
+  static const groundCostHint = 'For all its days, in Ngultrum';
+  static const noteForOrganizer = 'Message for the organizer';
+  static const agreeNoteHint = 'e.g. Pay half before the first day';
+  static const declineNoteHint = 'e.g. We have a school event that week';
+  static const enterGroundCost = 'Enter an amount up to Nu. 1,00,00,000, or leave it empty';
+  static const theirMessage = 'Their message';
+  static const yourAnswer = 'Your answer';
+  static const agreed = 'Agreed';
+  static const declined = 'Declined';
+  static String aboutYourTournament(String name) => 'Hello, I am writing about your tournament $name on Kuzu Help.';
+  static const requestAgreed = 'Agreed. The time is held on your ground, and the organizer has been told.';
+  static const requestDeclined = 'Declined. The organizer has been told.';
+  static const dailyFromTo = 'Each day';
+
   // A tournament's page
   static const overview = 'Overview';
   static const fixtures = 'Fixtures';
@@ -1888,6 +1989,7 @@ class AppStrings {
   static const stats = 'Stats';
   static const runTournament = 'Run this tournament';
   static const draftOnlyYou = "This is a draft: only you can see it. Publish it when it's ready.";
+  static const draftYouAndGround = "This is a draft: only you and the ground's manager can see it.";
   static const tournamentCancelledNote = 'This tournament has been cancelled.';
   static const announcements = 'Announcements';
   static const howItsPlayed = "How it's played";
@@ -2651,6 +2753,37 @@ class AppStrings {
   static const accountDeletionNotSetUp =
       'Deleting accounts is not set up yet: deploy supabase/functions/delete-account in Supabase.';
 
+  // Sharing: a ground, a tournament or a match that needs an opponent, sent
+  // on WhatsApp or anywhere; and a ground's poster with its QR code.
+  static const share = 'Share';
+  static const shareOnWhatsapp = 'WhatsApp';
+  static const shareOnWhatsappHint = 'Send it to a chat or a group';
+  static const copyMessage = 'Copy the message';
+  static const copyMessageHint = 'Paste it anywhere: Facebook, Instagram, a text';
+  static const moreApps = 'More apps';
+  static const messageCopied = 'Copied. Paste it in any chat or post.';
+  static const shareThisGround = 'Share this ground';
+  static const shareMyGround = 'Share my ground';
+  static const shareMyGame = 'Share my game';
+  static const posterTitle = 'Poster with a QR code';
+  static const posterHint = 'Print it for your ground: players scan it to see free times and book.';
+  static const posterHeadline = 'Book this ground online';
+  static const posterScan = 'Scan to see the free times and book in a minute';
+  static String posterInApp(String venue) => 'Or find "$venue" in the Kuzu Help app';
+  static String posterFileName(String venue) => 'Kuzu Help poster - $venue.pdf';
+  /// Where to get the app, when there's no website to link to.
+  static String getTheApp(String googlePlay, String appStore) =>
+      'Get the Kuzu Help app: Google Play $googlePlay · App Store $appStore';
+  static String shareVenueMessage({required String venue, required String place, int? fromPriceNu, required String link}) =>
+      'Book $venue${place.isEmpty ? '' : ' ($place)'} on Kuzu Help: see its free times and book in a minute'
+      '${fromPriceNu == null ? '' : ', from ${PriceUtils.nu(fromPriceNu)} an hour'}.\n$link';
+  static String shareTournamentMessage(
+          {required String tournament, required String venue, required String dates, required String link}) =>
+      'Register your team for $tournament at $venue ($dates) on Kuzu Help.\n$link';
+  static String shareMatchMessage(
+          {required String team, required String venue, required String when, required String link}) =>
+      '$team needs an opponent at $venue, $when. Want to play? Tap "$willPlay" on Kuzu Help:\n$link';
+
   // Notifications (the bell on each home screen)
   static const notifications = 'Notifications';
   static const viewIt = 'View'; // on a new booking's alert, while the app is open
@@ -2746,7 +2879,17 @@ class AppStrings {
       NotificationTypes.tournamentCompleted => (data['champion'] as String?)?.trim().isNotEmpty ?? false
           ? '${text('champion', '')} won ${text('tournament_name', 'the tournament')}!'
           : '${text('tournament_name', 'The tournament')} is over',
-      NotificationTypes.opponentRequested => '${text('team_name', 'A team')} asks for an opponent',
+      NotificationTypes.tournamentGroundRequest => data['again'] == true
+          ? '${text('organizer_name', 'A player')} changed their request for your ground'
+          : '${text('organizer_name', 'A player')} wants your ground for a tournament',
+      NotificationTypes.tournamentGroundAnswer => data['status'] == GroundRequestStatus.approved
+          ? '${text('venue_name', 'The ground')} agreed: ${text('tournament_name', 'your tournament')} is on'
+          : "${text('venue_name', 'The ground')} can't host ${text('tournament_name', 'your tournament')}",
+      NotificationTypes.tournamentGroundWithdrawn =>
+        '${text('organizer_name', 'A player')} cancelled ${text('tournament_name', 'their tournament')}',
+      NotificationTypes.opponentRequested => data['posted'] == true
+          ? '${text('team_name', 'A team')} is looking for an opponent'
+          : '${text('team_name', 'A team')} asks for an opponent',
       NotificationTypes.opponentReply =>
         '${text('reply_team', 'A team')} wants to play ${text('team_name', 'your game')}',
       NotificationTypes.opponentWithdrawn => data['by'] == 'opponent'
@@ -2786,6 +2929,14 @@ class AppStrings {
   static String? _subscriptionLastDay(Map<String, dynamic> data) {
     final end = DateTime.tryParse(data['ends_at'] as String? ?? '');
     return end == null ? null : dayLabel(BhutanTime.dayOf(end.subtract(const Duration(seconds: 1))));
+  }
+
+  /// A tournament notification's days: 'Sat 7 Nov – Sun 8 Nov 2026'; '' if
+  /// it doesn't say.
+  static String _noticeDates(Map<String, dynamic> data) {
+    final (first, last) = (data['starts_on'] as String?, data['ends_on'] as String?);
+    if (first == null || last == null) return '';
+    return tournamentDates(BhutanTime.parseDate(first), BhutanTime.parseDate(last));
   }
 
   /// When a notification's [key] time is, on the clock: 'at 6 pm'; 'soon'
@@ -2929,8 +3080,29 @@ class AppStrings {
       NotificationTypes.tournamentAnnouncement => (data['body'] as String?) ?? '',
       NotificationTypes.tournamentCancelled => 'Sorry: the organiser cancelled it.',
       NotificationTypes.tournamentCompleted => 'Tap to see the results and winners.',
-      NotificationTypes.opponentRequested =>
-        [_bookingNoticeTime(data), note, 'Tap to post it.'].where((part) => part.isNotEmpty).join(' · '),
+      NotificationTypes.tournamentGroundRequest => [
+          (data['tournament_name'] as String?) ?? '',
+          _noticeDates(data),
+          'Tap to agree or decline.',
+        ].where((part) => part.isNotEmpty).join(' · '),
+      NotificationTypes.tournamentGroundAnswer => data['status'] == GroundRequestStatus.approved
+          ? [
+              if (data['price_nu'] case final int price) groundCost(price),
+              if (note.isNotEmpty) note,
+              'Publish it so teams can register.',
+            ].join(' · ')
+          : note.isEmpty
+              ? groundDeclinedHint
+              : note,
+      NotificationTypes.tournamentGroundWithdrawn => [
+          _noticeDates(data),
+          'The time it held on your ground is free again.',
+        ].where((part) => part.isNotEmpty).join(' · '),
+      NotificationTypes.opponentRequested => [
+          _bookingNoticeTime(data),
+          note,
+          if (data['posted'] != true) 'Tap to post it.',
+        ].where((part) => part.isNotEmpty).join(' · '),
       NotificationTypes.opponentReply =>
         [_bookingNoticeTime(data), note, 'Tap to choose a team.'].where((part) => part.isNotEmpty).join(' · '),
       NotificationTypes.opponentWithdrawn => data['by'] == 'opponent'
@@ -2938,7 +3110,7 @@ class AppStrings {
           : _bookingNoticeTime(data),
       NotificationTypes.opponentStatus => switch (data['status']) {
           OpponentStatus.open when data['reopened'] == true =>
-            ['The ground is looking for another opponent.', _bookingNoticeTime(data)]
+            ['Teams can ask to play you again.', _bookingNoticeTime(data)]
                 .where((part) => part.isNotEmpty)
                 .join(' · '),
           OpponentStatus.open =>

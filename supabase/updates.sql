@@ -3675,6 +3675,11 @@ grant execute on function public.venue_income(uuid, date, date) to authenticated
 --   winners:     save_awards, then set_tournament_status 'completed'
 --   and:         officials, announcements, documents, and the next season
 --                of a tournament played every year (start_next_season)
+-- Players run tournaments too, at any listed ground: saving one asks the
+-- ground's manager for the ground on its days and times (16a). The manager
+-- agrees, which holds that time on the ground, or declines
+-- (answer_ground_request); once they agree, the player publishes it and
+-- runs it from start to finish, just as above.
 -- Teams hear about each step: in the bell and by push (the player who
 -- registered the team), and by email to the captain once tournament emails
 -- are set up (README, 'Tournament emails'). Times are Bhutan time.
@@ -3744,6 +3749,33 @@ create index if not exists tournaments_public_idx on public.tournaments (starts_
 drop trigger if exists tournaments_updated_at on public.tournaments;
 create trigger tournaments_updated_at before update on public.tournaments
   for each row execute function public.set_updated_at();
+
+-- A tournament a player runs ([organizer_id]; null: the ground's manager
+-- runs it) at any listed ground, once the ground's manager lets them have
+-- it: their request for the ground ([ground_request]) is 'pending' until
+-- the manager answers (answer_ground_request, 16d), 'approved' or
+-- 'declined'. The player's name and mobile are on its page, for teams and
+-- the manager to call. Should the player's account go, the ground's
+-- manager runs it.
+alter table public.tournaments
+  add column if not exists organizer_id     uuid references public.profiles (id) on delete set null,
+  add column if not exists organizer_name   text check (char_length(organizer_name) <= 100),
+  add column if not exists organizer_phone  text check (organizer_phone ~ '^\+[0-9]{8,15}$'),
+  add column if not exists ground_request   text check (ground_request in ('pending', 'approved', 'declined'));
+create index if not exists tournaments_organizer_idx on public.tournaments (organizer_id) where organizer_id is not null;
+
+-- What the player and the ground's manager say about the request: the
+-- player's [message], and the manager's answer, [note] (why, when they
+-- decline) and [price_nu] (what the ground costs, if they say). Only the
+-- two of them and admins read it.
+create table if not exists public.tournament_ground_requests (
+  tournament_id  uuid primary key references public.tournaments (id) on delete cascade,
+  message        text check (char_length(message) <= 500),
+  note           text check (char_length(note) <= 500),
+  price_nu       int check (price_nu between 0 and 10000000),
+  asked_at       timestamptz not null default now(),
+  answered_at    timestamptz
+);
 
 -- The grounds its matches are played on: grounds its manager runs.
 create table if not exists public.tournament_pitches (
@@ -3960,7 +3992,10 @@ create index if not exists ground_bookings_tournament_idx
 
 -- 16b. Helpers for the rules and functions below.
 
--- The tournament's ground manager, or an admin.
+-- Whoever runs the tournament: the player who organizes it, or (when no
+-- player does) its ground's manager; or an admin. The ground's manager
+-- doesn't run a player's tournament: they answer its request for the
+-- ground (answer_ground_request).
 create or replace function public.can_manage_tournament(tournament uuid)
 returns boolean
 language sql
@@ -3971,12 +4006,15 @@ as $$
   select public.is_admin()
       or exists (
         select 1 from public.tournaments t join public.venues v on v.id = t.venue_id
-        where t.id = tournament and v.manager_id = (select auth.uid())
+        where t.id = tournament
+          and (t.organizer_id = (select auth.uid())
+               or (t.organizer_id is null and v.manager_id = (select auth.uid())))
       );
 $$;
 
 -- Everyone sees a tournament once it's published (and after it has finished
--- or been cancelled); its manager and admins see it as a draft too.
+-- or been cancelled); whoever runs it, its ground's manager (a player's
+-- request for their ground) and admins see it as a draft too.
 create or replace function public.can_see_tournament(tournament uuid)
 returns boolean
 language sql
@@ -3984,8 +4022,26 @@ stable
 security definer
 set search_path = ''
 as $$
-  select exists (select 1 from public.tournaments where id = tournament and status <> 'draft')
+  select exists (
+           select 1 from public.tournaments
+           where id = tournament and (status <> 'draft' or public.can_manage_venue(venue_id))
+         )
       or public.can_manage_tournament(tournament);
+$$;
+
+-- A player's tournament, and the caller manages its ground (or is an
+-- admin): they answer its request for the ground.
+create or replace function public.is_tournament_ground_manager(tournament uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.tournaments
+    where id = tournament and organizer_id is not null and public.can_manage_venue(venue_id)
+  );
 $$;
 
 -- The player who registered the team.
@@ -4203,16 +4259,55 @@ begin
 end;
 $$;
 
--- The manager of the tournament's venue, unless they did it themselves.
+-- Whoever runs the tournament (the player who organizes it, or the
+-- ground's manager), unless they did it themselves.
 create or replace function public.notify_tournament_manager(tournament uuid, kind text, details jsonb, actor uuid)
 returns void
 language sql
 security definer
 set search_path = ''
 as $$
-  select public.add_notification(v.manager_id, kind, details, actor)
+  select public.add_notification(coalesce(t.organizer_id, v.manager_id), kind, details, actor)
   from public.tournaments t join public.venues v on v.id = t.venue_id
-  where t.id = tournament and v.manager_id is distinct from actor;
+  where t.id = tournament and coalesce(t.organizer_id, v.manager_id) is distinct from actor;
+$$;
+
+-- A player's request for the ground, to its manager ([kind]: a request
+-- ('tournament_ground_request'), or 'tournament_ground_withdrawn'), with
+-- the days and who asks.
+create or replace function public.notify_ground_manager(tournament uuid, kind text, actor uuid, extra jsonb default '{}')
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  select public.add_notification(v.manager_id, kind, public.tournament_notice(t.id, jsonb_build_object(
+           'venue_id', v.id,
+           'venue_name', v.name,
+           'organizer_name', t.organizer_name,
+           'starts_on', t.starts_on,
+           'ends_on', t.ends_on) || coalesce(extra, '{}')), actor)
+  from public.tournaments t join public.venues v on v.id = t.venue_id
+  where t.id = tournament and t.organizer_id is not null and v.manager_id is distinct from actor;
+$$;
+
+-- The time a player's tournament has on its grounds once the ground's
+-- manager agrees: every one of its days, from its first kick-off to its
+-- last whistle, in whole hours as bookings are (9:30 am to 5:15 pm holds 9
+-- am to 6 pm), on each of its grounds.
+create or replace function public.tournament_ground_times(t public.tournaments)
+returns table (ground_id uuid, span tstzrange)
+language sql
+stable
+set search_path = ''
+as $$
+  select p.ground_id,
+         tstzrange((d.day + make_interval(hours => t.day_start_minute / 60)) at time zone 'Asia/Thimphu',
+                   (d.day + make_interval(hours => (t.day_end_minute + 59) / 60)) at time zone 'Asia/Thimphu',
+                   '[)')
+  from public.tournament_pitches p
+  cross join generate_series(t.starts_on::timestamp, t.ends_on::timestamp, interval '1 day') d(day)
+  where p.tournament_id = t.id;
 $$;
 
 -- Two of the tournament's matches overlap in time with a team in both.
@@ -4239,6 +4334,10 @@ $$;
 -- matches one after another make one block), replacing the blocks it had.
 -- Nothing is blocked for a draft or a cancelled tournament. Postgres error
 -- 23P01 when a booking already has some of that time.
+-- A player's tournament instead holds every time its ground's manager
+-- agreed to (tournament_ground_times), from when they agree, draft or not;
+-- its matches must be within those times (22023). Its blocks are the
+-- manager's, with the player's name and mobile.
 create or replace function public.sync_tournament_blocks(tournament uuid)
 returns void
 language plpgsql
@@ -4252,6 +4351,32 @@ declare
 begin
   select * into t from public.tournaments where id = tournament;
   delete from public.ground_bookings where tournament_id = tournament;
+  if t.organizer_id is not null then
+    if t.ground_request is distinct from 'approved' or t.status = 'cancelled' then
+      return;
+    end if;
+    if exists (
+      select 1 from public.tournament_matches m
+      where m.tournament_id = tournament and m.ground_id is not null and m.starts_at is not null
+        and not exists (
+          select 1 from public.tournament_ground_times(t) w
+          where w.ground_id = m.ground_id and w.span @> tstzrange(m.starts_at, m.ends_at, '[)')
+        )
+    ) then
+      raise exception 'Matches must be on the days and at the times the ground''s manager agreed to'
+        using errcode = '22023';
+    end if;
+    for g in select ground_id from public.tournament_pitches where tournament_id = tournament loop
+      perform public.expire_stale_ground_bookings(g);
+    end loop;
+    insert into public.ground_bookings (ground_id, booked_by, kind, starts_at, ends_at, status, contact_name,
+                                        contact_phone, owner_note, tournament_id)
+    select w.ground_id, coalesce(v.manager_id, me, t.created_by), 'owner_block', lower(w.span), upper(w.span),
+           'confirmed', coalesce(t.organizer_name, ''), t.organizer_phone, left(t.name, 500), tournament
+    from public.tournament_ground_times(t) w
+    join public.venues v on v.id = t.venue_id;
+    return;
+  end if;
   if t.id is null or t.status not in ('published', 'completed') then
     return;
   end if;
@@ -4330,16 +4455,20 @@ revoke execute on function
   public.notify_team(uuid, text, jsonb, uuid, boolean),
   public.notify_tournament_teams(uuid, text, jsonb, uuid, text[], boolean),
   public.notify_tournament_manager(uuid, text, jsonb, uuid),
+  public.notify_ground_manager(uuid, text, uuid, jsonb),
+  public.tournament_ground_times(public.tournaments),
   public.tournament_team_clash(uuid),
   public.sync_tournament_blocks(uuid),
   public.apply_match_fills(uuid, jsonb)
   from public, anon, authenticated;
 revoke execute on function public.can_manage_tournament(uuid), public.can_see_tournament(uuid),
+  public.is_tournament_ground_manager(uuid),
   public.is_team_registrant(uuid), public.can_manage_team(uuid), public.team_is_confirmed(uuid),
   public.can_see_team(uuid), public.tournament_registration_open(public.tournaments)
   from public;
 -- The rules below call these, for visitors too.
 grant execute on function public.can_manage_tournament(uuid), public.can_see_tournament(uuid),
+  public.is_tournament_ground_manager(uuid),
   public.is_team_registrant(uuid), public.can_manage_team(uuid), public.team_is_confirmed(uuid),
   public.can_see_team(uuid), public.tournament_registration_open(public.tournaments)
   to anon, authenticated;
@@ -4367,11 +4496,13 @@ where t.status <> 'draft'
 
 -- tournament_list: tournaments as the app reads them, with their venue's
 -- name and place and how many teams are confirmed: published ones for
--- everyone, drafts too for their manager and admins. The venue shows even
--- once its subscription has ended (venue_directory hides it then), so a
--- tournament's page stays whole. Adding a column to tournaments means
--- dropping this view first (t.* is fixed when it's made).
-create or replace view public.tournament_list with (security_invoker = false) as
+-- everyone, drafts too for whoever runs them, their ground's manager (a
+-- player's request) and admins. The venue shows even once its subscription
+-- has ended (venue_directory hides it then), so a tournament's page stays
+-- whole. t.* is fixed when the view is made, so it's made again each time
+-- (its grants are given again in 16c), and so takes in new columns.
+drop view if exists public.tournament_list;
+create view public.tournament_list with (security_invoker = false) as
 select
   t.*,
   v.name       as venue_name,
@@ -4383,7 +4514,7 @@ select
      and (not t.fee_required or tt.paid_nu >= tt.fee_due_nu))::int as team_count
 from public.tournaments t
 join public.venues v on v.id = t.venue_id
-where t.status <> 'draft' or public.can_manage_tournament(t.id);
+where t.status <> 'draft' or public.can_see_tournament(t.id);
 
 -- tournament_pitch_list: the grounds a tournament is played on, by name,
 -- for whoever sees it (as tournament_list).
@@ -4399,7 +4530,7 @@ from public.tournament_pitches p
 join public.tournaments t on t.id = p.tournament_id
 join public.grounds g on g.id = p.ground_id
 join public.venues v on v.id = g.venue_id
-where t.status <> 'draft' or public.can_manage_tournament(t.id);
+where t.status <> 'draft' or public.can_see_tournament(t.id);
 
 -- 16c. Who can do what. Everyone, logged in or not, reads published
 -- tournaments and everything on their pages; teams' contacts, fees and
@@ -4420,13 +4551,14 @@ alter table public.tournament_match_officials enable row level security;
 alter table public.tournament_awards          enable row level security;
 alter table public.tournament_announcements   enable row level security;
 alter table public.tournament_documents       enable row level security;
+alter table public.tournament_ground_requests enable row level security;
 
 revoke all on public.tournaments, public.tournament_pitches, public.tournament_fees, public.tournament_groups,
   public.tournament_teams, public.tournament_team_fees, public.tournament_players, public.tournament_payments,
   public.tournament_matches, public.tournament_match_events, public.tournament_officials,
   public.tournament_match_officials, public.tournament_awards, public.tournament_announcements,
-  public.tournament_documents, public.tournament_team_directory, public.tournament_list,
-  public.tournament_pitch_list
+  public.tournament_documents, public.tournament_ground_requests, public.tournament_team_directory,
+  public.tournament_list, public.tournament_pitch_list
   from anon, authenticated;
 
 grant select on public.tournaments, public.tournament_pitches, public.tournament_fees, public.tournament_groups,
@@ -4436,7 +4568,8 @@ grant select on public.tournaments, public.tournament_pitches, public.tournament
   public.tournament_pitch_list
   to anon, authenticated;
 grant select (id, tournament_id, name, role, created_at) on public.tournament_officials to anon, authenticated;
-grant select on public.tournament_teams, public.tournament_team_fees, public.tournament_payments to authenticated;
+grant select on public.tournament_teams, public.tournament_team_fees, public.tournament_payments,
+  public.tournament_ground_requests to authenticated;
 
 drop policy if exists "tournaments: visitors read published ones" on public.tournaments;
 create policy "tournaments: visitors read published ones"
@@ -4446,7 +4579,15 @@ create policy "tournaments: visitors read published ones"
 drop policy if exists "tournaments: published ones, and the manager's" on public.tournaments;
 create policy "tournaments: published ones, and the manager's"
   on public.tournaments for select to authenticated
-  using (status <> 'draft' or public.can_manage_venue(venue_id));
+  using (status <> 'draft' or public.can_manage_venue(venue_id) or organizer_id = (select auth.uid()));
+
+-- A player's request for the ground: the player who asks, the ground's
+-- manager and admins.
+drop policy if exists "tournament_ground_requests: the player and the ground's manager read"
+  on public.tournament_ground_requests;
+create policy "tournament_ground_requests: the player and the ground's manager read"
+  on public.tournament_ground_requests for select to authenticated
+  using (public.can_manage_tournament(tournament_id) or public.is_tournament_ground_manager(tournament_id));
 
 do $$
 declare
@@ -4484,16 +4625,25 @@ create policy "tournament_payments: the team and the manager read"
   on public.tournament_payments for select to authenticated
   using (public.is_team_registrant(team_id) or public.can_manage_team(team_id));
 
--- 16d. Functions the app calls. Each checks who is calling: the
--- tournament's manager (or an admin), or for a team the player who
--- registered it. Postgres errors besides the usual ones: KH402, the
--- ground's subscription has ended; KH409, not now (results are in, the
--- tournament is full); KH423, registration is closed.
+-- 16d. Functions the app calls. Each checks who is calling: whoever runs
+-- the tournament (or an admin), the ground's manager for a player's
+-- request, or for a team the player who registered it. Postgres errors
+-- besides the usual ones: KH402, the ground's subscription has ended;
+-- KH409, not now (results are in, the tournament is full); KH423,
+-- registration is closed.
 
 -- A new tournament at [details.venue_id] ([tournament] null), or changes
--- to one. [details] has every tournaments column the manager sets, its
--- 'pitches' (ground IDs, in order: grounds they run) and its 'fees'
--- (id for one it has, name, amount_nu, optional). Returns its ID.
+-- to one. [details] has every tournaments column its organizer sets, its
+-- 'pitches' (ground IDs, in order) and its 'fees' (id for one it has, name,
+-- amount_nu, optional). Returns its ID.
+--   the ground's manager (and admins): at their venue, on grounds they run.
+--   a player: at any listed ground, on its grounds, with their mobile
+--             ('organizer_phone') and a message for its manager
+--             ('ground_message'): this asks the manager for the ground
+--             (16a), who is told. Its days, times and grounds change only
+--             while it's a draft (KH409); changing them, or saving once the
+--             manager has declined, asks again. Up to 3 requests wait for
+--             managers at once (KH409).
 create or replace function public.save_tournament(tournament uuid, details jsonb)
 returns uuid
 language plpgsql
@@ -4503,25 +4653,40 @@ as $$
 declare
   me uuid := (select auth.uid());
   d public.tournaments := jsonb_populate_record(null::public.tournaments, details);
+  was public.tournaments;
   pitches uuid[];
   venue uuid;
+  organizer uuid;
   tid uuid := tournament;
   r record;
   fee_id uuid;
+  org_phone text := nullif(trim(details ->> 'organizer_phone'), '');
+  ground_msg text := left(nullif(trim(details ->> 'ground_message'), ''), 500);
+  ground_changed boolean;
+  ask boolean := false;
 begin
   if me is null or not public.is_active_profile(me) then
     raise exception 'This account can''t run tournaments' using errcode = '42501';
   end if;
   if tournament is null then
     venue := d.venue_id;
-    if venue is null or not public.can_manage_venue(venue) then
-      raise exception 'Only the ground''s manager can add tournaments' using errcode = '42501';
+    if venue is not null and public.can_manage_venue(venue) then
+      organizer := null;
+    elsif venue is not null and public.has_role('player') then
+      if not public.is_listed_venue(venue) then
+        raise exception 'This ground isn''t taking bookings now' using errcode = 'KH402';
+      end if;
+      organizer := me;
+    else
+      raise exception 'Only the ground''s manager, or a player, can add tournaments' using errcode = '42501';
     end if;
   else
-    select venue_id into venue from public.tournaments where id = tournament for update;
+    select * into was from public.tournaments where id = tournament for update;
     if not found or not public.can_manage_tournament(tournament) then
       raise exception 'No tournament with this ID' using errcode = 'P0002';
     end if;
+    venue := was.venue_id;
+    organizer := was.organizer_id;
   end if;
 
   select coalesce(array_agg((e.value #>> '{}')::uuid order by e.ordinality), '{}') into pitches
@@ -4529,11 +4694,51 @@ begin
   if cardinality(pitches) = 0 then
     raise exception 'Choose at least one ground to play on' using errcode = '22023';
   end if;
-  if exists (select 1 from unnest(pitches) p(ground) where not public.can_manage_ground(p.ground)) then
-    raise exception 'Matches can only be on grounds you run' using errcode = '42501';
+  if organizer is null then
+    if exists (select 1 from unnest(pitches) p(ground) where not public.can_manage_ground(p.ground)) then
+      raise exception 'Matches can only be on grounds you run' using errcode = '42501';
+    end if;
+  -- A player: the venue's grounds taking bookings, or ones it's on already.
+  elsif exists (
+    select 1 from unnest(pitches) p(ground)
+    where not exists (
+      select 1 from public.grounds g
+      where g.id = p.ground and g.venue_id = venue
+        and (g.is_active or exists (select 1 from public.tournament_pitches x
+                                    where x.tournament_id = tournament and x.ground_id = g.id))
+    )
+  ) then
+    raise exception 'Choose grounds at this venue' using errcode = '22023';
   end if;
   if char_length(trim(coalesce(d.name, ''))) < 2 then
     raise exception 'Enter the tournament''s name' using errcode = '22023';
+  end if;
+
+  if organizer is not null then
+    if org_phone is null or org_phone !~ '^\+[0-9]{8,15}$' then
+      raise exception 'Enter your mobile number, for the ground''s manager and teams to call' using errcode = '22023';
+    end if;
+    ground_changed := tournament is null
+      or d.starts_on is distinct from was.starts_on or d.ends_on is distinct from was.ends_on
+      or d.day_start_minute is distinct from was.day_start_minute
+      or d.day_end_minute is distinct from was.day_end_minute
+      or exists (select unnest(pitches) except select ground_id from public.tournament_pitches where tournament_id = tournament)
+      or exists (select ground_id from public.tournament_pitches where tournament_id = tournament except select unnest(pitches));
+    if ground_changed and tournament is not null and was.status <> 'draft' then
+      raise exception 'Its days, times and grounds are what the ground''s manager agreed to, so they stay as they are once it''s published'
+        using errcode = 'KH409';
+    end if;
+    ask := ground_changed or was.ground_request = 'declined';
+    if ask and d.starts_on < (now() at time zone 'Asia/Thimphu')::date then
+      raise exception 'The first day has passed: choose days from today on' using errcode = '22023';
+    end if;
+    if ask and (
+      select count(*) from public.tournaments x
+      where x.organizer_id = organizer and x.ground_request = 'pending' and x.status <> 'cancelled'
+        and x.id is distinct from tournament
+    ) >= 3 then
+      raise exception 'You have 3 requests waiting for grounds'' managers: wait for an answer first' using errcode = 'KH409';
+    end if;
   end if;
 
   if tournament is null then
@@ -4542,7 +4747,8 @@ begin
       day_start_minute, day_end_minute, half_minutes, half_time_minutes, break_minutes, rest_minutes,
       extra_time_minutes, max_teams, squad_min, squad_max, group_count, advance_per_group, league_rounds,
       third_place_match, registration_opens_at, registration_closes_at, entry_fee_nu, fee_required, payment_info,
-      terms, rules, yellow_card_limit, red_card_ban, is_recurring, season
+      terms, rules, yellow_card_limit, red_card_ban, is_recurring, season,
+      organizer_id, organizer_name, organizer_phone, ground_request
     )
     values (
       venue, me, trim(d.name), d.sport, nullif(trim(d.description), ''), d.banner_url, d.logo_url, d.format,
@@ -4550,7 +4756,12 @@ begin
       d.break_minutes, d.rest_minutes, d.extra_time_minutes, d.max_teams, d.squad_min, d.squad_max, d.group_count,
       d.advance_per_group, d.league_rounds, d.third_place_match, d.registration_opens_at, d.registration_closes_at,
       d.entry_fee_nu, d.fee_required, nullif(trim(d.payment_info), ''), nullif(trim(d.terms), ''),
-      nullif(trim(d.rules), ''), d.yellow_card_limit, d.red_card_ban, d.is_recurring, nullif(trim(d.season), '')
+      nullif(trim(d.rules), ''), d.yellow_card_limit, d.red_card_ban, d.is_recurring, nullif(trim(d.season), ''),
+      organizer,
+      case when organizer is not null
+           then (select left(nullif(trim(full_name), ''), 100) from public.profiles where id = organizer) end,
+      case when organizer is not null then org_phone end,
+      case when organizer is not null then 'pending' end
     )
     returning id into tid;
   else
@@ -4575,7 +4786,9 @@ begin
         fee_required = d.fee_required, payment_info = nullif(trim(d.payment_info), ''),
         terms = nullif(trim(d.terms), ''), rules = nullif(trim(d.rules), ''),
         yellow_card_limit = d.yellow_card_limit, red_card_ban = d.red_card_ban, is_recurring = d.is_recurring,
-        season = nullif(trim(d.season), '')
+        season = nullif(trim(d.season), ''),
+        organizer_phone = case when organizer is not null then org_phone else organizer_phone end,
+        ground_request = case when ask then 'pending' else ground_request end
     where id = tournament;
   end if;
 
@@ -4583,6 +4796,20 @@ begin
   insert into public.tournament_pitches (tournament_id, ground_id, position)
   select tid, p.ground, p.n from unnest(pitches) with ordinality p(ground, n)
   on conflict (tournament_id, ground_id) do update set position = excluded.position;
+
+  -- A player's request: its manager is asked (again), and the time it held
+  -- is free until they agree.
+  if ask then
+    insert into public.tournament_ground_requests (tournament_id, message)
+    values (tid, ground_msg)
+    on conflict (tournament_id) do update
+      set message = excluded.message, note = null, price_nu = null, asked_at = now(), answered_at = null;
+    perform public.sync_tournament_blocks(tid);
+    perform public.notify_ground_manager(tid, 'tournament_ground_request', me,
+      jsonb_build_object('again', tournament is not null));
+  elsif organizer is not null then
+    update public.tournament_ground_requests set message = ground_msg where tournament_id = tid;
+  end if;
 
   delete from public.tournament_fees f
   where f.tournament_id = tid
@@ -4612,12 +4839,16 @@ $$;
 
 -- Publishing, finishing, cancelling:
 --   draft -> published:      its page goes public (the ground's
---                            subscription must not have ended; KH402)
+--                            subscription must not have ended; KH402).
+--                            A player's, once the ground's manager has
+--                            agreed (KH409).
 --   published -> draft:      only before any team registered (KH409)
 --   published -> completed:  the teams hear who won (save_awards first);
 --                            only once every match has its result (KH426)
 --   completed -> published:  to change something after all
---   draft or published -> cancelled: the teams hear; its grounds are free again
+--   draft or published -> cancelled: the teams hear; its grounds are free
+--                            again, and for a player's, the ground's
+--                            manager hears
 create or replace function public.set_tournament_status(tournament uuid, new_status text)
 returns void
 language plpgsql
@@ -4650,6 +4881,10 @@ begin
      and not exists (select 1 from public.venues v where v.id = t.venue_id and v.subscription_ends_at > now()) then
     raise exception 'This ground''s subscription has ended' using errcode = 'KH402';
   end if;
+  if new_status = 'published' and t.organizer_id is not null and t.ground_request is distinct from 'approved' then
+    raise exception 'You can publish it once the ground''s manager agrees to let you have the ground'
+      using errcode = 'KH409';
+  end if;
   if new_status = 'draft' and exists (
     select 1 from public.tournament_teams
     where tournament_id = tournament and registered_by is not null and status in ('pending', 'approved', 'waitlisted')
@@ -4669,6 +4904,9 @@ begin
     delete from public.ground_bookings where tournament_id = tournament and ends_at > now();
     perform public.notify_tournament_teams(tournament, 'tournament_cancelled', public.tournament_notice(tournament),
       me, array['pending', 'approved', 'waitlisted']);
+    if t.ground_request in ('pending', 'approved') then
+      perform public.notify_ground_manager(tournament, 'tournament_ground_withdrawn', me);
+    end if;
   elsif new_status in ('draft', 'published') then
     perform public.sync_tournament_blocks(tournament);
   elsif new_status = 'completed' then
@@ -4682,7 +4920,8 @@ begin
 end;
 $$;
 
--- Only drafts are deleted; published ones are cancelled instead.
+-- Only drafts are deleted; published ones are cancelled instead. For a
+-- player's that asked for a ground, its manager hears.
 create or replace function public.delete_tournament(tournament uuid)
 returns void
 language plpgsql
@@ -4696,7 +4935,77 @@ begin
   if exists (select 1 from public.tournaments where id = tournament and status <> 'draft') then
     raise exception 'Only a draft can be deleted: cancel it instead' using errcode = 'KH409';
   end if;
+  if exists (select 1 from public.tournaments where id = tournament and ground_request in ('pending', 'approved')) then
+    perform public.notify_ground_manager(tournament, 'tournament_ground_withdrawn', (select auth.uid()));
+  end if;
   delete from public.tournaments where id = tournament;
+end;
+$$;
+
+-- The ground's manager (or an admin) answers a player's request for the
+-- ground: [approve] it, saying what the ground costs ([price], if they
+-- like) and anything else ([note]); or decline it, saying why ([note]).
+-- Agreeing holds its days and times on the ground (sync_tournament_blocks);
+-- Postgres error 23P01 when a booking or a regular booking has some of
+-- them already. The player is told.
+create or replace function public.answer_ground_request(tournament uuid, approve boolean, note text default null,
+                                                        price int default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  t public.tournaments;
+  answer text := case when approve then 'approved' else 'declined' end;
+  said text := left(nullif(trim(note), ''), 500);
+begin
+  select * into t from public.tournaments where id = tournament for update;
+  if not found or not public.is_tournament_ground_manager(tournament) or not public.is_active_profile(me) then
+    raise exception 'No request with this ID' using errcode = 'P0002';
+  end if;
+  if t.status = 'cancelled' then
+    raise exception 'The player has cancelled this tournament' using errcode = 'KH409';
+  end if;
+  if t.ground_request is distinct from 'pending' then
+    raise exception 'This request has been answered already' using errcode = 'KH409';
+  end if;
+  if approve and t.ends_on < (now() at time zone 'Asia/Thimphu')::date then
+    raise exception 'Its days have passed' using errcode = 'KH409';
+  end if;
+  if approve and price is not null and (price < 0 or price > 10000000) then
+    raise exception 'Enter what the ground costs, in Ngultrum' using errcode = '22023';
+  end if;
+  if approve and exists (
+    select 1
+    from public.tournament_pitches p
+    join public.ground_regular_bookings rb on rb.ground_id = p.ground_id
+    cross join generate_series(t.starts_on::timestamp, t.ends_on::timestamp, interval '1 day') d(day)
+    where p.tournament_id = t.id
+      and rb.weekday = extract(dow from d.day)::int
+      and int4range(rb.start_hour, rb.end_hour) && int4range(t.day_start_minute / 60, (t.day_end_minute + 59) / 60)
+  ) then
+    raise exception 'A regular booking has some of these times: move it first, or decline' using errcode = '23P01';
+  end if;
+
+  update public.tournaments set ground_request = answer where id = t.id;
+  insert into public.tournament_ground_requests (tournament_id) values (t.id) on conflict (tournament_id) do nothing;
+  update public.tournament_ground_requests
+  set note = said, price_nu = case when approve then price end, answered_at = now()
+  where tournament_id = t.id;
+  if approve then
+    begin
+      perform public.sync_tournament_blocks(t.id);
+    exception when exclusion_violation then
+      raise exception 'Some of these times are booked already: cancel those bookings first, or decline'
+        using errcode = '23P01';
+    end;
+  end if;
+  perform public.add_notification(t.organizer_id, 'tournament_ground_answer', public.tournament_notice(t.id,
+    jsonb_build_object('status', answer, 'note', said, 'price_nu', case when approve then price end,
+                       'venue_id', t.venue_id, 'venue_name', (select v.name from public.venues v where v.id = t.venue_id))),
+    me);
 end;
 $$;
 
@@ -5652,6 +5961,15 @@ begin
   if first_day is null or last_day is null or last_day < first_day or last_day - first_day > 60 then
     raise exception 'A season is 1 to 61 days' using errcode = '22023';
   end if;
+  -- A player's: they ask the ground's manager for its days again.
+  if t.organizer_id is not null then
+    if not public.is_listed_venue(t.venue_id) then
+      raise exception 'This ground isn''t taking bookings now' using errcode = 'KH402';
+    end if;
+    if first_day < (now() at time zone 'Asia/Thimphu')::date then
+      raise exception 'The first day has passed: choose days from today on' using errcode = '22023';
+    end if;
+  end if;
   shift := make_interval(days => first_day - t.starts_on);
   series := coalesce(t.series_id, t.id);
   update public.tournaments set series_id = series, is_recurring = true where id = tournament;
@@ -5661,7 +5979,8 @@ begin
     ends_on, day_start_minute, day_end_minute, half_minutes, half_time_minutes, break_minutes, rest_minutes,
     extra_time_minutes, max_teams, squad_min, squad_max, group_count, advance_per_group, league_rounds,
     third_place_match, registration_opens_at, registration_closes_at, entry_fee_nu, fee_required, payment_info,
-    terms, rules, yellow_card_limit, red_card_ban, created_by
+    terms, rules, yellow_card_limit, red_card_ban, created_by,
+    organizer_id, organizer_name, organizer_phone, ground_request
   )
   values (
     t.venue_id, series, coalesce(nullif(trim(season_name), ''), extract(year from first_day)::text), true, t.name,
@@ -5669,13 +5988,20 @@ begin
     t.day_end_minute, t.half_minutes, t.half_time_minutes, t.break_minutes, t.rest_minutes, t.extra_time_minutes,
     t.max_teams, t.squad_min, t.squad_max, t.group_count, t.advance_per_group, t.league_rounds,
     t.third_place_match, t.registration_opens_at + shift, t.registration_closes_at + shift, t.entry_fee_nu,
-    t.fee_required, t.payment_info, t.terms, t.rules, t.yellow_card_limit, t.red_card_ban, me
+    t.fee_required, t.payment_info, t.terms, t.rules, t.yellow_card_limit, t.red_card_ban, me,
+    t.organizer_id, t.organizer_name, t.organizer_phone, case when t.organizer_id is not null then 'pending' end
   )
   returning id into next_season;
 
   insert into public.tournament_pitches (tournament_id, ground_id, position)
   select next_season, p.ground_id, p.position from public.tournament_pitches p
-  where p.tournament_id = tournament and public.can_manage_ground(p.ground_id);
+  join public.grounds g on g.id = p.ground_id
+  where p.tournament_id = tournament
+    and (public.can_manage_ground(p.ground_id) or (t.organizer_id is not null and g.is_active));
+  if t.organizer_id is not null then
+    insert into public.tournament_ground_requests (tournament_id) values (next_season);
+    perform public.notify_ground_manager(next_season, 'tournament_ground_request', me);
+  end if;
   insert into public.tournament_fees (tournament_id, name, amount_nu, optional, position)
   select next_season, f.name, f.amount_nu, f.optional, f.position from public.tournament_fees f
   where f.tournament_id = tournament;
@@ -5754,12 +6080,14 @@ revoke execute on function
   public.add_tournament_document(uuid, text, text, text),
   public.remove_tournament_document(uuid),
   public.start_next_season(uuid, date, date, text),
-  public.tournament_busy_times(uuid, date, date)
+  public.tournament_busy_times(uuid, date, date),
+  public.answer_ground_request(uuid, boolean, text, int)
   from public, anon;
 grant execute on function
   public.save_tournament(uuid, jsonb),
   public.set_tournament_status(uuid, text),
   public.delete_tournament(uuid),
+  public.answer_ground_request(uuid, boolean, text, int),
   public.save_team(uuid, uuid, jsonb),
   public.set_team_status(uuid, text, text),
   public.set_team_payment_ref(uuid, text),
@@ -5784,8 +6112,9 @@ grant execute on function
   to authenticated;
 
 -- 16e. Storage: tournament-files (public) for banners, logos, team logos
--- and rules documents. Managers and admins upload images and PDFs, players
--- their team's logo (images only), each into their own <user-id>/ folder.
+-- and rules documents. Managers, admins and players who organize a
+-- tournament upload images and PDFs, other players their team's logo
+-- (images only), each into their own <user-id>/ folder.
 -- The files belong to the tournament, so deleting the account that
 -- uploaded one keeps it (delete-account).
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -5803,6 +6132,7 @@ create policy "storage: tournament files upload into own folder"
     and (
       (select public.is_admin()) or (select public.is_venue_manager())
       or ((select public.has_role('player')) and lower(storage.extension(name)) in ('jpg', 'jpeg', 'png', 'webp'))
+      or exists (select 1 from public.tournaments t where t.organizer_id = (select auth.uid()))
     )
   );
 
@@ -6636,35 +6966,42 @@ create policy "storage: payment proofs delete own unused"
 -- 19. Opponents: a team that has the ground but no one to play
 -- ---------------------------------------------------------------------
 -- A team has booked the ground (in the app or by phone, or it's their
--- regular booking that day) but has no other team to play. The ground's
--- manager posts that it needs an opponent (post_opponent_wanted): the team,
--- the time and a note, e.g. 'Friendly, 5-a-side, we share the fee'.
+-- regular booking that day) but has no other team to play. A team that
+-- booked in the app posts its game itself (ask_for_opponent): the team, the
+-- time and a note for other teams, e.g. 'Friendly, 5-a-side, we share the
+-- fee'; the ground's manager is told. The manager posts the others
+-- (post_opponent_wanted), and can change any (publish_opponent_post).
 -- Everyone, logged in or not, sees open posts (opponent_wanted) under Find a
 -- match and on the ground's page; players ask to play (reply_to_opponent_post)
--- with their team and a phone number for the manager. The manager chooses one
--- (choose_opponent), or puts in a team that called (set_opponent); the
--- other teams are told the match is taken. A team that booked in the app can
--- ask the manager to find it one (ask_for_opponent): the manager posts it,
--- as it is or changed (publish_opponent_post), or says no
--- (close_opponent_post, which also stops a search). A chosen team that can't
--- play after all takes its request back (withdraw_opponent_reply), or the
--- manager opens the search again (reopen_opponent_post). The team that asked
--- can stop the search (withdraw_opponent_request). Cancelling or rejecting
--- the booking stops its search too.
+-- with their team and a phone number. The team that booked in the app sees
+-- who asked (my_opponent_post_replies) and chooses one (choose_opponent);
+-- the manager can choose too, or put in a team that called (set_opponent).
+-- The other teams are told the match is taken. A chosen team that can't play
+-- after all takes its request back (withdraw_opponent_reply), or the team
+-- that booked (or the manager) opens the search again
+-- (reopen_opponent_post). The team that booked can stop the search
+-- (withdraw_opponent_request); the manager can stop any
+-- (close_opponent_post). Cancelling or rejecting the booking stops its
+-- search too. (Searches a team asked for before teams posted their own wait
+-- for the manager, as 'requested'.)
 -- One search at a time for each game: two can't share any time on a ground.
--- Phone numbers go only to the manager (and admins): the team that booked
--- sees which team it plays, not their number.
+-- Phone numbers: the manager (and admins) sees them all. Once a team is
+-- chosen, it and the team that booked in the app see each other's number,
+-- to set up the match; never before.
 -- Errors the app explains: KH431, the match isn't looking for an opponent
 -- (any more): taken, stopped, or its time has come; 23505, this player has
 -- asked to play it already; 23P01, the game has a search already; KH402, the
 -- ground's subscription has ended (as for bookings).
 -- Notifications (each with the game's time, 13e's 'starts_at' and 'hours'):
---   the manager:           a team asks for an opponent ('opponent_requested');
---                          a team wants to play ('opponent_reply'); the chosen
---                          team pulled out, or the team that asked doesn't need
---                          one any more ('opponent_withdrawn', 'by')
---   the team that booked   the search is posted, an opponent is chosen, the
---   (in the app):          search stopped, or it's open again ('opponent_status')
+--   the manager:           a team posted its game ('opponent_requested',
+--                          'posted'); a team wants to play a game it posted
+--                          ('opponent_reply'); the chosen team pulled out, or
+--                          the team that booked doesn't need one any more
+--                          ('opponent_withdrawn', 'by')
+--   the team that booked   a team wants to play ('opponent_reply', 'to_team');
+--   (in the app):          the manager posted its game or chose its opponent,
+--                          the search stopped, or it's open again
+--                          ('opponent_status')
 --   teams that asked       chosen, another team was chosen, or the match is
 --   to play:               off ('opponent_answer', 'status')
 
@@ -6796,7 +7133,8 @@ where p.status = 'open'
   and v.is_active and m.is_active and v.subscription_ends_at > now();
 
 -- my_opponent_replies: a player's requests to play, with the match they're
--- for and the ground (to call it).
+-- for and the ground (to call it); once they're chosen, who to call in the
+-- team they play ([team_contact], [team_phone]).
 create or replace view public.my_opponent_replies with (security_invoker = false) as
 select
   r.id,
@@ -6820,15 +7158,18 @@ select
   v.town              as venue_town,
   v.dzongkhag         as venue_dzongkhag,
   v.phone             as venue_phone,
-  v.whatsapp_number   as venue_whatsapp
+  v.whatsapp_number   as venue_whatsapp,
+  case when r.status = 'accepted' then p.contact_name end  as team_contact,
+  case when r.status = 'accepted' then p.contact_phone end as team_phone
 from public.opponent_replies r
 join public.opponent_posts p on p.id = r.post_id
 join public.grounds g on g.id = p.ground_id
 join public.venues v on v.id = p.venue_id
 where r.user_id = (select auth.uid());
 
--- my_opponent_posts: searches for the caller's own bookings (asked for in
--- the app, or posted by the manager), without phone numbers.
+-- my_opponent_posts: searches for the caller's own bookings (posted by
+-- them, or by the manager), with who to call in the team chosen to play
+-- ([opponent_name], [opponent_phone]) once there is one.
 create or replace view public.my_opponent_posts with (security_invoker = false) as
 select
   p.id,
@@ -6847,14 +7188,35 @@ select
   p.published_at,
   p.matched_at,
   p.closed_at,
-  (select count(*) from public.opponent_replies r where r.post_id = p.id and r.status = 'pending')::int as reply_count
+  (select count(*) from public.opponent_replies r where r.post_id = p.id and r.status = 'pending')::int as reply_count,
+  case when p.status = 'matched' then p.opponent_name end  as opponent_name,
+  case when p.status = 'matched' then p.opponent_phone end as opponent_phone
 from public.opponent_posts p
 join public.ground_bookings b on b.id = p.booking_id
 where b.booked_by = (select auth.uid()) and b.kind = 'customer';
 
-revoke all on public.opponent_wanted, public.my_opponent_replies, public.my_opponent_posts from anon, authenticated;
+-- my_opponent_post_replies: the teams that asked to play the caller's own
+-- games (as my_opponent_posts), to choose one. A team's number only once
+-- it's chosen.
+create or replace view public.my_opponent_post_replies with (security_invoker = false) as
+select
+  r.id,
+  r.post_id,
+  r.team_name,
+  r.contact_name,
+  case when r.status = 'accepted' then r.phone end as phone,
+  r.note,
+  r.status,
+  r.created_at
+from public.opponent_replies r
+join public.opponent_posts p on p.id = r.post_id
+join public.ground_bookings b on b.id = p.booking_id
+where b.booked_by = (select auth.uid()) and b.kind = 'customer';
+
+revoke all on public.opponent_wanted, public.my_opponent_replies, public.my_opponent_posts,
+  public.my_opponent_post_replies from anon, authenticated;
 grant select on public.opponent_wanted to anon, authenticated;
-grant select on public.my_opponent_replies, public.my_opponent_posts to authenticated;
+grant select on public.my_opponent_replies, public.my_opponent_posts, public.my_opponent_post_replies to authenticated;
 
 -- 19c. Functions the app calls, and their helpers.
 
@@ -6953,12 +7315,12 @@ begin
 end;
 $$;
 
--- A player asks the ground's manager to find an opponent for their
--- booking, still to come (waiting for the manager's answer or confirmed):
--- [team] is their team's name, [note] anything the manager should know. The
--- manager is told, and posts it (publish_opponent_post) or says no
--- (close_opponent_post). Returns the post's ID. KH431: the booking's time
--- has come, or it's cancelled; 23P01: its game has a search already.
+-- A player posts that their booking, still to come (waiting for the
+-- manager's answer or confirmed), needs an opponent: [team] is their team's
+-- name, [note] what other teams should know. Open at once, under Find a
+-- match; the manager is told ('posted'). Returns the post's ID. KH431: the
+-- booking's time has come, or it's cancelled; 23P01: its game has a search
+-- already.
 create or replace function public.ask_for_opponent(booking uuid, team text, note text default null)
 returns uuid
 language plpgsql
@@ -6987,12 +7349,12 @@ begin
   select x.* into v from public.venues x join public.grounds g on g.venue_id = x.id where g.id = b.ground_id;
 
   insert into public.opponent_posts (venue_id, ground_id, booking_id, starts_at, ends_at, team_name, contact_name,
-                                     contact_phone, note, status, requested_by, created_by)
+                                     contact_phone, note, status, requested_by, created_by, published_at)
   values (v.id, b.ground_id, b.id, b.starts_at, b.ends_at, left(trim(team), 60), nullif(b.contact_name, ''),
-          b.contact_phone, left(nullif(trim(note), ''), 300), 'requested', me, me)
+          b.contact_phone, left(nullif(trim(note), ''), 300), 'open', me, me, now())
   returning * into p;
   perform public.add_notification(v.manager_id, 'opponent_requested',
-    public.opponent_notice(p, jsonb_build_object('note', p.note)), me);
+    public.opponent_notice(p, jsonb_build_object('note', p.note, 'posted', true)), me);
   return p.id;
 exception when exclusion_violation then
   raise exception 'This game is looking for an opponent already' using errcode = '23P01';
@@ -7145,9 +7507,10 @@ end;
 $$;
 
 -- A player asks to play an open post's match: their [team], a [phone] for
--- the manager to call, and a [note]. The manager is told. Returns the
--- request's ID. KH431: it isn't open (any more); 23505: they've asked
--- already; 22023: it's their own game.
+-- the team they'd play (once chosen) and the manager, and a [note]. The team
+-- that booked in the app is told, to choose; for the manager's other games,
+-- the manager. Returns the request's ID. KH431: it isn't open (any more);
+-- 23505: they've asked already; 22023: it's their own game.
 create or replace function public.reply_to_opponent_post(post uuid, team text, phone text, note text default null)
 returns uuid
 language plpgsql
@@ -7191,9 +7554,12 @@ begin
   exception when unique_violation then
     raise exception 'You have asked to play this match already' using errcode = '23505';
   end;
-  perform public.add_notification((select manager_id from public.venues where id = p.venue_id), 'opponent_reply',
+  perform public.add_notification(
+    coalesce(public.opponent_post_team(p), (select manager_id from public.venues where id = p.venue_id)),
+    'opponent_reply',
     public.opponent_notice(p, jsonb_build_object('reply_id', reply, 'reply_team', left(trim(team), 60),
-                                                 'note', left(nullif(trim(note), ''), 300))),
+                                                 'note', left(nullif(trim(note), ''), 300),
+                                                 'to_team', public.opponent_post_team(p) is not null)),
     me);
   return reply;
 end;
@@ -7239,9 +7605,11 @@ begin
 end;
 $$;
 
--- The manager chooses [reply]'s team as [post]'s opponent: they're told,
--- and so is the team that booked; every other team that asked is told the
--- match is taken. KH431: the search isn't open, or its time has come.
+-- The team that booked in the app (or the manager) chooses [reply]'s team as
+-- [post]'s opponent: they're told, and so is the team that booked when the
+-- manager chose; every other team that asked is told the match is taken.
+-- The two teams now see each other's number. KH431: the search isn't open,
+-- or its time has come.
 create or replace function public.choose_opponent(post uuid, reply uuid)
 returns void
 language plpgsql
@@ -7257,7 +7625,13 @@ begin
   if not found then
     raise exception 'No search with this ID' using errcode = 'P0002';
   end if;
-  perform public.check_opponent_access(p.venue_id);
+  if me is not null and public.opponent_post_team(p) = me then
+    if not public.is_active_profile(me) then
+      raise exception 'This account is deactivated' using errcode = '42501';
+    end if;
+  else
+    perform public.check_opponent_access(p.venue_id);
+  end if;
   if p.status <> 'open' or p.starts_at <= now() then
     raise exception 'This search isn''t open' using errcode = 'KH431';
   end if;
@@ -7276,7 +7650,9 @@ begin
   perform public.add_notification(r.user_id, 'opponent_answer',
     public.opponent_notice(p, jsonb_build_object('status', 'accepted', 'reply_id', reply, 'reply_team', r.team_name)),
     me);
-  perform public.add_notification(public.opponent_post_team(p), 'opponent_status', public.opponent_notice(p), me);
+  if public.opponent_post_team(p) is distinct from me then
+    perform public.add_notification(public.opponent_post_team(p), 'opponent_status', public.opponent_notice(p), me);
+  end if;
 end;
 $$;
 
@@ -7320,9 +7696,10 @@ begin
 end;
 $$;
 
--- The manager opens a matched search again: the opponent can't play after
--- all (they called). A team chosen in the app is told the match is off; the
--- team that booked, that it's looking again.
+-- The team that booked in the app (or the manager) opens a matched search
+-- again: the opponent can't play after all (they called). A team chosen in
+-- the app is told the match is off; the team that booked, when the manager
+-- did it, that it's looking again.
 create or replace function public.reopen_opponent_post(post uuid)
 returns void
 language plpgsql
@@ -7338,7 +7715,13 @@ begin
   if not found then
     raise exception 'No search with this ID' using errcode = 'P0002';
   end if;
-  perform public.check_opponent_access(p.venue_id);
+  if me is not null and public.opponent_post_team(p) = me then
+    if not public.is_active_profile(me) then
+      raise exception 'This account is deactivated' using errcode = '42501';
+    end if;
+  else
+    perform public.check_opponent_access(p.venue_id);
+  end if;
   if p.status <> 'matched' or p.starts_at <= now() then
     raise exception 'This search has no opponent to take off' using errcode = 'KH431';
   end if;
@@ -7350,8 +7733,10 @@ begin
   where x.id = post
   returning * into p;
   perform public.end_opponent_replies(post, null, false, me);
-  perform public.add_notification(public.opponent_post_team(p), 'opponent_status',
-    public.opponent_notice(p, jsonb_build_object('reopened', true, 'reply_team', dropped_team)), me);
+  if public.opponent_post_team(p) is distinct from me then
+    perform public.add_notification(public.opponent_post_team(p), 'opponent_status',
+      public.opponent_notice(p, jsonb_build_object('reopened', true, 'reply_team', dropped_team)), me);
+  end if;
 end;
 $$;
 

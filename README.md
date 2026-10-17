@@ -262,6 +262,21 @@ changed.
      tournament in the bell and by push, and their captain by email once tournament emails are
      set up (below). Files go in the public `tournament-files` bucket. Deploy `send-push` again
      for the tournament notifications' push wording.
+     **Players organize tournaments too**, at any ground players can book: *Organize a
+     tournament* on Tournaments (choose the ground), or *Hold a tournament here* on a ground's
+     page. They fill in the same form, plus their mobile and a message for the ground's manager;
+     saving **asks the manager for the ground** on its days, from its first kick-off to its last
+     whistle. The manager hears at once (in the bell, by push, and on screen while the app is
+     open), sees *Players asking for your ground* under **Tournaments**, and from the
+     tournament's page calls or messages the player, then **agrees** (saying what the ground
+     costs, if they like) or **declines** (saying why). Agreeing holds those days and times on
+     the ground (whole hours), so nobody else can book them; it's refused while a booking or
+     regular booking has some of them. The player is told, publishes it, and runs it from start
+     to finish like a manager (its matches stay within the agreed times); the manager doesn't
+     run it. Declined, the player changes it and asks again. Once published, its days, times and
+     grounds stay as agreed; cancelling it (or deleting a draft) frees the ground and tells the
+     manager. Teams see who organizes it and can call them. A player has at most 3 requests
+     waiting at once. Only the two of them (and admins) see the request's messages and price.
    - **Inventory** (section 17): a ground's manager (and admins) keeps track of the ground's
      equipment from **Inventory** on the ground's home (on the phones, and the website's
      sidebar): balls, bibs, cones, goals and nets, first aid, ground care and anything else,
@@ -287,17 +302,21 @@ changed.
      fee*). It's then public, like the grounds: everyone sees it under **Find a match** (below
      the grounds, and in the website's sidebar) and on the ground's page, with the team, the
      time, the note and how many teams have asked, never a phone number. Players tap **We'll
-     play** with their team and a mobile number for the manager (visitors sign up or log in
-     first); the manager sees each team with Call and WhatsApp, and **Chooses** one, or **Puts
-     in a team that called**. The chosen team is told, the others are told the match is taken,
-     and the booking shows *vs* the opponent. A chosen team that can't play after all takes
-     its request back (*Your requests* on Find a match), or the manager taps *Opponent can't
-     play*: the search is open again. A team that booked in the app can ask from My bookings,
-     **Find us an opponent**: the manager is told, and posts it (as it is or changed) or says
-     no with a reason; the team can stop looking at any time. Cancelling or rejecting the
-     booking stops its search. One search at a time for each game; phone numbers stay with
-     the manager. Everyone hears in the bell and by push: deploy `send-push` again for the
-     opponent notifications' push wording.
+     play** with their team and their mobile number (visitors sign up or log in first); the
+     manager sees each team with Call and WhatsApp, and **Chooses** one, or **Puts in a team
+     that called**. The chosen team is told, the others are told the match is taken, and the
+     booking shows *vs* the opponent. A chosen team that can't play after all takes its
+     request back (*Your requests* on Find a match), or the manager taps *Opponent can't
+     play*: the search is open again.
+     **Players do it themselves too.** A team that booked in the app taps **Find us an
+     opponent** on its booking in My bookings, then **Post my game**: it's open at once under
+     Find a match (the manager is only told). When teams ask to play, the team that booked is
+     told, taps **See who wants to play**, and **Chooses** one: the two teams then see each
+     other's number (Call and WhatsApp, with a greeting about the match), never before. It
+     can also say *Opponent can't play* (the game is open again) or stop looking. Cancelling
+     or rejecting the booking stops its search. One search at a time for each game. Everyone
+     hears in the bell and by push: deploy `send-push` again for the opponent notifications'
+     push wording.
    - **Game reminders** (section 20): about **2 hours before** each game, a notification (in
      the bell, and by push) with when and where: to the player who booked (confirmed
      bookings, with the opponent once one is found), to a team chosen to play under Find a
@@ -557,6 +576,19 @@ writes `sitemap.xml` and `robots.txt`. A new ground gets its page on the next de
    `sitemap.xml`. Pages usually show in Google within days to a few weeks.
 3. Deploy at least once a week (Cloudflare → Deployments → Retry, or any push), so new
    grounds get their pages.
+4. Put the same address in `config/dev.json` as `"SITE_URL": "https://kuzuhelp.bt"` (see
+   `config/dev.example.json`) before building the phone apps.
+
+The same address powers **sharing**. A ground's page (*Share this ground*), a tournament's
+(the share button at the top), every open match and a player's own posted game (*Share my
+game*) can be sent on WhatsApp to any chat or group, copied to paste anywhere, or, on the
+phones, sent to any app. Each message carries a link to that page on the website, which
+opens in any phone's browser. A ground's manager also gets *Share my ground* and **Poster
+with a QR code**: an A4 PDF to print and put up at the ground, whose QR code opens the
+ground's page to see free times and book. The poster only appears once `SITE_URL` is set,
+because a printed code can't be changed: use the address you'll keep. Without `SITE_URL`,
+the website links to the address it's open at, and the phones' messages say where to get
+the app instead.
 
 ## Backups (optional)
 
@@ -864,7 +896,7 @@ own iPhone and check it, then on the version's page pick the build → *Add for 
 | `lib/features/customer` | C1–C5: home, worker list, details, review, report; search by name, saved workers |
 | `lib/features/jobs` | Job requests: the request form, and the list both sides answer from |
 | `lib/features/grounds` | Sports grounds: venues, booking a ground, My bookings, venue reviews; the ground manager's home, grounds, bookings and blocked time; subscriptions and billing; the ground's inventory (equipment, lending, what to buy; `logic/inventory_catalogue.dart`: what grounds usually have); opponents (posting a game that needs one, Find a match, asking to play) |
-| `lib/features/tournaments` | Tournaments: their public pages, registering a team, and running one (setup, entries and payments, groups and the draw, fixtures, results, winners, officials, exports); `logic/` plans fixtures and works out tables, knockouts, suspensions and stats |
+| `lib/features/tournaments` | Tournaments: their public pages, registering a team, players organizing their own (asking a ground's manager for the ground, who agrees or declines), and running one (setup, entries and payments, groups and the draw, fixtures, results, winners, officials, exports); `logic/` plans fixtures and works out tables, knockouts, suspensions and stats |
 | `lib/features/profile` | D1: settings, edit profile, change password, logout, delete account |
 | `lib/features/admin` | Workers awaiting approval, Sports venues (with Ground applications and Grounds to invite), Users, Reports, and the 'Admin check' card (approve, reject, deactivate) |
 | `lib/features/notifications` | The bell (unread count) and the Notifications screen |

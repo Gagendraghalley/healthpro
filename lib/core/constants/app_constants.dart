@@ -190,6 +190,16 @@ class TournamentStatus {
   static const cancelled = 'cancelled';
 }
 
+/// tournaments.ground_request values: a player's tournament asks the
+/// ground's manager for the ground (supabase/updates.sql, section 16).
+class GroundRequestStatus {
+  static const pending = 'pending';   // waiting for the manager
+  static const approved = 'approved'; // the time is held on the ground
+  static const declined = 'declined';
+  // How many may wait for managers at once (save_tournament).
+  static const maxWaiting = 3;
+}
+
 /// tournaments.format values.
 class TournamentFormat {
   static const groupsKnockout = 'groups_knockout'; // groups, then the best of each into knockouts
@@ -393,6 +403,10 @@ class NotificationTypes {
   static const tournamentAnnouncement = 'tournament_announcement';      // the team
   static const tournamentCancelled = 'tournament_cancelled';            // the team
   static const tournamentCompleted = 'tournament_completed';            // the team: who won ('champion')
+  // A player's tournament and its ground
+  static const tournamentGroundRequest = 'tournament_ground_request';     // the ground's manager ('again')
+  static const tournamentGroundAnswer = 'tournament_ground_answer';       // the player: 'status', 'note', 'price_nu'
+  static const tournamentGroundWithdrawn = 'tournament_ground_withdrawn'; // the ground's manager: cancelled or deleted
   // Opponents (supabase/updates.sql, section 19)
   static const opponentRequested = 'opponent_requested'; // the manager: a team asks for an opponent
   static const opponentReply = 'opponent_reply';         // the manager: a team wants to play

@@ -31,6 +31,18 @@ class Env {
   /// Whether the website has 'Continue with Google'. Always false on the phones.
   static bool get googleOnWeb => googleWebClientIdOnWeb != null;
 
+  // The website's address that stays (optional; README, 'Showing up on
+  // Google'), e.g. https://kuzuhelp.bt: links shared from the app and the
+  // grounds' QR posters open its pages.
+  static const _siteUrl = String.fromEnvironment('SITE_URL');
+
+  /// The website's address, without a slash at the end; null when it isn't
+  /// set (or still has the example value).
+  static String? get siteUrl {
+    final url = _siteUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+    return url.isEmpty || url.contains('YOUR-') ? null : url;
+  }
+
   /// 'Continue with Apple' on the website: true once Supabase's Apple
   /// provider has a Services ID and secret key (see the README). Always false
   /// on the phones, which have Apple's own sheet.
