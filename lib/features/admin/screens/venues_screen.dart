@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -15,13 +16,15 @@ import '../../grounds/providers/venue_application_providers.dart';
 import '../../grounds/providers/venue_providers.dart';
 import '../../grounds/widgets/status_pill.dart';
 import '../../grounds/widgets/venue_card.dart';
+import '../providers/admin_providers.dart';
 import '../widgets/billing_settings_sheet.dart';
 
 /// Admin: every sports venue, with who runs it and its subscription. Admins
 /// register a venue together with its manager; tapping one opens it to run
 /// like its manager does, with the manager's card on top. Billing settings
 /// (the app bar) holds the fee for new grounds and how managers pay. On
-/// top: the grounds their managers sent for approval.
+/// top: the grounds their managers sent for approval, and the grounds found
+/// on the web to invite.
 class AdminVenuesScreen extends ConsumerWidget {
   const AdminVenuesScreen({super.key});
 
@@ -65,6 +68,7 @@ class AdminVenuesScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 0), child: _ApplicationsTile()),
+            const Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 0), child: _LeadsTile()),
             Expanded(
               child: AsyncView(
                 value: venues,
@@ -72,6 +76,7 @@ class AdminVenuesScreen extends ConsumerWidget {
                 data: (venues) => RefreshIndicator(
                   onRefresh: () {
                     ref.invalidate(venueApplicationsProvider);
+                    ref.invalidate(groundLeadsProvider);
                     return ref.refresh(allVenuesProvider.future);
                   },
                   child: venues.isEmpty
@@ -129,6 +134,30 @@ class _ApplicationsTile extends ConsumerWidget {
           ],
         ),
         onTap: () => context.push(Routes.venueApplications),
+      ),
+    );
+  }
+}
+
+/// Grounds found on the web whose managers aren't on Kuzu Help yet: how many
+/// private ones are still to call, and the way to them.
+class _LeadsTile extends ConsumerWidget {
+  const _LeadsTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final toCall = ref
+        .watch(groundLeadsProvider)
+        .valueOrNull
+        ?.where((l) => l.kind == GroundLeadKind.business && l.status == GroundLeadStatus.fresh)
+        .length;
+    return Card(
+      child: ListTile(
+        leading: const IconTile(icon: Icons.travel_explore_outlined),
+        title: const Text(AppStrings.groundLeads, style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: toCall == null ? null : Text(AppStrings.groundLeadsToCall(toCall)),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
+        onTap: () => context.push(Routes.groundLeads),
       ),
     );
   }

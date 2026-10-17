@@ -15,9 +15,12 @@
 //
 // Deploy (README, 'Grounds sent by the people who run them'): Supabase >
 // Edge Functions > Deploy a new function > Via Editor, name it
-// review-venue-application, paste this file, Deploy. Leave 'Enforce JWT
-// verification' on: the admin's login comes with every call. CLI:
-// supabase functions deploy review-venue-application
+// review-venue-application, paste this file, Deploy. Then in its settings
+// turn OFF 'Enforce JWT verification': admins answer from the website too,
+// and a browser first asks whether it may call (CORS), without the login,
+// which that setting refuses. The function checks the admin's login itself
+// (and the database again). CLI:
+// supabase functions deploy review-venue-application --no-verify-jwt
 // Secrets (Edge Functions > Secrets): the SMTP ones of send-invoice (README,
 // 'Invoice emails'): SMTP_USER and SMTP_PASS, and if you set them there
 // SMTP_HOST, SMTP_PORT, INVOICE_FROM and INVOICE_REPLY_TO. Optional:
@@ -36,11 +39,20 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 // @deno-types="npm:@types/nodemailer@6"
 import nodemailer from "npm:nodemailer@6";
 
+// The website calls it from the browser, which may only read the reply when
+// the function says so (CORS), for the headers supabase-js sends.
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type, x-region",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const problem = (status: number, error: string, message: string) => json({ error, message }, status);
 
 Deno.serve(async (req) => {
+  // The browser's question first: may it call, with those headers?
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return problem(401, "unauthorized", "Log in as an admin.");
   const url = Deno.env.get("SUPABASE_URL")!;

@@ -127,6 +127,13 @@ class Routes {
 
   static String venueApplicationFor(String id) => '/admin/venues/applications/$id';
 
+  static const groundLeads = '/admin/venues/leads'; // grounds found on the web, to invite
+  static const groundLead = '/admin/venues/leads/:id';
+  static const editGroundLead = '/admin/venues/leads/:id/edit';
+
+  static String groundLeadFor(String id) => '/admin/venues/leads/$id';
+  static String editGroundLeadFor(String id) => '/admin/venues/leads/$id/edit';
+
   // Registering a ground: sent for approval by the person who runs it
   static const registerGround = '/register-ground';
 }

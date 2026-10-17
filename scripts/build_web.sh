@@ -23,3 +23,8 @@ flutter build web --release \
   --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID:-}" \
   --dart-define=APPLE_ON_WEB="${APPLE_ON_WEB:-false}" \
   "$@"
+
+# Plain pages of the grounds, which Google can read, with sitemap.xml and
+# robots.txt (README, 'Showing up on Google'). Without SITE_URL it says so,
+# and the website deploys without them.
+node scripts/build_seo_pages.mjs build/web

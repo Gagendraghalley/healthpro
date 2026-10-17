@@ -24,9 +24,10 @@ class LauncherUtils {
   static Future<bool> call(String phone) =>
       launchUrl(Uri(scheme: 'tel', path: phone));
 
-  static Future<bool> whatsapp(String phone) {
+  /// A WhatsApp chat with [phone], [greeting] typed in to send.
+  static Future<bool> whatsapp(String phone, {String greeting = AppStrings.whatsappGreeting}) {
     final number = phone.replaceAll('+', '');
-    final text = Uri.encodeComponent(AppStrings.whatsappGreeting);
+    final text = Uri.encodeComponent(greeting);
     return launchUrl(
       Uri.parse('https://wa.me/$number?text=$text'),
       mode: LaunchMode.externalApplication,

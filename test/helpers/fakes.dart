@@ -33,6 +33,7 @@ import 'package:sports_services/core/utils/bhutan_time.dart';
 import 'package:sports_services/shared/models/app_notification.dart';
 import 'package:sports_services/shared/models/ground.dart';
 import 'package:sports_services/shared/models/ground_booking.dart';
+import 'package:sports_services/shared/models/ground_lead.dart';
 import 'package:sports_services/shared/models/income.dart';
 import 'package:sports_services/shared/models/inventory_item.dart';
 import 'package:sports_services/shared/models/job_request.dart';
@@ -492,11 +493,35 @@ class FakeReviewRepository implements ReviewRepository {
 
 /// Approving or deactivating changes [directory] and [users], as the database would.
 class FakeAdminRepository implements AdminRepository {
-  FakeAdminRepository(this.directory, this.users, [List<Report>? reports]) : reports = reports ?? [];
+  FakeAdminRepository(this.directory, this.users, [List<Report>? reports, List<GroundLead>? leads])
+      : reports = reports ?? [],
+        leads = leads ?? [];
 
   final FakeDirectoryRepository directory;
   final List<Profile> users;
   final List<Report> reports;
+  final List<GroundLead> leads; // grounds to invite
+  final savedLeads = <GroundLead>[];
+
+  @override
+  Future<List<GroundLead>> getGroundLeads() async => [...leads];
+
+  @override
+  Future<GroundLead?> getGroundLead(String id) async => leads.where((l) => l.id == id).firstOrNull;
+
+  /// Like ground_leads' unique name: another in the dzongkhag with the same
+  /// name, spaces and punctuation aside, is refused (23505).
+  @override
+  Future<GroundLead> saveGroundLead(GroundLead lead) async {
+    String key(String name) => name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    if (leads.any((l) => l.id != lead.id && l.dzongkhag == lead.dzongkhag && key(l.name) == key(lead.name))) {
+      throw const PostgrestException(
+          message: 'duplicate key value violates unique constraint "ground_leads_name_idx"', code: '23505');
+    }
+    savedLeads.add(lead);
+    leads[leads.indexWhere((l) => l.id == lead.id)] = lead;
+    return lead;
+  }
   final decisions = <({String workerId, String status, String? note})>[];
   final activations = <({String userId, bool active, String? reason})>[];
 
@@ -1032,6 +1057,7 @@ class FakeVenueApplicationRepository implements VenueApplicationRepository {
   String? emailError; // why emails can't go (SMTP isn't set up); null: they do
   bool emailHasAccount = false; // the email has an account already, so no temporary password
   String? refusal; // what the Edge Function says when it won't approve (409)
+  bool unreachable = false; // the Edge Function isn't deployed, or refuses the browser (status 0)
 
   void _save(VenueApplication a) {
     final i = applications.indexWhere((x) => x.id == a.id);
@@ -1101,6 +1127,7 @@ class FakeVenueApplicationRepository implements VenueApplicationRepository {
 
   @override
   Future<GroundApproval> approve(String id) async {
+    if (unreachable) throw const FunctionException(status: 0, details: 'ClientException: Failed to fetch');
     final a = _waiting(id);
     if (refusal case final message?) {
       throw FunctionException(status: 409, details: {'error': 'not_allowed', 'message': message});
@@ -3160,6 +3187,7 @@ Future<Fakes> pumpApp(
   List<OpponentPost> opponentPosts = const [], // games looking for an opponent, with their requests to play
   List<RegularBooking> regularBookings = const [], // times held every week
   List<VenueApplication> venueApplications = const [], // grounds sent for approval
+  List<GroundLead> groundLeads = const [], // grounds found on the web, to invite (admins)
   Widget? app, // what to show with the fakes, if not the whole app (e.g. one web page)
 }) async {
   // A phone-sized screen (iPhone 16).
@@ -3195,7 +3223,7 @@ Future<Fakes> pumpApp(
     directory: directory,
     reviews: reviews ?? FakeReviewRepository(),
     reports: FakeReportRepository(),
-    admin: FakeAdminRepository(directory, [...users], [...reports]),
+    admin: FakeAdminRepository(directory, [...users], [...reports], [...groundLeads]),
     notifications: FakeNotificationRepository([...notifications]),
     contacts: FakeContactRepository({...contacted}),
     saved: FakeSavedWorkersRepository(directory, [...saved]),

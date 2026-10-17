@@ -19,3 +19,6 @@ supabase/.env
 *.p8
 google-services.json
 GoogleService-Info.plist
+
+# Grounds found by scripts/ground_leads.ts, with their phone numbers
+grounds-*.json

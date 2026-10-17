@@ -297,6 +297,36 @@ class ReportStatus {
   static const all = [open, reviewed, closed];
 }
 
+/// ground_leads.status values (supabase/updates.sql, section 23): where the
+/// team is with a ground it found, from not called yet ([fresh]) to joined.
+class GroundLeadStatus {
+  static const fresh = 'new';
+  static const called = 'called';
+  static const interested = 'interested';
+  static const joined = 'joined';
+  static const declined = 'declined';
+  static const wrong = 'wrong'; // closed, not a ground, or found twice
+  static const all = [fresh, called, interested, joined, declined, wrong];
+}
+
+/// ground_leads.kind values: only businesses take bookings, so only they are
+/// invited; public grounds and institutions (schools, colleges) are kept so
+/// they aren't researched again.
+class GroundLeadKind {
+  static const business = 'business';
+  static const public = 'public';
+  static const institution = 'institution';
+  static const all = [business, public, institution];
+}
+
+/// ground_leads.confidence values: how sure the research is that the ground
+/// is there, as found.
+class GroundLeadConfidence {
+  static const high = 'high';
+  static const medium = 'medium';
+  static const low = 'low';
+}
+
 class ReportReasons {
   static const all = [
     'did_not_show_up',

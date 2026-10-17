@@ -139,6 +139,7 @@ class AppStrings {
   static const chooseFromGallery = 'Choose from gallery';
   static const photoAccessDenied =
       'Could not open the camera or photos. Please allow access in your phone settings.';
+  static const photoNotUsable = "That photo couldn't be used. Please try another one (a JPG or PNG).";
   static const mobileNumber = 'Mobile number (calls and WhatsApp)';
   static const mobileHint = '17XXXXXX or 77XXXXXX';
   static const invalidMobile = 'Please enter an 8-digit number starting with 17 or 77';
@@ -1521,9 +1522,74 @@ class AppStrings {
   static String groundSentBack(String name) => 'Sent back. We emailed $name your note.';
   static String groundSentBackNotEmailed(String name, String reason) =>
       "Sent back, but the email to $name couldn't be sent ($reason). Please tell them yourself.";
-  static const reviewSetupMissing =
-      'Answering grounds is not set up yet: deploy supabase/functions/review-venue-application in Supabase.';
+  static const reviewSetupMissing = "Couldn't reach the review-venue-application function. Deploy "
+      "supabase/functions/review-venue-application in Supabase, with 'Enforce JWT verification' turned off (README).";
   static const yourNoteToThem = 'Your note to them';
+
+  // Admins: grounds to invite (supabase/updates.sql, section 23), found on
+  // the web before their managers are on Kuzu Help.
+  static const groundLeads = 'Grounds to invite';
+  static String groundLeadsToCall(int n) => switch (n) {
+        0 => 'None left to call',
+        1 => '1 private ground to call',
+        _ => '$n private grounds to call',
+      };
+  static const noGroundLeads = 'No grounds found yet. Find a dzongkhag\'s grounds with scripts/ground_leads.ts '
+      '(README: Finding grounds to invite).';
+  static const noGroundLeadsHere = 'No grounds here. Try another one above.';
+  static const searchGroundLeads = 'Search by name, area or phone';
+  static const privateGroundsOnly = 'Private grounds only';
+  static const allStatuses = 'All';
+  static String groundLeadStatusLabel(String status) => switch (status) {
+        GroundLeadStatus.called => 'Called',
+        GroundLeadStatus.interested => 'Interested',
+        GroundLeadStatus.joined => 'Joined',
+        GroundLeadStatus.declined => 'Said no',
+        GroundLeadStatus.wrong => 'Wrong or closed',
+        _ => 'To call',
+      };
+  static String groundLeadKindLabel(String kind) => switch (kind) {
+        GroundLeadKind.public => 'Public ground',
+        GroundLeadKind.institution => 'School or institution',
+        _ => 'Private ground',
+      };
+  static String groundLeadConfidence(String? confidence) => switch (confidence) {
+        GroundLeadConfidence.high => 'Well confirmed',
+        GroundLeadConfidence.medium => 'Partly confirmed',
+        _ => 'Unconfirmed: check it when you call',
+      };
+  static const unconfirmed = 'Unconfirmed';
+  static const groundLeadNotFound = 'This ground is not in the list any more.';
+  static const whereYouAre = 'Where you are with it';
+  static String groundLeadMarked(String status) => 'Marked as ${groundLeadStatusLabel(status)}.';
+  static const callNotes = 'Notes from your calls';
+  static const callNotesHint = 'Who you spoke to, what they said, when to call back';
+  static const saveNote = 'Save note';
+  static const noteSaved = 'Note saved.';
+  static const whatResearchFound = 'What the research found';
+  static const noLeadPhone = 'No phone number was found: try its pages below.';
+  static const sportsLabel = 'Sports';
+  static const notKnown = 'Not known';
+  static const indoorOrOutdoor = 'Indoor or outdoor';
+  static const researchNotes = 'Research notes';
+  static const howSure = 'How sure';
+  static const itsPages = 'Its pages';
+  static const foundOn = 'Found on';
+  static const cannotOpenLink = 'Could not open this page on this device.';
+  static const correctDetails = 'Correct details';
+  static const groundLeadSaved = 'Details saved.';
+  static String groundLeadNameTaken(String dzongkhag) => 'Another ground in $dzongkhag has this name already.';
+  static const kindOfPlace = 'Kind of place';
+  static const leadArea = 'Area (optional)';
+  static const leadAreaHint = 'e.g. Babesa';
+  static const leadPhone = 'Phone for bookings (optional)';
+  static const leadPhoneHint = 'A mobile, or a landline such as 2322345';
+  static const invalidLeadPhone = 'Please enter its 8-digit mobile or 7-digit landline number';
+  static const leadPrice = 'Price per hour (optional)';
+  static const invalidLeadPrice = 'Please enter a price from 1 to 100,000, or leave it empty';
+  static const leadNotes = 'Research notes (optional)';
+  static const inviteGreeting = 'Kuzuzangpo! I\'m with Kuzu Help, the app where players in Bhutan find and book '
+      'sports grounds. Could we talk about listing your ground? The first month is free.';
 
   // Sports grounds: subscriptions (supabase/updates.sql, section 14). Only
   // admins change them and record payments; the ground's manager reads them.
@@ -2587,6 +2653,7 @@ class AppStrings {
 
   // Notifications (the bell on each home screen)
   static const notifications = 'Notifications';
+  static const viewIt = 'View'; // on a new booking's alert, while the app is open
   static const markAllRead = 'Mark all as read';
   static const noNotifications = "Nothing yet. We'll let you know here when something happens.";
 

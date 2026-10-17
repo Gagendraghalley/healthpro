@@ -15,6 +15,9 @@ class ImageUtils {
     if (debugPicker case final pick?) return pick(source);
     final file = await _picker.pickImage(source: source, maxWidth: 1280);
     if (file == null) return null;
+    // In a browser the photo has no path on disk to compress from, only its
+    // bytes (the browser's canvas compresses those).
+    if (kIsWeb) return FlutterImageCompress.compressWithList(await file.readAsBytes(), quality: 70, minWidth: 800);
     return FlutterImageCompress.compressWithFile(file.path, quality: 70, minWidth: 800);
   }
 }

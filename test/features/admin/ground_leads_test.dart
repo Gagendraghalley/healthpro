@@ -1,0 +1,212 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sports_services/core/constants/app_constants.dart';
+import 'package:sports_services/core/strings/app_strings.dart';
+import 'package:sports_services/shared/models/ground_lead.dart';
+import 'package:sports_services/shared/widgets/required_label.dart';
+
+import '../../helpers/fakes.dart';
+
+// Grounds to invite (supabase/updates.sql, section 23): grounds found on the
+// web before their managers are on Kuzu Help. Admins call them, note how it
+// went, and put their details right.
+
+const _bebena = GroundLead(
+  id: 'lead-bebena',
+  name: 'Bebena Sports Center',
+  sports: [Sport.futsal, Sport.badminton],
+  dzongkhag: 'Thimphu',
+  town: 'Hejo',
+  phone: '+97577922744',
+  links: ['https://bhutansports.com/'],
+  sources: ['https://bhutansports.com/court-rates/'],
+  isIndoor: true,
+  pricePerHourNu: 800,
+  notes: 'Also called Bebena Futsal.',
+  confidence: GroundLeadConfidence.high,
+);
+const _areaOne = GroundLead(
+  id: 'lead-area-one',
+  name: 'Area One Futsal',
+  sports: [Sport.futsal],
+  dzongkhag: 'Thimphu',
+  phone: '+97517308427',
+  confidence: GroundLeadConfidence.low,
+);
+const _debsi = GroundLead(
+  id: 'lead-debsi',
+  name: 'Debsi Futsal & Bubbles',
+  dzongkhag: 'Thimphu',
+  town: 'Debsi',
+  status: GroundLeadStatus.called,
+  adminNote: 'Call back Monday',
+  confidence: GroundLeadConfidence.high,
+);
+const _stadium = GroundLead(
+  id: 'lead-stadium',
+  name: 'Changlimithang Stadium',
+  kind: GroundLeadKind.public,
+  dzongkhag: 'Thimphu',
+  town: 'Changlimithang',
+);
+
+/// An admin on Settings -> Sports grounds -> Grounds to invite.
+Future<Fakes> openLeads(WidgetTester tester, {List<GroundLead> leads = const [_bebena, _areaOne, _debsi, _stadium]}) async {
+  final fakes = await pumpApp(tester, role: UserRole.admin, loggedIn: true, hasPassword: true, groundLeads: leads);
+  await tester.tap(find.byTooltip(AppStrings.settings));
+  await tester.pumpAndSettle();
+  await scrollAndTap(tester, find.text(AppStrings.sportsVenues));
+  await tapAndSettle(tester, AppStrings.groundLeads);
+  return fakes;
+}
+
+/// Scrolls [finder] into view (the chips scroll sideways), then taps it.
+Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> tapChip(WidgetTester tester, String label) => tapVisible(tester, find.widgetWithText(ChoiceChip, label));
+
+/// The text field labelled [label] with the red * (the form's one needed field).
+Finder starredField(String label) => find.ancestor(
+      of: find.byWidgetPredicate((w) => w is RequiredLabel && w.text == label),
+      matching: find.byType(TextFormField),
+    );
+
+Future<void> typeIn(WidgetTester tester, Finder field, String text) async {
+  await tester.ensureVisible(field);
+  await tester.pumpAndSettle();
+  await tester.enterText(field, text);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('Sports grounds says how many private grounds are left to call', (tester) async {
+    await pumpApp(tester,
+        role: UserRole.admin, loggedIn: true, hasPassword: true, groundLeads: const [_bebena, _areaOne, _debsi]);
+    await tester.tap(find.byTooltip(AppStrings.settings));
+    await tester.pumpAndSettle();
+    await scrollAndTap(tester, find.text(AppStrings.sportsVenues));
+    expect(find.text(AppStrings.groundLeadsToCall(2)), findsOneWidget);
+  });
+
+  testWidgets('the private grounds still to call come first, the surest on top; others by the chips',
+      (tester) async {
+    await openLeads(tester);
+    expect(find.text('Bebena Sports Center'), findsOneWidget);
+    expect(find.text('Area One Futsal'), findsOneWidget);
+    expect(find.text('Debsi Futsal & Bubbles'), findsNothing); // called already
+    expect(find.text('Changlimithang Stadium'), findsNothing); // public: not to invite
+    expect(tester.getTopLeft(find.text('Bebena Sports Center')).dy,
+        lessThan(tester.getTopLeft(find.text('Area One Futsal')).dy));
+    expect(find.text(AppStrings.unconfirmed), findsOneWidget); // Area One's only source is old
+
+    await tapChip(tester, '${AppStrings.groundLeadStatusLabel(GroundLeadStatus.called)} (1)');
+    expect(find.text('Debsi Futsal & Bubbles'), findsOneWidget);
+    expect(find.text('Bebena Sports Center'), findsNothing);
+
+    await tapVisible(tester, find.widgetWithText(FilterChip, AppStrings.privateGroundsOnly));
+    await tapChip(tester, '${AppStrings.allStatuses} (4)');
+    expect(find.text('Changlimithang Stadium'), findsOneWidget);
+  });
+
+  testWidgets('the search finds grounds by area or phone as it is typed', (tester) async {
+    await openLeads(tester);
+
+    await tester.enterText(find.byType(TextField), 'hejo');
+    await tester.pumpAndSettle();
+    expect(find.text('Bebena Sports Center'), findsOneWidget);
+    expect(find.text('Area One Futsal'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '17308');
+    await tester.pumpAndSettle();
+    expect(find.text('Area One Futsal'), findsOneWidget);
+    expect(find.text('Bebena Sports Center'), findsNothing);
+  });
+
+  testWidgets("a ground's page: call it, mark it called, and keep a note; it leaves To call", (tester) async {
+    final fakes = await openLeads(tester);
+    await tapAndSettle(tester, 'Bebena Sports Center');
+    expect(find.text(AppStrings.call), findsOneWidget);
+    expect(find.text(AppStrings.whatsapp), findsOneWidget);
+    expect(find.textContaining('Also called Bebena Futsal.', findRichText: true), findsOneWidget);
+    expect(find.text('bhutansports.com/'), findsOneWidget); // its page, to open
+
+    await tapChip(tester, AppStrings.groundLeadStatusLabel(GroundLeadStatus.called));
+    expect(fakes.admin.leads.first.status, GroundLeadStatus.called);
+    expect(find.text(AppStrings.groundLeadMarked(GroundLeadStatus.called)), findsOneWidget);
+
+    await typeIn(tester, find.byType(TextField), 'Spoke to Karma. Interested, call back Friday.');
+    await scrollAndTap(tester, find.text(AppStrings.saveNote));
+    expect(fakes.admin.leads.first.adminNote, 'Spoke to Karma. Interested, call back Friday.');
+    expect(fakes.admin.leads.first.status, GroundLeadStatus.called); // the note keeps it
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Bebena Sports Center'), findsNothing); // not to call any more
+    expect(find.text('Area One Futsal'), findsOneWidget);
+  });
+
+  testWidgets('a ground with no phone says so, and has no Call', (tester) async {
+    await openLeads(tester, leads: const [_debsi]);
+    await tapChip(tester, '${AppStrings.groundLeadStatusLabel(GroundLeadStatus.called)} (1)');
+    await tapAndSettle(tester, 'Debsi Futsal & Bubbles');
+    expect(find.text(AppStrings.noLeadPhone), findsOneWidget);
+    expect(find.text(AppStrings.call), findsNothing);
+    expect(find.text('Call back Monday'), findsOneWidget); // its note so far
+  });
+
+  testWidgets('correcting details: the name is needed and the phone checked, then it is saved', (tester) async {
+    final fakes = await openLeads(tester);
+    await tapAndSettle(tester, 'Area One Futsal');
+    await tester.tap(find.byTooltip(AppStrings.correctDetails));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(AppStrings.requiredNote, findRichText: true), findsOneWidget);
+
+    await typeIn(tester, starredField(AppStrings.venueName), '');
+    await typeIn(tester, find.widgetWithText(TextFormField, AppStrings.leadPhone), '123');
+    await tester.tap(find.text(AppStrings.save));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.enterVenueName), findsOneWidget);
+    expect(find.text(AppStrings.invalidLeadPhone), findsOneWidget);
+    expect(find.text(AppStrings.fixFieldsMarked), findsOneWidget);
+    expect(fakes.admin.savedLeads, isEmpty);
+
+    await typeIn(tester, starredField(AppStrings.venueName), 'Area 1 Futsal');
+    await typeIn(tester, find.widgetWithText(TextFormField, AppStrings.leadPhone), '2322345'); // a landline
+    await tapVisible(tester, find.widgetWithText(FilterChip, AppStrings.sportLabel(Sport.badminton)));
+    await typeIn(tester, find.widgetWithText(TextFormField, AppStrings.leadPrice), '1000');
+    await tester.tap(find.text(AppStrings.save));
+    await tester.pumpAndSettle();
+
+    final saved = fakes.admin.savedLeads.single;
+    expect((saved.name, saved.phone, saved.pricePerHourNu), ('Area 1 Futsal', '+9752322345', 1000));
+    expect(saved.sports, [Sport.futsal, Sport.badminton]);
+    expect(saved.status, GroundLeadStatus.fresh); // still to call
+    expect(find.text(AppStrings.groundLeadSaved), findsOneWidget);
+    expect(find.text('Area 1 Futsal'), findsOneWidget); // back on its page
+  });
+
+  testWidgets('a name another ground in the dzongkhag has is refused, saying so', (tester) async {
+    final fakes = await openLeads(tester);
+    await tapAndSettle(tester, 'Area One Futsal');
+    await tester.tap(find.byTooltip(AppStrings.correctDetails));
+    await tester.pumpAndSettle();
+
+    // The same name as Bebena's, spaces and punctuation aside.
+    await typeIn(tester, starredField(AppStrings.venueName), 'Bebena Sports-Center');
+    await tester.tap(find.text(AppStrings.save));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.groundLeadNameTaken('Thimphu')), findsOneWidget);
+    expect(fakes.admin.savedLeads, isEmpty);
+    expect(find.text(AppStrings.correctDetails), findsOneWidget); // still on the form, to change it
+  });
+
+  testWidgets('with none found yet, the list says how to find them', (tester) async {
+    await openLeads(tester, leads: const []);
+    expect(find.text(AppStrings.noGroundLeads), findsOneWidget);
+  });
+}

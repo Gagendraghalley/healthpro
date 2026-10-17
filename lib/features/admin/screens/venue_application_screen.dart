@@ -49,11 +49,12 @@ class _VenueApplicationScreenState extends ConsumerState<VenueApplicationScreen>
   }
 
   /// What went wrong, as the Edge Function says it for admins (answered
-  /// already, an email whose account can't run a ground), or that it isn't
-  /// deployed yet.
+  /// already, an email whose account can't run a ground), or that it can't
+  /// be reached: not deployed, or (on the website, status 0) refusing the
+  /// browser because 'Enforce JWT verification' is on.
   static String _problem(Object e) => switch (e) {
         FunctionException(details: {'message': final String message}) => message,
-        FunctionException(status: 404) => AppStrings.reviewSetupMissing,
+        FunctionException(status: 0 || 404) => AppStrings.reviewSetupMissing,
         _ => ErrorMessages.from(e),
       };
 

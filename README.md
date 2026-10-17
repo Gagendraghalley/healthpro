@@ -340,7 +340,10 @@ changed.
    everyone together. To set it up:
    1. Run the latest `updates.sql` (it makes the private `venue-applications` bucket too).
    2. Deploy `supabase/functions/review-venue-application/` as for `create-venue-manager`,
-      named `review-venue-application`, leaving *Enforce JWT verification* **on**.
+      named `review-venue-application`, and turn **off** *Enforce JWT verification* in its
+      settings (CLI: `--no-verify-jwt`). Admins answer from the website too, and a browser
+      first asks whether it may call without sending the login, which that setting refuses
+      (the app then shows "Failed to fetch"). The function checks the admin's login itself.
    3. Emails use the SMTP secrets of **Invoice emails** (below): with those set, nothing more
       is needed. Optionally add the secret `APP_URL` (your website's address), which the
       emails name as where to log in. Without SMTP, grounds are still approved and sent
@@ -499,6 +502,61 @@ still hear in the app.
    verification* in its settings, as for send-invoice. No new secrets.
 3. Run the latest `supabase/updates.sql` (section 16). If emails don't arrive, look at Edge
    Functions → send-tournament-email → Logs.
+
+## Finding grounds to invite (optional)
+
+Players only come if the grounds are there, so the team calls grounds that aren't on Kuzu
+Help yet and invites them to **Register your ground**. `scripts/ground_leads.ts` builds that
+call list: Claude Sonnet searches the web (Google Maps listings, Facebook pages, news) for a
+dzongkhag's grounds, one sport at a time, and lists each with its area, the phone it gives
+for bookings, its links and the pages it was found on. You check the list, then import it
+into the `ground_leads` table (`updates.sql`, section 23). Only admins see it: players never
+do, because what the web says can be old or wrong, and these grounds haven't agreed to be
+listed.
+
+1. Install [Deno](https://deno.com) (`brew install deno`), and get an API key at
+   [platform.claude.com](https://platform.claude.com) → API keys. One dzongkhag takes about
+   10 minutes and a few dollars (the script prints what it used).
+2. Research, from the project folder:
+   ```
+   ANTHROPIC_API_KEY=sk-ant-... deno run -A scripts/ground_leads.ts research --dzongkhag Thimphu
+   ```
+   This writes `grounds-thimphu.json` (gitignored: it holds phone numbers). Spell the
+   dzongkhag as the app does.
+3. **Check the file.** Take out what's wrong, put right what you know better. `confidence`
+   says how sure the research is: `low` means an old page or a passing mention.
+4. Run the latest `updates.sql`, then import, with the **service_role** key (Project
+   Settings → API; never put it in the app):
+   ```
+   SUPABASE_URL=https://xxxx.supabase.co SUPABASE_SERVICE_ROLE_KEY=... \
+     deno run -A scripts/ground_leads.ts import grounds-thimphu.json
+   ```
+   Grounds already in the table are left as they are, so importing again only adds new
+   ones. Grounds already on Kuzu Help come in as `joined`.
+5. Work through them in the app: Settings → Sports grounds → **Grounds to invite**. It
+   shows the private grounds not called yet, the surest first (the chips show the others).
+   Open one to call it or WhatsApp it (the invitation is typed in for you), tap where you
+   are with it (Called, Interested, Joined, Said no, Wrong or closed), keep notes from the
+   calls, and fix what the research got wrong with the pencil (Correct details).
+
+## Showing up on Google
+
+The website is a Flutter app. It draws on a canvas, and its pages come after a `#`
+(`/#/grounds/venue/…`), which Google doesn't index, so on its own Google finds next to
+nothing to show. After each build, `scripts/build_seo_pages.mjs` writes plain pages that
+Google can read: `/grounds/`, one for each dzongkhag (`/grounds/thimphu/`, "Futsal,
+football and badminton grounds in Thimphu") and one for each ground players can book, with
+its sports, prices, rating and a **See free times and book** button into the app. It also
+writes `sitemap.xml` and `robots.txt`. A new ground gets its page on the next deploy.
+
+1. In Cloudflare → the `kuzu-help` Worker → Settings → Build → Variables, add `SITE_URL`,
+   the website's address (e.g. `https://kuzuhelp.bt`), and deploy again. Without it the
+   build says "Pages for Google not written" and deploys without them.
+2. In [Google Search Console](https://search.google.com/search-console), add the website,
+   prove it's yours (Cloudflare can add the DNS record for you), and under Sitemaps submit
+   `sitemap.xml`. Pages usually show in Google within days to a few weeks.
+3. Deploy at least once a week (Cloudflare → Deployments → Retry, or any push), so new
+   grounds get their pages.
 
 ## Backups (optional)
 
@@ -808,14 +866,14 @@ own iPhone and check it, then on the version's page pick the build → *Add for 
 | `lib/features/grounds` | Sports grounds: venues, booking a ground, My bookings, venue reviews; the ground manager's home, grounds, bookings and blocked time; subscriptions and billing; the ground's inventory (equipment, lending, what to buy; `logic/inventory_catalogue.dart`: what grounds usually have); opponents (posting a game that needs one, Find a match, asking to play) |
 | `lib/features/tournaments` | Tournaments: their public pages, registering a team, and running one (setup, entries and payments, groups and the draw, fixtures, results, winners, officials, exports); `logic/` plans fixtures and works out tables, knockouts, suspensions and stats |
 | `lib/features/profile` | D1: settings, edit profile, change password, logout, delete account |
-| `lib/features/admin` | Workers awaiting approval, Sports venues, Users, Reports, and the 'Admin check' card (approve, reject, deactivate) |
+| `lib/features/admin` | Workers awaiting approval, Sports venues (with Ground applications and Grounds to invite), Users, Reports, and the 'Admin check' card (approve, reject, deactivate) |
 | `lib/features/notifications` | The bell (unread count) and the Notifications screen |
 | `lib/shared` | Models and reusable widgets |
 | `lib/web` | The website in a wide browser window: its landing page, frames, sidebar, theme and typeface (only the web build uses it; phones and narrow windows get the app's screens) |
 | `web/fonts` | The website's typeface, Inter (SIL Open Font License), cut down to Latin letters. The website serves it, so the phone apps don't carry it; they stay in Plus Jakarta Sans (`assets/fonts`) |
 | `web/badges` | Google Play's and the App Store's own badges, for the website's "Get the app" section, footer and phone-browser card. The store links they open are in `lib/web/web_get_app.dart` (`AppStores`) |
 | `supabase/` | `schema.sql` (run once), `updates.sql` (run after it; safe to re-run), and the Edge Functions: delete-account (Settings → Delete account), send-push (push notifications), send-invoice (payment invoices by email), send-tournament-email (tournament news to teams' captains), create-venue-manager (ground managers' accounts) and review-venue-application (approving grounds sent from Register your ground, and emailing their login) |
-| `scripts/` | `release.sh`: build and upload to both stores in one command; `play_upload.mjs`: its Google Play upload; `build_web.sh`: the website's build on Cloudflare |
+| `scripts/` | `release.sh`: build and upload to both stores in one command; `play_upload.mjs`: its Google Play upload; `build_web.sh`: the website's build on Cloudflare; `build_seo_pages.mjs`: its pages for Google (see Showing up on Google); `ground_leads.ts`: grounds to invite, found with Claude (see Finding grounds to invite) |
 | `.github/workflows/` | `backup.yml`: the weekly backup to Cloudflare R2 (see Backups) |
 
 Each feature has `screens/` (display only), `providers/` (Riverpod state) and

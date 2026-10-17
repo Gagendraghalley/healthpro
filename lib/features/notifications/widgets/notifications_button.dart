@@ -8,13 +8,15 @@ import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../shared/models/app_notification.dart';
 import '../../../web/web_shell.dart';
+import '../booking_alerts.dart';
 import '../data/push_repository.dart';
 import '../open_notification.dart';
 import '../providers/notification_providers.dart';
 
 /// App bar bell that opens Notifications, showing how many are unread.
 /// Every home screen has it, so it also registers the phone for push
-/// notifications once someone is logged in, and opens the ones they tap.
+/// notifications once someone is logged in, opens the ones they tap, and
+/// announces new bookings while the app is open (announceNewNotifications).
 class NotificationsButton extends ConsumerStatefulWidget {
   const NotificationsButton({super.key});
 
@@ -44,10 +46,12 @@ class _NotificationsButtonState extends ConsumerState<NotificationsButton> {
   Widget build(BuildContext context) {
     ref.watch(pushRegistrationProvider); // once per login
     // iPhones: the app icon shows the same number, once the list has loaded.
-    ref.listen(myNotificationsProvider, (_, next) {
+    ref.listen(myNotificationsProvider, (previous, next) {
       final notifications = next.valueOrNull;
       if (notifications != null) {
         ref.read(pushRepositoryProvider).showUnread(notifications.where((n) => !n.isRead).length).ignore();
+        // New bookings show at once, on any screen, and their lists load again.
+        announceNewNotifications(context, ref, previous?.valueOrNull, notifications);
       }
     });
     final unread = ref.watch(unreadNotificationCountProvider);

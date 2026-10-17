@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/admin/screens/billing_screen.dart';
+import '../../features/admin/screens/ground_lead_form_screen.dart';
+import '../../features/admin/screens/ground_lead_screen.dart';
+import '../../features/admin/screens/ground_leads_screen.dart';
 import '../../features/admin/screens/pending_workers_screen.dart';
 import '../../features/admin/screens/reports_screen.dart';
 import '../../features/admin/screens/users_screen.dart';
@@ -263,6 +266,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.venueApplication,
         builder: (_, s) => VenueApplicationScreen(applicationId: s.pathParameters['id']!),
+      ),
+      GoRoute(path: Routes.groundLeads, builder: (_, __) => const GroundLeadsScreen()),
+      GoRoute(path: Routes.groundLead, builder: (_, s) => GroundLeadScreen(leadId: s.pathParameters['id']!)),
+      GoRoute(
+        path: Routes.editGroundLead,
+        builder: (_, s) => GroundLeadFormScreen(leadId: s.pathParameters['id']!),
       ),
       GoRoute(path: Routes.registerGround, builder: (_, __) => const RegisterGroundScreen()),
     ]),

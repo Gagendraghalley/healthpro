@@ -7900,5 +7900,72 @@ revoke execute on function public.review_venue_application(uuid, boolean, text, 
 grant execute on function public.review_venue_application(uuid, boolean, text, uuid, text) to authenticated;
 
 
+-- ---------------------------------------------------------------------
+-- 23. Grounds to invite: ones found before their managers are on Kuzu Help
+-- ---------------------------------------------------------------------
+-- Sports grounds found on the web (scripts/ground_leads.ts researches a
+-- dzongkhag with Claude, then imports what you've checked; README, 'Finding
+-- grounds to invite'), for our team to call and invite to Register your
+-- ground. Only admins see or change them, and players never do: what the
+-- web says can be out of date, and their managers haven't agreed to be
+-- listed. Once one runs on Kuzu Help, venue_id says which venue it became.
+
+create table if not exists public.ground_leads (
+  id                 uuid primary key default gen_random_uuid(),
+  name               text not null check (char_length(trim(name)) between 2 and 80),
+  -- 'business': a private ground that takes bookings, the ones to invite.
+  -- 'public' (the city's or government's) and 'institution' (a school's or
+  -- college's) are kept too, so they aren't researched again.
+  kind               text not null default 'business' check (kind in ('business', 'public', 'institution')),
+  sports             text[] not null default '{}'
+                     check (sports <@ array['futsal', 'football', 'basketball', 'badminton', 'other']),
+  dzongkhag          text not null check (char_length(dzongkhag) <= 40),
+  town               text check (char_length(town) <= 80),
+  address            text check (char_length(address) <= 200),
+  phone              text check (phone ~ '^\+[0-9]{8,15}$'),  -- the one it gives for bookings
+  links              text[] not null default '{}',            -- its Facebook page, website or map
+  is_indoor          boolean,
+  price_per_hour_nu  int check (price_per_hour_nu between 1 and 100000),
+  notes              text check (char_length(notes) <= 1000),
+  sources            text[] not null default '{}',            -- the pages it was found on
+  confidence         text check (confidence in ('high', 'medium', 'low')),
+  -- Where our team is with it: 'new' (not called yet), 'called',
+  -- 'interested', 'joined' (venue_id), 'declined', or 'wrong' (closed, not
+  -- a ground, or found twice).
+  status             text not null default 'new'
+                     check (status in ('new', 'called', 'interested', 'joined', 'declined', 'wrong')),
+  admin_note         text check (char_length(admin_note) <= 1000),
+  venue_id           uuid references public.venues (id) on delete set null,
+  -- The same ground found again: its name in small letters, without spaces
+  -- or punctuation ('Hi-Tech Futsal' and 'hitech futsal'), in its dzongkhag.
+  name_key           text generated always as (lower(regexp_replace(name, '[^[:alnum:]]+', '', 'g'))) stored,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+create unique index if not exists ground_leads_name_idx on public.ground_leads (dzongkhag, name_key);
+create index if not exists ground_leads_status_idx on public.ground_leads (status, dzongkhag);
+
+drop trigger if exists ground_leads_updated_at on public.ground_leads;
+create trigger ground_leads_updated_at before update on public.ground_leads
+  for each row execute function public.set_updated_at();
+
+-- Admins read them and note how the call went; the import adds them (with
+-- the service role key, which RLS doesn't stop).
+alter table public.ground_leads enable row level security;
+revoke all on public.ground_leads from anon, authenticated;
+grant select, update on public.ground_leads to authenticated;
+
+drop policy if exists "ground_leads: admins read" on public.ground_leads;
+create policy "ground_leads: admins read"
+  on public.ground_leads for select to authenticated
+  using ((select public.is_admin()));
+
+drop policy if exists "ground_leads: admins edit" on public.ground_leads;
+create policy "ground_leads: admins edit"
+  on public.ground_leads for update to authenticated
+  using ((select public.is_admin()))
+  with check ((select public.is_admin()));
+
+
 -- Make the app's API see the new functions now, not in a few minutes.
 notify pgrst, 'reload schema';

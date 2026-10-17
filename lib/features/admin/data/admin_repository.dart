@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/supabase/supabase_client.dart';
+import '../../../shared/models/ground_lead.dart';
 import '../../../shared/models/profile.dart';
 import '../../../shared/models/report.dart';
 import '../../../shared/models/worker_listing.dart';
@@ -108,6 +109,30 @@ class AdminRepository {
   /// The customer who sent the report is told. Needs supabase/updates.sql.
   Future<void> setReportStatus(String reportId, String status) async {
     await _db.rpc('set_report_status', params: {'report_id': reportId, 'new_status': status});
+  }
+
+  /// Grounds to invite (supabase/updates.sql, section 23), every one: the
+  /// screen picks them by status and kind. A few hundred at most.
+  Future<List<GroundLead>> getGroundLeads() async {
+    final rows = await _db.from('ground_leads').select(GroundLead.columns).order('name').limit(1000);
+    return rows.map(GroundLead.fromJson).toList();
+  }
+
+  Future<GroundLead?> getGroundLead(String id) async {
+    final row = await _db.from('ground_leads').select(GroundLead.columns).eq('id', id).maybeSingle();
+    return row == null ? null : GroundLead.fromJson(row);
+  }
+
+  /// Saves what an admin changed: its status and note, or its details put
+  /// right. Postgres error 23505: another ground in its dzongkhag has that name.
+  Future<GroundLead> saveGroundLead(GroundLead lead) async {
+    final row = await _db
+        .from('ground_leads')
+        .update(lead.toUpdateJson())
+        .eq('id', lead.id)
+        .select(GroundLead.columns)
+        .single();
+    return GroundLead.fromJson(row);
   }
 }
 

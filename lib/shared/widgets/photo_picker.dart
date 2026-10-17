@@ -44,5 +44,13 @@ Future<Uint8List?> pickPhoto(BuildContext context) async {
           .showSnackBar(const SnackBar(content: Text(AppStrings.photoAccessDenied)));
     }
     return null;
+  } catch (e) {
+    // It couldn't be read or compressed (e.g. a HEIC photo in a browser that
+    // can't open it): say so, rather than nothing happening.
+    debugPrint('pickPhoto: $e');
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(AppStrings.photoNotUsable)));
+    }
+    return null;
   }
 }

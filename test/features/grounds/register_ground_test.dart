@@ -204,6 +204,13 @@ void main() {
       expect(fakes.venueApplications.applications.single.isPending, isTrue);
     });
 
+    testWidgets("when the function can't be reached, the admin is told how to set it up", (tester) async {
+      final fakes = await openApplication(tester, setUp: (f) => f.unreachable = true);
+      await scrollAndTap(tester, find.text(AppStrings.approveGround));
+      expect(find.text(AppStrings.reviewSetupMissing), findsOneWidget);
+      expect(fakes.venueApplications.applications.single.isPending, isTrue);
+    });
+
     testWidgets('or send it back, saying what to change: it is emailed to them', (tester) async {
       final fakes = await openApplication(tester);
 
