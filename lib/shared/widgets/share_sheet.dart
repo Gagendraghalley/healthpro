@@ -44,6 +44,16 @@ class ShareMessages {
         when: AppStrings.bookingTime(startsAt, endsAt),
         link: _link(ShareLinks.venue(venueId)),
       );
+
+  /// A game just booked, for the team playing it: where and when, and the
+  /// ground's page for them to book their own.
+  static String booking(
+          {required String venueId, required String venueName, required DateTime startsAt, required DateTime endsAt}) =>
+      AppStrings.shareBookingMessage(
+        venue: venueName,
+        when: AppStrings.bookingTime(startsAt, endsAt),
+        link: _link(ShareLinks.venue(venueId)),
+      );
 }
 
 /// Shares [message]: on WhatsApp, to a chat or group the person picks; copied,

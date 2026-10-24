@@ -260,6 +260,24 @@ class FakeProfileRepository implements ProfileRepository {
     );
   }
 
+  /// Like book_ground: a profile with no phone keeps the one booked with.
+  void keepPhoneIfNone(String phone) {
+    if ((profile.phone ?? '').isNotEmpty) return;
+    profile = Profile(
+      id: profile.id,
+      fullName: profile.fullName,
+      role: profile.role,
+      roles: profile.roles,
+      email: profile.email,
+      phone: phone,
+      avatarUrl: profile.avatarUrl,
+      dzongkhag: profile.dzongkhag,
+      town: profile.town,
+      isActive: profile.isActive,
+      deactivatedReason: profile.deactivatedReason,
+    );
+  }
+
   // Like the database, these only change a customer or a worker; never an admin.
   @override
   Future<void> becomeCustomer() async => _switch(from: UserRole.worker, to: UserRole.customer);
@@ -2479,6 +2497,9 @@ class FakeBookingRepository implements BookingRepository {
   final List<GroundBooking> bookings;
   final FakeVenueRepository venues;
   final booked = <({String groundId, DateTime start, int hours, String phone, String? team, String payment})>[];
+
+  /// The phone a booking was made with, for the profile to keep (as book_ground does).
+  void Function(String phone)? onPhoneUsed;
   final blocks = <({String groundId, DateTime start, DateTime end, String? reason})>[];
   bool takeNextBooking = false;
 
@@ -2520,6 +2541,7 @@ class FakeBookingRepository implements BookingRepository {
       throw const PostgrestException(message: "You have a booking at this ground that isn't over yet", code: '23505');
     }
     booked.add((groundId: groundId, start: start, hours: hours, phone: phone, team: team, payment: payment));
+    onPhoneUsed?.call(phone);
     final ground = venues.grounds.firstWhere((g) => g.id == groundId);
     final venue = venues.venues.firstWhere((v) => v.id == ground.venueId);
     final id = 'booking-new-${booked.length}';
@@ -3316,17 +3338,18 @@ Future<Fakes> pumpApp(
     bookings: [...bookings],
     viewerIsAdmin: role == UserRole.admin,
   )..regulars.addAll(regularBookings);
+  final profile = FakeProfileRepository(Profile(
+    id: me,
+    fullName: 'Test',
+    role: role,
+    roles: {role, ...roles}.toList(),
+    email: 'test@example.com',
+    isActive: active,
+    deactivatedReason: deactivatedReason,
+  ));
   final fakes = Fakes(
     auth: auth,
-    profile: FakeProfileRepository(Profile(
-      id: me,
-      fullName: 'Test',
-      role: role,
-      roles: {role, ...roles}.toList(),
-      email: 'test@example.com',
-      isActive: active,
-      deactivatedReason: deactivatedReason,
-    )),
+    profile: profile,
     worker: worker ?? FakeWorkerRepository(),
     directory: directory,
     reviews: reviews ?? FakeReviewRepository(),
@@ -3340,7 +3363,7 @@ Future<Fakes> pumpApp(
     push: FakePushRepository(),
     venues: venueFake,
     venueApplications: FakeVenueApplicationRepository(venueFake, applications: venueApplications),
-    bookings: FakeBookingRepository(venueFake.bookings, venueFake),
+    bookings: FakeBookingRepository(venueFake.bookings, venueFake)..onPhoneUsed = profile.keepPhoneIfNone,
     subscriptions: FakeSubscriptionRepository(
       venueFake,
       periods: [...subscriptionPeriods],

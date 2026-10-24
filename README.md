@@ -336,6 +336,14 @@ changed.
      someone booked it meanwhile, the form says so). Visitors who haven't logged in see it
      too, and log in to book. The database works it all out in one call
      (`free_ground_times`).
+   - **After booking, and from the manager's home** (section 13, `book_ground`): once a
+     player books, the form gives way to what happened and what to do next: tell their team
+     on WhatsApp (with the ground's page, so the team can book too), post the game for an
+     opponent, or open My bookings. The phone they book with is kept on their profile when it
+     has none, and the form fills in that phone and the team they last booked for. A
+     manager's home shows the requests waiting for an answer, soonest first, with Confirm and
+     Reject right there, and the Bookings card says who's playing now or next today. Run
+     `updates.sql` again for the phone to be kept.
 
    **Ground managers' accounts** (Register a venue, and Change manager on a venue): deploy `supabase/functions/create-venue-manager/` the same way as `delete-account`
    below, named `create-venue-manager`. Only admins can call it. It makes the account

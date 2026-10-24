@@ -189,7 +189,7 @@ class _VenueBookingsScreenState extends ConsumerState<VenueBookingsScreen> {
                       // The soonest to lapse first.
                       ...webCards(context, [
                         for (final b in shown..sort((a, b) => a.startsAt.compareTo(b.startsAt)))
-                          _OwnerBookingTile(key: ValueKey(b.id), booking: b, showDay: true),
+                          OwnerBookingTile(key: ValueKey(b.id), booking: b, showDay: true),
                       ], gap: 8)
                     else
                       // What's next first; the past, latest first; by day.
@@ -199,7 +199,7 @@ class _VenueBookingsScreenState extends ConsumerState<VenueBookingsScreen> {
                         _DayHeader(day: group.day, bookings: group.bookings),
                         const SizedBox(height: 8),
                         ...webCards(context, [
-                          for (final b in group.bookings) _OwnerBookingTile(key: ValueKey(b.id), booking: b),
+                          for (final b in group.bookings) OwnerBookingTile(key: ValueKey(b.id), booking: b),
                         ], gap: 8),
                       ],
                   ];
@@ -295,8 +295,8 @@ class _TodayCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             today.nextIsNow
-                                ? AppStrings.playingNow(_whoFor(next), next.endsAt)
-                                : AppStrings.nextUp(next.startsAt, _whoFor(next)),
+                                ? AppStrings.playingNow(bookingWho(next), next.endsAt)
+                                : AppStrings.nextUp(next.startsAt, bookingWho(next)),
                             style: TextStyle(
                               color: today.nextIsNow ? p.success : p.brand,
                               fontWeight: FontWeight.w700,
@@ -343,7 +343,9 @@ class _DayHeader extends StatelessWidget {
   }
 }
 
-String _whoFor(GroundBooking b) {
+/// Who a booking is for, as the manager sees it: 'Karma · Changzamtog FC',
+/// or why the time is blocked.
+String bookingWho(GroundBooking b) {
   if (b.isBlock) return AppStrings.blockedFor(b.ownerNote);
   final team = b.teamName?.trim() ?? '';
   return [AppStrings.bookedBy(b.contactName), if (team.isNotEmpty) team].join(' · ');
@@ -351,18 +353,19 @@ String _whoFor(GroundBooking b) {
 
 /// One booking: its time on the left, who and how it stands, and the one
 /// thing it needs now, a tap away: an answer (a request), or the money (a
-/// game played and not paid). Tap it for everything else.
-class _OwnerBookingTile extends ConsumerStatefulWidget {
+/// game played and not paid). Tap it for everything else. Here, and the
+/// requests on the manager's home.
+class OwnerBookingTile extends ConsumerStatefulWidget {
   final GroundBooking booking;
   final bool showDay; // not under a day's heading: say which day
 
-  const _OwnerBookingTile({super.key, required this.booking, this.showDay = false});
+  const OwnerBookingTile({super.key, required this.booking, this.showDay = false});
 
   @override
-  ConsumerState<_OwnerBookingTile> createState() => _OwnerBookingTileState();
+  ConsumerState<OwnerBookingTile> createState() => OwnerBookingTileState();
 }
 
-class _OwnerBookingTileState extends ConsumerState<_OwnerBookingTile> {
+class OwnerBookingTileState extends ConsumerState<OwnerBookingTile> {
   bool _busy = false;
 
   void _setBusy(bool busy) {
@@ -427,7 +430,7 @@ class _OwnerBookingTileState extends ConsumerState<_OwnerBookingTile> {
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
         leading: _TimeTile(booking: booking),
-        title: Text(_whoFor(booking), style: const TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(bookingWho(booking), style: const TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -597,7 +600,7 @@ class _OwnerBookingDetailsState extends ConsumerState<_OwnerBookingDetails> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SheetTitle(_whoFor(booking)),
+            SheetTitle(bookingWho(booking)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,

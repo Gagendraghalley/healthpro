@@ -2283,6 +2283,12 @@ begin
     nullif(trim(note), '')
   )
   returning id into booking;
+  -- Remembered for next time: a profile with no phone keeps the one they
+  -- booked with (checked by ground_bookings), which the app fills in on
+  -- their next booking.
+  update public.profiles p
+  set phone = book_ground.phone
+  where p.id = me and coalesce(p.phone, '') = '' and book_ground.phone is not null;
   return booking;
 exception when exclusion_violation then
   raise exception 'Someone else has just booked this time' using errcode = '23P01';

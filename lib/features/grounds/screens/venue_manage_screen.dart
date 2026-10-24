@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException, PostgrestException;
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/sharing/file_sharer.dart';
 import '../../../core/sharing/share_links.dart';
@@ -13,6 +14,7 @@ import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/phone_utils.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/ground.dart';
+import '../../../shared/models/ground_booking.dart';
 import '../../../shared/models/income.dart';
 import '../../../shared/models/regular_booking.dart';
 import '../../../shared/models/venue.dart';
@@ -28,6 +30,7 @@ import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/share_sheet.dart';
 import '../../../shared/widgets/sheet_title.dart';
+import '../../../web/web_card_grid.dart';
 import '../../../web/web_layout.dart';
 import '../../../web/web_widgets.dart';
 import '../../admin/providers/admin_providers.dart';
@@ -35,6 +38,7 @@ import '../../tournaments/providers/tournament_providers.dart';
 import '../data/booking_repository.dart';
 import '../data/venue_poster_pdf.dart';
 import '../data/venue_repository.dart';
+import '../logic/booking_insights.dart';
 import '../providers/booking_providers.dart';
 import '../providers/inventory_providers.dart';
 import '../providers/opponent_providers.dart';
@@ -50,6 +54,7 @@ import '../widgets/sport_icon.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/subscription_card.dart';
 import '../widgets/week_timings.dart';
+import 'venue_bookings_screen.dart' show OwnerBookingTile, bookingWho;
 
 /// Running a venue: its manager's (their home shows [VenueManagePanel]) and
 /// admins'
@@ -137,6 +142,8 @@ class _Manage extends ConsumerWidget {
           const SizedBox(height: 12),
           _ManagerCard(venue: venue),
         ],
+        // New requests first, each answered right here.
+        _RequestsToAnswer(venueId: venue.id),
         const SizedBox(height: 12),
         // A wide browser window: the ones used every day side by side.
         if (WebLayout.isWide(context))
@@ -730,7 +737,47 @@ class _ManagerSheetState extends ConsumerState<_ManagerSheet> {
   }
 }
 
-/// Bookings at the venue, with how many requests wait for an answer.
+/// The requests waiting for the manager's answer, the soonest first, each
+/// with Confirm and Reject (as on Bookings), so a new one is answered from
+/// the home without opening Bookings; past a few, the way to the rest.
+/// Nothing when none wait. New ones arrive by themselves (booking_alerts.dart).
+class _RequestsToAnswer extends ConsumerWidget {
+  final String venueId;
+
+  const _RequestsToAnswer({required this.venueId});
+
+  static const _shown = 3;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = DateTime.now();
+    final waiting = [
+      for (final b in ref.watch(venueBookingsProvider(venueId)).valueOrNull ?? const <GroundBooking>[])
+        if (b.status == BookingStatus.pending && !b.hasStarted(now)) b,
+    ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    if (waiting.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 20),
+        const SectionHeader(AppStrings.waitingForYou),
+        const SizedBox(height: 10),
+        ...webCards(context, [
+          for (final b in waiting.take(_shown)) OwnerBookingTile(key: ValueKey(b.id), booking: b, showDay: true),
+        ], gap: 8),
+        if (waiting.length > _shown)
+          TextButton(
+            onPressed: () => context.push(Routes.venueBookingsFor(venueId)),
+            child: Text(AppStrings.seeAllRequests(waiting.length)),
+          ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+/// Bookings at the venue: how many requests wait for an answer, and who's
+/// playing now or next today.
 class _BookingsCard extends ConsumerWidget {
   final String venueId;
 
@@ -739,11 +786,13 @@ class _BookingsCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final waiting = ref.watch(waitingBookingCountProvider(venueId));
+    final bookings = ref.watch(venueBookingsProvider(venueId)).valueOrNull;
+    final today = bookings == null ? null : _todayLine(TodayAtGround.of(bookings));
     if (WebLayout.isWide(context)) {
       return HubTile(
         icon: Icons.event_note_outlined,
         title: AppStrings.bookings,
-        subtitle: AppStrings.requestsToAnswer(waiting),
+        subtitle: [AppStrings.requestsToAnswer(waiting), if (today != null) today].join('\n'),
         badge: waiting,
         onTap: () => context.push(Routes.venueBookingsFor(venueId)),
       );
@@ -764,14 +813,31 @@ class _BookingsCard extends ConsumerWidget {
           child: const IconTile(icon: Icons.event_note_outlined, size: 44),
         ),
         title: const Text(AppStrings.bookings, style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(
-          AppStrings.requestsToAnswer(waiting),
-          style: waiting > 0 ? TextStyle(color: context.palette.brand, fontWeight: FontWeight.w600) : null,
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              AppStrings.requestsToAnswer(waiting),
+              style: waiting > 0 ? TextStyle(color: context.palette.brand, fontWeight: FontWeight.w600) : null,
+            ),
+            if (today != null) Text(today),
+          ],
         ),
         trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => context.push(Routes.venueBookingsFor(venueId)),
       ),
     );
+  }
+
+  /// 'Playing now: Karma, until 8 pm', 'Next: 6 pm · Karma', or that
+  /// today's are over or there are none.
+  static String _todayLine(TodayAtGround today) {
+    if (today.next case final next?) {
+      return today.nextIsNow
+          ? AppStrings.playingNow(bookingWho(next), next.endsAt)
+          : AppStrings.nextUp(next.startsAt, bookingWho(next));
+    }
+    return today.count > 0 ? AppStrings.todayAllPlayed(today.count) : AppStrings.nothingBookedToday;
   }
 }
 

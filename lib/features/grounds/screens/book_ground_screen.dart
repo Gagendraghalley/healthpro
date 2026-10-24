@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/bhutan_time.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/phone_utils.dart';
@@ -13,6 +14,7 @@ import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/ground.dart';
 import '../../../shared/models/profile.dart';
 import '../../../shared/models/venue.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/form_error.dart';
@@ -21,6 +23,7 @@ import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/required_label.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../../shared/widgets/share_sheet.dart';
 import '../../../web/web_widgets.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/providers/auth_providers.dart';
@@ -31,6 +34,8 @@ import '../providers/booking_providers.dart';
 import '../providers/venue_providers.dart';
 import '../widgets/booking_summary.dart';
 import '../widgets/day_strip.dart';
+import '../widgets/open_match_widgets.dart' show AskForOpponentSheet;
+import '../widgets/opponent_manager_sheets.dart' show opponentIcon;
 import '../widgets/slot_picker.dart';
 import '../widgets/sport_icon.dart';
 
@@ -111,12 +116,33 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
   String? _error;
   ProviderSubscription<Object?>? _stillFree;
   bool _checked = false; // the restored time against what's taken: once
+  ProviderSubscription<Object?>? _lastTeam;
+  // Booked: what, shown with what to do next in place of the form.
+  ({String id, DateTime start, DateTime end, bool confirmed})? _booked;
 
   @override
   void initState() {
     super.initState();
     _day = _firstOpenDay();
     _restoreChoice();
+    _fillLastTeam();
+  }
+
+  /// The team they last booked for, once their bookings have loaded, unless
+  /// they've typed one meanwhile: the same team mostly books again.
+  void _fillLastTeam() {
+    var filled = false;
+    final listen = ref.listenManual(myBookingsProvider, (_, next) {
+      final bookings = next.valueOrNull;
+      if (filled || bookings == null) return;
+      filled = true;
+      final team = (bookings.where((b) => (b.teamName?.trim() ?? '').isNotEmpty).toList()
+            ..sort((a, b) => b.createdAt.compareTo(a.createdAt)))
+          .firstOrNull
+          ?.teamName;
+      if (team != null && _team.text.isEmpty) _team.text = team;
+    }, fireImmediately: true);
+    _lastTeam = listen; // closed with the screen
   }
 
   /// The first day, from today, with a time still to come: late in the
@@ -177,6 +203,7 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
   @override
   void dispose() {
     _stillFree?.close();
+    _lastTeam?.close();
     _team.dispose();
     _players.dispose();
     _phone.dispose();
@@ -206,11 +233,11 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
       _sending = true;
       _error = null;
     });
-    final bookedAtOnce = widget.venue.autoConfirm;
+    final start = BhutanTime.at(_day, slot.startHour);
     try {
-      await ref.read(bookingRepositoryProvider).book(
+      final id = await ref.read(bookingRepositoryProvider).book(
             groundId: widget.ground.id,
-            start: BhutanTime.at(_day, slot.startHour),
+            start: start,
             hours: slot.hours,
             phone: PhoneUtils.toInternational(_phone.text),
             team: _team.text.orNull,
@@ -221,11 +248,14 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
           );
       ref.invalidate(myBookingsProvider);
       ref.invalidate(availabilityProvider(_dayKey));
+      ref.invalidate(myProfileProvider); // the phone, kept for next time
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
-      context.pop();
-      messenger.showSnackBar(
-          SnackBar(content: Text(bookedAtOnce ? AppStrings.bookedNow : AppStrings.bookingRequestSent)));
+      setState(() => _booked = (
+            id: id,
+            start: start,
+            end: BhutanTime.at(_day, slot.endHour),
+            confirmed: widget.venue.autoConfirm,
+          ));
     } catch (e) {
       if (!mounted) return;
       final taken = e is PostgrestException && e.code == '23P01';
@@ -279,6 +309,15 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
 
   @override
   Widget build(BuildContext context) {
+    if (_booked case final booked?) {
+      return _Booked(
+        venue: widget.venue,
+        bookingId: booked.id,
+        start: booked.start,
+        end: booked.end,
+        confirmed: booked.confirmed,
+      );
+    }
     final venue = widget.venue;
     final ground = widget.ground;
     final slot = _slot;
@@ -470,6 +509,130 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Booked: what happened, and what they might do next, in place of the
+/// form: tell their team (which brings the team to the app too), post the
+/// game for an opponent, or open My bookings. Done goes back.
+class _Booked extends ConsumerWidget {
+  final Venue venue;
+  final String bookingId;
+  final DateTime start;
+  final DateTime end;
+  final bool confirmed; // false: a request, waiting for the manager
+
+  const _Booked({
+    required this.venue,
+    required this.bookingId,
+    required this.start,
+    required this.end,
+    required this.confirmed,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final text = Theme.of(context).textTheme;
+    // The booking itself, once My bookings has loaded again: posting it for an opponent needs it.
+    final booking = ref.watch(myBookingsProvider).valueOrNull?.where((b) => b.id == bookingId).firstOrNull;
+
+    Widget step(IconData icon, String title, String hint, VoidCallback? onTap, {Color? color}) => ListTile(
+          leading: IconTile(icon: icon, color: color),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(hint),
+          trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+          enabled: onTap != null,
+          onTap: onTap,
+        );
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: IconTile(
+              icon: confirmed ? Icons.check_rounded : Icons.schedule_send_rounded,
+              color: confirmed ? p.success : p.brand,
+              size: 72,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: Text(
+              AppStrings.bookingDoneTitle(confirmed: confirmed),
+              textAlign: TextAlign.center,
+              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${venue.name} · ${AppStrings.bookingTime(start, end)}',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontWeight: FontWeight.w700, color: p.inkSoft),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            confirmed ? AppStrings.bookedNow : AppStrings.bookingRequestSent,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: p.muted),
+          ),
+          const SizedBox(height: 28),
+          const SectionHeader(AppStrings.whatsNext),
+          const SizedBox(height: 10),
+          Card(
+            child: Column(
+              children: [
+                step(
+                  Icons.chat_rounded,
+                  AppStrings.tellYourTeam,
+                  AppStrings.tellYourTeamHint,
+                  color: p.whatsapp,
+                  () => shareMessage(
+                    context,
+                    ShareMessages.booking(venueId: venue.id, venueName: venue.name, startsAt: start, endsAt: end),
+                  ),
+                ),
+                const Divider(indent: 70, endIndent: 16),
+                step(
+                  opponentIcon,
+                  AppStrings.findUsOpponent,
+                  AppStrings.needOpponentHint,
+                  booking == null
+                      ? null
+                      : () => showAppSheet<void>(
+                            context: context,
+                            showDragHandle: true,
+                            isScrollControlled: true,
+                            useSafeArea: true,
+                            builder: (_) => AskForOpponentSheet(booking: booking),
+                          ),
+                ),
+                const Divider(indent: 70, endIndent: 16),
+                step(
+                  Icons.event_note_outlined,
+                  AppStrings.myBookings,
+                  AppStrings.seeMyBookingsHint,
+                  // In place of this page, so back leads to the ground.
+                  () => context.pushReplacement(Routes.myBookings),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          WebNarrow(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+              onPressed: () => context.pop(),
+              child: const Text(AppStrings.done),
+            ),
+          ),
+        ],
       ),
     );
   }

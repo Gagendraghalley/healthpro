@@ -650,7 +650,8 @@ class AppStrings {
       "code to your email, then you choose a password. You'll come straight back here to book.";
   static const chooseATime = 'Please choose a time';
   static const yourBooking = 'Your booking';
-  static const bookingPhoneHint = "The ground's manager calls you on it if anything changes.";
+  static const bookingPhoneHint =
+      "The ground's manager calls you on it if anything changes. It's kept for your next booking.";
   static const teamName = 'Team name (optional)';
   static const teamNameHint = 'e.g. Changzamtog FC';
   static const playersCount = 'Number of players (optional)';
@@ -669,8 +670,18 @@ class AppStrings {
   static const bookingNoteHint = 'e.g. We need bibs for 10 players.';
   static const sendBookingRequest = 'Send booking request';
   static String bookFor(int price) => 'Book for ${PriceUtils.nu(price)}';
-  static const bookingRequestSent = "Booking request sent. We'll let you know when the ground manager answers.";
-  static const bookedNow = 'Booked! You can find it under My bookings.';
+  // Once it's booked: what happened, and what they might do next
+  static String bookingDoneTitle({required bool confirmed}) => confirmed ? "You're booked!" : 'Request sent';
+  static const bookingRequestSent = "We'll let you know as soon as the ground manager answers.";
+  static const bookedNow = 'See you at the ground. You can find it under My bookings.';
+  static const whatsNext = "What's next";
+  static const tellYourTeam = 'Tell your team';
+  static const tellYourTeamHint = 'Send them the time and place on WhatsApp';
+  static const needOpponentHint = 'No one to play? Other teams can ask to play you';
+  static const seeMyBookingsHint = 'Call the ground, pay, or cancel from there';
+  /// What a player sends their team once they've booked.
+  static String shareBookingMessage({required String venue, required String when, required String link}) =>
+      "We're playing at $venue, $when. See you there!\nBook your own games on Kuzu Help:\n$link";
   static const slotTaken = 'Sorry, someone has just booked this time. Please choose another.';
   static const tooManyWaiting =
       'You have 3 bookings waiting for an answer. Wait for a ground to reply, or cancel one, then book again.';
@@ -881,6 +892,10 @@ class AppStrings {
   static String bookingCount(int n) => n == 1 ? '1 booking' : '$n bookings';
   static String hoursCount(int n) => n == 1 ? '1 hour' : '$n hours';
   static const nothingBookedToday = 'Nothing booked today yet.';
+  static String todayAllPlayed(int n) => n == 1 ? "Today's booking is over." : "Today's $n bookings are over.";
+  // The requests on the manager's home, answered right there
+  static const waitingForYou = 'Waiting for your answer';
+  static String seeAllRequests(int n) => 'See all $n requests';
   static String expectedToday(int nu) => '${PriceUtils.nu(nu)} expected';
   /// 'Next: 6 pm · Karma FC', 'Playing now: Karma FC, until 8 pm'.
   static String nextUp(DateTime start, String who) => 'Next: ${clockTime(start)} · $who';
