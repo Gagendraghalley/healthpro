@@ -63,6 +63,8 @@ void main() {
           tester.getTopRight(onBar(tester, AppStrings.registerGround)).dx;
       expect(gap, greaterThan(70), reason: 'room beside Log in at $width');
     }
+    // Light or dark, on the bar where there's room (1920 wide, as left above).
+    expect(find.byTooltip(AppStrings.switchTheme(toDark: false)), findsOneWidget);
 
     await tester.tap(onBar(tester, AppStrings.registerGround));
     expect(registered, 1);
@@ -74,6 +76,9 @@ void main() {
     await tester.tap(find.byTooltip(WebStrings.menu));
     await tester.pump(); // the sheet starts up, then is all the way up
     await tester.pump(const Duration(milliseconds: 500));
+    // Light or dark is in the menu, the bar having no room for it.
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text(AppStrings.switchTheme(toDark: false))),
+        findsOneWidget);
     await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text(AppStrings.registerGround)));
     await tester.pump(const Duration(milliseconds: 500));
     expect(registered, 2);

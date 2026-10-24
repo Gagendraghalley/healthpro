@@ -2730,6 +2730,8 @@ class AppStrings {
   static const location = 'Location';
   static const darkMode = 'Dark mode';
   static const darkModeHint = 'Dark colours, easier on the eyes at night.';
+  /// The sun-or-moon button's tooltip: what a tap does.
+  static String switchTheme({required bool toDark}) => toDark ? 'Switch to dark mode' : 'Switch to light mode';
   static String roleLabel(String role) => switch (role) {
         UserRole.worker => 'Worker',
         UserRole.admin => 'Admin',

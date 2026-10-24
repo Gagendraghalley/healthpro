@@ -12,6 +12,7 @@ import '../../core/constants/dzongkhags.dart';
 import '../../core/router/route_names.dart';
 import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/theme/theme_mode.dart';
 import '../../features/customer/providers/search_providers.dart';
 import '../../features/grounds/providers/venue_providers.dart';
 import '../../features/grounds/widgets/sport_icon.dart';
@@ -20,6 +21,7 @@ import '../../features/tournaments/providers/tournament_providers.dart';
 import '../../features/tournaments/widgets/tournament_widgets.dart';
 import '../../shared/models/venue.dart';
 import '../../shared/widgets/choice_sheet.dart';
+import '../../shared/widgets/theme_toggle_button.dart';
 import '../web_app_picture.dart';
 import '../web_art.dart';
 import '../web_fonts.dart';
@@ -433,6 +435,8 @@ class _NavBar extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
                     onTap: () => go(onTap),
                   ),
+                // Here too, for when the bar hasn't room for its switch.
+                const _ThemeMenuTile(),
                 if (withGetStarted) ...[
                   const SizedBox(height: Space.md),
                   _CtaButton(label: WebStrings.getStarted, onPressed: () => go(onGetStarted)),
@@ -505,6 +509,11 @@ class _NavBar extends StatelessWidget {
                   child: _NavLinks(
                     onNight: night,
                     menu: menu,
+                    // Light or dark, before logging in too.
+                    trailing: ThemeToggleButton(
+                      color: night ? WebNight.ink : p.ink,
+                      background: night ? Colors.white.withValues(alpha: 0.10) : p.surfaceSunken,
+                    ),
                     links: [
                       (WebStrings.navGrounds, onGrounds),
                       (AppStrings.tournaments, onTournaments),
@@ -515,12 +524,15 @@ class _NavBar extends StatelessWidget {
                       (AppStrings.registerGround, onRegister),
                     ],
                     // Into the menu first when not all fit; Register your
-                    // ground, the last of the links, goes last.
+                    // ground, the last of the links, goes last. The light
+                    // or dark switch (null) gives way before the grounds
+                    // and tournaments, by when the menu, which has it, shows.
                     dropFirst: const [
                       WebStrings.navVenues,
                       WebStrings.navApp,
                       WebStrings.navHowItWorks,
                       WebStrings.navFaq,
+                      null,
                       AppStrings.tournaments,
                       WebStrings.navGrounds,
                     ],
@@ -549,19 +561,47 @@ class _NavBar extends StatelessWidget {
   }
 }
 
+/// Light or dark, in the bar's menu: what a tap changes to, at once (the
+/// sheet stays, in the new colours).
+class _ThemeMenuTile extends ConsumerWidget {
+  const _ThemeMenuTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final dark = ref.watch(themeModeProvider) == ThemeMode.dark;
+    return ListTile(
+      leading: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, color: p.brand),
+      title: Text(AppStrings.switchTheme(toDark: !dark)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
+      onTap: () => ref.read(themeModeProvider.notifier).setDark(!dark),
+    );
+  }
+}
+
 /// The bar's [links], in their order, as many as fit its width in the text
 /// as it's drawn (the browser's text size, and the font it has so far);
 /// the others go, [dropFirst]'s first, then from the end, and [menu] after
-/// them has every link. So the bar never runs out of room.
+/// them has every link. So the bar never runs out of room. [trailing] (the
+/// light or dark switch) comes after the links while it fits; it gives way
+/// where [dropFirst] has null, and always before the last link.
 class _NavLinks extends StatelessWidget {
   final List<(String, VoidCallback)> links;
-  final List<String> dropFirst;
+  final List<String?> dropFirst;
   final bool onNight;
   final Widget menu;
+  final Widget? trailing;
 
-  const _NavLinks({required this.links, required this.dropFirst, required this.onNight, required this.menu});
+  const _NavLinks({
+    required this.links,
+    required this.dropFirst,
+    required this.onNight,
+    required this.menu,
+    this.trailing,
+  });
 
   static const _menuWidth = 48.0 + Space.xs; // an IconButton, after a gap
+  static const _trailingWidth = _menuWidth; // the same
 
   @override
   Widget build(BuildContext context) {
@@ -583,18 +623,28 @@ class _NavLinks extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final shown = [...links];
+        final trailing = this.trailing;
+        var withTrailing = trailing != null;
         double needed() =>
-            shown.fold(0.0, (sum, link) => sum + widths[link.$1]!) + (shown.length < links.length ? _menuWidth : 0);
+            shown.fold(0.0, (sum, link) => sum + widths[link.$1]!) +
+            (shown.length < links.length ? _menuWidth : 0) +
+            (withTrailing ? _trailingWidth : 0);
         for (final label in dropFirst) {
           if (needed() <= constraints.maxWidth) break;
-          shown.removeWhere((link) => link.$1 == label);
+          if (label == null) {
+            withTrailing = false;
+          } else {
+            shown.removeWhere((link) => link.$1 == label);
+          }
         }
+        if (needed() > constraints.maxWidth) withTrailing = false;
         while (shown.isNotEmpty && needed() > constraints.maxWidth) {
           shown.removeLast();
         }
         return Row(
           children: [
             for (final (label, onTap) in shown) _NavLink(label: label, onNight: onNight, onTap: onTap),
+            if (withTrailing && trailing != null) ...[const SizedBox(width: Space.xs), trailing],
             if (shown.length < links.length) ...[const SizedBox(width: Space.xs), menu],
           ],
         );

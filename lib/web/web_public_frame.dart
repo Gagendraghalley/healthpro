@@ -7,6 +7,7 @@ import '../core/router/route_names.dart';
 import '../core/strings/app_strings.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/auth/providers/auth_providers.dart';
+import '../shared/widgets/theme_toggle_button.dart';
 import 'web_shell.dart';
 import 'web_strings.dart';
 import 'web_widgets.dart';
@@ -80,6 +81,8 @@ class _TopBar extends ConsumerWidget {
             onTap: () => context.go(Routes.tournaments),
           ),
           const Spacer(),
+          ThemeToggleButton(color: p.ink),
+          const SizedBox(width: Space.xs),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: p.ink, padding: const EdgeInsets.symmetric(horizontal: 16)),
             onPressed: logIn,

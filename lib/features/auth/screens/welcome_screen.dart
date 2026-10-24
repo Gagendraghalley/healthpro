@@ -10,6 +10,7 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../../shared/widgets/theme_toggle_button.dart';
 import '../../../web/pages/web_welcome_page.dart';
 import '../../../web/web_get_app.dart';
 import '../../../web/web_layout.dart';
@@ -265,6 +266,9 @@ class _TopBar extends StatelessWidget {
               children: [
                 const _LogoPill(),
                 const Spacer(),
+                // Light or dark before logging in, without Settings: white on the roof.
+                ThemeToggleButton(color: Colors.white, background: Colors.white.withValues(alpha: 0.14)),
+                const SizedBox(width: Space.xs),
                 // Everyone with an account logs in, whatever they use the app
                 // for: up here, so it's always in sight. Solid white like the
                 // logo, in the brand's orange in dark mode too (the light one

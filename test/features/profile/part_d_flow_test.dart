@@ -48,6 +48,22 @@ void main() {
     expect(await ThemeModeNotifier.saved(), ThemeMode.dark);
   });
 
+  testWidgets('Welcome switches light or dark too, before logging in', (tester) async {
+    await pumpApp(tester); // logged out: Welcome
+    Brightness brightness() => Theme.of(tester.element(find.text(AppStrings.browseGrounds))).brightness;
+    expect(brightness(), Brightness.dark);
+
+    await tester.tap(find.byTooltip(AppStrings.switchTheme(toDark: false)));
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.light);
+    expect(await ThemeModeNotifier.saved(), ThemeMode.light); // remembered, as Settings' Dark mode
+
+    await tester.tap(find.byTooltip(AppStrings.switchTheme(toDark: true)));
+    await tester.pumpAndSettle();
+    expect(brightness(), Brightness.dark);
+    expect(await ThemeModeNotifier.saved(), ThemeMode.dark);
+  });
+
   testWidgets('D1 edit profile saves the name and location', (tester) async {
     final fakes = await openSettings(tester);
 

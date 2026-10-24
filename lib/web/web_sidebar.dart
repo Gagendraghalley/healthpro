@@ -15,6 +15,7 @@ import '../features/profile/providers/profile_providers.dart';
 import '../shared/models/profile.dart';
 import '../shared/widgets/avatar_image.dart';
 import '../shared/widgets/confirm_dialog.dart';
+import '../shared/widgets/theme_toggle_button.dart';
 import 'web_command_palette.dart';
 import 'web_layout.dart';
 import 'web_nav.dart';
@@ -339,7 +340,6 @@ class _TopBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final unread = ref.watch(unreadNotificationCountProvider);
-    final dark = ref.watch(themeModeProvider) == ThemeMode.dark;
     final profile = this.profile;
 
     return Container(
@@ -355,11 +355,7 @@ class _TopBar extends ConsumerWidget {
             ),
           ),
           const Spacer(),
-          IconButton(
-            tooltip: WebStrings.toggleTheme,
-            icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 21),
-            onPressed: () => ref.read(themeModeProvider.notifier).setDark(!dark),
-          ),
+          const ThemeToggleButton(),
           const SizedBox(width: 2),
           IconButton(
             tooltip: AppStrings.notifications,
