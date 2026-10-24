@@ -27,12 +27,7 @@ abstract final class WebLayout {
   /// theme's own, under a wide window's light page header.
   static Color? onBar(BuildContext context, Color phone) => isWide(context) ? null : phone;
 
-  /// How wide a page's content may grow: forms read best narrow, lists of
-  /// cards wide enough for a grid.
-  static const formWidth = 720.0;
-  static const pageWidth = 1120.0;
-  static const gridWidth = 1240.0;
-
-  /// The space either side of a page, inside the frame.
+  /// The space either side of a page, inside the frame. Pages take the
+  /// rest of the width.
   static const pageGutter = 20.0;
 }

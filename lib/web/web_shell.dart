@@ -35,61 +35,6 @@ class WebShell extends ConsumerWidget {
   /// landing page of its own (WebWelcomePage).
   static const _authPages = {Routes.login, Routes.verifyOtp, Routes.deactivated};
 
-  /// Forms and short pages, which read best narrow.
-  static const _formPages = {
-    Routes.workerSetup,
-    Routes.workerServices,
-    Routes.workerVerification,
-    Routes.workerPending,
-    Routes.writeReview,
-    Routes.reportWorker,
-    Routes.requestJob,
-    Routes.writeVenueReview,
-    Routes.addVenue,
-    Routes.editVenue,
-    Routes.bookGround,
-    Routes.registerTeam,
-    Routes.addTournament,
-    Routes.editTournament,
-    Routes.matchResult,
-    Routes.notifications,
-  };
-
-  /// Lists of cards, which show as a grid; and pages with a panel beside
-  /// their content (a ground's timings beside the week at a glance,
-  /// settings and the profile beside who's logged in, a new password
-  /// beside its checks).
-  static const _gridPages = {
-    Routes.venueTimings,
-    Routes.settings,
-    Routes.editProfile,
-    Routes.setPassword,
-    Routes.customerHome,
-    Routes.playerHome,
-    Routes.grounds,
-    Routes.searchGrounds,
-    Routes.workerList,
-    Routes.searchWorkers,
-    Routes.savedWorkers,
-    Routes.tournaments,
-    Routes.adminVenues,
-    Routes.users,
-    Routes.adminBilling,
-    Routes.reports,
-    Routes.myBookings,
-    Routes.venueBookings,
-    Routes.venueRecords,
-    Routes.venueInventory,
-    Routes.venueTournaments,
-    Routes.tournamentEntries,
-  };
-
-  static double _widthFor(String pattern) => _formPages.contains(pattern)
-      ? WebLayout.formWidth
-      : _gridPages.contains(pattern)
-          ? WebLayout.gridWidth
-          : WebLayout.pageWidth;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pattern = state.fullPath ?? state.uri.path;
@@ -107,18 +52,20 @@ class WebShell extends ConsumerWidget {
 
     if (loggingIn) return WebAuthFrame(child: child);
 
-    final page = _PageWidth(maxWidth: _widthFor(pattern), child: child);
+    final page = _Page(child: child);
     final path = state.uri.path;
     return auth.isLoggedIn ? WebAppFrame(path: path, child: page) : WebPublicFrame(path: path, child: page);
   }
 }
 
-/// The page, centred, no wider than [maxWidth].
-class _PageWidth extends StatelessWidget {
-  final double maxWidth;
+/// The page, across the whole width beside the sidebar (or under the
+/// visitors' bar), with a gutter either side. Pages lay themselves out for
+/// the room (WebCardGrid, webColumns, WebSplitPage) rather than sit in a
+/// narrow column.
+class _Page extends StatelessWidget {
   final Widget child;
 
-  const _PageWidth({required this.maxWidth, required this.child});
+  const _Page({required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -126,10 +73,7 @@ class _PageWidth extends StatelessWidget {
       color: Theme.of(context).scaffoldBackgroundColor,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: WebLayout.pageGutter),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
-        ),
+        child: child,
       ),
     );
   }

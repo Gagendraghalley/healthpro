@@ -24,6 +24,7 @@ import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/required_label.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/share_sheet.dart';
+import '../../../web/web_layout.dart';
 import '../../../web/web_widgets.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/providers/auth_providers.dart';
@@ -329,185 +330,192 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
     final current = widget.loggedIn ? ref.watch(myCurrentBookingAtProvider(ground.id)) : null;
     final canBook = widget.loggedIn && !needsGrounds && current == null;
 
+    // The day and time; then who's booking, and Book.
+    final choose = <Widget>[
+      Card(
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          leading: IconTile(icon: sportIcon(ground.sport), size: 48),
+          title: Text(venue.name, style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(AppStrings.sportLabel(ground.sport)),
+        ),
+      ),
+      if (current != null) ...[
+        const SizedBox(height: 16),
+        InfoNote(
+          icon: Icons.event_available_outlined,
+          text: AppStrings.alreadyBookedHere(AppStrings.bookingTime(current.startsAt, current.endsAt)),
+        ),
+      ],
+      const SizedBox(height: 24),
+      const SectionHeader(AppStrings.chooseDay),
+      const SizedBox(height: 10),
+      DayStrip(selected: _day, onSelected: _setDay),
+      const SizedBox(height: 8),
+      Text(AppStrings.bookUpToAWeek, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      const SizedBox(height: 24),
+      const SectionHeader(AppStrings.chooseTime),
+      const SizedBox(height: 10),
+      SlotPicker(
+        ground: ground,
+        day: _day,
+        selected: {if (slot != null) slot},
+        onSelected: (slot) => setState(() {
+          _slot = slot;
+          _error = null;
+        }),
+      ),
+      if (slot != null) ...[
+        const SizedBox(height: 16),
+        BookingSummary(
+          when: AppStrings.bookingTime(BhutanTime.at(_day, slot.startHour), BhutanTime.at(_day, slot.endHour)),
+          price: ground.priceOf(slot),
+        ),
+      ],
+    ];
+    final details = <Widget>[
+      // Visitors see the times, then log in to fill in the rest.
+      if (canBook) ...[
+        const SectionHeader(AppStrings.yourBooking),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _team,
+          maxLength: 60,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: AppStrings.teamName, hintText: AppStrings.teamNameHint),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _players,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: AppStrings.playersCount),
+          validator: (v) {
+            final text = v?.trim() ?? '';
+            if (text.isEmpty) return null;
+            final n = int.tryParse(text);
+            return n == null || n < 1 || n > 30 ? AppStrings.invalidPlayers : null;
+          },
+        ),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _phone,
+          keyboardType: TextInputType.phone,
+          inputFormatters: PhoneUtils.inputFormatters,
+          decoration: const InputDecoration(
+            label: RequiredLabel(AppStrings.jobPhone),
+            hintText: AppStrings.mobileHint,
+            helperText: AppStrings.bookingPhoneHint,
+            helperMaxLines: 2,
+            prefixText: '${AppConstants.countryCode} ',
+          ),
+          validator: (v) => (v ?? '').trim().isEmpty
+              ? AppStrings.enterMobile
+              : PhoneUtils.isValidMobile(v!) ? null : AppStrings.invalidMobile,
+        ),
+        const SizedBox(height: 20),
+        Text(AppStrings.howWillYouPay, style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final method in PaymentMethod.all)
+              ChoiceChip(
+                label: Text(AppStrings.paymentLabel(method)),
+                selected: _payment == method,
+                onSelected: (_) => setState(() => _payment = method),
+              ),
+          ],
+        ),
+        if (_payment != PaymentMethod.payAtVenue) ...[
+          const SizedBox(height: 14),
+          InfoNote(
+            icon: Icons.account_balance_outlined,
+            text: paymentInfo.isEmpty ? AppStrings.askVenueHowToPay : '${AppStrings.howToPayVenue}: $paymentInfo',
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _paymentRef,
+            maxLength: 60,
+            decoration: const InputDecoration(
+              labelText: AppStrings.journalNumber,
+              hintText: AppStrings.journalNumberHint,
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: _note,
+          minLines: 2,
+          maxLines: 4,
+          maxLength: 500,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: AppStrings.bookingNote,
+            hintText: AppStrings.bookingNoteHint,
+            alignLabelWithHint: true,
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+      InfoNote(
+        icon: Icons.event_busy_outlined,
+        text: [
+          AppStrings.freeCancelNote(venue.freeCancelHours),
+          venue.autoConfirm ? AppStrings.confirmedAtOnce : AppStrings.confirmedByVenue,
+        ].join('\n\n'),
+      ),
+      if (_error != null) ...[
+        const SizedBox(height: 16),
+        FormError(_error!),
+      ],
+      const SizedBox(height: 20),
+      if (canBook)
+        PrimaryButton(
+          label: !venue.autoConfirm
+              ? AppStrings.sendBookingRequest
+              : slot == null
+                  ? AppStrings.book
+                  : AppStrings.bookFor(ground.priceOf(slot)),
+          isLoading: _sending,
+          onPressed: _book,
+        )
+      else if (current != null)
+        WebNarrow(
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+            onPressed: () => context.push(Routes.myBookings),
+            child: const Text(AppStrings.myBookings),
+          ),
+        )
+      else if (widget.loggedIn) ...[
+        const InfoNote(icon: anySportIcon, text: AppStrings.addGroundsNote),
+        const SizedBox(height: 16),
+        PrimaryButton(label: AppStrings.addService(UserRole.player), isLoading: _sending, onPressed: _addGrounds),
+      ] else ...[
+        const InfoNote(icon: Icons.person_outline_rounded, text: AppStrings.logInToBookNote),
+        const SizedBox(height: 16),
+        PrimaryButton(label: AppStrings.createAccountToBook, onPressed: () => _continueToBook(signUp: true)),
+        const SizedBox(height: 10),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+          onPressed: () => _continueToBook(signUp: false),
+          child: const Text(AppStrings.logInToBook),
+        ),
+      ],
+    ];
+
     return Form(
       key: _formKey,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                leading: IconTile(icon: sportIcon(ground.sport), size: 48),
-                title: Text(venue.name, style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text(AppStrings.sportLabel(ground.sport)),
-              ),
-            ),
-            if (current != null) ...[
-              const SizedBox(height: 16),
-              InfoNote(
-                icon: Icons.event_available_outlined,
-                text: AppStrings.alreadyBookedHere(AppStrings.bookingTime(current.startsAt, current.endsAt)),
-              ),
-            ],
-            const SizedBox(height: 24),
-            const SectionHeader(AppStrings.chooseDay),
-            const SizedBox(height: 10),
-            DayStrip(selected: _day, onSelected: _setDay),
-            const SizedBox(height: 8),
-            Text(AppStrings.bookUpToAWeek, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 24),
-            const SectionHeader(AppStrings.chooseTime),
-            const SizedBox(height: 10),
-            SlotPicker(
-              ground: ground,
-              day: _day,
-              selected: {if (slot != null) slot},
-              onSelected: (slot) => setState(() {
-                _slot = slot;
-                _error = null;
-              }),
-            ),
-            if (slot != null) ...[
-              const SizedBox(height: 16),
-              BookingSummary(
-                when: AppStrings.bookingTime(BhutanTime.at(_day, slot.startHour), BhutanTime.at(_day, slot.endHour)),
-                price: ground.priceOf(slot),
-              ),
-            ],
-            // Visitors see the times, then log in to fill in the rest.
-            if (canBook) ...[
-              const SizedBox(height: 28),
-              const SectionHeader(AppStrings.yourBooking),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _team,
-                maxLength: 60,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: AppStrings.teamName, hintText: AppStrings.teamNameHint),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _players,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: AppStrings.playersCount),
-                validator: (v) {
-                  final text = v?.trim() ?? '';
-                  if (text.isEmpty) return null;
-                  final n = int.tryParse(text);
-                  return n == null || n < 1 || n > 30 ? AppStrings.invalidPlayers : null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                inputFormatters: PhoneUtils.inputFormatters,
-                decoration: const InputDecoration(
-                  label: RequiredLabel(AppStrings.jobPhone),
-                  hintText: AppStrings.mobileHint,
-                  helperText: AppStrings.bookingPhoneHint,
-                  helperMaxLines: 2,
-                  prefixText: '${AppConstants.countryCode} ',
-                ),
-                validator: (v) => (v ?? '').trim().isEmpty
-                    ? AppStrings.enterMobile
-                    : PhoneUtils.isValidMobile(v!) ? null : AppStrings.invalidMobile,
-              ),
-              const SizedBox(height: 20),
-              Text(AppStrings.howWillYouPay, style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final method in PaymentMethod.all)
-                    ChoiceChip(
-                      label: Text(AppStrings.paymentLabel(method)),
-                      selected: _payment == method,
-                      onSelected: (_) => setState(() => _payment = method),
-                    ),
-                ],
-              ),
-              if (_payment != PaymentMethod.payAtVenue) ...[
-                const SizedBox(height: 14),
-                InfoNote(
-                  icon: Icons.account_balance_outlined,
-                  text: paymentInfo.isEmpty ? AppStrings.askVenueHowToPay : '${AppStrings.howToPayVenue}: $paymentInfo',
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _paymentRef,
-                  maxLength: 60,
-                  decoration: const InputDecoration(
-                    labelText: AppStrings.journalNumber,
-                    hintText: AppStrings.journalNumberHint,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _note,
-                minLines: 2,
-                maxLines: 4,
-                maxLength: 500,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: AppStrings.bookingNote,
-                  hintText: AppStrings.bookingNoteHint,
-                  alignLabelWithHint: true,
-                ),
-              ),
-              const SizedBox(height: 8),
-            ] else
-              const SizedBox(height: 28),
-            InfoNote(
-              icon: Icons.event_busy_outlined,
-              text: [
-                AppStrings.freeCancelNote(venue.freeCancelHours),
-                venue.autoConfirm ? AppStrings.confirmedAtOnce : AppStrings.confirmedByVenue,
-              ].join('\n\n'),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 16),
-              FormError(_error!),
-            ],
-            const SizedBox(height: 20),
-            if (canBook)
-              PrimaryButton(
-                label: !venue.autoConfirm
-                    ? AppStrings.sendBookingRequest
-                    : slot == null
-                        ? AppStrings.book
-                        : AppStrings.bookFor(ground.priceOf(slot)),
-                isLoading: _sending,
-                onPressed: _book,
-              )
-            else if (current != null)
-              WebNarrow(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-                  onPressed: () => context.push(Routes.myBookings),
-                  child: const Text(AppStrings.myBookings),
-                ),
-              )
-            else if (widget.loggedIn) ...[
-              const InfoNote(icon: anySportIcon, text: AppStrings.addGroundsNote),
-              const SizedBox(height: 16),
-              PrimaryButton(label: AppStrings.addService(UserRole.player), isLoading: _sending, onPressed: _addGrounds),
-            ] else ...[
-              const InfoNote(icon: Icons.person_outline_rounded, text: AppStrings.logInToBookNote),
-              const SizedBox(height: 16),
-              PrimaryButton(label: AppStrings.createAccountToBook, onPressed: () => _continueToBook(signUp: true)),
-              const SizedBox(height: 10),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-                onPressed: () => _continueToBook(signUp: false),
-                child: const Text(AppStrings.logInToBook),
-              ),
-            ],
-          ],
+          // A wide window: the day and time beside the booking's details,
+          // across the page; a phone, one under the other.
+          children: WebLayout.isWide(context)
+              ? webColumns(context, choose, details)
+              : [...choose, const SizedBox(height: 28), ...details],
         ),
       ),
     );
@@ -548,91 +556,97 @@ class _Booked extends ConsumerWidget {
           onTap: onTap,
         );
 
+    final happened = <Widget>[
+      Center(
+        child: IconTile(
+          icon: confirmed ? Icons.check_rounded : Icons.schedule_send_rounded,
+          color: confirmed ? p.success : p.brand,
+          size: 72,
+        ),
+      ),
+      const SizedBox(height: 16),
+      Semantics(
+        header: true,
+        liveRegion: true,
+        child: Text(
+          AppStrings.bookingDoneTitle(confirmed: confirmed),
+          textAlign: TextAlign.center,
+          style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        '${venue.name} · ${AppStrings.bookingTime(start, end)}',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontWeight: FontWeight.w700, color: p.inkSoft),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        confirmed ? AppStrings.bookedNow : AppStrings.bookingRequestSent,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: p.muted),
+      ),
+    ];
+    final next = <Widget>[
+      const SectionHeader(AppStrings.whatsNext),
+      const SizedBox(height: 10),
+      Card(
+        child: Column(
+          children: [
+            step(
+              Icons.chat_rounded,
+              AppStrings.tellYourTeam,
+              AppStrings.tellYourTeamHint,
+              color: p.whatsapp,
+              () => shareMessage(
+                context,
+                ShareMessages.booking(venueId: venue.id, venueName: venue.name, startsAt: start, endsAt: end),
+              ),
+            ),
+            const Divider(indent: 70, endIndent: 16),
+            step(
+              opponentIcon,
+              AppStrings.findUsOpponent,
+              AppStrings.needOpponentHint,
+              booking == null
+                  ? null
+                  : () => showAppSheet<void>(
+                        context: context,
+                        showDragHandle: true,
+                        isScrollControlled: true,
+                        useSafeArea: true,
+                        builder: (_) => AskForOpponentSheet(booking: booking),
+                      ),
+            ),
+            const Divider(indent: 70, endIndent: 16),
+            step(
+              Icons.event_note_outlined,
+              AppStrings.myBookings,
+              AppStrings.seeMyBookingsHint,
+              // In place of this page, so back leads to the ground.
+              () => context.pushReplacement(Routes.myBookings),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 24),
+      WebNarrow(
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+          onPressed: () => context.pop(),
+          child: const Text(AppStrings.done),
+        ),
+      ),
+    ];
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: IconTile(
-              icon: confirmed ? Icons.check_rounded : Icons.schedule_send_rounded,
-              color: confirmed ? p.success : p.brand,
-              size: 72,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Semantics(
-            header: true,
-            liveRegion: true,
-            child: Text(
-              AppStrings.bookingDoneTitle(confirmed: confirmed),
-              textAlign: TextAlign.center,
-              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${venue.name} · ${AppStrings.bookingTime(start, end)}',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontWeight: FontWeight.w700, color: p.inkSoft),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            confirmed ? AppStrings.bookedNow : AppStrings.bookingRequestSent,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: p.muted),
-          ),
-          const SizedBox(height: 28),
-          const SectionHeader(AppStrings.whatsNext),
-          const SizedBox(height: 10),
-          Card(
-            child: Column(
-              children: [
-                step(
-                  Icons.chat_rounded,
-                  AppStrings.tellYourTeam,
-                  AppStrings.tellYourTeamHint,
-                  color: p.whatsapp,
-                  () => shareMessage(
-                    context,
-                    ShareMessages.booking(venueId: venue.id, venueName: venue.name, startsAt: start, endsAt: end),
-                  ),
-                ),
-                const Divider(indent: 70, endIndent: 16),
-                step(
-                  opponentIcon,
-                  AppStrings.findUsOpponent,
-                  AppStrings.needOpponentHint,
-                  booking == null
-                      ? null
-                      : () => showAppSheet<void>(
-                            context: context,
-                            showDragHandle: true,
-                            isScrollControlled: true,
-                            useSafeArea: true,
-                            builder: (_) => AskForOpponentSheet(booking: booking),
-                          ),
-                ),
-                const Divider(indent: 70, endIndent: 16),
-                step(
-                  Icons.event_note_outlined,
-                  AppStrings.myBookings,
-                  AppStrings.seeMyBookingsHint,
-                  // In place of this page, so back leads to the ground.
-                  () => context.pushReplacement(Routes.myBookings),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          WebNarrow(
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-              onPressed: () => context.pop(),
-              child: const Text(AppStrings.done),
-            ),
-          ),
-        ],
+        // A wide window: what happened beside what's next, across the page.
+        children: WebLayout.isWide(context)
+            ? webColumns(context, happened, next)
+            : [...happened, const SizedBox(height: 28), ...next],
       ),
     );
   }

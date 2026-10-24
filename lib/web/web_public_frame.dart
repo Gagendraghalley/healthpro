@@ -7,7 +7,6 @@ import '../core/router/route_names.dart';
 import '../core/strings/app_strings.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/auth/providers/auth_providers.dart';
-import 'web_layout.dart';
 import 'web_shell.dart';
 import 'web_strings.dart';
 import 'web_widgets.dart';
@@ -56,56 +55,48 @@ class _TopBar extends ConsumerWidget {
       context.push(Routes.login);
     }
 
+    // Across the whole window, as the page under it is.
     return Container(
+      height: 72,
+      padding: const EdgeInsets.symmetric(horizontal: Space.xl),
       decoration: BoxDecoration(
         color: p.surface,
         border: Border(bottom: BorderSide(color: p.line)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: p.isDark ? 0.3 : 0.03), blurRadius: 18, offset: const Offset(0, 4))],
       ),
-      alignment: Alignment.center,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: WebLayout.gridWidth + 2 * Space.xl),
-        child: SizedBox(
-          height: 72,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.xl),
-            child: Row(
-              children: [
-                WebLogo(size: 32, onTap: () => context.go(Routes.welcome)),
-                const SizedBox(width: 32),
-                _Link(
-                  label: AppStrings.sportsGrounds,
-                  selected: path.startsWith(Routes.grounds),
-                  onTap: () => context.go(Routes.grounds),
-                ),
-                const SizedBox(width: 4),
-                _Link(
-                  label: AppStrings.tournaments,
-                  selected: path.startsWith(Routes.tournaments),
-                  onTap: () => context.go(Routes.tournaments),
-                ),
-                const Spacer(),
-                TextButton(
-                  style:
-                      TextButton.styleFrom(foregroundColor: p.ink, padding: const EdgeInsets.symmetric(horizontal: 16)),
-                  onPressed: logIn,
-                  child: const Text(AppStrings.logIn),
-                ),
-                const SizedBox(width: Space.xs),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 42),
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    shape: const StadiumBorder(),
-                    textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
-                  ),
-                  onPressed: signUp,
-                  child: const Text(WebStrings.getStarted),
-                ),
-              ],
-            ),
+      child: Row(
+        children: [
+          WebLogo(size: 32, onTap: () => context.go(Routes.welcome)),
+          const SizedBox(width: 32),
+          _Link(
+            label: AppStrings.sportsGrounds,
+            selected: path.startsWith(Routes.grounds),
+            onTap: () => context.go(Routes.grounds),
           ),
-        ),
+          const SizedBox(width: 4),
+          _Link(
+            label: AppStrings.tournaments,
+            selected: path.startsWith(Routes.tournaments),
+            onTap: () => context.go(Routes.tournaments),
+          ),
+          const Spacer(),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: p.ink, padding: const EdgeInsets.symmetric(horizontal: 16)),
+            onPressed: logIn,
+            child: const Text(AppStrings.logIn),
+          ),
+          const SizedBox(width: Space.xs),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 42),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              shape: const StadiumBorder(),
+              textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+            ),
+            onPressed: signUp,
+            child: const Text(WebStrings.getStarted),
+          ),
+        ],
       ),
     );
   }
