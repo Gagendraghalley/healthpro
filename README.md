@@ -707,10 +707,11 @@ before. The app uses Google's own account picker and hands Supabase the ID token
    account: you land on Customer Home with your Google name.
 
 How it fits the rest of sign-up:
-- Google (and Apple) only make an account when signing up, i.e. after picking on Welcome
-  how they'll use Kuzu Help. Logging in with a Google or Apple account whose email no
-  account uses says *No account uses this email yet*, as logging in with a password does,
-  and makes nothing (the app checks `is_email_registered` before Supabase signs in).
+- In the phone apps, Google (and Apple) only make an account when signing up, i.e. after
+  picking on Welcome how they'll use Kuzu Help. Logging in with a Google or Apple account
+  whose email no account uses says *No account uses this email yet*, as logging in with a
+  password does, and makes nothing (the app checks `is_email_registered` before Supabase
+  signs in). The website signs it up as a player instead (see the website's notes below).
 - The database makes every new Google account a customer (Google can't carry the role the
   way the email code's metadata does). Right after, the splash calls `claim_signup_role`,
   which makes it a worker or player when that's what they picked on Welcome. It only works
@@ -724,6 +725,16 @@ How it fits the rest of sign-up:
   password* (or with *Forgot password?*) to log in with email too.
 - If the button shows an error, check the Web client ID in both `config/dev.json` and
   Supabase, and on Android the SHA-1 of the key the app was signed with.
+- **Works for you but not for others?** In order of likelihood:
+  1. *Google Auth Platform → Audience* still says **Testing**: only the test users listed
+     there can sign in (everyone else sees *Access blocked*). Press **Publish app**.
+  2. Android phones that installed the app from Google Play: Play re-signs it with its
+     *App signing key*, so that key's SHA-1 needs an Android client too (step 2). Your own
+     phone, run from your computer, uses the debug or upload key instead.
+  3. The website at an address its Web client doesn't list (*Authorized JavaScript
+     origins*, below), such as `https://www.…` next to the bare domain.
+  4. The website opened inside Facebook, Messenger, WeChat or another app's own browser:
+     Google refuses those, so the button says to open the page in Chrome or Safari.
 
 ## Continue with Google (and Apple) on the website
 
@@ -750,7 +761,12 @@ flutter run -d chrome --web-port 8080 --dart-define-from-file=config/dev.json
 (Not port 5000: on a Mac, AirPlay Receiver uses it.)
 
 Notes:
-- On the website a sign-up is always as a player (it is the sports side).
+- On the website a sign-up is always as a player (it is the sports side). So there, unlike
+  in the phone apps, logging in with Google or Apple with an email no account uses signs
+  it up as a player instead of saying *No account uses this email yet*.
+- Where Google's button can't work, the website shows the app's own button, which says
+  why when tapped: inside another app's browser, or when the browser blocks Google's
+  script (Brave, some ad blockers) or it doesn't load within 15 seconds.
 - **Apple** on the website goes to Apple's own page through Supabase and back
   (`AuthRepository.signInOnWeb`). It needs Supabase's Apple provider to have a Services ID and
   secret key for the web, and the website's address in Supabase → Authentication → URL

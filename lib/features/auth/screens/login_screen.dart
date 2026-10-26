@@ -196,7 +196,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               if (canUseGoogle) ...[
                 // The website: Google's own button, but the app's while it logs in.
                 if (kIsWeb && !_usingGoogle)
-                  WebGoogleButton(ready: auth.googleReadyOnWeb)
+                  WebGoogleButton(
+                    ready: auth.googleReadyOnWeb,
+                    onUnavailable: (why) => setState(() {
+                      _alreadyRegistered = false;
+                      _error = why;
+                    }),
+                  )
                 else
                   GoogleButton(onPressed: _busy ? null : _continueWithGoogle, isLoading: _usingGoogle),
                 const SizedBox(height: 18),

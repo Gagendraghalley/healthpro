@@ -82,12 +82,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authRepositoryProvider);
   final authChanges = _StreamListenable(auth.authChanges);
   ref.onDispose(authChanges.dispose);
+  var wasLoggedIn = auth.isLoggedIn;
 
   return GoRouter(
     initialLocation: Routes.splash,
     refreshListenable: authChanges, // re-check the redirect on every log in / log out
-    // fullPath is the route's pattern ('/grounds/venue/:id'), so a venue's page matches _publicRoutes.
-    redirect: (context, state) => _redirect(auth.isLoggedIn, state.fullPath ?? state.matchedLocation),
+    redirect: (context, state) {
+      final loggedIn = auth.isLoggedIn;
+      final loggedOut = wasLoggedIn && !loggedIn;
+      wasLoggedIn = loggedIn;
+      // Logging out (or the session ending) leaves every page for Welcome,
+      // sports pages too: they're public, but were showing the user's frame
+      // and data, which nothing else rebuilds.
+      if (loggedOut) return Routes.welcome;
+      // fullPath is the route's pattern ('/grounds/venue/:id'), so a venue's page matches _publicRoutes.
+      return _redirect(loggedIn, state.fullPath ?? state.matchedLocation);
+    },
     // On the web, inside the wide window's frames (lib/web/); as they are on phones.
     routes: webShellRoutes([
       GoRoute(path: Routes.splash, builder: (_, __) => const SplashScreen()),

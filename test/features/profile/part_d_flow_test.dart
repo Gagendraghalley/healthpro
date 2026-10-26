@@ -1,8 +1,10 @@
 import 'package:sports_services/core/constants/app_constants.dart';
+import 'package:sports_services/core/router/route_names.dart';
 import 'package:sports_services/core/strings/app_strings.dart';
 import 'package:sports_services/core/theme/theme_mode.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../helpers/fakes.dart';
 
@@ -116,6 +118,18 @@ void main() {
     await confirmDialog(tester, AppStrings.logout);
     expect(fakes.auth.isLoggedIn, isFalse);
     expect(find.text(AppStrings.whatToDo), findsOneWidget); // back on Welcome
+  });
+
+  testWidgets('logging out on a page visitors may see too (grounds) also returns to Welcome', (tester) async {
+    // As the website's sidebar does, from any page.
+    final fakes = await pumpApp(tester, role: UserRole.player, loggedIn: true, hasPassword: true);
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go(Routes.grounds);
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.whatToDo), findsNothing);
+
+    await fakes.auth.signOut();
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.whatToDo), findsOneWidget); // on Welcome, not left on the grounds
   });
 
   testWidgets('users cannot reach admin tools', (tester) async {

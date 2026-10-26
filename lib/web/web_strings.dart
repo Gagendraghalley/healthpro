@@ -139,6 +139,12 @@ abstract final class WebStrings {
     return 'Log in with the same email and password$or on both. Your bookings, teams and notifications go with you.';
   }
 
+  // Continue with Google, where Google's button can't work (WebGoogleButton).
+  static const googleInAppBrowser = "Google doesn't allow signing in inside apps like Facebook, Messenger or WeChat. "
+      'Open this page in Chrome or Safari (from the ⋯ menu), or use your email.';
+  static const googleDidntLoad = "Google sign-in didn't load in this browser. Check your internet, or turn off "
+      'any blocker for this site, then reload the page. Or use your email.';
+
   static const appFaq = 'Can I use my account in the app?';
   static const appFaqAnswer = 'Yes. The app and this website share one account, so there is nothing new to sign up for.';
   static const getTheApp = 'Get the Kuzu Help app';

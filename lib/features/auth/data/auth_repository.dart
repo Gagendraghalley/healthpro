@@ -70,18 +70,25 @@ class AuthRepository {
   static Future<void>? _googleReady;
   static const _googleScopes = ['email', 'profile'];
 
+  /// The longest logging out waits for Google's picker to forget the account.
+  static const _googleSignOutLimit = Duration(seconds: 3);
+
   Future<void> _setUpGoogle() {
     if (kIsWeb) {
-      // The website has the Web client only.
+      // The website has the Web client only. Never tried again: the web
+      // package allows one setup per page, and it waits for Google's script,
+      // which never comes when the browser blocks it (WebGoogleButton then
+      // says so).
       return _googleReady ??=
           GoogleSignIn.instance.initialize(clientId: Env.googleWebClientIdOnWeb, nonce: _hash(_nonce));
     }
     final ids = Env.googleClientIds!;
-    return _googleReady ??= GoogleSignIn.instance.initialize(
-      clientId: ids.iosClientId,
-      serverClientId: ids.webClientId,
-      nonce: _hash(_nonce),
-    );
+    return _googleReady ??= GoogleSignIn.instance
+        .initialize(clientId: ids.iosClientId, serverClientId: ids.webClientId, nonce: _hash(_nonce))
+        .catchError((Object e, StackTrace stack) {
+      _googleReady = null; // the next tap tries again
+      Error.throwWithStackTrace(e, stack);
+    });
   }
 
   /// The website's Google: done once Google Sign-In is set up there, for its
@@ -136,14 +143,29 @@ class AuthRepository {
     }
     // Where the picker granted it already, the access token lets Supabase
     // check the ID token further. Never asks the user again for it (on the
-    // website, there is none).
-    final authorization = await account.authorizationClient.authorizationForScopes(_googleScopes);
-    await _db.auth.signInWithIdToken(
-      provider: OAuthProvider.google,
-      idToken: idToken,
-      accessToken: authorization?.accessToken,
-      nonce: _nonce,
-    );
+    // website, there is none), and logging in goes on without it: some
+    // Android phones' Google Play services fail to give it.
+    String? accessToken;
+    try {
+      accessToken = (await account.authorizationClient.authorizationForScopes(_googleScopes))?.accessToken;
+    } catch (_) {
+      accessToken = null;
+    }
+    try {
+      await _db.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
+        accessToken: accessToken,
+        nonce: _nonce,
+      );
+    } on AuthRetryableFetchException {
+      rethrow; // no internet: said as for everything else
+    } on AuthException catch (e) {
+      if (e.code == ErrorCode.providerDisabled.code) rethrow;
+      // Supabase turned the token down (e.g. a client ID it doesn't list):
+      // a Google problem, not one with the email form below it.
+      throw GoogleSignInException(code: GoogleSignInExceptionCode.unknownError, description: e.message);
+    }
     return true;
   }
 
@@ -237,21 +259,23 @@ class AuthRepository {
   }
 
   /// Supabase removes the session from the phone before telling the server,
-  /// so logging out works offline; the server's error is ignored. Google's
-  /// picker forgets the account too, so someone else can pick theirs.
+  /// so logging out works offline and the router moves on at once; the
+  /// server's error is ignored. Then Google's picker forgets the account,
+  /// so someone else can pick theirs: only after, and for a few seconds at
+  /// most, as Google can be slow or, in a browser that blocks it, never answer.
   Future<void> signOut() async {
-    if (usesGoogle && canUseGoogle) {
-      try {
-        await _setUpGoogle();
-        await GoogleSignIn.instance.signOut();
-      } catch (_) {
-        // Only the picker's memory; logging out of Kuzu Help goes on.
-      }
-    }
+    final forgetGoogle = usesGoogle && canUseGoogle;
     try {
       await _db.auth.signOut();
     } on AuthException {
       // Already logged out on this phone.
+    }
+    if (!forgetGoogle) return;
+    try {
+      await _setUpGoogle().timeout(_googleSignOutLimit);
+      await GoogleSignIn.instance.signOut().timeout(_googleSignOutLimit);
+    } catch (_) {
+      // Only the picker's memory; logging out of Kuzu Help is done.
     }
   }
 }

@@ -4,8 +4,9 @@ import 'package:flutter/widgets.dart';
 /// phones, which have Google's picker behind the app's own GoogleButton.
 class WebGoogleButton extends StatelessWidget {
   final Future<void> ready;
+  final void Function(String why) onUnavailable;
 
-  const WebGoogleButton({super.key, required this.ready});
+  const WebGoogleButton({super.key, required this.ready, required this.onUnavailable});
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();

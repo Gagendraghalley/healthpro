@@ -64,8 +64,12 @@ class Env {
 
   /// Firebase for this phone's platform, or null when config/dev.json has no
   /// Firebase keys for it (or still has the example values): then there are
-  /// no push notifications, and everything else works as before.
+  /// no push notifications, and everything else works as before. Always null
+  /// on the website: there defaultTargetPlatform is the browser's system, and
+  /// a phone's browser would otherwise take its app's keys, asking to show
+  /// notifications and slowing logging out (PushRepository.unregister).
   static FirebaseOptions? get firebaseOptions {
+    if (kIsWeb) return null;
     final (appId, apiKey) = switch (defaultTargetPlatform) {
       TargetPlatform.android => (_firebaseAndroidAppId, _firebaseAndroidApiKey),
       TargetPlatform.iOS => (_firebaseIosAppId, _firebaseIosApiKey),

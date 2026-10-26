@@ -73,11 +73,12 @@ final startRouteProvider = FutureProvider.autoDispose<String>((ref) async {
     ref.invalidate(myProfileProvider);
     profile = (await profiles.getMyProfile())!;
   }
-  // Back on the website from Apple's page, reloaded (WebSocialSignIn). The
-  // website is the sports side: signing up there is as a player, below.
-  // Logging in that way can't check first that the account is there, so one
-  // made just now becomes a player too rather than a customer
-  // (claim_signup_role leaves any other account as it is).
+  // Back on the website from Apple's page, reloaded, or logged in there with
+  // Google's button (WebSocialSignIn). The website is the sports side:
+  // signing up there is as a player, below. Logging in that way doesn't
+  // check first that the account is there, so one made just now becomes a
+  // player too rather than a customer (claim_signup_role leaves any other
+  // account as it is).
   if (kIsWeb) {
     final returned = await WebSocialSignIn.take();
     if (returned != null) {
@@ -187,9 +188,23 @@ class AuthActions {
 
   /// The website's 'Continue with Google': Google's own button there has
   /// picked [account] (AuthRepository.googleAccountsOnWeb). Then all is as
-  /// on the phones.
-  Future<bool> continueWithGoogleAccount(GoogleSignInAccount account) =>
-      _continueWith((beforeSignIn) => _repo.signInWithGoogleAccount(account, beforeSignIn: beforeSignIn));
+  /// on the phones, except that logging in with a Google account no account
+  /// uses signs it up, as Apple does on the website: there is only the one
+  /// way to use Kuzu Help there, as a player, so nothing to choose first. The
+  /// splash makes a just-made account a player (WebSocialSignIn).
+  Future<bool> continueWithGoogleAccount(GoogleSignInAccount account) async {
+    final loggingIn = _ref.read(chosenRoleProvider) == null;
+    if (loggingIn) await WebSocialSignIn.save(signingUp: false, back: _ref.read(afterLoginRouteProvider));
+    var signedIn = false;
+    try {
+      return signedIn = await _continueWith(
+        (beforeSignIn) => _repo.signInWithGoogleAccount(account, beforeSignIn: beforeSignIn),
+        mustHaveAccount: false,
+      );
+    } finally {
+      if (loggingIn && !signedIn) await WebSocialSignIn.take(); // not logged in: forget it
+    }
+  }
 
   /// A3 'Continue with Apple' (iPhones), the same way with Apple's sheet. The
   /// first time, the splash also gives the account the name Apple shared.
@@ -210,8 +225,8 @@ class AuthActions {
     return _repo.signInOnWeb(provider);
   }
 
-  Future<bool> _continueWith(
-      Future<bool> Function(Future<void> Function(String? email)? beforeSignIn) signIn) async {
+  Future<bool> _continueWith(Future<bool> Function(Future<void> Function(String? email)? beforeSignIn) signIn,
+      {bool mustHaveAccount = true}) async {
     _forgetCodeRequest();
     final role = _ref.read(chosenRoleProvider);
     // Set before signing in: the splash starts as soon as they're logged in.
@@ -221,7 +236,7 @@ class AuthActions {
       // Logging in only goes into an account that's there. Otherwise a new
       // Google or Apple account would be made a customer without them ever
       // choosing how they'll use Kuzu Help: they sign up from Welcome instead.
-      return signedIn = await signIn(role == null ? _mustHaveAccount : null);
+      return signedIn = await signIn(role == null && mustHaveAccount ? _mustHaveAccount : null);
     } finally {
       if (!signedIn) _forgetCodeRequest();
     }

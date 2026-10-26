@@ -7,7 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// (AuthRepository.signInOnWeb): the phones' account pickers aren't there in
 /// a browser. What the splash (A1) needs from before is kept in the browser
 /// meanwhile: whether it was a sign-up, and where to go back to (a ground's
-/// booking). Only the website uses this.
+/// booking). Logging in with Google's own button there, which stays on the
+/// page, keeps it the same way, so that a new account becomes a player
+/// (AuthActions.continueWithGoogleAccount). Only the website uses this.
 abstract final class WebSocialSignIn {
   static const _key = 'web_social_sign_in';
 
