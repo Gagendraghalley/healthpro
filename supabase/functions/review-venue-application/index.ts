@@ -24,7 +24,7 @@
 // Secrets (Edge Functions > Secrets): the SMTP ones of send-invoice (README,
 // 'Invoice emails'): SMTP_USER and SMTP_PASS, and if you set them there
 // SMTP_HOST, SMTP_PORT, INVOICE_FROM and INVOICE_REPLY_TO. Optional:
-// APP_URL, the website where managers log in (e.g. https://kuzuhelp.bt),
+// APP_URL, the website where managers log in (e.g. https://kuzuhelp.com),
 // named in the emails. Without SMTP, grounds are still approved and sent
 // back; only the emails don't go.
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided

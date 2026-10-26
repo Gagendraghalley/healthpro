@@ -9,6 +9,11 @@ set -euo pipefail
 : "${SUPABASE_URL:?Add SUPABASE_URL to the hosting environment variables}"
 : "${SUPABASE_ANON_KEY:?Add SUPABASE_ANON_KEY to the hosting environment variables}"
 
+# The website's address (README, 'Showing up on Google'): shared links, the
+# grounds' QR posters and the pages for Google use it. A SITE_URL variable on
+# the host replaces it.
+export SITE_URL="${SITE_URL:-https://kuzuhelp.com}"
+
 FLUTTER_VERSION=3.38.5
 if ! command -v flutter >/dev/null; then
   sdk="$HOME/flutter-$FLUTTER_VERSION"
@@ -22,10 +27,9 @@ flutter build web --release \
   --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
   --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID:-}" \
   --dart-define=APPLE_ON_WEB="${APPLE_ON_WEB:-false}" \
-  --dart-define=SITE_URL="${SITE_URL:-}" \
+  --dart-define=SITE_URL="$SITE_URL" \
   "$@"
 
 # Plain pages of the grounds, which Google can read, with sitemap.xml and
-# robots.txt (README, 'Showing up on Google'). Without SITE_URL it says so,
-# and the website deploys without them.
+# robots.txt (README, 'Showing up on Google'), under SITE_URL.
 node scripts/build_seo_pages.mjs build/web

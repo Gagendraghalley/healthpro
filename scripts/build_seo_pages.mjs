@@ -10,7 +10,7 @@
 // Flutter build, so a new ground gets its page on the next deploy. Nothing
 // to install (Node 18+).
 //
-//   SUPABASE_URL=... SUPABASE_ANON_KEY=... SITE_URL=https://kuzuhelp.bt \
+//   SUPABASE_URL=... SUPABASE_ANON_KEY=... SITE_URL=https://kuzuhelp.com \
 //     node scripts/build_seo_pages.mjs [build/web]
 //
 // SITE_URL is the website's address, which Google lists the pages under.
@@ -29,7 +29,7 @@ function skip(message) {
   console.warn(`⚠ Pages for Google not written: ${message}`);
   process.exit(0);
 }
-if (!site) skip("set SITE_URL, the website's address (e.g. https://kuzuhelp.bt)");
+if (!site) skip("set SITE_URL, the website's address (e.g. https://kuzuhelp.com)");
 if (!supabaseUrl || !anonKey) skip("SUPABASE_URL and SUPABASE_ANON_KEY are needed");
 
 /** Rows anyone can read, as a visitor who hasn't logged in. */

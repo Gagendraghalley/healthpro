@@ -576,15 +576,17 @@ football and badminton grounds in Thimphu") and one for each ground players can 
 its sports, prices, rating and a **See free times and book** button into the app. It also
 writes `sitemap.xml` and `robots.txt`. A new ground gets its page on the next deploy.
 
-1. In Cloudflare → the `kuzu-help` Worker → Settings → Build → Variables, add `SITE_URL`,
-   the website's address (e.g. `https://kuzuhelp.bt`), and deploy again. Without it the
-   build says "Pages for Google not written" and deploys without them.
+1. The website's address is **https://kuzuhelp.com** (bought through Cloudflare, so in the
+   same account). `wrangler.jsonc` keeps it and `www.kuzuhelp.com` on the Worker (its
+   `routes`, with their HTTPS), and `scripts/build_web.sh` builds with it as `SITE_URL`. A
+   `SITE_URL` variable in Cloudflare → the `kuzu-help` Worker → Settings → Build →
+   Variables replaces it, for another address. Keep auto-renew on in Cloudflare → Domains.
 2. In [Google Search Console](https://search.google.com/search-console), add the website,
    prove it's yours (Cloudflare can add the DNS record for you), and under Sitemaps submit
    `sitemap.xml`. Pages usually show in Google within days to a few weeks.
 3. Deploy at least once a week (Cloudflare → Deployments → Retry, or any push), so new
    grounds get their pages.
-4. Put the same address in `config/dev.json` as `"SITE_URL": "https://kuzuhelp.bt"` (see
+4. Put the same address in `config/dev.json` as `"SITE_URL": "https://kuzuhelp.com"` (see
    `config/dev.example.json`) before building the phone apps.
 
 The same address powers **sharing**. A ground's page (*Share this ground*), a tournament's

@@ -32,7 +32,7 @@ class Env {
   static bool get googleOnWeb => googleWebClientIdOnWeb != null;
 
   // The website's address that stays (optional; README, 'Showing up on
-  // Google'), e.g. https://kuzuhelp.bt: links shared from the app and the
+  // Google'), e.g. https://kuzuhelp.com: links shared from the app and the
   // grounds' QR posters open its pages.
   static const _siteUrl = String.fromEnvironment('SITE_URL');
 

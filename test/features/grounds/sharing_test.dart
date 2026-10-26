@@ -32,7 +32,7 @@ void main() {
       opponentPosts: [opponentPost(note: 'Friendly.')]);
 
   testWidgets("a ground's page shares it, with a link to its page", (tester) async {
-    websiteAt('https://kuzuhelp.bt');
+    websiteAt('https://kuzuhelp.com');
     final fakes = await openPlayer(tester);
     await scrollAndTap(tester, find.text('Changli Futsal').first);
 
@@ -40,7 +40,7 @@ void main() {
     final message = fakes.files.messages.single;
     expect(message, startsWith('Book Changli Futsal'));
     expect(message, contains('from Nu. 1,000 an hour'));
-    expect(message, endsWith('https://kuzuhelp.bt/#/grounds/venue/venue-1'));
+    expect(message, endsWith('https://kuzuhelp.com/#/grounds/venue/venue-1'));
   });
 
   testWidgets("without the website's address, the message says where to get the app", (tester) async {
@@ -54,7 +54,7 @@ void main() {
   });
 
   testWidgets('a match that needs an opponent is shared from Find a match', (tester) async {
-    websiteAt('https://kuzuhelp.bt');
+    websiteAt('https://kuzuhelp.com');
     final fakes = await openPlayer(tester);
     await scrollAndTap(tester, find.text(AppStrings.findMatch));
 
@@ -62,7 +62,7 @@ void main() {
     final message = fakes.files.messages.single;
     expect(message, startsWith('Karma FC needs an opponent at Changli Futsal'));
     expect(message, contains(AppStrings.willPlay));
-    expect(message, endsWith('https://kuzuhelp.bt/#/grounds/venue/venue-1'));
+    expect(message, endsWith('https://kuzuhelp.com/#/grounds/venue/venue-1'));
   });
 
   group('ground managers', () {
@@ -70,7 +70,7 @@ void main() {
         role: UserRole.groundManager, loggedIn: true, hasPassword: true, venues: [venue(manager: me)], grounds: [court]);
 
     testWidgets('print a poster whose QR code opens their ground, once the address is set', (tester) async {
-      websiteAt('https://kuzuhelp.bt');
+      websiteAt('https://kuzuhelp.com');
       final fakes = await openManager(tester);
 
       await scrollAndTap(tester, find.text(AppStrings.posterTitle));
