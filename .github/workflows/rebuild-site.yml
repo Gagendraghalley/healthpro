@@ -1,0 +1,34 @@
+# Every night (02:30 in Bhutan) this asks Cloudflare to build and deploy the
+# website again, so grounds approved during the day get their pages for
+# Google and their place in sitemap.xml (README, "Showing up on Google")
+# without anyone pushing. It calls the kuzuhelp Pages project's deploy hook,
+# kept in the CLOUDFLARE_DEPLOY_HOOK secret. A build is about 5 minutes; the
+# free plan allows 500 a month.
+name: Rebuild website
+
+on:
+  schedule:
+    - cron: '30 20 * * *' # 20:30 UTC is 02:30 in Bhutan
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rebuild-website
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Ask Cloudflare to build the website
+        env:
+          HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::The CLOUDFLARE_DEPLOY_HOOK secret is missing (see Showing up on Google in the README)"
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 30 -X POST "$HOOK" > /dev/null
+          echo "Cloudflare is building the website; it's live in about 5 minutes."

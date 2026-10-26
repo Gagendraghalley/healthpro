@@ -586,8 +586,14 @@ writes `sitemap.xml` and `robots.txt`. A new ground gets its page on the next de
 2. In [Google Search Console](https://search.google.com/search-console), add the website,
    prove it's yours (Cloudflare can add the DNS record for you), and under Sitemaps submit
    `sitemap.xml`. Pages usually show in Google within days to a few weeks.
-3. Deploy at least once a week (Cloudflare → Deployments → Retry, or any push), so new
-   grounds get their pages.
+3. New grounds get their pages when the website is built again: on every push, and every
+   night at 02:30 (Bhutan) by `.github/workflows/rebuild-site.yml`, which calls the Pages
+   project's deploy hook. To set it up once: Workers & Pages → `kuzuhelp` → Settings →
+   Builds → **Deploy hooks** → *Add deploy hook* (name `nightly`, branch `main`) and copy
+   its URL; then GitHub → the repository → Settings → Secrets and variables → Actions →
+   *New repository secret*, named `CLOUDFLARE_DEPLOY_HOOK`, with that URL. Try it from
+   GitHub → Actions → *Rebuild website* → *Run workflow*. Keep the URL private: anyone
+   with it can start builds.
 4. Put the same address in `config/dev.json` as `"SITE_URL": "https://kuzuhelp.com"` (see
    `config/dev.example.json`) before building the phone apps.
 
@@ -918,7 +924,7 @@ own iPhone and check it, then on the version's page pick the build → *Add for 
 | `web/badges` | Google Play's and the App Store's own badges, for the website's "Get the app" section, footer and phone-browser card. The store links they open are in `lib/web/web_get_app.dart` (`AppStores`) |
 | `supabase/` | `schema.sql` (run once), `updates.sql` (run after it; safe to re-run), and the Edge Functions: delete-account (Settings → Delete account), send-push (push notifications), send-invoice (payment invoices by email), send-tournament-email (tournament news to teams' captains), create-venue-manager (ground managers' accounts) and review-venue-application (approving grounds sent from Register your ground, and emailing their login) |
 | `scripts/` | `release.sh`: build and upload to both stores in one command; `play_upload.mjs`: its Google Play upload; `build_web.sh`: the website's build on Cloudflare; `build_seo_pages.mjs`: its pages for Google (see Showing up on Google); `ground_leads.ts`: grounds to invite, found with Claude (see Finding grounds to invite) |
-| `.github/workflows/` | `backup.yml`: the weekly backup to Cloudflare R2 (see Backups) |
+| `.github/workflows/` | `backup.yml`: the weekly backup to Cloudflare R2 (see Backups); `rebuild-site.yml`: the website built again every night, for new grounds' pages (see Showing up on Google) |
 
 Each feature has `screens/` (display only), `providers/` (Riverpod state) and
 `data/` (the only files that talk to Supabase).
