@@ -5,8 +5,9 @@
 // This writes plain HTML pages into the web build for the grounds players
 // can book (venue_directory): /grounds/, one for each dzongkhag
 // (/grounds/thimphu/) and one for each ground (/grounds/thimphu/<name>/),
-// each with a button into the app to book, plus sitemap.xml and robots.txt
-// (README, 'Showing up on Google'). scripts/build_web.sh runs it after the
+// each with a button into the app to book; /tournaments/ and one for each
+// published tournament (/tournaments/<name>/), with its teams and winners;
+// plus sitemap.xml and robots.txt (README, 'Showing up on Google'). scripts/build_web.sh runs it after the
 // Flutter build, so a new ground gets its page on the next deploy. Nothing
 // to install (Node 18+).
 //
@@ -53,6 +54,24 @@ try {
   skip(`the grounds couldn't be read (${e.message})`);
 }
 
+// Tournaments: every one that's published (tournament_list hides drafts
+// from visitors), with the teams and the winning teams everyone sees in the
+// app. Never players' names or the organiser's phone. If they can't be
+// read, the grounds' pages are written all the same.
+let tournaments = null, teams = [], awards = [];
+try {
+  [tournaments, teams, awards] = await Promise.all([
+    read("tournament_list?select=id,venue_id,venue_name,venue_town,venue_dzongkhag,name,season,sport,description," +
+      "banner_url,status,format,starts_on,ends_on,day_start_minute,day_end_minute,max_teams,team_count,entry_fee_nu," +
+      "registration_opens_at,registration_closes_at&status=neq.draft&order=starts_on.desc,name"),
+    read("tournament_team_directory?select=id,tournament_id,name&order=name"),
+    read("tournament_awards?select=tournament_id,kind,team_id&kind=in.(champion,runner_up,third_place)&order=position"),
+  ]);
+} catch (e) {
+  tournaments = null;
+  console.warn(`⚠ Pages for tournaments not written: they couldn't be read (${e.message})`);
+}
+
 // ---------------------------------------------------------------------------
 // Words and links.
 
@@ -76,7 +95,12 @@ const hour = (h) => h % 24 === 0 ? "midnight" : h === 12 ? "noon" : h < 12 ? `${
 const stars = (v) => v.review_count > 0
   ? `★ ${Number(v.avg_rating).toFixed(1)} (${v.review_count} review${v.review_count === 1 ? "" : "s"})`
   : "";
-const place = (v) => [v.town, v.dzongkhag].filter(Boolean).filter((p, i, a) => a.indexOf(p) === i).join(", ");
+/** Places joined with commas, each named once: a town typed as 'Babesa, Thimphu' in Thimphu reads 'Babesa, Thimphu'. */
+const places = (...parts) => parts.flatMap((p) => String(p ?? "").split(","))
+  .map((p) => p.trim()).filter(Boolean)
+  .filter((p, i, a) => a.findIndex((o) => o.toLowerCase() === p.toLowerCase()) === i)
+  .join(", ");
+const place = (v) => places(v.town, v.dzongkhag);
 // The app's page for a ground, where players see its free times and book.
 const appLink = (v) => `/#/grounds/venue/${v.id}`;
 
@@ -93,6 +117,86 @@ for (const v of venues) {
   byDzongkhag.set(v.dzongkhag, list);
 }
 const dzongkhagPath = (dz) => `/grounds/${slug(dz)}/`;
+
+// ---------------------------------------------------------------------------
+// Tournaments' words. Their state is as of the build, which runs every night.
+
+const BHUTAN = 6 * 3600e3; // Bhutan is UTC+6, all year
+const today = new Date(Date.now() + BHUTAN).toISOString().slice(0, 10);
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** '25 Oct 2026' (or '25 Oct') from '2026-10-25'. */
+const dayWords = (date, year = true) => {
+  const [y, m, d] = date.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]}${year ? ` ${y}` : ""}`;
+};
+/** '25–26 Oct 2026', '30 Oct – 2 Nov 2026', or the one day. */
+function dateRange(from, to) {
+  if (from === to) return dayWords(from);
+  if (from.slice(0, 4) !== to.slice(0, 4)) return `${dayWords(from)} – ${dayWords(to)}`;
+  if (from.slice(0, 7) !== to.slice(0, 7)) return `${dayWords(from, false)} – ${dayWords(to)}`;
+  return `${Number(from.slice(8))}–${dayWords(to)}`;
+}
+const clock = (h, m) => m === 0 ? hour(h) : `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+/** A Bhutan day and a minute of it, as schema.org wants: '2026-10-25T09:00:00+06:00'. */
+const at = (date, minute) => {
+  const m = Math.min(Math.max(minute, 0), 24 * 60 - 1);
+  return `${date}T${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00+06:00`;
+};
+/** An instant, as Bhutan reads it: '24 Oct, 6 pm'; midnight is the end of the day before ('24 Oct'). */
+function momentWords(instant) {
+  const local = new Date(Date.parse(instant) + BHUTAN);
+  const [h, m] = [local.getUTCHours(), local.getUTCMinutes()];
+  if (h === 0 && m === 0) return dayWords(new Date(local.getTime() - 864e5).toISOString().slice(0, 10), false);
+  return `${dayWords(local.toISOString().slice(0, 10), false)}, ${clock(h, m)}`;
+}
+const FORMATS = { groups_knockout: "groups, then knockouts", league: "a league", knockout: "knockouts" };
+const PLACES = { champion: "Champions", runner_up: "Runners-up", third_place: "Third place" };
+
+/** Where a tournament is: coming up (and whether teams can register), being played, finished or cancelled. */
+function stateOf(t) {
+  if (t.status === "cancelled") return { label: "Cancelled", sentence: "This tournament was cancelled." };
+  const champion = t.winners.find((w) => w.kind === "champion");
+  if (t.status === "completed" || today > t.ends_on) {
+    return { label: "Finished", sentence: champion ? `Won by ${champion.team}.` : "It has been played." };
+  }
+  if (today >= t.starts_on) return { label: "Being played now", ahead: true, sentence: "It's being played now." };
+  const now = Date.now();
+  const opens = t.registration_opens_at;
+  const closes = t.registration_closes_at ?? at(t.starts_on, t.day_start_minute ?? 9 * 60);
+  if (opens && now < Date.parse(opens)) {
+    return { label: "Coming up", ahead: true, sentence: `Teams can register from ${momentWords(opens)}.` };
+  }
+  if (now < Date.parse(closes)) {
+    return { label: "Teams can register", ahead: true, open: true, sentence: `Teams can register until ${momentWords(closes)}.` };
+  }
+  return { label: "Coming up", ahead: true, sentence: "Registration has closed." };
+}
+
+// Each tournament's address on the site: its name and season, made
+// different if two share one; with its venue's page, if it has one.
+const venueById = new Map(venues.map((v) => [v.id, v]));
+const tournamentSlugs = new Set();
+for (const t of tournaments ?? []) {
+  t.title = t.season && !t.name.includes(t.season) ? `${t.name} ${t.season}` : t.name;
+  const base = slug(t.title);
+  t.path = `/tournaments/${tournamentSlugs.has(base) ? `${base}-${t.id.slice(0, 6)}` : base}/`;
+  tournamentSlugs.add(base);
+  t.where = places(t.venue_town, t.venue_dzongkhag);
+  t.venue = venueById.get(t.venue_id);
+  t.teams = teams.filter((x) => x.tournament_id === t.id);
+  t.winners = awards
+    .filter((a) => a.tournament_id === t.id)
+    .map((a) => ({ kind: a.kind, team: t.teams.find((x) => x.id === a.team_id)?.name }))
+    .filter((w) => w.team);
+  t.state = stateOf(t);
+}
+// Coming up and being played first, soonest first; then the rest, latest first.
+const tournamentsAhead = (tournaments ?? []).filter((t) => t.state.ahead).sort((a, b) => a.starts_on.localeCompare(b.starts_on));
+const tournamentsPast = (tournaments ?? []).filter((t) => !t.state.ahead);
+const hasTournaments = tournamentsAhead.length + tournamentsPast.length > 0;
+/** The tournaments that pass [test] worth showing on a ground's or dzongkhag's page: those ahead, then the latest played. */
+const shownTournaments = (test) =>
+  [...tournamentsAhead.filter(test), ...tournamentsPast.filter((t) => test(t) && t.status !== "cancelled")].slice(0, 6);
 
 // ---------------------------------------------------------------------------
 // The pages.
@@ -129,6 +233,7 @@ function page({ path, title, description, image, jsonLd, body }) {
 ${body}
 </main>
 <footer>
+  <p><a href="/grounds/">Sports grounds</a>${hasTournaments ? ` · <a href="/tournaments/">Tournaments</a>` : ""}</p>
   <p><b>Run a sports ground?</b> Players in Bhutan book on Kuzu Help. <a href="/#/register-ground">Register your ground</a></p>
   <p>Get the app: <a href="https://play.google.com/store/apps/details?id=bt.kuzuhelp.app">Google Play</a> · <a href="https://apps.apple.com/app/id6818068893">App Store</a></p>
   <p>© Kuzu Help · Bhutan · <a href="/privacy.html">Privacy</a></p>
@@ -158,6 +263,17 @@ function groundLine(g) {
     ? ` (${nu(g.evening_price_nu)} from ${hour(g.evening_from_hour)})`
     : "";
   return `<li><b>${esc(g.name)}</b>: ${esc(about)}. ${esc(nu(g.price_per_hour_nu))} an hour${esc(evening)}.</li>`;
+}
+
+function tournamentCard(t) {
+  const facts = [`${sportLabel(t.sport)} tournament`, t.where, dateRange(t.starts_on, t.ends_on), t.state.label].filter(Boolean);
+  return `<li class="card"><a href="${esc(t.path)}"><b>${esc(t.title)}</b><span>${esc(facts.join(" · "))}</span></a></li>`;
+}
+
+/** A section of tournaments on a ground's or dzongkhag's page, or nothing. */
+function tournamentSection(heading, test) {
+  const shown = shownTournaments(test);
+  return shown.length ? `<h2>${esc(heading)}</h2>\n<ul class="cards">${shown.map(tournamentCard).join("\n")}</ul>` : "";
 }
 
 function venuePage(v) {
@@ -211,7 +327,8 @@ ${v.cover_url ? `<img class="cover" src="${esc(v.cover_url)}" alt="${esc(v.name)
 ${v.description ? `<p>${esc(v.description)}</p>` : ""}
 ${v.grounds.length ? `<h2>Grounds and prices</h2>\n<ul class="grounds">${v.grounds.map(groundLine).join("\n")}</ul>` : ""}
 <h2>Where it is</h2>
-<p>${esc([v.address, where].filter(Boolean).join(", "))}.${directions}</p>
+<p>${esc(places(v.address, where))}.${directions}</p>
+${tournamentSection("Tournaments here", (t) => t.venue_id === v.id)}
 ${others.length ? `<h2>More grounds in ${esc(v.dzongkhag)}</h2>\n<ul class="cards">${others.map(card).join("\n")}</ul>` : ""}`,
   });
 }
@@ -246,7 +363,8 @@ function dzongkhagPage(dz, list) {
 <h1>Sports grounds in ${esc(dz)}</h1>
 <p class="lead">${list.length} ground${list.length === 1 ? "" : "s"} you can book on Kuzu Help. See their free times, prices and reviews, and book in a minute: no calls to find a free slot.</p>
 <p><a class="button" href="/#/grounds">Find a free time</a></p>
-${sections.join("\n")}`,
+${sections.join("\n")}
+${tournamentSection(`Tournaments in ${dz}`, (t) => t.venue_dzongkhag === dz)}`,
   });
 }
 
@@ -273,6 +391,105 @@ ${dzongkhags.length
   });
 }
 
+function tournamentPage(t) {
+  const sport = sportLabel(t.sport);
+  const when = dateRange(t.starts_on, t.ends_on);
+  const venue = places(t.venue_name, t.where);
+  const venueHtml = t.venue
+    ? `<a href="${esc(t.venue.path)}">${esc(t.venue_name)}</a>${t.where ? `, ${esc(t.where)}` : ""}`
+    : esc(venue);
+  const app = `/#/tournaments/${t.id}`;
+  const buttons = t.state.open
+    ? `<a class="button" href="${esc(`${app}/register`)}">Register a team</a> <a href="${esc(app)}">See it in the app</a>`
+    : `<a class="button" href="${esc(app)}">${t.state.ahead || t.status === "cancelled" ? "See the tournament" : "See the fixtures and results"}</a>`;
+  const facts = [
+    `<li><b>Format</b>: played as ${esc(FORMATS[t.format] ?? "matches")}.</li>`,
+    `<li><b>Teams</b>: ${t.state.ahead ? `${t.team_count} of ${t.max_teams} confirmed` : t.teams.length || t.team_count}.</li>`,
+    t.entry_fee_nu > 0 ? `<li><b>Entry fee</b>: ${esc(nu(t.entry_fee_nu))} a team.</li>` : "",
+    `<li><b>When</b>: ${esc(when)}.</li>`,
+  ].filter(Boolean);
+  return page({
+    path: t.path,
+    title: `${t.title}: ${sport.toLowerCase()} tournament in ${t.where || "Bhutan"} · Kuzu Help`,
+    description: `${sport} tournament at ${venue}, ${when}. ${t.state.sentence} ` +
+      `See the ${t.state.ahead ? "teams and fixtures" : "results and teams"} on Kuzu Help.`,
+    image: t.banner_url,
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "SportsEvent",
+          name: t.title,
+          sport,
+          description: t.description || undefined,
+          url: site + t.path,
+          image: t.banner_url || undefined,
+          startDate: at(t.starts_on, t.day_start_minute ?? 9 * 60),
+          endDate: at(t.ends_on, t.day_end_minute ?? 18 * 60),
+          eventStatus: `https://schema.org/${t.status === "cancelled" ? "EventCancelled" : "EventScheduled"}`,
+          eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+          location: {
+            "@type": "Place",
+            name: t.venue_name,
+            url: t.venue ? site + t.venue.path : undefined,
+            address: {
+              "@type": "PostalAddress",
+              addressLocality: t.venue_town || t.venue_dzongkhag,
+              addressRegion: t.venue_dzongkhag,
+              addressCountry: "BT",
+            },
+          },
+          competitor: t.teams.length ? t.teams.map((x) => ({ "@type": "SportsTeam", name: x.name })) : undefined,
+        },
+        crumbs([["Tournaments", "/tournaments/"], [t.title, t.path]]),
+      ],
+    },
+    body: `<nav class="crumbs"><a href="/tournaments/">Tournaments</a></nav>
+<h1>${esc(t.title)}</h1>
+<p class="lead">${esc(sport)} tournament at ${venueHtml}, ${esc(when)}. ${esc(t.state.sentence)}</p>
+<p>${buttons}</p>
+${t.banner_url ? `<img class="cover" src="${esc(t.banner_url)}" alt="${esc(t.title)}" loading="lazy">` : ""}
+${t.description ? `<p>${esc(t.description)}</p>` : ""}
+<h2>About it</h2>
+<ul class="grounds">${facts.join("\n")}</ul>
+${t.winners.length ? `<h2>Results</h2>\n<ul class="grounds">${t.winners.map((w) => `<li><b>${esc(PLACES[w.kind])}</b>: ${esc(w.team)}</li>`).join("\n")}</ul>` : ""}
+${t.teams.length ? `<h2>Teams</h2>\n<ul class="grounds">${t.teams.map((x) => `<li>${esc(x.name)}</li>`).join("\n")}</ul>` : ""}
+<h2>Where it's played</h2>
+${t.venue ? `<ul class="cards">${card(t.venue)}</ul>` : `<p>${esc(venue)}.</p>`}`,
+  });
+}
+
+function tournamentsIndexPage() {
+  const all = [...tournamentsAhead, ...tournamentsPast];
+  const sports = [...new Set(all.map((t) => sportLabel(t.sport).toLowerCase()))];
+  const heading = `${and(sports)} tournaments in Bhutan`;
+  const section = (name, list) => list.length ? `<h2>${esc(name)}</h2>\n<ul class="cards">${list.map(tournamentCard).join("\n")}</ul>` : "";
+  return page({
+    path: "/tournaments/",
+    title: `${heading[0].toUpperCase()}${heading.slice(1)} · Kuzu Help`,
+    description: `${all.length} tournament${all.length === 1 ? "" : "s"} on Kuzu Help` +
+      `${tournamentsAhead.length ? `, ${tournamentsAhead.length} coming up or being played` : ""}. ` +
+      "See the fixtures, results and teams, and register your team.",
+    jsonLd: {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "ItemList",
+          name: heading,
+          itemListElement: all.map((t, i) => ({ "@type": "ListItem", position: i + 1, url: site + t.path, name: t.title })),
+        },
+        crumbs([["Tournaments", "/tournaments/"]]),
+      ],
+    },
+    body: `<h1>Tournaments in Bhutan</h1>
+<p class="lead">${esc(`${and(sports)[0].toUpperCase()}${and(sports).slice(1)}`)} tournaments run on Kuzu Help. See the fixtures, results and teams, and register your team.</p>
+<p><a class="button" href="/#/tournaments">See them in the app</a></p>
+${section("Coming up and being played", tournamentsAhead)}
+${section("Played", tournamentsPast.filter((t) => t.status !== "cancelled"))}
+${section("Cancelled", tournamentsPast.filter((t) => t.status === "cancelled"))}`,
+  });
+}
+
 const STYLE = `:root{--ink:#2B1D14;--muted:#5E4A3A;--saffron:#C95F12;--kemar:#A8391B;--roof:#6E1F12;--paper:#FFFDF8;--line:#EADFCB;--band:#F5B82E;--card:#FFF7E8}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 Figtree,"Segoe UI",Helvetica,sans-serif}
@@ -291,6 +508,7 @@ a:focus-visible{outline:3px solid var(--band);outline-offset:2px}
 .crumbs{font-size:15px;color:var(--muted)}
 .button{display:inline-block;background:var(--saffron);color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:12px}
 .button:hover{background:var(--kemar);color:#fff}
+.button+a{margin-left:12px;white-space:nowrap}
 .cover{display:block;width:100%;max-height:360px;object-fit:cover;border-radius:16px;margin:16px 0}
 .cards{list-style:none;padding:0;margin:0;display:grid;gap:10px}
 .card a{display:block;border:2px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--card);text-decoration:none;color:var(--ink)}
@@ -315,8 +533,14 @@ write("/grounds/style.css", STYLE);
 write("/grounds/", indexPage());
 for (const [dz, list] of byDzongkhag) write(dzongkhagPath(dz), dzongkhagPage(dz, list));
 for (const v of venues) write(v.path, venuePage(v));
+const tournamentPages = hasTournaments ? [...tournamentsAhead, ...tournamentsPast] : [];
+if (hasTournaments) write("/tournaments/", tournamentsIndexPage());
+for (const t of tournamentPages) write(t.path, tournamentPage(t));
 
-const urls = ["/", "/grounds/", ...[...byDzongkhag.keys()].map(dzongkhagPath), ...venues.map((v) => v.path)];
+const urls = [
+  "/", "/grounds/", ...[...byDzongkhag.keys()].map(dzongkhagPath), ...venues.map((v) => v.path),
+  ...(hasTournaments ? ["/tournaments/", ...tournamentPages.map((t) => t.path)] : []),
+];
 write("/sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((p) => `  <url><loc>${esc(site + p)}</loc></url>`).join("\n")}
@@ -325,4 +549,4 @@ ${urls.map((p) => `  <url><loc>${esc(site + p)}</loc></url>`).join("\n")}
 write("/robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`);
 
 console.log(`✓ Pages for Google: ${venues.length} grounds in ${byDzongkhag.size} dzongkhag${byDzongkhag.size === 1 ? "" : "s"}, ` +
-  `and sitemap.xml (${urls.length} pages)`);
+  `${tournamentPages.length} tournament${tournamentPages.length === 1 ? "" : "s"}, and sitemap.xml (${urls.length} pages)`);
