@@ -6,13 +6,6 @@
   "compatibility_date": "2025-09-01",
   "workers_dev": true,
   "preview_urls": true,
-  // The website's address (bought through Cloudflare, so in this account):
-  // each deploy keeps both on the Worker, with their HTTPS. www shows the
-  // same site; the pages for Google name kuzuhelp.com as theirs (canonical).
-  "routes": [
-    { "pattern": "kuzuhelp.com", "custom_domain": true },
-    { "pattern": "www.kuzuhelp.com", "custom_domain": true }
-  ],
   "assets": {
     "directory": "./build/web",
     "not_found_handling": "single-page-application"

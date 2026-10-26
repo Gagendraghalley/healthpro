@@ -576,11 +576,13 @@ football and badminton grounds in Thimphu") and one for each ground players can 
 its sports, prices, rating and a **See free times and book** button into the app. It also
 writes `sitemap.xml` and `robots.txt`. A new ground gets its page on the next deploy.
 
-1. The website's address is **https://kuzuhelp.com** (bought through Cloudflare, so in the
-   same account). `wrangler.jsonc` keeps it and `www.kuzuhelp.com` on the Worker (its
-   `routes`, with their HTTPS), and `scripts/build_web.sh` builds with it as `SITE_URL`. A
-   `SITE_URL` variable in Cloudflare → the `kuzu-help` Worker → Settings → Build →
-   Variables replaces it, for another address. Keep auto-renew on in Cloudflare → Domains.
+1. The website's address is **https://kuzuhelp.com** (bought through Cloudflare, in the
+   same account as the website, the `kuzuhelp` Pages project). It's attached in Compute →
+   Workers & Pages → `kuzuhelp` → **Custom domains** (`kuzuhelp.com` and `www.kuzuhelp.com`);
+   the old `kuzuhelp.pages.dev` stays, redirected to it (Rules → Bulk Redirects).
+   `scripts/build_web.sh` builds with it as `SITE_URL`; a `SITE_URL` variable in the
+   project's settings replaces it, for another address. Keep auto-renew on in Cloudflare →
+   Domains → Registrations.
 2. In [Google Search Console](https://search.google.com/search-console), add the website,
    prove it's yours (Cloudflare can add the DNS record for you), and under Sitemaps submit
    `sitemap.xml`. Pages usually show in Google within days to a few weeks.
