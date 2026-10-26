@@ -3661,8 +3661,11 @@ grant execute on function public.venue_income(uuid, date, date) to authenticated
 --                (tournament_pitches), its fees, terms, rules and documents
 --                (save_tournament, 16d)
 --   publishing:  set_tournament_status: its page is then public, like the
---                grounds, for visitors too. Registration opens and closes by
---                itself on the dates set (until the first day, if no date).
+--                grounds, for visitors too, until it's over: once it has
+--                finished, been cancelled or had its last day, only the
+--                people involved see it (can_see_tournament, 16b).
+--                Registration opens and closes by itself on the dates set
+--                (until the first day, if no date).
 --   teams:       players register a team from its page and accept its terms
 --                (save_team); the manager approves, waitlists or rejects
 --                each one (set_team_status), adds teams by hand, and records
@@ -4018,9 +4021,23 @@ as $$
       );
 $$;
 
--- Everyone sees a tournament once it's published (and after it has finished
--- or been cancelled); whoever runs it, its ground's manager (a player's
--- request for their ground) and admins see it as a draft too.
+-- Public, for everyone (visitors too): published, and its last day (in
+-- Bhutan) hasn't passed. Once it has finished, been cancelled or had its
+-- last day, it's hidden from the public (the app's Tournament.isPast).
+create or replace function public.tournament_is_public(t_status text, last_day date)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select t_status = 'published' and last_day >= (now() at time zone 'Asia/Thimphu')::date;
+$$;
+
+-- Everyone sees a tournament while it's public (tournament_is_public). Once
+-- it's over, only the people involved still see it, with its results and
+-- winners: whoever runs it, its ground's manager, admins, and the players
+-- who registered a team in it. Whoever runs it, its ground's manager (a
+-- player's request for their ground) and admins see it as a draft too.
 create or replace function public.can_see_tournament(tournament uuid)
 returns boolean
 language sql
@@ -4029,8 +4046,13 @@ security definer
 set search_path = ''
 as $$
   select exists (
-           select 1 from public.tournaments
-           where id = tournament and (status <> 'draft' or public.can_manage_venue(venue_id))
+           select 1 from public.tournaments t
+           where t.id = tournament
+             and (public.tournament_is_public(t.status, t.ends_on)
+                  or public.can_manage_venue(t.venue_id)
+                  or (t.status <> 'draft' and exists (
+                        select 1 from public.tournament_teams tt
+                        where tt.tournament_id = t.id and tt.registered_by = (select auth.uid()))))
          )
       or public.can_manage_tournament(tournament);
 $$;
@@ -4087,8 +4109,9 @@ as $$
   );
 $$;
 
--- A team's squad: everyone sees confirmed teams' (and those already in a
--- match) once the tournament is published; the team and the manager, any.
+-- A team's squad: whoever sees the tournament (can_see_tournament) sees
+-- confirmed teams' (and those already in a match); the team and the
+-- manager, any.
 create or replace function public.can_see_team(team uuid)
 returns boolean
 language sql
@@ -4097,8 +4120,8 @@ security definer
 set search_path = ''
 as $$
   select exists (
-           select 1 from public.tournament_teams tt join public.tournaments t on t.id = tt.tournament_id
-           where tt.id = team and t.status <> 'draft'
+           select 1 from public.tournament_teams tt
+           where tt.id = team and public.can_see_tournament(tt.tournament_id)
              and (public.team_is_confirmed(tt.id)
                   or exists (select 1 from public.tournament_matches m
                              where tt.id in (m.home_team_id, m.away_team_id)))
@@ -4468,21 +4491,21 @@ revoke execute on function
   public.apply_match_fills(uuid, jsonb)
   from public, anon, authenticated;
 revoke execute on function public.can_manage_tournament(uuid), public.can_see_tournament(uuid),
-  public.is_tournament_ground_manager(uuid),
+  public.tournament_is_public(text, date), public.is_tournament_ground_manager(uuid),
   public.is_team_registrant(uuid), public.can_manage_team(uuid), public.team_is_confirmed(uuid),
   public.can_see_team(uuid), public.tournament_registration_open(public.tournaments)
   from public;
 -- The rules below call these, for visitors too.
 grant execute on function public.can_manage_tournament(uuid), public.can_see_tournament(uuid),
-  public.is_tournament_ground_manager(uuid),
+  public.tournament_is_public(text, date), public.is_tournament_ground_manager(uuid),
   public.is_team_registrant(uuid), public.can_manage_team(uuid), public.team_is_confirmed(uuid),
   public.can_see_team(uuid), public.tournament_registration_open(public.tournaments)
   to anon, authenticated;
 
 -- Teams as everyone sees them: confirmed teams, and any already in a match,
--- of published tournaments, without their contacts. Like venue_directory,
--- it runs with the owner's rights on purpose (13b). [confirmed] false: the
--- team was in a match and has since left.
+-- of the tournaments the caller sees (can_see_tournament), without their
+-- contacts. Like venue_directory, it runs with the owner's rights on purpose
+-- (13b). [confirmed] false: the team was in a match and has since left.
 create or replace view public.tournament_team_directory with (security_invoker = false) as
 select
   tt.id,
@@ -4496,13 +4519,14 @@ select
   tt.created_at
 from public.tournament_teams tt
 join public.tournaments t on t.id = tt.tournament_id
-where t.status <> 'draft'
+where public.can_see_tournament(t.id)
   and ((tt.status = 'approved' and (not t.fee_required or tt.paid_nu >= tt.fee_due_nu))
        or exists (select 1 from public.tournament_matches m where tt.id in (m.home_team_id, m.away_team_id)));
 
 -- tournament_list: tournaments as the app reads them, with their venue's
--- name and place and how many teams are confirmed: published ones for
--- everyone, drafts too for whoever runs them, their ground's manager (a
+-- name and place and how many teams are confirmed: for whoever sees them
+-- (can_see_tournament): public ones for everyone, finished ones for the
+-- people involved, drafts for whoever runs them, their ground's manager (a
 -- player's request) and admins. The venue shows even once its subscription
 -- has ended (venue_directory hides it then), so a tournament's page stays
 -- whole. t.* is fixed when the view is made, so it's made again each time
@@ -4520,7 +4544,7 @@ select
      and (not t.fee_required or tt.paid_nu >= tt.fee_due_nu))::int as team_count
 from public.tournaments t
 join public.venues v on v.id = t.venue_id
-where t.status <> 'draft' or public.can_see_tournament(t.id);
+where public.can_see_tournament(t.id);
 
 -- tournament_pitch_list: the grounds a tournament is played on, by name,
 -- for whoever sees it (as tournament_list).
@@ -4536,10 +4560,12 @@ from public.tournament_pitches p
 join public.tournaments t on t.id = p.tournament_id
 join public.grounds g on g.id = p.ground_id
 join public.venues v on v.id = g.venue_id
-where t.status <> 'draft' or public.can_see_tournament(t.id);
+where public.can_see_tournament(t.id);
 
--- 16c. Who can do what. Everyone, logged in or not, reads published
--- tournaments and everything on their pages; teams' contacts, fees and
+-- 16c. Who can do what. Everyone, logged in or not, reads public
+-- tournaments (published and not over: tournament_is_public) and
+-- everything on their pages; finished ones only the people involved
+-- (can_see_tournament); teams' contacts, fees and
 -- payments only the team and the manager. Nobody changes anything except
 -- through the functions in 16d.
 alter table public.tournaments                enable row level security;
@@ -4577,15 +4603,17 @@ grant select (id, tournament_id, name, role, created_at) on public.tournament_of
 grant select on public.tournament_teams, public.tournament_team_fees, public.tournament_payments,
   public.tournament_ground_requests to authenticated;
 
+-- Visitors: public ones only, never finished ones.
 drop policy if exists "tournaments: visitors read published ones" on public.tournaments;
 create policy "tournaments: visitors read published ones"
   on public.tournaments for select to anon
-  using (status <> 'draft');
+  using (public.tournament_is_public(status, ends_on));
 
+-- Logged in: public ones, and the ones they're involved in (can_see_tournament).
 drop policy if exists "tournaments: published ones, and the manager's" on public.tournaments;
 create policy "tournaments: published ones, and the manager's"
   on public.tournaments for select to authenticated
-  using (status <> 'draft' or public.can_manage_venue(venue_id) or organizer_id = (select auth.uid()));
+  using (public.tournament_is_public(status, ends_on) or public.can_see_tournament(id));
 
 -- A player's request for the ground: the player who asks, the ground's
 -- manager and admins.

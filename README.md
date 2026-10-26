@@ -239,7 +239,10 @@ changed.
      it's **published** (the ground's subscription must not have ended); then its page is public
      like the grounds: anyone, logged in or not, sees it from Welcome (*Football and futsal
      tournaments*) or the Tournaments card under the grounds, with its fixtures, tables,
-     teams, results, stats, announcements, rules documents and winners.
+     teams, results, stats, announcements, rules documents and winners. **Once it's over**
+     (finished, cancelled, or its last day has passed) it's no longer public: only whoever runs
+     it, the ground's manager, admins and the players who registered a team still see it, with
+     its results and winners (`can_see_tournament`; past seasons the same).
      **Players register a team** from its page while registration is open (with a player
      account: visitors sign up or log in first), with its name, logo, captain and squad,
      accepting its terms; one entry each. The manager approves, waitlists or rejects each entry
@@ -574,14 +577,15 @@ nothing to show. After each build, `scripts/build_seo_pages.mjs` writes plain pa
 Google can read: `/grounds/`, one for each dzongkhag (`/grounds/thimphu/`, "Futsal,
 football and badminton grounds in Thimphu") and one for each ground players can book, with
 its sports, prices, rating and a **See free times and book** button into the app. Then
-`/tournaments/` and one page for each published tournament (`/tournaments/druk-cup-2026/`):
-where and when, whether teams can register (with a **Register a team** button), the teams,
-and once it's played the champions, runners-up and third place. Never players' names or the
-organiser's phone. Each tournament's page tells Google it's a sports event, so it can show
-in Google's event listings; a cancelled one is marked cancelled. Grounds' and dzongkhags'
-pages list their tournaments too. It also writes `sitemap.xml` and `robots.txt`. A new
-ground or tournament gets its page on the next deploy, and the nightly one (step 3) keeps
-each tournament's state (registering, being played, finished) up to date.
+`/tournaments/` and one page for each tournament coming up or being played
+(`/tournaments/druk-cup-2026/`): where and when, whether teams can register (with a
+**Register a team** button) and the teams. Never players' names or the organiser's phone.
+Each tournament's page tells Google it's a sports event, so it can show in Google's event
+listings. Grounds' and dzongkhags' pages list their tournaments too. Once a tournament is
+over (finished, cancelled, or its last day has passed) it isn't public any more, so its page
+goes. It also writes `sitemap.xml` and `robots.txt`. A new ground or tournament gets its
+page on the next deploy, and the nightly one (step 3) keeps each tournament's state
+(registering, being played) up to date and takes down those that are over.
 
 1. The website's address is **https://kuzuhelp.com** (bought through Cloudflare, in the
    same account as the website, the `kuzuhelp` Pages project). It's attached in Compute →

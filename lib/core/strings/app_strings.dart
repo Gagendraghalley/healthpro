@@ -1905,16 +1905,19 @@ class AppStrings {
   static String tournamentStatusHint(Tournament t) => switch (t.status) {
         TournamentStatus.draft =>
           'A draft: only you can see it. Publish it so teams can find it and register.',
-        TournamentStatus.completed => 'Finished. Its results and winners stay on its page and in its seasons.',
-        TournamentStatus.cancelled => 'Cancelled. The teams were told.',
+        TournamentStatus.completed =>
+          "Finished, so it's no longer public. You and the teams that registered still see its results and winners.",
+        TournamentStatus.cancelled => "Cancelled, so it's no longer public. The teams were told.",
         _ when t.registrationOpen() => 'Published. ${registrationOpenUntil(t.registrationCloses)}.',
         _ when t.registrationNotYetOpen() => 'Published. ${registrationOpensOn(t.registrationOpensAt!)}.',
+        _ when t.isPast() =>
+          "Its last day has passed, so it's no longer public. Enter the last results, then mark it finished.",
         _ => 'Published. Teams follow its fixtures and results on its page.',
       };
 
   static String tournamentStatusSaved(String status) => switch (status) {
         TournamentStatus.published => 'Published.',
-        TournamentStatus.completed => 'Tournament finished. The teams have been told who won.',
+        TournamentStatus.completed => "Tournament finished. The teams have been told who won, and it's no longer public.",
         TournamentStatus.cancelled => 'Tournament cancelled. The teams have been told.',
         _ => 'Back to a draft.',
       };

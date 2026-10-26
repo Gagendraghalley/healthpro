@@ -20,9 +20,12 @@ import '../widgets/tournament_widgets.dart';
 /// Tournaments
 /// Purpose: Every published football and futsal tournament, for everyone,
 /// logged in or not: those being played, those coming up (registration
-/// open first), then finished ones. And organizing one: any player runs a
-/// tournament at a ground whose manager lets them have it; theirs are on top.
-/// Backend: Reads tournament_list (supabase/updates.sql, section 16).
+/// open first). Finished ones (and cancelled ones) aren't public: only those
+/// who took part or run them see them, last. And organizing one: any player
+/// runs a tournament at a ground whose manager lets them have it; theirs are
+/// on top.
+/// Backend: Reads tournament_list (supabase/updates.sql, section 16), which
+/// leaves out what this user can't see (can_see_tournament).
 /// Done when: A tournament opens on its page, and a player can start their own.
 class TournamentListScreen extends ConsumerWidget {
   const TournamentListScreen({super.key});
