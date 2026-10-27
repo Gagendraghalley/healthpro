@@ -1,12 +1,22 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+// The website calls this from the browser, which first asks, without the
+// login, whether it may (CORS): the function says so. Deploy it with
+// Enforce JWT verification off, which refuses that question; it checks the
+// login itself below. CLI: supabase functions deploy delete-account --no-verify-jwt
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type, x-region",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { ...cors, "Content-Type": "application/json" },
   });
 
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return json({ error: "unauthorized" }, 401);
 

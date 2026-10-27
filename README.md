@@ -383,8 +383,12 @@ changed.
    **Deleting accounts** (Settings → Delete account; Apple and Google require it for apps
    with sign-up): deploy the Edge Function in `supabase/functions/delete-account/`. In
    Supabase go to Edge Functions → Deploy a new function → Via Editor, name it
-   `delete-account`, paste in `index.ts` and press Deploy (or, with the Supabase CLI,
-   `supabase functions deploy delete-account`); deploy it again whenever `index.ts`
+   `delete-account`, paste in `index.ts`, press Deploy, and turn **off** *Enforce JWT
+   verification* in its settings (or, with the Supabase CLI,
+   `supabase functions deploy delete-account --no-verify-jwt`). The website calls it from
+   the browser, which first asks without the login, and that setting refuses it (the
+   website then shows "Something went wrong"); the function checks the login itself.
+   Deploy it again whenever `index.ts`
    changes (so does `send-push`, for the booking notifications). It deletes the user's
    photos and documents in every bucket, then their account and everything linked to
    it; a ground manager's venues stay, without a manager. Admins and deactivated users can't
