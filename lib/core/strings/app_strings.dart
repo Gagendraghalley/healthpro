@@ -316,6 +316,11 @@ class AppStrings {
       'If you think this is a mistake, please contact the Kuzu Help team.';
   static const whatsappGreeting =
       'Kuzuzangpo! I found you on Kuzu Help and would like to ask about your work.';
+  /// A ground's WhatsApp, from its page.
+  static String venueGreeting(String venue) =>
+      'Kuzuzangpo! I found $venue on Kuzu Help and would like to ask about booking a time.';
+  /// A ground's WhatsApp, from a booking on My bookings.
+  static String bookingGreeting(String venue) => "Kuzuzangpo! I'm writing about my booking at $venue on Kuzu Help.";
 
   // C1 Customer home
   static String greeting(String? name) =>
@@ -1628,6 +1633,46 @@ class AppStrings {
   static const leadNotes = 'Research notes (optional)';
   static const inviteGreeting = 'Kuzuzangpo! I\'m with Kuzu Help, the app where players in Bhutan find and book '
       'sports grounds. Could we talk about listing your ground? The first month is free.';
+
+  // Getting in touch through Kuzu Help (supabase/updates.sql, section 24):
+  // admins see who, under Settings; a ground's manager, how many.
+  static const contactActivity = 'Contacts and bookings';
+  static String contactMethodLabel(String method) => switch (method) {
+        ContactMethod.whatsapp => 'WhatsApp',
+        ContactMethod.booking => 'Booking',
+        _ => 'Call',
+      };
+  static String daysBack(int days) => '$days days';
+  static const allTime = 'All time';
+  static const workersLabel = 'Workers';
+  static String contactTotals({required int calls, required int whatsapps, required int bookings}) => [
+        calls == 1 ? '1 call' : '$calls calls',
+        '$whatsapps WhatsApp',
+        bookings == 1 ? '1 booking' : '$bookings bookings',
+      ].join(' · ');
+  static String peopleCount(int n) => n == 1 ? 'From 1 person' : 'From $n people';
+  static const visitorNotLoggedIn = 'Visitor (not logged in)';
+  static const deletedAccount = 'Account since deleted';
+  static const noPhoneOnAccount = 'No phone number on their account';
+  static const areaNotKnown = 'Area not known';
+  static const noContactActivity = 'No one got in touch through Kuzu Help in this time.';
+  static const contactActivityNote = 'Taps on Call and WhatsApp on a page (the same person again within the hour '
+      'counts once), and grounds booked in the app.';
+  static const throughKuzuHelp = 'Through Kuzu Help';
+  static const throughKuzuHelpHint = 'Players who called, messaged or booked you from Kuzu Help';
+  static String contactsThisMonth(int total) => switch (total) {
+        0 => 'No one yet this month',
+        1 => '1 this month: a call, message or booking',
+        _ => '$total this month: calls, messages and bookings',
+      };
+  static const thisMonth = 'This month';
+  static const lastMonth = 'Last month';
+  static const callsLabel = 'Calls';
+  static const whatsappMessages = 'WhatsApp messages';
+  static const bookingsInApp = 'Bookings in the app';
+  static const whereTheyAreFrom = "Where they're from";
+  static const throughKuzuHelpNote = 'Taps on Call and WhatsApp on your ground\'s page, and bookings made in the app. '
+      'To keep players\' details private, you see how many, not who.';
 
   // Sports grounds: subscriptions (supabase/updates.sql, section 14). Only
   // admins change them and record payments; the ground's manager reads them.

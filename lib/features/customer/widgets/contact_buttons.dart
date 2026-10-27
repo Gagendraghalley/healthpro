@@ -6,12 +6,14 @@ import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/launcher_utils.dart';
 import '../data/contact_repository.dart';
+import '../providers/contact_area.dart';
 import '../providers/worker_details_providers.dart';
 
 /// Big Call and WhatsApp buttons using LauncherUtils (C3); on the website,
 /// WhatsApp only. Each tap is
 /// recorded: the worker is told someone is getting in touch, and the
-/// customer can then review them.
+/// customer can then review them. Kept with the customer's area, for the
+/// records (Contacts and bookings).
 class ContactButtons extends ConsumerWidget {
   final String workerId;
   final String phone;
@@ -31,7 +33,7 @@ class ContactButtons extends ConsumerWidget {
     final container = ProviderScope.containerOf(context, listen: false);
     ref
         .read(contactRepositoryProvider)
-        .recordContact(workerId, method)
+        .recordContact(workerId, method, area: contactArea(ref))
         .then((_) => container.invalidate(hasContactedProvider(workerId)))
         .ignore();
     bool opened;

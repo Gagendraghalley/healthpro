@@ -573,6 +573,32 @@ listed.
    are with it (Called, Interested, Joined, Said no, Wrong or closed), keep notes from the
    calls, and fix what the research got wrong with the pencil (Correct details).
 
+## Contacts and bookings: who got in touch through Kuzu Help
+
+Every tap on **Call** or **WhatsApp** on a ground's or a worker's page is kept, with who
+tapped it and where they were, roughly: a dzongkhag and town. That's the dzongkhag the phone
+is in when the app already has its location (it never asks for it for this), otherwise their
+profile's area, otherwise the dzongkhag they're browsing. Never an exact position. Visitors who
+aren't logged in count too, without a name; a random ID kept on their phone or browser makes
+the same tap again within the hour count once, as it does for everyone. Taps by admins and by
+the ground's own manager aren't kept. A ground's WhatsApp opens with "Kuzuzangpo! I found
+<ground> on Kuzu Help and would like to ask about booking a time." (a booking's, on My bookings,
+says it's about their booking on Kuzu Help).
+
+- **Admins**: Settings → **Contacts and bookings** lists each tap and each ground booked in
+  the app, newest first, with the person's name, phone and area. On top: how many calls,
+  WhatsApp messages and bookings, from how many people. Pick the last 7, 30 or 90 days or all
+  time, and grounds or workers (the website shows grounds only).
+- **Ground managers**: **Through Kuzu Help** on their ground's home shows how many called,
+  messaged or booked this month and last, and from which dzongkhags, never who. Tapping Call
+  isn't agreeing to give the ground your number.
+
+To set it up, run the latest `supabase/updates.sql` (section 24; it also changes
+`record_contact` in section 5g), then release the apps and the website. Phones not yet updated
+keep working: their worker taps are kept without an area, and their ground taps aren't kept.
+When an account is deleted, its taps stay as anonymous counts. The privacy policy
+(`privacy.html`) says all this; update the stores' privacy answers to match (below).
+
 ## Showing up on Google
 
 The website is a Flutter app. It draws on a canvas, and its pages come after a `#`
@@ -893,10 +919,12 @@ Once:
    6818068893, SKU `kuzuhelp-ios-001`) with bundle ID `bt.gov.kuzuhelp`. The two must
    match, or Xcode can't find the app and tries to make a new one.
 3. Fill in the listing, much as in the Play Console: description, keywords, support URL,
-   **Privacy Policy URL** (the hosted `privacy.html`: https://gagendraghalley.github.io/kuzuhelp-privacy/privacy.html,
-   from the public `kuzuhelp-privacy` repo), category, age rating, price (free),
-   and **App Privacy** (what's collected: name, email, phone, photos, location, reviews
-   and other content, as declared in Play's Data safety). Screenshots: at least one of a
+   **Privacy Policy URL** (https://kuzuhelp.com/privacy: `privacy.html`, published with the
+   website; the old copy in the public `kuzuhelp-privacy` repo isn't kept up to date),
+   category, age rating, price (free), and **App Privacy** (what's collected: name, email,
+   phone, photos, coarse location, product interaction (taps on Call and WhatsApp, see
+   Contacts and bookings), reviews and other content, as declared in Play's Data safety:
+   approximate location and app interactions there). Screenshots: at least one of a
    6.9-inch iPhone (e.g. the iPhone 16 Pro Max simulator).
 4. *App Review Information*: reviewers can't receive the email code, so give them an
    account that already has a password (email and password), and say in the notes what

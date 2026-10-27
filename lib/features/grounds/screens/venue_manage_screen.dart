@@ -99,6 +99,7 @@ class VenueManagePanel extends ConsumerWidget {
                 ref.refresh(venueBookingsProvider(venueId).future),
                 ref.refresh(dayBookingsProvider((venueId: venueId, day: BhutanTime.today())).future),
                 ref.refresh(venueOpponentPostsProvider(venueId).future),
+                ref.refresh(venueContactSummaryProvider((venueId: venueId, month: _monthStart())).future),
               ]),
               child: _Manage(details: details),
             ),
@@ -145,16 +146,20 @@ class _Manage extends ConsumerWidget {
         // New requests first, each answered right here.
         _RequestsToAnswer(venueId: venue.id),
         const SizedBox(height: 12),
-        // A wide browser window: the ones used every day side by side.
-        if (WebLayout.isWide(context))
+        // A wide browser window: the ones used every day side by side, three to a row.
+        if (WebLayout.isWide(context)) ...[
           WebRow(gap: 12, children: [
             _BookingsCard(venueId: venue.id),
             _IncomeCard(venueId: venue.id),
             _TournamentsCard(venueId: venue.id),
+          ]),
+          const SizedBox(height: 12),
+          WebRow(gap: 12, children: [
             _InventoryCard(venueId: venue.id),
             _OpponentsCard(venueId: venue.id),
-          ])
-        else ...[
+            _ContactsCard(venueId: venue.id),
+          ]),
+        ] else ...[
           _BookingsCard(venueId: venue.id),
           const SizedBox(height: 12),
           _IncomeCard(venueId: venue.id),
@@ -164,6 +169,8 @@ class _Manage extends ConsumerWidget {
           _InventoryCard(venueId: venue.id),
           const SizedBox(height: 12),
           _OpponentsCard(venueId: venue.id),
+          const SizedBox(height: 12),
+          _ContactsCard(venueId: venue.id),
         ],
         const SizedBox(height: 28),
         // A wide browser window: timings beside regular bookings, the
@@ -1011,6 +1018,108 @@ class _IncomeCard extends ConsumerWidget {
         subtitle: Text(collected),
         trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
         onTap: () => context.push(Routes.venueIncomeFor(venueId)),
+      ),
+    );
+  }
+}
+
+/// The 1st of the Bhutan month [back] months before this one.
+DateTime _monthStart({int back = 0}) {
+  final today = BhutanTime.today();
+  return DateTime.utc(today.year, today.month - back);
+}
+
+/// How many players got in touch through Kuzu Help this month: called,
+/// messaged or booked (never who). Opens this month and last, and where
+/// they're from.
+class _ContactsCard extends ConsumerWidget {
+  final String venueId;
+
+  const _ContactsCard({required this.venueId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final summary = ref.watch(venueContactSummaryProvider((venueId: venueId, month: _monthStart()))).valueOrNull;
+    final subtitle = summary == null ? AppStrings.throughKuzuHelpHint : AppStrings.contactsThisMonth(summary.total);
+    void open() => showAppSheet(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (_) => _ContactsSheet(venueId: venueId),
+        );
+    if (WebLayout.isWide(context)) {
+      return HubTile(icon: Icons.campaign_outlined, title: AppStrings.throughKuzuHelp, subtitle: subtitle, onTap: open);
+    }
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: const IconTile(icon: Icons.campaign_outlined, size: 44),
+        title: const Text(AppStrings.throughKuzuHelp, style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(subtitle),
+        trailing: Icon(Icons.chevron_right_rounded, color: context.palette.muted),
+        onTap: open,
+      ),
+    );
+  }
+}
+
+class _ContactsSheet extends ConsumerStatefulWidget {
+  final String venueId;
+
+  const _ContactsSheet({required this.venueId});
+
+  @override
+  ConsumerState<_ContactsSheet> createState() => _ContactsSheetState();
+}
+
+class _ContactsSheetState extends ConsumerState<_ContactsSheet> {
+  int _back = 0; // this month, or last
+
+  @override
+  Widget build(BuildContext context) {
+    final query = (venueId: widget.venueId, month: _monthStart(back: _back));
+    final summary = ref.watch(venueContactSummaryProvider(query));
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SheetTitle(AppStrings.throughKuzuHelp),
+            const SizedBox(height: 12),
+            SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(value: 0, label: Text(AppStrings.thisMonth)),
+                ButtonSegment(value: 1, label: Text(AppStrings.lastMonth)),
+              ],
+              selected: {_back},
+              onSelectionChanged: (s) => setState(() => _back = s.first),
+            ),
+            const SizedBox(height: 16),
+            AsyncView(
+              value: summary,
+              onRetry: () => ref.invalidate(venueContactSummaryProvider(query)),
+              data: (s) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FactRow(icon: Icons.call_outlined, label: AppStrings.callsLabel, value: '${s.calls}'),
+                  FactRow(icon: Icons.chat_outlined, label: AppStrings.whatsappMessages, value: '${s.whatsapps}'),
+                  FactRow(icon: Icons.event_available_outlined, label: AppStrings.bookingsInApp, value: '${s.bookings}'),
+                  if (s.byDzongkhag.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    const SectionHeader(AppStrings.whereTheyAreFrom),
+                    const SizedBox(height: 10),
+                    for (final MapEntry(key: dzongkhag, value: n) in s.byDzongkhag.entries)
+                      FactRow(icon: Icons.place_outlined, label: dzongkhag, value: '$n'),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            const InfoNote(icon: Icons.lock_outline_rounded, text: AppStrings.throughKuzuHelpNote),
+          ],
+        ),
       ),
     );
   }

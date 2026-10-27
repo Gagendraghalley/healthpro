@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/location/my_position.dart';
 import '../../../core/router/route_names.dart';
@@ -23,6 +24,8 @@ import '../../../web/web_layout.dart';
 import '../../../web/web_widgets.dart';
 import '../../admin/providers/admin_providers.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../customer/data/contact_repository.dart';
+import '../../customer/providers/contact_area.dart';
 import '../../tournaments/widgets/ground_request_widgets.dart' show startOrganizing;
 import '../data/venue_repository.dart';
 import '../providers/booking_providers.dart';
@@ -592,15 +595,24 @@ class _ActionBar extends StatelessWidget {
   }
 }
 
-/// Call the venue, or WhatsApp it when it has a number for that. [quiet]:
-/// outlined, under 'Book'.
-class _ContactButtons extends StatelessWidget {
+/// Call the venue, or WhatsApp it when it has a number for that, saying they
+/// found it on Kuzu Help. [quiet]: outlined, under 'Book'. Each tap is kept,
+/// with the player's area, for the records (Contacts and bookings).
+class _ContactButtons extends ConsumerWidget {
   final Venue venue;
   final bool quiet;
 
   const _ContactButtons({required this.venue, this.quiet = false});
 
-  Future<void> _open(BuildContext context, Future<bool> Function() launch, String failMessage) async {
+  /// Recording it never holds up or stops the call: if it fails, it just isn't recorded.
+  Future<void> _open(
+    BuildContext context,
+    WidgetRef ref,
+    String method,
+    Future<bool> Function() launch,
+    String failMessage,
+  ) async {
+    ref.read(contactRepositoryProvider).recordVenueContact(venue.id, method, area: contactArea(ref)).ignore();
     bool opened;
     try {
       opened = await launch();
@@ -613,13 +625,15 @@ class _ContactButtons extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     // The website has no Call, so without a WhatsApp number it messages the phone.
     final whatsapp = venue.whatsappNumber ?? (LauncherUtils.canCall || venue.phone.isEmpty ? null : venue.phone);
-    void call() => _open(context, () => LauncherUtils.call(venue.phone), AppStrings.cannotOpenPhone);
-    void message(String number) =>
-        _open(context, () => LauncherUtils.whatsapp(number), AppStrings.cannotOpenWhatsapp);
+    void call() => _open(
+        context, ref, ContactMethod.call, () => LauncherUtils.call(venue.phone), AppStrings.cannotOpenPhone);
+    void message(String number) => _open(context, ref, ContactMethod.whatsapp,
+        () => LauncherUtils.whatsapp(number, greeting: AppStrings.venueGreeting(venue.name)),
+        AppStrings.cannotOpenWhatsapp);
     const callIcon = Icon(Icons.call_rounded);
     const chatIcon = Icon(Icons.chat_rounded);
 

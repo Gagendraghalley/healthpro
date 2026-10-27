@@ -34,6 +34,7 @@ import 'package:sports_services/core/utils/bhutan_time.dart';
 import 'package:sports_services/shared/models/app_notification.dart';
 import 'package:sports_services/shared/models/ground.dart';
 import 'package:sports_services/shared/models/ground_booking.dart';
+import 'package:sports_services/shared/models/contact_activity.dart';
 import 'package:sports_services/shared/models/ground_lead.dart';
 import 'package:sports_services/shared/models/income.dart';
 import 'package:sports_services/shared/models/inventory_item.dart';
@@ -722,20 +723,50 @@ class FakePushRepository implements PushRepository {
 }
 
 /// [contacted]: workers the customer has been in touch with, so may review.
+/// [activity]: everyone who got in touch, as admins see them (newest first);
+/// managers' counts are made from it.
 class FakeContactRepository implements ContactRepository {
-  FakeContactRepository(this.contacted);
+  FakeContactRepository(this.contacted, [List<ContactActivity>? activity]) : activity = activity ?? [];
 
   final Set<String> contacted;
+  final List<ContactActivity> activity;
   final recorded = <({String workerId, String method})>[];
+  final recordedVenues = <({String venueId, String method, ContactArea? area})>[];
 
   @override
-  Future<void> recordContact(String workerId, String method) async {
+  Future<void> recordContact(String workerId, String method, {ContactArea? area}) async {
     recorded.add((workerId: workerId, method: method));
     contacted.add(workerId);
   }
 
   @override
+  Future<void> recordVenueContact(String venueId, String method, {ContactArea? area}) async {
+    recordedVenues.add((venueId: venueId, method: method, area: area));
+  }
+
+  @override
   Future<bool> hasContacted(String workerId) async => contacted.contains(workerId);
+
+  @override
+  Future<ContactSummary> getVenueSummary(String venueId, DateTime firstDay, DateTime lastDay) async {
+    final from = BhutanTime.at(firstDay, 0), until = BhutanTime.at(lastDay, 24);
+    final rows = <String?, Map<String, dynamic>>{};
+    for (final a in activity) {
+      if (a.venueId != venueId || a.createdAt.isBefore(from) || !a.createdAt.isBefore(until)) continue;
+      final row = rows[a.dzongkhag] ??= {'dzongkhag': a.dzongkhag, 'calls': 0, 'whatsapps': 0, 'bookings': 0};
+      final key = switch (a.method) {
+        ContactMethod.whatsapp => 'whatsapps',
+        ContactMethod.booking => 'bookings',
+        _ => 'calls',
+      };
+      row[key] = (row[key] as int) + 1;
+    }
+    return ContactSummary.fromRows(rows.values);
+  }
+
+  @override
+  Future<List<ContactActivity>> getActivity({DateTime? since, int limit = 500}) async =>
+      activity.where((a) => since == null || !a.createdAt.isBefore(since)).take(limit).toList();
 }
 
 /// [saved] holds worker IDs, most recently saved first.
@@ -3074,6 +3105,7 @@ Venue venueFrom(
       name: draft.name,
       dzongkhag: draft.dzongkhag,
       phone: draft.phone,
+      whatsappNumber: draft.whatsappNumber,
       autoConfirm: draft.autoConfirm,
       coordinates: draft.coordinates,
       isActive: active,
@@ -3093,11 +3125,17 @@ Venue venue({
   String dzongkhag = 'Thimphu',
   bool autoConfirm = false,
   GeoPoint? coordinates,
+  String? whatsapp, // a number for WhatsApp, besides its phone
   VenueSubscription? subscription,
 }) =>
     venueFrom(
       VenueDraft(
-          name: name, dzongkhag: dzongkhag, phone: '+97517111111', autoConfirm: autoConfirm, coordinates: coordinates),
+          name: name,
+          dzongkhag: dzongkhag,
+          phone: '+97517111111',
+          whatsappNumber: whatsapp,
+          autoConfirm: autoConfirm,
+          coordinates: coordinates),
       id: id,
       manager: manager,
       subscription: subscription,
@@ -3318,6 +3356,7 @@ Future<Fakes> pumpApp(
   List<RegularBooking> regularBookings = const [], // times held every week
   List<VenueApplication> venueApplications = const [], // grounds sent for approval
   List<GroundLead> groundLeads = const [], // grounds found on the web, to invite (admins)
+  List<ContactActivity> contactActivity = const [], // who got in touch, newest first (admins; managers count them)
   Widget? app, // what to show with the fakes, if not the whole app (e.g. one web page)
 }) async {
   // A phone-sized screen (iPhone 16).
@@ -3356,7 +3395,7 @@ Future<Fakes> pumpApp(
     reports: FakeReportRepository(),
     admin: FakeAdminRepository(directory, [...users], [...reports], [...groundLeads]),
     notifications: FakeNotificationRepository([...notifications]),
-    contacts: FakeContactRepository({...contacted}),
+    contacts: FakeContactRepository({...contacted}, [...contactActivity]),
     saved: FakeSavedWorkersRepository(directory, [...saved]),
     workPhotos: FakeWorkPhotoRepository({for (final e in workPhotos.entries) e.key: [...e.value]}),
     jobs: FakeJobRepository([...jobs]),

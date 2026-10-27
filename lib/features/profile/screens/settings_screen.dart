@@ -128,6 +128,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   label: AppStrings.billing,
                   onTap: () => context.push(Routes.adminBilling),
                 ),
+                SettingsTile(
+                  icon: Icons.campaign_outlined,
+                  label: AppStrings.contactActivity,
+                  onTap: () => context.push(Routes.contactActivity),
+                ),
               ],
             );
             // [withEdit]: Edit profile among them; wide, it's on the profile's own card.

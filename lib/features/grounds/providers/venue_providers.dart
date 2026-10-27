@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/dzongkhags.dart';
+import '../../../shared/models/contact_activity.dart';
 import '../../../shared/models/ground_booking.dart';
 import '../../../shared/models/venue.dart';
 import '../../../shared/models/venue_review.dart';
+import '../../customer/data/contact_repository.dart';
 import '../../customer/providers/search_providers.dart';
 import '../data/venue_repository.dart';
 
@@ -67,3 +69,11 @@ final myVenuesProvider =
 /// Invalidate after adding a venue or changing its manager.
 final allVenuesProvider =
     FutureProvider.autoDispose<List<Venue>>((ref) => ref.watch(venueRepositoryProvider).getAllVenues());
+
+/// A venue's 'Through Kuzu Help' (its manager and admins): how many got in
+/// touch in the Bhutan month that starts on [month], and from where.
+final venueContactSummaryProvider =
+    FutureProvider.autoDispose.family<ContactSummary, ({String venueId, DateTime month})>((ref, q) {
+  final lastDay = DateTime.utc(q.month.year, q.month.month + 1, 0);
+  return ref.watch(contactRepositoryProvider).getVenueSummary(q.venueId, q.month, lastDay);
+});

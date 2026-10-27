@@ -349,7 +349,8 @@ class _BookingDetailsState extends ConsumerState<_BookingDetails> {
                   style: FilledButton.styleFrom(backgroundColor: context.palette.whatsapp),
                   icon: const Icon(Icons.chat),
                   label: const Text(AppStrings.whatsapp),
-                  onPressed: () => LauncherUtils.whatsapp(whatsapp),
+                  onPressed: () =>
+                      LauncherUtils.whatsapp(whatsapp, greeting: AppStrings.bookingGreeting(booking.venueName)),
                 ),
               ),
             ],

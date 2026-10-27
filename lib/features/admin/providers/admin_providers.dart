@@ -1,15 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../shared/models/contact_activity.dart';
 import '../../../shared/models/ground_lead.dart';
 import '../../../shared/models/profile.dart';
 import '../../../shared/models/report.dart';
 import '../../../shared/models/worker_listing.dart';
+import '../../customer/data/contact_repository.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/admin_repository.dart';
 
 // Riverpod providers: who is an admin, workers awaiting approval, their
-// documents, the Users list, Reports and grounds to invite.
+// documents, the Users list, Reports, grounds to invite, and contacts and
+// bookings.
 // Screens watch these; these call the repositories in ../data/.
 
 final isAdminProvider = Provider.autoDispose<bool>(
@@ -56,3 +59,17 @@ final groundLeadBusinessesOnlyProvider = StateProvider.autoDispose<bool>((ref) =
 
 /// Grounds to invite: what's typed in the search box.
 final groundLeadSearchProvider = StateProvider.autoDispose<String>((ref) => '');
+
+/// Settings -> Contacts and bookings: how many days back; null: all time.
+final contactActivityDaysProvider = StateProvider.autoDispose<int?>((ref) => 30);
+
+/// Contacts and bookings: grounds only (true), workers only (false), or both (null).
+final contactActivityGroundsProvider = StateProvider.autoDispose<bool?>((ref) => null);
+
+/// Everyone who got in touch through Kuzu Help in that time, newest first.
+final contactActivityProvider = FutureProvider.autoDispose<List<ContactActivity>>((ref) {
+  final days = ref.watch(contactActivityDaysProvider);
+  return ref
+      .watch(contactRepositoryProvider)
+      .getActivity(since: days == null ? null : DateTime.now().subtract(Duration(days: days)));
+});

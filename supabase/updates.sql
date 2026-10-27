@@ -490,6 +490,8 @@ create trigger profiles_active_notify
 -- in touch: at most once a day for each customer and worker; only for
 -- workers customers can see; never for yourself. [method] is 'call' or
 -- 'whatsapp'. Sending a job request counts as getting in touch too (section 11).
+-- Each tap is also kept for the records, with [dzongkhag] and [town], where
+-- the customer is, roughly (contact_events, section 24).
 create table if not exists public.worker_contacts (
   worker_id    uuid not null references public.worker_profiles (id) on delete cascade,
   customer_id  uuid not null references public.profiles (id) on delete cascade,
@@ -521,7 +523,12 @@ insert into public.worker_contacts (worker_id, customer_id, first_at, last_at)
 select worker_id, customer_id, created_at, created_at from public.reviews
 on conflict on constraint worker_contacts_pkey do nothing;
 
-create or replace function public.record_contact(worker_id uuid, method text)
+-- The one without the area, from before section 24: calling it by name would
+-- otherwise be ambiguous.
+drop function if exists public.record_contact(uuid, text);
+
+create or replace function public.record_contact(
+  worker_id uuid, method text, dzongkhag text default null, town text default null)
 returns void
 language plpgsql
 security definer
@@ -552,11 +559,15 @@ begin
     perform public.add_notification(record_contact.worker_id, 'contact',
       jsonb_build_object('method', method), me);
   end if;
+
+  if not public.is_admin() then
+    perform public.add_contact_event(null, record_contact.worker_id, me, null, method, dzongkhag, town);
+  end if;
 end;
 $$;
 
-revoke execute on function public.record_contact(uuid, text) from public, anon;
-grant execute on function public.record_contact(uuid, text) to authenticated;
+revoke execute on function public.record_contact(uuid, text, text, text) from public, anon;
+grant execute on function public.record_contact(uuid, text, text, text) to authenticated;
 
 
 -- ---------------------------------------------------------------------
@@ -8384,6 +8395,209 @@ create policy "ground_leads: admins edit"
   on public.ground_leads for update to authenticated
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
+
+
+-- ---------------------------------------------------------------------
+-- 24. Getting in touch through Kuzu Help: calls, WhatsApp and bookings
+-- ---------------------------------------------------------------------
+-- Every tap on Call or WhatsApp on a ground's or a worker's page is kept in
+-- contact_events, with where the person was, roughly: a dzongkhag and town
+-- (the dzongkhag the phone is in, when the app already has its place; else
+-- their profile's area; else the area they were looking at grounds in).
+-- Never more exact. Admins see each one with the person's name and phone,
+-- with the bookings asked for in the app (contact_activity; Settings ->
+-- Contacts and bookings). A ground's manager sees only how many and from
+-- where (venue_contact_summary), never who: tapping Call isn't agreeing to
+-- give the ground your number. Visitors who aren't logged in count too,
+-- without a name: [visitor_id] is a random ID their browser or phone keeps.
+-- The same tap by the same person within the hour counts once. Admins and
+-- the ground's own manager tapping aren't kept.
+
+create table if not exists public.contact_events (
+  id          uuid primary key default gen_random_uuid(),
+  venue_id    uuid references public.venues (id) on delete cascade,
+  worker_id   uuid references public.worker_profiles (id) on delete cascade,
+  user_id     uuid references public.profiles (id) on delete set null, -- null: a visitor, or an account since deleted
+  visitor_id  uuid,                                                   -- visitors only
+  method      text not null check (method in ('call', 'whatsapp')),
+  dzongkhag   text check (char_length(dzongkhag) <= 40),
+  town        text check (char_length(town) <= 80),
+  created_at  timestamptz not null default now(),
+  constraint contact_events_one_place check ((venue_id is null) <> (worker_id is null))
+);
+create index if not exists contact_events_venue_idx on public.contact_events (venue_id, created_at desc);
+create index if not exists contact_events_worker_idx on public.contact_events (worker_id, created_at desc);
+create index if not exists contact_events_created_idx on public.contact_events (created_at desc);
+
+-- Only the functions below write them, and contact_activity reads them.
+alter table public.contact_events enable row level security;
+revoke all on public.contact_events from anon, authenticated;
+
+-- Keeps one tap, unless the same person made the same one in the last hour.
+-- The area is cut to what the table holds; empty is left out.
+create or replace function public.add_contact_event(
+  venue uuid, worker uuid, by_user uuid, visitor uuid, method text, dzongkhag text, town text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if by_user is null and visitor is null then
+    return;
+  end if;
+  if exists (
+    select 1 from public.contact_events e
+    where e.venue_id is not distinct from add_contact_event.venue
+      and e.worker_id is not distinct from add_contact_event.worker
+      and e.method = add_contact_event.method
+      and e.created_at > now() - interval '1 hour'
+      and case when by_user is not null then e.user_id = by_user else e.visitor_id = visitor end
+  ) then
+    return;
+  end if;
+  insert into public.contact_events (venue_id, worker_id, user_id, visitor_id, method, dzongkhag, town)
+  values (
+    add_contact_event.venue,
+    add_contact_event.worker,
+    by_user,
+    case when by_user is null then visitor end,
+    add_contact_event.method,
+    nullif(left(trim(add_contact_event.dzongkhag), 40), ''),
+    nullif(left(trim(add_contact_event.town), 80), '')
+  );
+end;
+$$;
+
+revoke execute on function public.add_contact_event(uuid, uuid, uuid, uuid, text, text, text)
+  from public, anon, authenticated;
+
+-- C3 for grounds: someone tapped Call or WhatsApp on a ground's page.
+-- Anyone, logged in or not ([visitor]: the random ID of one who isn't);
+-- only grounds players can see. A flood of visitors' taps on one ground (a
+-- script) stops counting after 100 in an hour.
+create or replace function public.record_venue_contact(
+  venue uuid, method text, visitor uuid default null, dzongkhag text default null, town text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+begin
+  if method not in ('call', 'whatsapp') then
+    raise exception 'Unknown contact method: %', method using errcode = '22023';
+  end if;
+  if me is not null and (not public.is_active_profile(me) or public.is_admin()) then
+    return;
+  end if;
+  if not exists (
+    select 1 from public.venue_directory d
+    where d.id = record_venue_contact.venue and d.manager_id is distinct from me
+  ) then
+    return;
+  end if;
+  if me is null and (
+    select count(*) from public.contact_events e
+    where e.venue_id = record_venue_contact.venue and e.visitor_id is not null
+      and e.created_at > now() - interval '1 hour'
+  ) >= 100 then
+    return;
+  end if;
+  perform public.add_contact_event(venue, null, me, visitor, method, dzongkhag, town);
+end;
+$$;
+
+revoke execute on function public.record_venue_contact(uuid, text, uuid, text, text) from public;
+grant execute on function public.record_venue_contact(uuid, text, uuid, text, text) to anon, authenticated;
+
+-- Settings -> Contacts and bookings, for admins (anyone else gets no rows):
+-- every tap kept, and every booking asked for in the app (ground_bookings,
+-- kind 'customer'). [method]: 'call', 'whatsapp' or 'booking'. The person's
+-- name and phone are their profile's (a booking's: as given when booking);
+-- null for a visitor (visitor_id: theirs, to count each one once), or an
+-- account since deleted. A booking's area is its player's profile's.
+create or replace view public.contact_activity with (security_invoker = false) as
+select
+  e.id,
+  e.method,
+  e.venue_id,
+  e.worker_id,
+  coalesce(v.name, w.full_name, '') as place_name,
+  e.user_id,
+  e.visitor_id,
+  p.full_name as user_name,
+  p.phone     as user_phone,
+  p.email     as user_email,
+  e.dzongkhag,
+  e.town,
+  null::text  as booking_status,
+  e.created_at
+from public.contact_events e
+left join public.venues v on v.id = e.venue_id
+left join public.profiles w on w.id = e.worker_id
+left join public.profiles p on p.id = e.user_id
+where (select public.is_admin())
+union all
+select
+  b.id,
+  'booking',
+  v.id,
+  null,
+  v.name,
+  b.booked_by,
+  null,
+  coalesce(nullif(b.contact_name, ''), p.full_name),
+  coalesce(b.contact_phone, p.phone),
+  p.email,
+  p.dzongkhag,
+  p.town,
+  b.status,
+  b.created_at
+from public.ground_bookings b
+join public.grounds g on g.id = b.ground_id
+join public.venues v on v.id = g.venue_id
+join public.profiles p on p.id = b.booked_by
+where b.kind = 'customer' and (select public.is_admin());
+
+revoke all on public.contact_activity from anon, authenticated;
+grant select on public.contact_activity to authenticated;
+
+-- A ground's page, for its manager (or an admin): how many got in touch
+-- through Kuzu Help from [first_day] to [last_day] (Bhutan dates), by the
+-- dzongkhag they were in (null: not known). Never who.
+create or replace function public.venue_contact_summary(venue uuid, first_day date, last_day date)
+returns table (dzongkhag text, calls int, whatsapps int, bookings int)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select a.dzongkhag,
+         (count(*) filter (where a.method = 'call'))::int,
+         (count(*) filter (where a.method = 'whatsapp'))::int,
+         (count(*) filter (where a.method = 'booking'))::int
+  from (
+    select e.dzongkhag, e.method, e.created_at
+    from public.contact_events e
+    where e.venue_id = venue
+    union all
+    select p.dzongkhag, 'booking', b.created_at
+    from public.ground_bookings b
+    join public.grounds g on g.id = b.ground_id
+    join public.profiles p on p.id = b.booked_by
+    where g.venue_id = venue and b.kind = 'customer'
+  ) a
+  where public.can_manage_venue(venue)
+    and last_day - first_day between 0 and 366
+    and a.created_at >= first_day::timestamp at time zone 'Asia/Thimphu'
+    and a.created_at < (last_day + 1)::timestamp at time zone 'Asia/Thimphu'
+  group by a.dzongkhag;
+$$;
+
+revoke execute on function public.venue_contact_summary(uuid, date, date) from public, anon;
+grant execute on function public.venue_contact_summary(uuid, date, date) to authenticated;
 
 
 -- Make the app's API see the new functions now, not in a few minutes.

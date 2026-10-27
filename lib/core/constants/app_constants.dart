@@ -422,10 +422,13 @@ class NotificationTypes {
   static const venueApplication = 'venue_application'; // admins: a ground sent for approval
 }
 
-/// C3: which contact button a customer tapped (record_contact in updates.sql).
+/// C3: which contact button a customer tapped (record_contact and
+/// record_venue_contact in updates.sql); [booking]: a ground booked in the
+/// app, as Contacts and bookings lists it with them (section 24).
 class ContactMethod {
   static const call = 'call';
   static const whatsapp = 'whatsapp';
+  static const booking = 'booking';
 }
 
 /// C2 sort orders.

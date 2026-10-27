@@ -122,6 +122,7 @@ class Routes {
   static const reports = '/admin/reports';
   static const adminVenues = '/admin/venues';
   static const adminBilling = '/admin/billing'; // every ground's subscription and billing
+  static const contactActivity = '/admin/contacts'; // who called, messaged or booked through Kuzu Help
   static const venueApplications = '/admin/venues/applications'; // grounds sent for approval
   static const venueApplication = '/admin/venues/applications/:id';
 

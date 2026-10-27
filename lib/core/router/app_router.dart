@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/admin/screens/billing_screen.dart';
+import '../../features/admin/screens/contact_activity_screen.dart';
 import '../../features/admin/screens/ground_lead_form_screen.dart';
 import '../../features/admin/screens/ground_lead_screen.dart';
 import '../../features/admin/screens/ground_leads_screen.dart';
@@ -272,6 +273,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.reports, builder: (_, __) => const ReportsScreen()),
       GoRoute(path: Routes.adminVenues, builder: (_, __) => const AdminVenuesScreen()),
       GoRoute(path: Routes.adminBilling, builder: (_, __) => const BillingScreen()),
+      GoRoute(path: Routes.contactActivity, builder: (_, __) => const ContactActivityScreen()),
       GoRoute(path: Routes.venueApplications, builder: (_, __) => const VenueApplicationsScreen()),
       GoRoute(
         path: Routes.venueApplication,
