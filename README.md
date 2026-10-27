@@ -589,7 +589,8 @@ listings. Grounds' and dzongkhags' pages list their tournaments too. Once a tour
 over (finished, cancelled, or its last day has passed) it isn't public any more, so its page
 goes. It also writes `sitemap.xml` and `robots.txt`. A new ground or tournament gets its
 page on the next deploy, and the nightly one (step 3) keeps each tournament's state
-(registering, being played) up to date and takes down those that are over.
+(registering, being played) up to date and takes down those that are over. A page that's
+gone answers with `web/404.html` and the status 404, so Google drops it from its results.
 
 1. The website's address is **https://kuzuhelp.com** (bought through Cloudflare, in the
    same account as the website, the `kuzuhelp` Pages project). It's attached in Compute →

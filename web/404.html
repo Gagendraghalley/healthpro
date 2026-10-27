@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+  Cloudflare Pages shows this, with the status 404, for any address the site
+  doesn't have: a ground or tournament whose page has gone (README, 'Showing
+  up on Google'). Without it, Pages answers with the app's front page and 200,
+  which Google takes as a copy of the front page at that address. The app's
+  own pages come after a '#' (/#/grounds/...), so they never get here.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found · Kuzu Help</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#5E1A0F">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2B1D14;--muted:#5E4A3A;--saffron:#C95F12;--kemar:#A8391B;--roof:#6E1F12;--paper:#FFFDF8;--band:#F5B82E}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 Figtree,"Segoe UI",Helvetica,sans-serif}
+header{background:var(--roof);border-bottom:5px solid var(--band)}
+.bar{max-width:760px;margin:0 auto;padding:12px 16px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#FBF6EC;text-decoration:none;font:800 22px/1 "Bricolage Grotesque",Figtree,sans-serif}
+.brand img{border-radius:9px;background:#FBF6EC}
+main{max-width:760px;margin:0 auto;padding:48px 16px}
+h1{font:800 36px/1.15 "Bricolage Grotesque",Figtree,sans-serif;margin:0 0 10px;letter-spacing:-.5px}
+p{color:var(--muted);font-size:18px;margin:0 0 20px}
+a{color:var(--kemar)}
+a:focus-visible{outline:3px solid var(--band);outline-offset:2px}
+.button{display:inline-block;background:var(--saffron);color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:12px;margin-right:12px}
+.button:hover{background:var(--kemar)}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <a class="brand" href="/"><img src="/icons/Icon-192.png" alt="" width="36" height="36">Kuzu Help</a>
+</div></header>
+<main>
+<h1>This page isn't here</h1>
+<p>It may have been taken down: a tournament that's over, or a ground that's no longer listed.</p>
+<a class="button" href="/">Open Kuzu Help</a> <a href="/grounds/">See the sports grounds</a>
+</main>
+</body>
+</html>

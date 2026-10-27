@@ -30,6 +30,9 @@ flutter build web --release \
   --dart-define=SITE_URL="$SITE_URL" \
   "$@"
 
+# The privacy policy, which the grounds' pages link to (/privacy.html).
+cp privacy.html build/web/privacy.html
+
 # Plain pages of the grounds, which Google can read, with sitemap.xml and
 # robots.txt (README, 'Showing up on Google'), under SITE_URL.
 node scripts/build_seo_pages.mjs build/web
