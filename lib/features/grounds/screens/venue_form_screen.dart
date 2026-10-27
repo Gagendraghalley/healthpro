@@ -88,7 +88,7 @@ class VenueApplicationForm extends StatelessWidget {
 
   const VenueApplicationForm({super.key, required this.onSent});
 
-  // With only one dzongkhag open so far, a new ground starts there.
+  // While only one dzongkhag is open, a new ground starts there.
   @override
   Widget build(BuildContext context) => _VenueForm(
         existing: null,

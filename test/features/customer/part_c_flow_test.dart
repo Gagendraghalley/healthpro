@@ -160,18 +160,21 @@ void main() {
     expect(find.text('Karma Wangdi'), findsOneWidget);
   });
 
-  group('only Thimphu is open so far', () {
-    testWidgets('the other dzongkhags say "Coming soon" and can\'t be picked; there is no "All dzongkhags"',
+  group('only Thimphu and Paro are open so far', () {
+    testWidgets('the other dzongkhags say "Coming soon" and can\'t be picked; "All dzongkhags" is there',
         (tester) async {
       await openHome(tester);
       await tapAndSettle(tester, 'Plumber');
       await tapAndSettle(tester, 'Thimphu');
       final sheet = find.byType(BottomSheet);
-      expect(find.descendant(of: sheet, matching: find.text(AppStrings.allDzongkhags)), findsNothing);
+      expect(find.descendant(of: sheet, matching: find.text(AppStrings.allDzongkhags)), findsOneWidget);
+      final paro = find.descendant(of: sheet, matching: find.widgetWithText(ListTile, 'Paro'));
       final thimphu = find.descendant(of: sheet, matching: find.widgetWithText(ListTile, 'Thimphu'));
       final bumthang = find.descendant(of: sheet, matching: find.widgetWithText(ListTile, 'Bumthang'));
-      expect(tester.getTopLeft(thimphu).dy, lessThan(tester.getTopLeft(bumthang).dy)); // the open one first
+      expect(tester.getTopLeft(thimphu).dy, lessThan(tester.getTopLeft(bumthang).dy)); // the open ones first
+      expect(tester.getTopLeft(paro).dy, lessThan(tester.getTopLeft(bumthang).dy));
       expect(find.descendant(of: thimphu, matching: find.text(AppStrings.dzongkhagComingSoon)), findsNothing);
+      expect(find.descendant(of: paro, matching: find.text(AppStrings.dzongkhagComingSoon)), findsNothing);
       expect(tester.widget<ListTile>(bumthang).enabled, isFalse);
       expect(find.descendant(of: bumthang, matching: find.text(AppStrings.dzongkhagComingSoon)), findsOneWidget);
 
@@ -181,23 +184,40 @@ void main() {
 
       // Typed down to one not open yet, Enter doesn't pick it either.
       final typing = find.descendant(of: sheet, matching: find.byType(TextField));
-      await tester.enterText(typing, 'paro');
-      await tester.pump(); // narrowed to Paro
+      await tester.enterText(typing, 'gasa');
+      await tester.pump(); // narrowed to Gasa
       expect(find.descendant(of: sheet, matching: find.byType(ListTile)), findsOneWidget);
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       expect(sheet, findsOneWidget);
 
-      await tester.enterText(typing, 'thim');
+      await tester.enterText(typing, 'paro');
       await tester.pump();
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
       expect(sheet, findsNothing);
+      expect(find.text('Karma Wangdi'), findsOneWidget); // Paro's plumber
+      expect(find.text('Pema Dorji'), findsNothing); // Thimphu's
+    });
+
+    testWidgets('a search area remembered from before in a dzongkhag not open yet goes back to Thimphu',
+        (tester) async {
+      await pumpApp(
+        tester,
+        loggedIn: true,
+        hasPassword: true,
+        directory: directory(),
+        savedSettings: {'selected_dzongkhag': 'Haa'},
+      );
+      expect(find.text('Thimphu'), findsOneWidget);
+
+      await tapAndSettle(tester, 'Plumber');
       expect(find.text('Pema Dorji'), findsOneWidget);
+      expect(find.text('Karma Wangdi'), findsNothing); // Paro
     });
 
     for (final saved in ['Paro', kAllDzongkhags]) {
-      testWidgets('a search area remembered from before ("$saved") goes back to Thimphu', (tester) async {
+      testWidgets('a search area remembered from before ("$saved") stays', (tester) async {
         await pumpApp(
           tester,
           loggedIn: true,
@@ -205,11 +225,10 @@ void main() {
           directory: directory(),
           savedSettings: {'selected_dzongkhag': saved},
         );
-        expect(find.text('Thimphu'), findsOneWidget);
+        expect(find.text(saved == kAllDzongkhags ? AppStrings.allDzongkhags : saved), findsOneWidget);
 
         await tapAndSettle(tester, 'Plumber');
-        expect(find.text('Pema Dorji'), findsOneWidget);
-        expect(find.text('Karma Wangdi'), findsNothing); // Paro
+        expect(find.text('Karma Wangdi'), findsOneWidget); // Paro
       });
     }
   });

@@ -31,7 +31,7 @@ const List<String> kDzongkhags = [
 
 /// The dzongkhags Kuzu Help is open in so far. The others show in every
 /// dzongkhag picker as 'Coming soon' and can't be chosen. Add one to open it.
-const Set<String> kLiveDzongkhags = {'Thimphu'};
+const Set<String> kLiveDzongkhags = {'Thimphu', 'Paro'};
 
 Set<String> _open = kLiveDzongkhags;
 

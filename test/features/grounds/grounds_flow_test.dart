@@ -1298,23 +1298,27 @@ void main() {
 
     group('"Your area"', () {
       const inParo = GeoPoint(27.4280, 89.4160);
+      const inHaa = GeoPoint(27.3833, 89.2833); // not open yet
       Finder area(String dzongkhag) => find.widgetWithText(PillButton, dzongkhag);
 
-      Future<Fakes> openNearParo(WidgetTester tester, {bool askedBefore = true}) => pumpApp(
+      Future<Fakes> openNear(WidgetTester tester, {GeoPoint at = inParo, bool askedBefore = true}) => pumpApp(
             tester,
             roles: const [UserRole.player],
             loggedIn: true,
             hasPassword: true,
-            venues: [venue(coordinates: changli), venue(id: 'venue-paro', name: 'Paro Arena', dzongkhag: 'Paro')],
-            grounds: [ground(), ground(id: 'ground-paro', venueId: 'venue-paro')],
-            myPosition: inParo,
+            venues: [
+              venue(coordinates: changli),
+              venue(id: 'venue-paro', name: 'Paro Arena', dzongkhag: 'Paro'),
+              venue(id: 'venue-haa', name: 'Haa Arena', dzongkhag: 'Haa'),
+            ],
+            grounds: [ground(), ground(id: 'ground-paro', venueId: 'venue-paro'), ground(id: 'ground-haa', venueId: 'venue-haa')],
+            myPosition: at,
             locationAllowed: askedBefore,
             locationAskedBefore: askedBefore,
           );
 
       testWidgets('starts as the dzongkhag the phone is in; one picked by hand stays', (tester) async {
-        openAllDzongkhags();
-        await openNearParo(tester);
+        await openNear(tester);
         await openSportsGrounds(tester);
         expect(area('Paro'), findsOneWidget);
         expect(find.text('Paro Arena'), findsOneWidget);
@@ -1335,8 +1339,7 @@ void main() {
       });
 
       testWidgets('the first time, the app asks for the location by itself, once', (tester) async {
-        openAllDzongkhags();
-        final fakes = await openNearParo(tester, askedBefore: false);
+        final fakes = await openNear(tester, askedBefore: false);
         expect(fakes.location.asked, 1);
         await openSportsGrounds(tester);
         expect(area('Paro'), findsOneWidget);
@@ -1345,11 +1348,11 @@ void main() {
       });
 
       testWidgets('in a dzongkhag not open yet, it stays Thimphu', (tester) async {
-        await openNearParo(tester);
+        await openNear(tester, at: inHaa);
         await openSportsGrounds(tester);
         expect(area('Thimphu'), findsOneWidget);
         expect(find.text('Changli Futsal'), findsOneWidget);
-        expect(find.text('Paro Arena'), findsNothing);
+        expect(find.text('Haa Arena'), findsNothing);
       });
     });
 

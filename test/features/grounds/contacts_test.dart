@@ -45,7 +45,7 @@ void main() {
       hasPassword: true,
       venues: [venue(whatsapp: '+97517222222')],
       grounds: [ground()],
-      myPosition: const GeoPoint(27.4280, 89.4160), // in Paro, looking at Thimphu's grounds
+      myPosition: const GeoPoint(27.3833, 89.2833), // in Haa (not open yet), looking at Thimphu's grounds
       locationAllowed: true,
     );
     await tester.tap(find.text(AppStrings.sportsGrounds).first);
@@ -56,7 +56,7 @@ void main() {
     expect(opened.single, startsWith('https://wa.me/97517222222?text='));
     expect(Uri.decodeComponent(opened.single.split('text=').last), AppStrings.venueGreeting('Changli Futsal'));
     expect(fakes.contacts.recordedVenues.single,
-        (venueId: 'venue-1', method: ContactMethod.whatsapp, area: (dzongkhag: 'Paro', town: null)));
+        (venueId: 'venue-1', method: ContactMethod.whatsapp, area: (dzongkhag: 'Haa', town: null)));
   });
 
   group('Settings -> Contacts and bookings', () {

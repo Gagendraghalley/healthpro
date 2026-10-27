@@ -10,6 +10,7 @@ import 'package:sports_services/shared/models/app_notification.dart';
 import 'package:sports_services/shared/models/ground.dart';
 import 'package:sports_services/shared/models/venue.dart';
 import 'package:sports_services/shared/models/venue_application.dart';
+import 'package:sports_services/shared/widgets/dzongkhag_field.dart';
 import 'package:sports_services/shared/widgets/required_label.dart';
 
 import '../../helpers/fakes.dart';
@@ -74,6 +75,8 @@ Future<void> fillIn(WidgetTester tester, {String email = ' Sonam@Example.com '})
   await tapAndSettle(tester, AppStrings.chooseFromGallery);
   await type(tester, AppStrings.venueName, 'Dechen Futsal');
   await type(tester, AppStrings.venuePhone, '17123456');
+  await scrollAndTap(tester, find.byType(DzongkhagField));
+  await tapAndSettle(tester, 'Thimphu');
   await scrollAndTap(tester, find.text(AppStrings.useMyLocation));
   await type(tester, AppStrings.pricePerHour, '1200');
   await type(tester, AppStrings.yourName, 'Sonam Choden');
@@ -101,7 +104,7 @@ void main() {
         expect(find.text(problem), findsOneWidget, reason: problem);
       }
       expect(find.text(AppStrings.invalidMobile), findsNWidgets(2)); // the ground's and theirs
-      expect(find.text(AppStrings.chooseDzongkhag), findsNothing); // Thimphu, the only one open so far
+      expect(find.text(AppStrings.chooseDzongkhag), findsOneWidget); // Thimphu or Paro, the ones open so far
       expect(fakes.venueApplications.sent, isEmpty);
 
       await fillIn(tester);
