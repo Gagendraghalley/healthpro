@@ -13,7 +13,6 @@ import '../../../core/utils/launcher_utils.dart';
 import '../../../shared/models/ground.dart';
 import '../../../shared/models/venue.dart';
 import '../../../shared/models/venue_review.dart';
-import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/icon_tile.dart';
@@ -578,19 +577,10 @@ class _ActionBar extends StatelessWidget {
         if (inPanel)
           if (ShareLinks.venue(venue.id) case final link?) ...[
             const SizedBox(height: 4),
-            TextButton.icon(
-              icon: const Icon(Icons.qr_code_2_rounded),
-              label: Text(ground != null ? AppStrings.bookOnPhone : AppStrings.openOnPhone),
-              onPressed: () => showAppSheet(
-                context: context,
-                isScrollControlled: true,
-                useSafeArea: true,
-                builder: (_) => OpenOnPhoneSheet(
-                  title: ground != null ? AppStrings.bookOnPhone : AppStrings.openOnPhone,
-                  hint: AppStrings.onPhoneHint(venue.name, bookable: ground != null),
-                  link: link,
-                ),
-              ),
+            OpenOnPhoneButton(
+              label: ground != null ? AppStrings.bookOnPhone : AppStrings.openOnPhone,
+              hint: AppStrings.onPhoneHint(venue.name, bookable: ground != null),
+              link: link,
             ),
           ],
       ],

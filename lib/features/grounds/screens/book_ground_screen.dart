@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/sharing/share_links.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/bhutan_time.dart';
@@ -21,6 +22,7 @@ import '../../../shared/widgets/form_error.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/primary_button.dart';
+import '../../../shared/widgets/qr_code.dart';
 import '../../../shared/widgets/required_label.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/share_sheet.dart';
@@ -503,6 +505,18 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
           child: const Text(AppStrings.logInToBook),
         ),
       ],
+      // On a computer: this screen on a phone, to book there.
+      if (WebLayout.isWide(context))
+        if (ShareLinks.booking(venue.id, ground.id) case final link?) ...[
+          const SizedBox(height: 12),
+          Center(
+            child: OpenOnPhoneButton(
+              label: AppStrings.bookOnPhone,
+              hint: AppStrings.onPhoneHint(venue.name, bookable: true),
+              link: link,
+            ),
+          ),
+        ],
     ];
 
     return Form(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_tokens.dart';
+import 'app_sheet.dart';
 import 'sheet_title.dart';
 
 /// [data] as a QR code a phone's camera reads: dark squares on white, with
@@ -51,6 +52,30 @@ class _QrPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_QrPainter old) => old.data != data;
+}
+
+/// The website, on a computer: a quiet link ([label]) that shows
+/// [OpenOnPhoneSheet] for [link], only when tapped.
+class OpenOnPhoneButton extends StatelessWidget {
+  final String label;
+  final String hint;
+  final String link;
+
+  const OpenOnPhoneButton({super.key, required this.label, required this.hint, required this.link});
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      icon: const Icon(Icons.qr_code_2_rounded),
+      label: Text(label),
+      onPressed: () => showAppSheet(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => OpenOnPhoneSheet(title: label, hint: hint, link: link),
+      ),
+    );
+  }
 }
 
 /// The website, on a computer: a QR code of [link] to scan with a phone, so

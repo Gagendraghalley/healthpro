@@ -23,6 +23,9 @@ class ShareLinks {
   static String? venue(String venueId, {bool permanent = false}) =>
       _page(permanent ? permanentSite : site, Routes.venueDetailsFor(venueId));
 
+  /// A ground's booking screen, to choose a time and book it.
+  static String? booking(String venueId, String groundId) => _page(site, Routes.bookGroundFor(venueId, groundId));
+
   /// A tournament's page, to follow it or register a team.
   static String? tournament(String tournamentId) => _page(site, Routes.tournamentFor(tournamentId));
 

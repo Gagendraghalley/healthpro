@@ -39,6 +39,25 @@ void main() {
     expect(find.bySemanticsLabel(AppStrings.qrCodeOf(AppStrings.bookOnPhone)), findsOneWidget);
   });
 
+  testWidgets('the link shows the QR code only once tapped', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: OpenOnPhoneButton(
+          label: AppStrings.bookOnPhone,
+          hint: AppStrings.onPhoneHint('Changli Futsal', bookable: true),
+          link: link,
+        ),
+      ),
+    ));
+    expect(find.byType(QrCode), findsNothing);
+
+    await tester.tap(find.text(AppStrings.bookOnPhone));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrCode), findsOneWidget);
+    expect(find.text(link), findsOneWidget);
+  });
+
   testWidgets('the code is dark squares on white, with a margin for the camera', (tester) async {
     final boundary = GlobalKey();
     await tester.pumpWidget(Directionality(
