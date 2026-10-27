@@ -650,6 +650,11 @@ because a printed code can't be changed: use the address you'll keep. Without `S
 the website links to the address it's open at, and the phones' messages say where to get
 the app instead.
 
+On a computer, a ground's page on the website has **Book on your phone** under its booking
+panel (*Open on your phone* while it can't be booked): a QR code of that page, to scan with
+a phone's camera and book, call or message it in the phone's browser. Only on the website in
+a wide window, and only when tapped.
+
 ## Backups (optional)
 
 Supabase's free plan keeps no backups. Every Sunday at 02:17 (Bhutan time) a GitHub Action,

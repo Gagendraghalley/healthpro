@@ -2835,6 +2835,13 @@ class AppStrings {
   static const posterHeadline = 'Book this ground online';
   static const posterScan = 'Scan to see the free times and book in a minute';
   static String posterInApp(String venue) => 'Or find "$venue" in the Kuzu Help app';
+  // A ground's page on the website, on a computer: open it on a phone with a QR code.
+  static const bookOnPhone = 'Book on your phone';
+  static const openOnPhone = 'Open on your phone';
+  static String onPhoneHint(String venue, {required bool bookable}) => bookable
+      ? "Scan it with your phone's camera: $venue opens in your phone's browser, ready to book."
+      : "Scan it with your phone's camera: $venue opens in your phone's browser, to call or message it.";
+  static String qrCodeOf(String what) => 'QR code: $what';
   static String posterFileName(String venue) => 'Kuzu Help poster - $venue.pdf';
   /// Where to get the app, when there's no website to link to.
   static String getTheApp(String googlePlay, String appStore) =>

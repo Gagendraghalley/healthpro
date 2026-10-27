@@ -6,17 +6,20 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/location/location_service.dart';
 import '../../../core/location/my_position.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/sharing/share_links.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/launcher_utils.dart';
 import '../../../shared/models/ground.dart';
 import '../../../shared/models/venue.dart';
 import '../../../shared/models/venue_review.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/location_problem.dart';
+import '../../../shared/widgets/qr_code.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/share_sheet.dart';
 import '../../../shared/widgets/star_rating.dart';
@@ -571,6 +574,25 @@ class _ActionBar extends StatelessWidget {
           const SizedBox(height: 10),
         ],
         _ContactButtons(venue: venue, quiet: ground != null),
+        // On a computer: the same page on a phone, to book (or call) there.
+        if (inPanel)
+          if (ShareLinks.venue(venue.id) case final link?) ...[
+            const SizedBox(height: 4),
+            TextButton.icon(
+              icon: const Icon(Icons.qr_code_2_rounded),
+              label: Text(ground != null ? AppStrings.bookOnPhone : AppStrings.openOnPhone),
+              onPressed: () => showAppSheet(
+                context: context,
+                isScrollControlled: true,
+                useSafeArea: true,
+                builder: (_) => OpenOnPhoneSheet(
+                  title: ground != null ? AppStrings.bookOnPhone : AppStrings.openOnPhone,
+                  hint: AppStrings.onPhoneHint(venue.name, bookable: ground != null),
+                  link: link,
+                ),
+              ),
+            ),
+          ],
       ],
     );
     if (inPanel) return WebPanel(child: content);
