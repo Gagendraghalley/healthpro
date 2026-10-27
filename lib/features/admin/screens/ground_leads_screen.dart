@@ -16,8 +16,9 @@ import '../providers/admin_providers.dart';
 /// Admin (Sports grounds -> Grounds to invite): the grounds found on the web
 /// before their managers are on Kuzu Help (scripts/ground_leads.ts), to call
 /// and invite to Register your ground. Those not called yet show first, the
-/// surest first; the chips show the others by where the team is with them,
-/// and every kind of ground once 'Private grounds only' is off. Tapping one
+/// surest first; the chips show one dzongkhag's (once there are more than
+/// one), the others by where the team is with them, and every kind of ground
+/// once 'Private grounds only' is off. Tapping one
 /// opens it, to call it, note how it went, or put its details right.
 class GroundLeadsScreen extends ConsumerStatefulWidget {
   const GroundLeadsScreen({super.key});
@@ -58,6 +59,7 @@ class _GroundLeadsScreenState extends ConsumerState<GroundLeadsScreen> {
   @override
   Widget build(BuildContext context) {
     final status = ref.watch(groundLeadStatusFilterProvider);
+    final dzongkhag = ref.watch(groundLeadDzongkhagProvider);
     final businessesOnly = ref.watch(groundLeadBusinessesOnlyProvider);
     final term = ref.watch(groundLeadSearchProvider);
 
@@ -92,17 +94,39 @@ class _GroundLeadsScreenState extends ConsumerState<GroundLeadsScreen> {
                 value: ref.watch(groundLeadsProvider),
                 onRetry: () => ref.invalidate(groundLeadsProvider),
                 data: (all) {
-                  final candidates = all
+                  final dzongkhags = {for (final l in all) l.dzongkhag}.where((d) => d.isNotEmpty).toList()..sort();
+                  final searched = all
                       .where((l) => !businessesOnly || l.kind == GroundLeadKind.business)
                       .where((l) => _matches(l, term))
                       .toList();
+                  final candidates = searched.where((l) => dzongkhag == null || l.dzongkhag == dzongkhag).toList();
                   int count(String s) => candidates.where((l) => l.status == s).length;
+                  // What each dzongkhag's chip would show, with the status chosen.
+                  int countIn(String? d) =>
+                      searched.where((l) => (d == null || l.dzongkhag == d) && (status == null || l.status == status)).length;
                   final shown = candidates.where((l) => status == null || l.status == status).toList()
                     ..sort(_surestFirst);
                   void show(String? s) => ref.read(groundLeadStatusFilterProvider.notifier).state = s;
 
                   return Column(
                     children: [
+                      if (dzongkhags.length > 1)
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          child: Row(
+                            children: [
+                              for (final d in <String?>[null, ...dzongkhags]) ...[
+                                ChoiceChip(
+                                  label: Text('${d ?? AppStrings.allDzongkhags} (${countIn(d)})'),
+                                  selected: dzongkhag == d,
+                                  onSelected: (_) => ref.read(groundLeadDzongkhagProvider.notifier).state = d,
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                            ],
+                          ),
+                        ),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

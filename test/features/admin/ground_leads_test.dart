@@ -113,6 +113,34 @@ void main() {
     expect(find.text('Changlimithang Stadium'), findsOneWidget);
   });
 
+  testWidgets("once there's more than one dzongkhag, a chip shows each one's", (tester) async {
+    const woochu = GroundLead(
+      id: 'lead-woochu',
+      name: 'Woochu Sports Arena',
+      dzongkhag: 'Paro',
+      town: 'Woochu',
+      phone: '+97516180205',
+      confidence: GroundLeadConfidence.high,
+    );
+    await openLeads(tester, leads: const [_bebena, _areaOne, _debsi, woochu]);
+    expect(find.text('Woochu Sports Arena'), findsOneWidget);
+    expect(find.text('Bebena Sports Center'), findsOneWidget);
+
+    await tapChip(tester, 'Paro (1)');
+    expect(find.text('Woochu Sports Arena'), findsOneWidget);
+    expect(find.text('Bebena Sports Center'), findsNothing);
+    expect(find.widgetWithText(ChoiceChip, '${AppStrings.groundLeadStatusLabel(GroundLeadStatus.fresh)} (1)'),
+        findsOneWidget);
+
+    await tapChip(tester, '${AppStrings.allDzongkhags} (3)');
+    expect(find.text('Bebena Sports Center'), findsOneWidget);
+  });
+
+  testWidgets('with one dzongkhag, there are no dzongkhag chips', (tester) async {
+    await openLeads(tester);
+    expect(find.widgetWithText(ChoiceChip, 'Thimphu (2)'), findsNothing);
+  });
+
   testWidgets('the search finds grounds by area or phone as it is typed', (tester) async {
     await openLeads(tester);
 

@@ -568,7 +568,8 @@ listed.
    Grounds already in the table are left as they are, so importing again only adds new
    ones. Grounds already on Kuzu Help come in as `joined`.
 5. Work through them in the app: Settings → Sports grounds → **Grounds to invite**. It
-   shows the private grounds not called yet, the surest first (the chips show the others).
+   shows the private grounds not called yet, the surest first (the chips show the others,
+   and once there's more than one dzongkhag, one dzongkhag's at a time).
    Open one to call it or WhatsApp it (the invitation is typed in for you), tap where you
    are with it (Called, Interested, Joined, Said no, Wrong or closed), keep notes from the
    calls, and fix what the research got wrong with the pencil (Correct details).

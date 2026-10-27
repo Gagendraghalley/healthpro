@@ -54,6 +54,9 @@ final groundLeadProvider = FutureProvider.autoDispose.family<GroundLead?, String
 /// not called yet first.
 final groundLeadStatusFilterProvider = StateProvider.autoDispose<String?>((ref) => GroundLeadStatus.fresh);
 
+/// Grounds to invite: one dzongkhag's, or every dzongkhag's (null).
+final groundLeadDzongkhagProvider = StateProvider.autoDispose<String?>((ref) => null);
+
 /// Grounds to invite: only businesses (the ones to invite), or every kind.
 final groundLeadBusinessesOnlyProvider = StateProvider.autoDispose<bool>((ref) => true);
 

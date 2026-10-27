@@ -39,6 +39,8 @@ const SEARCHES: Record<(typeof SPORTS)[number], string> = {
 const AREAS: Record<string, string> = {
   Thimphu: "Babesa, Olakha, Changzamtog, Changangkha, Motithang, Kawajangsa, Hejo, Taba, " +
     "Dechencholing, Langjophakha, Kabesa, Debsi and Simtokha",
+  Paro: "Paro town, Bondey, Khangkhu, Lango, Shaba, Drukgyel, Tsento, Dopshari, Doteng, Hungrel, " +
+    "Lamgong, Lungnyi, Naja, Wangchang and Dogar",
 };
 
 type Sport = (typeof SPORTS)[number];
