@@ -171,6 +171,13 @@ List<WebNavSection> webNavFor(Profile profile, {List<Venue> venues = const []}) 
           route: Routes.adminBilling,
         ),
         WebNavItem(
+          icon: Icons.campaign_outlined,
+          activeIcon: Icons.campaign_rounded,
+          label: AppStrings.contactActivity,
+          short: WebStrings.navContacts,
+          route: Routes.contactActivity,
+        ),
+        WebNavItem(
           icon: Icons.manage_accounts_outlined,
           activeIcon: Icons.manage_accounts_rounded,
           label: AppStrings.users,

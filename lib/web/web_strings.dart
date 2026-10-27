@@ -32,6 +32,7 @@ abstract final class WebStrings {
   static const heroInfo =
       'Find futsal, football, basketball and badminton grounds near you, see the free times, and book in a minute.';
   static const navGrounds = 'Grounds';
+  static const navContacts = 'Contacts';
   static const navHowItWorks = 'How it works';
   static const navVenues = 'For venues';
   static const navFaq = 'FAQ';
