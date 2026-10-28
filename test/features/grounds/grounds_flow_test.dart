@@ -697,7 +697,7 @@ void main() {
       await tester.enterText(typed, 'Changli');
       await tester.pump();
       expect(tester.widget<FilledButton>(delete).onPressed, isNull);
-      await tester.enterText(typed, ' changli futsal ');
+      await tester.enterText(typed, ' changli   futsal '); // letter case and spaces aside
       await tester.pump();
       await tester.tap(delete);
       await tester.pumpAndSettle();

@@ -694,7 +694,8 @@ class _DeleteVenueButtonState extends ConsumerState<_DeleteVenueButton> {
 }
 
 /// What deleting takes with it, and Delete only once the venue's [name] is
-/// typed in (letter case and spaces at the ends aside). Pops true to delete.
+/// typed in (letter case, and how many spaces, aside: a name saved with two
+/// between words is typed with one). Pops true to delete.
 class _DeleteVenueDialog extends StatefulWidget {
   final String name;
 
@@ -707,7 +708,9 @@ class _DeleteVenueDialog extends StatefulWidget {
 class _DeleteVenueDialogState extends State<_DeleteVenueDialog> {
   final _typed = TextEditingController();
 
-  bool get _matches => _typed.text.trim().toLowerCase() == widget.name.trim().toLowerCase();
+  static String _key(String name) => name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  bool get _matches => _key(_typed.text) == _key(widget.name);
 
   @override
   void dispose() {
