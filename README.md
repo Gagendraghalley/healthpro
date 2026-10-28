@@ -270,7 +270,11 @@ changed.
      tournament in the bell and by push, and their captain by email once tournament emails are
      set up (below). Files go in the public `tournament-files` bucket. Deploy `send-push` again
      for the tournament notifications' push wording.
-     **Players organize tournaments too**, at any ground players can book: *Organize a
+     Tournaments are for football and futsal only (their scoring is goals, halves, cards and
+     penalties), so a ground where neither is played (basketball, badminton) offers none: no
+     *Tournaments* on its manager's home or the website's sidebar, no *Hold a tournament here*
+     on its page, and it isn't among the grounds to organize one at or play one on.
+     **Players organize tournaments too**, at any football or futsal ground players can book: *Organize a
      tournament* on Tournaments (choose the ground), or *Hold a tournament here* on a ground's
      page. They fill in the same form, plus their mobile and a message for the ground's manager;
      saving **asks the manager for the ground** on its days, from its first kick-off to its last

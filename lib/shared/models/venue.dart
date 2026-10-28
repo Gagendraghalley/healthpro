@@ -124,6 +124,10 @@ class Venue {
   /// is taking bookings).
   bool get isListed => hasManager && managerActive && isActive && !subscriptionEnded;
 
+  /// Football or futsal is played here, the sports tournaments are for
+  /// (TournamentSport): other grounds don't offer them.
+  bool get hostsTournaments => sports.any(TournamentSport.all.contains);
+
   /// 'Town, Dzongkhag', or whichever of the two is known.
   String get location =>
       [town, dzongkhag].where((part) => part != null && part.trim().isNotEmpty).join(', ');

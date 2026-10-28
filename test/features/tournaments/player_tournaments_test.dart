@@ -240,4 +240,49 @@ void main() {
       expect(find.text(AppStrings.groundRequestFrom('Karma Dorji')), findsOneWidget);
     });
   });
+
+  // Tournaments are football and futsal's (TournamentSport): grounds for
+  // other sports don't offer them.
+  group('a badminton ground', () {
+    final hall = venue(id: 'venue-hall', name: 'Riverside Badminton', sports: const [Sport.badminton]);
+    final hallCourt = ground(id: 'ground-hall', venueId: hall.id);
+
+    Future<void> openAsPlayerWithHall(WidgetTester tester) => pumpApp(
+          tester,
+          role: UserRole.player,
+          loggedIn: true,
+          hasPassword: true,
+          venues: [changli, hall],
+          grounds: [court, hallCourt],
+        );
+
+    testWidgets('is not offered when organizing a tournament', (tester) async {
+      await openAsPlayerWithHall(tester);
+      await scrollAndTap(tester, find.text(AppStrings.tournaments));
+      await tapAndSettle(tester, AppStrings.organizeTournament);
+      final sheet = find.byType(BottomSheet);
+      expect(find.descendant(of: sheet, matching: find.text('Changli Futsal')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.text('Riverside Badminton')), findsNothing);
+    });
+
+    testWidgets('its page has no Hold a tournament here', (tester) async {
+      await openAsPlayerWithHall(tester);
+      await scrollAndTap(tester, find.text('Riverside Badminton'));
+      expect(find.text(AppStrings.shareThisGround), findsOneWidget);
+      expect(find.text(AppStrings.organizeHere), findsNothing);
+    });
+
+    testWidgets("its manager's home has no Tournaments", (tester) async {
+      await pumpApp(
+        tester,
+        role: UserRole.groundManager,
+        loggedIn: true,
+        hasPassword: true,
+        venues: [venue(manager: me, sports: const [Sport.badminton])],
+        grounds: [court],
+      );
+      expect(find.text(AppStrings.opponentsCardHint), findsOneWidget); // the cards are there
+      expect(find.text(AppStrings.runTournamentsHint, skipOffstage: false), findsNothing);
+    });
+  });
 }

@@ -3096,6 +3096,7 @@ Venue venueFrom(
   String? managerEmail,
   bool active = true,
   VenueSubscription? subscription,
+  List<String> sports = const [Sport.futsal],
 }) =>
     Venue(
       id: id,
@@ -3109,15 +3110,15 @@ Venue venueFrom(
       autoConfirm: draft.autoConfirm,
       coordinates: draft.coordinates,
       isActive: active,
-      sports: const [Sport.futsal],
+      sports: sports,
       groundCount: 1,
       fromPriceNu: 1000,
       subscription: subscription ?? subscriptionFor(),
     );
 
-/// A futsal venue run by 'tashi' unless [manager] says otherwise (null: no
-/// manager yet); taking bookings, on a free trial with 21 days left unless
-/// [subscription] says otherwise.
+/// A futsal venue (unless [sports] says otherwise) run by 'tashi' unless
+/// [manager] says otherwise (null: no manager yet); taking bookings, on a
+/// free trial with 21 days left unless [subscription] says otherwise.
 Venue venue({
   String id = 'venue-1',
   String? manager = 'tashi',
@@ -3127,6 +3128,7 @@ Venue venue({
   GeoPoint? coordinates,
   String? whatsapp, // a number for WhatsApp, besides its phone
   VenueSubscription? subscription,
+  List<String> sports = const [Sport.futsal],
 }) =>
     venueFrom(
       VenueDraft(
@@ -3139,6 +3141,7 @@ Venue venue({
       id: id,
       manager: manager,
       subscription: subscription,
+      sports: sports,
     );
 
 /// Every day's times at the test ground: 8-10 am, 4-6 pm, 6-8 pm, 7-9 pm

@@ -130,6 +130,14 @@ class _Manage extends ConsumerWidget {
     // (pay to stay listed); otherwise below everything that's used daily.
     final subscription = venue.subscription;
     final subscriptionOnTop = subscription != null && (subscription.isEnded() || subscription.endsSoon());
+    final cards = [
+      _BookingsCard(venueId: venue.id),
+      _IncomeCard(venueId: venue.id),
+      if (venue.hostsTournaments) _TournamentsCard(venueId: venue.id),
+      _InventoryCard(venueId: venue.id),
+      _OpponentsCard(venueId: venue.id),
+      _ContactsCard(venueId: venue.id),
+    ];
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
@@ -147,31 +155,16 @@ class _Manage extends ConsumerWidget {
         _RequestsToAnswer(venueId: venue.id),
         const SizedBox(height: 12),
         // A wide browser window: the ones used every day side by side, three to a row.
-        if (WebLayout.isWide(context)) ...[
-          WebRow(gap: 12, children: [
-            _BookingsCard(venueId: venue.id),
-            _IncomeCard(venueId: venue.id),
-            _TournamentsCard(venueId: venue.id),
-          ]),
-          const SizedBox(height: 12),
-          WebRow(gap: 12, children: [
-            _InventoryCard(venueId: venue.id),
-            _OpponentsCard(venueId: venue.id),
-            _ContactsCard(venueId: venue.id),
-          ]),
-        ] else ...[
-          _BookingsCard(venueId: venue.id),
-          const SizedBox(height: 12),
-          _IncomeCard(venueId: venue.id),
-          const SizedBox(height: 12),
-          _TournamentsCard(venueId: venue.id),
-          const SizedBox(height: 12),
-          _InventoryCard(venueId: venue.id),
-          const SizedBox(height: 12),
-          _OpponentsCard(venueId: venue.id),
-          const SizedBox(height: 12),
-          _ContactsCard(venueId: venue.id),
-        ],
+        if (WebLayout.isWide(context))
+          for (var i = 0; i < cards.length; i += 3) ...[
+            if (i > 0) const SizedBox(height: 12),
+            WebRow(gap: 12, children: cards.skip(i).take(3).toList()),
+          ]
+        else
+          for (final (i, card) in cards.indexed) ...[
+            if (i > 0) const SizedBox(height: 12),
+            card,
+          ],
         const SizedBox(height: 28),
         // A wide browser window: timings beside regular bookings, the
         // subscription beside the links.

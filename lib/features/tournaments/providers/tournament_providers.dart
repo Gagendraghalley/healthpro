@@ -95,8 +95,9 @@ final teamPaymentsProvider = FutureProvider.autoDispose.family<List<TeamPayment>
 final seasonsProvider = FutureProvider.autoDispose.family<List<Tournament>, String>(
     (ref, seriesId) => ref.watch(tournamentRepositoryProvider).getSeasons(seriesId));
 
-/// The grounds a tournament at [venueId] can be played on: those of every
-/// venue its manager runs (an admin: that venue's).
+/// The grounds a tournament at [venueId] can be played on: the football and
+/// futsal ones (TournamentSport) of every venue its manager runs (an admin:
+/// that venue's).
 final pitchChoicesProvider = FutureProvider.autoDispose.family<List<TournamentPitch>, String>((ref, venueId) async {
   final venues = ref.watch(venueRepositoryProvider);
   final mine = await venues.getMyVenues();
@@ -106,7 +107,8 @@ final pitchChoicesProvider = FutureProvider.autoDispose.family<List<TournamentPi
     for (final d in details)
       if (d != null)
         for (final g in d.grounds)
-          TournamentPitch(groundId: g.id, groundName: g.name, venueId: d.venue.id, venueName: d.venue.name),
+          if (TournamentSport.all.contains(g.sport))
+            TournamentPitch(groundId: g.id, groundName: g.name, venueId: d.venue.id, venueName: d.venue.name),
   ];
 });
 

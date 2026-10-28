@@ -56,8 +56,8 @@ Future<void> startOrganizing(BuildContext context, WidgetRef ref, {String? venue
   if (venue != null && context.mounted) context.push(Routes.addTournamentFor(venue));
 }
 
-/// The listed grounds in the chosen area, to search by name or place.
-/// Closes with the chosen venue's ID.
+/// The listed grounds in the chosen area where football or futsal is played,
+/// to search by name or place. Closes with the chosen venue's ID.
 class _ChooseGroundSheet extends ConsumerStatefulWidget {
   const _ChooseGroundSheet();
 
@@ -100,7 +100,7 @@ class _ChooseGroundSheetState extends ConsumerState<_ChooseGroundSheet> {
                 value: ref.watch(venuesProvider),
                 onRetry: () => ref.invalidate(venuesProvider),
                 data: (venues) {
-                  final shown = venues.where(_matches).toList();
+                  final shown = venues.where((v) => v.hostsTournaments && _matches(v)).toList();
                   if (shown.isEmpty) {
                     return Center(child: Text(AppStrings.noGroundsMatch, style: TextStyle(color: p.muted)));
                   }

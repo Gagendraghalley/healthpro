@@ -87,12 +87,13 @@ List<WebNavSection> webNavFor(Profile profile, {List<Venue> venues = const []}) 
             label: AppStrings.income,
             route: Routes.venueIncomeFor(venue.id),
           ),
-          WebNavItem(
-            icon: Icons.emoji_events_outlined,
-            activeIcon: Icons.emoji_events_rounded,
-            label: AppStrings.tournaments,
-            route: Routes.venueTournamentsFor(venue.id),
-          ),
+          if (venue.hostsTournaments)
+            WebNavItem(
+              icon: Icons.emoji_events_outlined,
+              activeIcon: Icons.emoji_events_rounded,
+              label: AppStrings.tournaments,
+              route: Routes.venueTournamentsFor(venue.id),
+            ),
           WebNavItem(
             icon: Icons.handshake_outlined,
             activeIcon: Icons.handshake_rounded,

@@ -133,7 +133,7 @@ class _VenuePage extends ConsumerWidget {
               label: const Text(AppStrings.shareThisGround),
               onPressed: () => shareMessage(context, ShareMessages.venue(venue)),
             ),
-            if (!isManager && !isAdmin)
+            if (!isManager && !isAdmin && venue.hostsTournaments)
               TextButton.icon(
                 icon: const Icon(Icons.emoji_events_outlined),
                 label: const Text(AppStrings.organizeHere),
