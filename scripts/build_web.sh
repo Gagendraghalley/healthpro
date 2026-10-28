@@ -33,6 +33,11 @@ flutter build web --release \
 # The privacy policy, which the grounds' pages link to (/privacy.html).
 cp privacy.html build/web/privacy.html
 
+# The home page's address for Google: SITE_URL, so www.kuzuhelp.com counts as
+# the same page, not a second copy (README, 'Showing up on Google').
+sed "s|</title>|</title><link rel=\"canonical\" href=\"${SITE_URL%/}/\">|" build/web/index.html > build/web/index.tmp
+mv build/web/index.tmp build/web/index.html
+
 # Plain pages of the grounds, which Google can read, with sitemap.xml and
 # robots.txt (README, 'Showing up on Google'), under SITE_URL.
 node scripts/build_seo_pages.mjs build/web

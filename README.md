@@ -647,6 +647,8 @@ gone answers with `web/404.html` and the status 404, so Google drops it from its
    same account as the website, the `kuzuhelp` Pages project). It's attached in Compute →
    Workers & Pages → `kuzuhelp` → **Custom domains** (`kuzuhelp.com` and `www.kuzuhelp.com`);
    the old `kuzuhelp.pages.dev` stays, redirected to it (Rules → Bulk Redirects).
+   The home page names `SITE_URL` as its address (a canonical link, added by
+   `scripts/build_web.sh`), so Google counts `www.kuzuhelp.com` as the same page.
    `scripts/build_web.sh` builds with it as `SITE_URL`; a `SITE_URL` variable in the
    project's settings replaces it, for another address. Keep auto-renew on in Cloudflare →
    Domains → Registrations.

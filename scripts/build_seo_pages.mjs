@@ -360,8 +360,12 @@ function indexPage() {
   return page({
     path: "/grounds/",
     title: "Book futsal, football, basketball and badminton grounds in Bhutan · Kuzu Help",
-    description: `Book sports grounds across Bhutan on Kuzu Help: ${venues.length} ground${venues.length === 1 ? "" : "s"}` +
-      `${dzongkhags.length ? ` in ${and(dzongkhags)}` : ""}. See free times, prices and reviews, and book in a minute.`,
+    // Google shows it under the link: no count until there's a ground to count.
+    description: venues.length
+      ? `Book sports grounds across Bhutan on Kuzu Help: ${venues.length} ground${venues.length === 1 ? "" : "s"}` +
+        `${dzongkhags.length ? ` in ${and(dzongkhags)}` : ""}. See free times, prices and reviews, and book in a minute.`
+      : "Book futsal, football, basketball and badminton grounds across Bhutan on Kuzu Help. " +
+        "See free times, prices and reviews, and book in a minute.",
     jsonLd: {
       "@context": "https://schema.org",
       "@graph": [
