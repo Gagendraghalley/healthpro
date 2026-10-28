@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sports_services/core/constants/app_constants.dart';
 import 'package:sports_services/core/strings/app_strings.dart';
 import 'package:sports_services/shared/models/ground_lead.dart';
+import 'package:sports_services/shared/widgets/dzongkhag_field.dart';
 import 'package:sports_services/shared/widgets/required_label.dart';
 
 import '../../helpers/fakes.dart';
@@ -216,6 +217,48 @@ void main() {
     expect(saved.status, GroundLeadStatus.fresh); // still to call
     expect(find.text(AppStrings.groundLeadSaved), findsOneWidget);
     expect(find.text('Area 1 Futsal'), findsOneWidget); // back on its page
+  });
+
+  testWidgets('a ground the research missed is added by hand, in any dzongkhag, and opens on its page', (tester) async {
+    final fakes = await openLeads(tester);
+    await tapAndSettle(tester, AppStrings.addGroundLead);
+
+    // Its name and dzongkhag are needed.
+    await tester.tap(find.text(AppStrings.save));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.enterVenueName), findsOneWidget);
+    expect(find.text(AppStrings.chooseDzongkhag), findsOneWidget);
+    expect(fakes.admin.leads, hasLength(4));
+
+    await typeIn(tester, starredField(AppStrings.venueName), 'Chamkhar Futsal');
+    // A dzongkhag not open yet: grounds are found before it opens.
+    await tapVisible(tester, find.byType(DzongkhagField));
+    await tapAndSettle(tester, 'Bumthang');
+    await tapVisible(tester, find.widgetWithText(FilterChip, AppStrings.sportLabel(Sport.futsal)));
+    await typeIn(tester, find.widgetWithText(TextFormField, AppStrings.leadArea), 'Chamkhar');
+    await typeIn(tester, find.widgetWithText(TextFormField, AppStrings.leadPhone), '17123456');
+    await tester.tap(find.text(AppStrings.save));
+    await tester.pumpAndSettle();
+
+    final added = fakes.admin.leads.last;
+    expect((added.name, added.dzongkhag, added.town, added.phone), ('Chamkhar Futsal', 'Bumthang', 'Chamkhar', '+97517123456'));
+    expect((added.kind, added.status), (GroundLeadKind.business, GroundLeadStatus.fresh)); // to call
+    expect(added.sports, [Sport.futsal]);
+    expect(find.text(AppStrings.groundLeadAdded('Chamkhar Futsal')), findsOneWidget);
+    expect(find.text(AppStrings.whereYouAre), findsOneWidget); // on its page, to call it
+  });
+
+  testWidgets('adding one the list has already is refused, saying so', (tester) async {
+    final fakes = await openLeads(tester);
+    await tapAndSettle(tester, AppStrings.addGroundLead);
+    await typeIn(tester, starredField(AppStrings.venueName), 'Bebena  sports-center');
+    await tapVisible(tester, find.byType(DzongkhagField));
+    await tapAndSettle(tester, 'Thimphu');
+    await tester.tap(find.text(AppStrings.save));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.groundLeadNameTaken('Thimphu')), findsOneWidget);
+    expect(fakes.admin.leads, hasLength(4));
   });
 
   testWidgets('a name another ground in the dzongkhag has is refused, saying so', (tester) async {

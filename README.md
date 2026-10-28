@@ -590,6 +590,9 @@ listed.
    Open one to call it or WhatsApp it (the invitation is typed in for you), tap where you
    are with it (Called, Interested, Joined, Said no, Wrong or closed), keep notes from the
    calls, and fix what the research got wrong with the pencil (Correct details).
+   Grounds the research missed are added by hand: **Add a ground** at the bottom of the
+   list, with its name and dzongkhag (any one, open or not) and whatever else you know. It
+   starts as To call (needs section 26 of `updates.sql`).
 6. When one wants to join, **Register this ground** on its page opens Register a ground
    with what the research found (name, place, phone, sport, price, indoor or not) filled in:
    check it with the owner, add the manager's name and email, and register it. The ground

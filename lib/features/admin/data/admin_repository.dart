@@ -135,6 +135,18 @@ class AdminRepository {
     return GroundLead.fromJson(row);
   }
 
+  /// Adds a ground the research missed: [lead]'s details and dzongkhag (its
+  /// id isn't used), not called yet (section 26). Postgres error 23505:
+  /// another ground in its dzongkhag has that name.
+  Future<GroundLead> addGroundLead(GroundLead lead) async {
+    final row = await _db
+        .from('ground_leads')
+        .insert({...lead.toUpdateJson(), 'dzongkhag': lead.dzongkhag, 'status': GroundLeadStatus.fresh})
+        .select(GroundLead.columns)
+        .single();
+    return GroundLead.fromJson(row);
+  }
+
   /// The ground to invite joined: registered as [venueId].
   Future<void> markGroundLeadJoined(String leadId, String venueId) async {
     await _db.from('ground_leads').update({'status': GroundLeadStatus.joined, 'venue_id': venueId}).eq('id', leadId);

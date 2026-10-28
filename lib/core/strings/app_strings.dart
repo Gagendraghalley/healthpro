@@ -1588,6 +1588,8 @@ class AppStrings {
   static const noGroundLeads = 'No grounds found yet. Find a dzongkhag\'s grounds with scripts/ground_leads.ts '
       '(README: Finding grounds to invite).';
   static const noGroundLeadsHere = 'No grounds here. Try another one above.';
+  static const addGroundLead = 'Add a ground';
+  static String groundLeadAdded(String name) => '$name added. It is To call.';
   static const searchGroundLeads = 'Search by name, area or phone';
   static const privateGroundsOnly = 'Private grounds only';
   static const allStatuses = 'All';

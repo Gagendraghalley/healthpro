@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
@@ -12,6 +13,7 @@ import '../../../core/utils/price_utils.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/ground_lead.dart';
 import '../../../shared/widgets/async_view.dart';
+import '../../../shared/widgets/dzongkhag_field.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/form_error.dart';
 import '../../../shared/widgets/form_footer.dart';
@@ -25,32 +27,36 @@ import '../providers/admin_providers.dart';
 /// its name (the only one needed), kind, sports, area, address, phone for
 /// bookings (a mobile, or a landline), indoor or outdoor, price, and the
 /// research's notes. Where it was found, and its dzongkhag, stay.
+/// No [leadId]: adds one the research missed, with its dzongkhag too.
 class GroundLeadFormScreen extends ConsumerWidget {
-  final String leadId;
+  final String? leadId;
 
-  const GroundLeadFormScreen({super.key, required this.leadId});
+  const GroundLeadFormScreen({super.key, this.leadId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final leadId = this.leadId;
     return Scaffold(
-      appBar: AppBar(title: const Text(AppStrings.correctDetails)),
+      appBar: AppBar(title: Text(leadId == null ? AppStrings.addGroundLead : AppStrings.correctDetails)),
       // The footer keeps clear of the home indicator itself.
       body: SafeArea(
         bottom: false,
-        child: AsyncView(
-          value: ref.watch(groundLeadProvider(leadId)),
-          onRetry: () => ref.invalidate(groundLeadProvider(leadId)),
-          data: (lead) => lead == null
-              ? const EmptyState(icon: Icons.travel_explore_outlined, message: AppStrings.groundLeadNotFound)
-              : _LeadForm(lead: lead),
-        ),
+        child: leadId == null
+            ? const _LeadForm(lead: null)
+            : AsyncView(
+                value: ref.watch(groundLeadProvider(leadId)),
+                onRetry: () => ref.invalidate(groundLeadProvider(leadId)),
+                data: (lead) => lead == null
+                    ? const EmptyState(icon: Icons.travel_explore_outlined, message: AppStrings.groundLeadNotFound)
+                    : _LeadForm(lead: lead),
+              ),
       ),
     );
   }
 }
 
 class _LeadForm extends ConsumerStatefulWidget {
-  final GroundLead lead;
+  final GroundLead? lead; // null: a new one
 
   const _LeadForm({required this.lead});
 
@@ -64,16 +70,17 @@ class _LeadFormState extends ConsumerState<_LeadForm> {
   static const _outdoor = 'outdoor';
 
   final _formKey = GlobalKey<FormState>();
-  late final GroundLead _lead = widget.lead;
-  late final _name = TextEditingController(text: _lead.name);
-  late String _kind = _lead.kind;
-  late final Set<String> _sports = {..._lead.sports};
-  late final _town = TextEditingController(text: _lead.town);
-  late final _address = TextEditingController(text: _lead.address);
-  late final _phone = TextEditingController(text: _lead.phone?.replaceFirst(AppConstants.countryCode, ''));
-  late String _place = switch (_lead.isIndoor) { true => _indoor, false => _outdoor, null => _unknown };
-  late final _price = TextEditingController(text: _lead.pricePerHourNu?.toString());
-  late final _notes = TextEditingController(text: _lead.notes);
+  late final GroundLead? _lead = widget.lead;
+  late final _name = TextEditingController(text: _lead?.name);
+  late String? _dzongkhag = _lead?.dzongkhag; // chosen for a new one; stays for one found
+  late String _kind = _lead?.kind ?? GroundLeadKind.business;
+  late final Set<String> _sports = {...?_lead?.sports};
+  late final _town = TextEditingController(text: _lead?.town);
+  late final _address = TextEditingController(text: _lead?.address);
+  late final _phone = TextEditingController(text: _lead?.phone?.replaceFirst(AppConstants.countryCode, ''));
+  late String _place = switch (_lead?.isIndoor) { true => _indoor, false => _outdoor, null => _unknown };
+  late final _price = TextEditingController(text: _lead?.pricePerHourNu?.toString());
+  late final _notes = TextEditingController(text: _lead?.notes);
   bool _saving = false;
   String? _error;
 
@@ -107,7 +114,10 @@ class _LeadFormState extends ConsumerState<_LeadForm> {
     }
     final phone = _phone.text.orNull;
     final price = _price.text.orNull;
-    final corrected = _lead.withDetails(
+    final lead = _lead;
+    final dzongkhag = _dzongkhag!;
+    // A new one starts from nothing found but its dzongkhag (its id isn't used).
+    final corrected = (lead ?? GroundLead(id: '', name: '', dzongkhag: dzongkhag)).withDetails(
       name: _name.text.trim(),
       kind: _kind,
       sports: [for (final s in Sport.all) if (_sports.contains(s)) s],
@@ -122,10 +132,21 @@ class _LeadFormState extends ConsumerState<_LeadForm> {
       _saving = true;
       _error = null;
     });
+    final repo = ref.read(adminRepositoryProvider);
     try {
-      await ref.read(adminRepositoryProvider).saveGroundLead(corrected);
+      if (lead == null) {
+        final added = await repo.addGroundLead(corrected);
+        ref.invalidate(groundLeadsProvider);
+        if (!mounted) return;
+        final messenger = ScaffoldMessenger.of(context);
+        // On to its page, to call it.
+        context.pushReplacement(Routes.groundLeadFor(added.id));
+        messenger.showSnackBar(SnackBar(content: Text(AppStrings.groundLeadAdded(added.name))));
+        return;
+      }
+      await repo.saveGroundLead(corrected);
       ref.invalidate(groundLeadsProvider);
-      ref.invalidate(groundLeadProvider(_lead.id));
+      ref.invalidate(groundLeadProvider(lead.id));
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       context.pop();
@@ -133,7 +154,7 @@ class _LeadFormState extends ConsumerState<_LeadForm> {
     } catch (e) {
       if (mounted) {
         setState(() => _error = switch (e) {
-              PostgrestException(code: '23505') => AppStrings.groundLeadNameTaken(_lead.dzongkhag),
+              PostgrestException(code: '23505') => AppStrings.groundLeadNameTaken(dzongkhag),
               _ => ErrorMessages.from(e),
             });
       }
@@ -164,6 +185,16 @@ class _LeadFormState extends ConsumerState<_LeadForm> {
                     validator: (v) => (v?.trim().length ?? 0) < 2 ? AppStrings.enterVenueName : null,
                   ),
                   const SizedBox(height: 8),
+                  if (_lead == null) ...[
+                    DzongkhagField(
+                      initialValue: _dzongkhag,
+                      required: true,
+                      markRequired: true,
+                      anyDzongkhag: true,
+                      onChanged: (d) => setState(() => _dzongkhag = d),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   DropdownButtonFormField<String>(
                     initialValue: _kind,
                     isExpanded: true,

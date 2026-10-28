@@ -543,6 +543,24 @@ class FakeAdminRepository implements AdminRepository {
     return lead;
   }
 
+  /// As saveGroundLead, a name another in the dzongkhag has is refused (23505).
+  @override
+  Future<GroundLead> addGroundLead(GroundLead lead) async {
+    String key(String name) => name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    if (leads.any((l) => l.dzongkhag == lead.dzongkhag && key(l.name) == key(lead.name))) {
+      throw const PostgrestException(
+          message: 'duplicate key value violates unique constraint "ground_leads_name_idx"', code: '23505');
+    }
+    final added = GroundLead.fromJson({
+      ...lead.toUpdateJson(),
+      'id': 'lead-new-${leads.length + 1}',
+      'dzongkhag': lead.dzongkhag,
+      'status': GroundLeadStatus.fresh,
+    });
+    leads.add(added);
+    return added;
+  }
+
   @override
   Future<void> markGroundLeadJoined(String leadId, String venueId) async {
     final i = leads.indexWhere((l) => l.id == leadId);

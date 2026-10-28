@@ -8637,5 +8637,20 @@ revoke execute on function public.delete_venue(uuid) from public, anon;
 grant execute on function public.delete_venue(uuid) to authenticated;
 
 
+-- ---------------------------------------------------------------------
+-- 26. Admins add grounds to invite by hand
+-- ---------------------------------------------------------------------
+-- Grounds the research missed (section 23), added from Grounds to invite:
+-- its details as Correct details has them, and its dzongkhag. It starts as
+-- not called yet. Another with its name in its dzongkhag is refused (23505).
+grant insert (name, kind, sports, dzongkhag, town, address, phone, is_indoor, price_per_hour_nu, notes, status,
+  admin_note) on public.ground_leads to authenticated;
+
+drop policy if exists "ground_leads: admins add" on public.ground_leads;
+create policy "ground_leads: admins add"
+  on public.ground_leads for insert to authenticated
+  with check ((select public.is_admin()) and status = 'new');
+
+
 -- Make the app's API see the new functions now, not in a few minutes.
 notify pgrst, 'reload schema';

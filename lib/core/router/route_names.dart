@@ -131,6 +131,7 @@ class Routes {
   static String venueApplicationFor(String id) => '/admin/venues/applications/$id';
 
   static const groundLeads = '/admin/venues/leads'; // grounds found on the web, to invite
+  static const addGroundLead = '/admin/venues/leads/new'; // one the research missed
   static const groundLead = '/admin/venues/leads/:id';
   static const editGroundLead = '/admin/venues/leads/:id/edit';
 

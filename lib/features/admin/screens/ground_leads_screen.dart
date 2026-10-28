@@ -65,6 +65,12 @@ class _GroundLeadsScreenState extends ConsumerState<GroundLeadsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.groundLeads)),
+      // One the research missed.
+      floatingActionButton: FloatingActionButton.extended(
+        icon: const Icon(Icons.add_rounded),
+        label: const Text(AppStrings.addGroundLead),
+        onPressed: () => context.push(Routes.addGroundLead),
+      ),
       body: SafeArea(
         child: Column(
           children: [

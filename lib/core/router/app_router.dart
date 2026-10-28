@@ -280,6 +280,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => VenueApplicationScreen(applicationId: s.pathParameters['id']!),
       ),
       GoRoute(path: Routes.groundLeads, builder: (_, __) => const GroundLeadsScreen()),
+      // Before groundLead, or 'new' would be taken for a lead's ID.
+      GoRoute(path: Routes.addGroundLead, builder: (_, __) => const GroundLeadFormScreen()),
       GoRoute(path: Routes.groundLead, builder: (_, s) => GroundLeadScreen(leadId: s.pathParameters['id']!)),
       GoRoute(
         path: Routes.editGroundLead,
