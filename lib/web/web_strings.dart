@@ -111,6 +111,8 @@ abstract final class WebStrings {
   static const venuesRegister = 'Register your ground';
   static const venuesLogIn = 'Log in to your venue';
   static const venuesNote = 'The Kuzu Help team checks every ground before players can book it.';
+  static const featuresGuide = 'Download the features guide (PDF)';
+  static const footerFeaturesGuide = 'Features guide (PDF)';
 
   // The phone apps (web_get_app.dart).
   static const navApp = 'Get the app';
@@ -181,8 +183,8 @@ abstract final class WebStrings {
     ),
     (
       'I run a ground. How do I join?',
-      'Venue accounts are set up by the Kuzu Help team. Once yours is ready, log in to manage your '
-          'bookings, times, income and tournaments.',
+      'Tap Register your ground and send its details, with no account. The Kuzu Help team checks it and '
+          'emails your login; then log in to manage your bookings, times, income and tournaments.',
     ),
   ];
 

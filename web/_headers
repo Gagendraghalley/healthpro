@@ -1,0 +1,6 @@
+# Cloudflare Pages: headers for files of the website (copied from web/ with
+# the rest of it).
+
+# The features guide (README, 'Features guide'): a download, not a page.
+/kuzu-help-features.pdf
+  Content-Disposition: attachment; filename="Kuzu Help Features.pdf"

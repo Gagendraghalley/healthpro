@@ -10,9 +10,11 @@ import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_images.dart';
 import '../../core/constants/dzongkhags.dart';
 import '../../core/router/route_names.dart';
+import '../../core/sharing/share_links.dart';
 import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/theme_mode.dart';
+import '../../core/utils/launcher_utils.dart';
 import '../../features/customer/providers/search_providers.dart';
 import '../../features/grounds/providers/venue_providers.dart';
 import '../../features/grounds/widgets/sport_icon.dart';
@@ -96,6 +98,9 @@ class _WebWelcomePageState extends ConsumerState<WebWelcomePage> {
 
   void _tournaments() => context.push(Routes.tournaments);
 
+  /// Downloads the features guide (the website always has its address).
+  void _featuresGuide() => LauncherUtils.openLink(ShareLinks.featuresGuide!);
+
   void _scrollTo(GlobalKey key) {
     final target = key.currentContext;
     if (target != null) {
@@ -143,7 +148,12 @@ class _WebWelcomePageState extends ConsumerState<WebWelcomePage> {
                   _HowItWorks(key: _howKey),
                   _Tournaments(onTournaments: _tournaments),
                   _GetTheApp(key: _appKey),
-                  _ForVenues(key: _venuesKey, onLogIn: widget.onLogIn, onRegister: widget.onRegisterGround),
+                  _ForVenues(
+                    key: _venuesKey,
+                    onLogIn: widget.onLogIn,
+                    onRegister: widget.onRegisterGround,
+                    onFeaturesGuide: _featuresGuide,
+                  ),
                   _Faq(key: _faqKey),
                   _Band(onGrounds: () => _grounds(), onSignUp: widget.onSignUp),
                   _Footer(
@@ -152,6 +162,7 @@ class _WebWelcomePageState extends ConsumerState<WebWelcomePage> {
                     onHowItWorks: () => _scrollTo(_howKey),
                     onFaq: () => _scrollTo(_faqKey),
                     onVenues: () => _scrollTo(_venuesKey),
+                    onFeaturesGuide: _featuresGuide,
                     onLogIn: widget.onLogIn,
                     onSignUp: widget.onSignUp,
                   ),
@@ -3708,8 +3719,9 @@ class _NearbyCard extends StatelessWidget {
 class _ForVenues extends StatelessWidget {
   final VoidCallback onLogIn;
   final VoidCallback onRegister; // send a ground for approval
+  final VoidCallback onFeaturesGuide; // the features guide, a PDF
 
-  const _ForVenues({super.key, required this.onLogIn, required this.onRegister});
+  const _ForVenues({super.key, required this.onLogIn, required this.onRegister, required this.onFeaturesGuide});
 
   @override
   Widget build(BuildContext context) {
@@ -3743,6 +3755,8 @@ class _ForVenues extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(WebStrings.venuesNote, style: TextStyle(color: p.muted, fontSize: 14)),
+        const SizedBox(height: 14),
+        _ArrowLink(label: WebStrings.featuresGuide, icon: Icons.download_rounded, onTap: onFeaturesGuide),
       ],
     );
 
@@ -4149,6 +4163,7 @@ class _Footer extends StatelessWidget {
   final VoidCallback onHowItWorks;
   final VoidCallback onFaq;
   final VoidCallback onVenues;
+  final VoidCallback onFeaturesGuide;
   final VoidCallback onLogIn;
   final VoidCallback onSignUp;
 
@@ -4158,6 +4173,7 @@ class _Footer extends StatelessWidget {
     required this.onHowItWorks,
     required this.onFaq,
     required this.onVenues,
+    required this.onFeaturesGuide,
     required this.onLogIn,
     required this.onSignUp,
   });
@@ -4198,6 +4214,7 @@ class _Footer extends StatelessWidget {
         flex: 2,
         child: _FooterColumn(title: WebStrings.footerVenues, links: [
           (WebStrings.venuesEyebrow, onVenues),
+          (WebStrings.footerFeaturesGuide, onFeaturesGuide),
           (WebStrings.venuesLogIn, onLogIn),
         ]),
       ),
@@ -4322,12 +4339,13 @@ class _FooterLinkState extends State<_FooterLink> {
 
 // ─── Small parts ───────────────────────────────────────────────────────────
 
-/// 'View all grounds →', the arrow moving on under the pointer.
+/// 'View all grounds →', the arrow (or [icon]) moving on under the pointer.
 class _ArrowLink extends StatefulWidget {
   final String label;
+  final IconData icon;
   final VoidCallback onTap;
 
-  const _ArrowLink({required this.label, required this.onTap});
+  const _ArrowLink({required this.label, this.icon = Icons.arrow_forward_rounded, required this.onTap});
 
   @override
   State<_ArrowLink> createState() => _ArrowLinkState();
@@ -4356,7 +4374,7 @@ class _ArrowLinkState extends State<_ArrowLink> {
                 AnimatedPadding(
                   duration: const Duration(milliseconds: 160),
                   padding: EdgeInsets.only(left: _hovered ? 10 : 6),
-                  child: Icon(Icons.arrow_forward_rounded, size: 18, color: p.brand),
+                  child: Icon(widget.icon, size: 18, color: p.brand),
                 ),
               ],
             ),

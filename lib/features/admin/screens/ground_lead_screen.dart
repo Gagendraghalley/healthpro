@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/router/route_names.dart';
+import '../../../core/sharing/share_links.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
@@ -156,7 +157,14 @@ class _GroundLeadScreenState extends ConsumerState<GroundLeadScreen> {
                     icon: const Icon(Icons.chat_rounded),
                     label: const Text(AppStrings.whatsapp),
                     onPressed: () => _open(
-                      () => LauncherUtils.whatsapp(phone, greeting: AppStrings.inviteGreeting),
+                      () => LauncherUtils.whatsapp(
+                        phone,
+                        greeting: AppStrings.inviteMessage(
+                          ground: lead.name,
+                          site: ShareLinks.site,
+                          guide: ShareLinks.featuresGuide,
+                        ),
+                      ),
                       AppStrings.cannotOpenWhatsapp,
                     ),
                   ),

@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#FFFFFF",
     "theme_color": "#5E1A0F",
-    "description": "Book sports grounds, follow tournaments and find verified home-service workers in Bhutan.",
+    "description": "Book sports grounds, find a team to play and follow tournaments in Bhutan.",
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [

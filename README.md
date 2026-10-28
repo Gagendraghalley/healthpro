@@ -4,7 +4,12 @@ Flutter + Supabase marketplace connecting customers with verified local workers.
 
 ## About
 
-Kuzu Help is a mobile app for Android and iPhone that helps people in Bhutan find trusted
+Kuzu Help is a mobile app for Android and iPhone with two services: **sports grounds**
+(book futsal and football grounds by the hour, find a team to play, follow tournaments;
+grounds run their bookings, tournaments and billing from it) and **home services** (below).
+The website, kuzuhelp.com, is the sports grounds only; home services are in the app.
+
+For home services, it helps people in Bhutan find trusted
 local workers, such as plumbers, electricians, carpenters, appliance repairers, painters
 and masons, in their own dzongkhag. Customers choose a service and their dzongkhag, then
 see a list of workers with their ratings, prices and years of experience, and can show
@@ -655,6 +660,16 @@ On a computer, a ground's page on the website has **Book on your phone** under i
 panel (*Open on your phone* while it can't be booked), and so does its booking screen, under
 Book: a QR code of that page, to scan with a phone's camera and book, call or message it in
 the phone's browser. Only on the website in a wide window, and only when tapped.
+
+## Features guide
+
+The website's landing page links to `web/kuzu-help-features.pdf` (under *For venue owners*,
+and *Features guide* in the footer), and so does the WhatsApp invitation from *Grounds to
+invite*: every feature for players, ground managers and the Kuzu Help team, with screens of
+sample grounds. `web/_headers` makes it a download rather than a page. It's printed from `Kuzu Help Features.html` in the
+`screenshots and documents/Features document` folder beside this project (not in the
+repository). To update it, change that page, print it again with Chrome (the command is at its
+top), copy the PDF over `web/kuzu-help-features.pdf`, and deploy.
 
 ## Backups (optional)
 

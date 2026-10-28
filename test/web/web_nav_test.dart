@@ -83,4 +83,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(registered, 2);
   });
+
+  testWidgets('the features guide is offered for venue owners and in the footer, and comes with the website',
+      (tester) async {
+    await pumpApp(
+      tester,
+      app: MaterialApp(
+        theme: WebTheme.dark,
+        home: WebWelcomePage(onLogIn: () {}, onSignUp: () {}, onRegisterGround: () {}),
+      ),
+    );
+    expect(find.text(WebStrings.featuresGuide, skipOffstage: false), findsOneWidget);
+    expect(find.text(WebStrings.footerFeaturesGuide, skipOffstage: false), findsOneWidget);
+
+    // What the links open: web/ is copied into the website as it is.
+    final guide = File('web/kuzu-help-features.pdf').readAsBytesSync();
+    expect(String.fromCharCodes(guide.take(5)), '%PDF-');
+  });
 }

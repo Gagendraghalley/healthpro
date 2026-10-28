@@ -29,5 +29,9 @@ class ShareLinks {
   /// A tournament's page, to follow it or register a team.
   static String? tournament(String tournamentId) => _page(site, Routes.tournamentFor(tournamentId));
 
+  /// The features guide, a PDF to download (web/kuzu-help-features.pdf;
+  /// web/_headers makes it a download).
+  static String? get featuresGuide => site == null ? null : '$site/kuzu-help-features.pdf';
+
   static String? _page(String? base, String route) => base == null ? null : '$base/#$route';
 }

@@ -237,4 +237,23 @@ void main() {
     await openLeads(tester, leads: const []);
     expect(find.text(AppStrings.noGroundLeads), findsOneWidget);
   });
+
+  test("the WhatsApp to a manager greets them by their ground's name and links the website and the guide", () {
+    final message = AppStrings.inviteMessage(
+      ground: 'Bebena Sports Center',
+      site: 'https://kuzuhelp.com',
+      guide: 'https://kuzuhelp.com/kuzu-help-features.pdf',
+    );
+    expect(message, startsWith('Kuzuzangpo la, Bebena Sports Center!'));
+    expect(message, contains('Kuzu Help (https://kuzuhelp.com)'));
+    expect(message, contains('https://kuzuhelp.com/kuzu-help-features.pdf'));
+    expect(message, contains('more about it on our website'));
+    expect(message, contains('create your login'));
+    expect(message, isNot(contains('free month')));
+
+    // No website to link to: neither link.
+    final without = AppStrings.inviteMessage(ground: 'Bebena Sports Center');
+    expect(without, isNot(contains('(')));
+    expect(without, isNot(contains('PDF')));
+  });
 }

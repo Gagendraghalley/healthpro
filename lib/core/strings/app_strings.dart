@@ -1631,8 +1631,25 @@ class AppStrings {
   static const leadPrice = 'Price per hour (optional)';
   static const invalidLeadPrice = 'Please enter a price from 1 to 100,000, or leave it empty';
   static const leadNotes = 'Research notes (optional)';
-  static const inviteGreeting = 'Kuzuzangpo! I\'m with Kuzu Help, the app where players in Bhutan find and book '
-      'sports grounds. Could we talk about listing your ground? The first month is free.';
+  /// The first WhatsApp to a ground's manager, greeting them by their
+  /// [ground]: what Kuzu Help is, at [site], and what they'd get, with the
+  /// features [guide] to download. Neither link when there's no website.
+  static String inviteMessage({required String ground, String? site, String? guide}) {
+    final more = guide == null
+        ? ''
+        : 'Everything Kuzu Help does, with pictures (a PDF to download): $guide\n'
+            "You'll find more about it on our website.\n\n";
+    return "Kuzuzangpo la, $ground! I'm with Kuzu Help${site == null ? '' : ' ($site)'}, where players in Bhutan "
+        'find sports grounds, see their free times and book them by the hour, on the website or the Kuzu Help app.\n\n'
+        "We'd like to list your ground on it. As its manager, you would get:\n"
+        '• Booking requests from players, which you confirm or decline\n'
+        '• One calendar for your free times, bookings taken by phone, and regular weekly ones\n'
+        "• Your ground's own page and a QR poster, for players to find and book you\n"
+        '• Your income, tournaments and equipment, kept track of in one place\n\n'
+        '$more'
+        "If you'd like to join, we'll create your login and set your ground up for you. "
+        'Could we have a quick talk about it?';
+  }
 
   // Getting in touch through Kuzu Help (supabase/updates.sql, section 24):
   // admins see who, under Settings; a ground's manager, how many.
