@@ -235,6 +235,12 @@ class VenueRepository {
     await _db.rpc('set_venue_manager', params: {'venue': venueId, 'manager': managerId});
   }
 
+  /// Admins: deletes the venue and everything that's its (delete_venue,
+  /// supabase/updates.sql, section 25). Its manager's account stays.
+  Future<void> deleteVenue(String venueId) async {
+    await _db.rpc('delete_venue', params: {'venue': venueId});
+  }
+
   /// A new file name each time, so phones that cached the old photo show the new one.
   Future<String> _uploadCover(Uint8List cover) async {
     final path = StoragePaths.venueCover(_userId);

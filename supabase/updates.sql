@@ -8600,5 +8600,42 @@ revoke execute on function public.venue_contact_summary(uuid, date, date) from p
 grant execute on function public.venue_contact_summary(uuid, date, date) to authenticated;
 
 
+-- ---------------------------------------------------------------------
+-- 25. Admins delete a ground
+-- ---------------------------------------------------------------------
+-- For a ground added to try things out, or by mistake (a real one that
+-- stops is paused instead, and keeps its history). Everything that's its
+-- goes with it: its grounds and timings, bookings and regular bookings,
+-- tournaments, inventory, games needing an opponent, contacts, and its
+-- subscription and billing history (every reference to venues is on delete
+-- cascade). Its manager's account stays. A ground to invite that became it
+-- goes back to Interested; an application that became it forgets it.
+
+create or replace function public.delete_venue(venue uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Only admins can delete grounds' using errcode = '42501';
+  end if;
+
+  update public.ground_leads
+  set status = 'interested'
+  where venue_id = venue and status = 'joined';
+
+  delete from public.venues where id = venue;
+  if not found then
+    raise exception 'No ground with this ID' using errcode = 'P0002';
+  end if;
+end;
+$$;
+
+revoke execute on function public.delete_venue(uuid) from public, anon;
+grant execute on function public.delete_venue(uuid) to authenticated;
+
+
 -- Make the app's API see the new functions now, not in a few minutes.
 notify pgrst, 'reload schema';

@@ -213,6 +213,11 @@ class _Manage extends ConsumerWidget {
             ),
           ),
         ], phoneGap: 16),
+        // Admins: one added to try things out goes for good.
+        if (ref.watch(isAdminProvider)) ...[
+          const SizedBox(height: 24),
+          _DeleteVenueButton(venue: venue),
+        ],
       ],
     );
   }
@@ -638,6 +643,107 @@ class _ManagerCardState extends ConsumerState<_ManagerCard> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Admins: deletes the venue and everything that's its, once its name is
+/// typed in (supabase/updates.sql, section 25). For a ground added to try
+/// things out; a real one that stops is paused instead, keeping its history.
+class _DeleteVenueButton extends ConsumerStatefulWidget {
+  final Venue venue;
+
+  const _DeleteVenueButton({required this.venue});
+
+  @override
+  ConsumerState<_DeleteVenueButton> createState() => _DeleteVenueButtonState();
+}
+
+class _DeleteVenueButtonState extends ConsumerState<_DeleteVenueButton> {
+  bool _deleting = false;
+
+  Future<void> _delete() async {
+    final venue = widget.venue;
+    final ok = await showDialog<bool>(context: context, builder: (_) => _DeleteVenueDialog(name: venue.name));
+    if (ok != true || !mounted) return;
+    setState(() => _deleting = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(venueRepositoryProvider).deleteVenue(venue.id);
+      ref.invalidate(allVenuesProvider);
+      ref.invalidate(venuesProvider);
+      ref.invalidate(groundLeadsProvider); // one it became is Interested again
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(AppStrings.venueDeleted(venue.name))));
+      context.canPop() ? context.pop() : context.go(Routes.adminVenues);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(ErrorMessages.from(e))));
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _deleting
+      ? const Center(child: CircularProgressIndicator())
+      : TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: context.palette.danger),
+          icon: const Icon(Icons.delete_outline_rounded),
+          label: const Text(AppStrings.deleteVenue),
+          onPressed: _delete,
+        );
+}
+
+/// What deleting takes with it, and Delete only once the venue's [name] is
+/// typed in (letter case and spaces at the ends aside). Pops true to delete.
+class _DeleteVenueDialog extends StatefulWidget {
+  final String name;
+
+  const _DeleteVenueDialog({required this.name});
+
+  @override
+  State<_DeleteVenueDialog> createState() => _DeleteVenueDialogState();
+}
+
+class _DeleteVenueDialogState extends State<_DeleteVenueDialog> {
+  final _typed = TextEditingController();
+
+  bool get _matches => _typed.text.trim().toLowerCase() == widget.name.trim().toLowerCase();
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(AppStrings.deleteVenueTitle(widget.name)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(AppStrings.deleteVenueMessage),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _typed,
+            autofocus: true,
+            decoration: InputDecoration(labelText: AppStrings.typeVenueNameToDelete, hintText: widget.name),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text(AppStrings.cancel)),
+        FilledButton(
+          onPressed: _matches ? () => Navigator.pop(context, true) : null,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+          child: const Text(AppStrings.delete),
+        ),
+      ],
     );
   }
 }

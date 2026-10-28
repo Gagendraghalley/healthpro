@@ -542,6 +542,33 @@ class FakeAdminRepository implements AdminRepository {
     leads[leads.indexWhere((l) => l.id == lead.id)] = lead;
     return lead;
   }
+
+  @override
+  Future<void> markGroundLeadJoined(String leadId, String venueId) async {
+    final i = leads.indexWhere((l) => l.id == leadId);
+    final l = leads[i];
+    leads[i] = GroundLead(
+      id: l.id,
+      name: l.name,
+      kind: l.kind,
+      sports: l.sports,
+      dzongkhag: l.dzongkhag,
+      town: l.town,
+      address: l.address,
+      phone: l.phone,
+      links: l.links,
+      isIndoor: l.isIndoor,
+      pricePerHourNu: l.pricePerHourNu,
+      notes: l.notes,
+      sources: l.sources,
+      confidence: l.confidence,
+      status: GroundLeadStatus.joined,
+      adminNote: l.adminNote,
+      venueId: venueId,
+      updatedAt: l.updatedAt,
+    );
+  }
+
   final decisions = <({String workerId, String status, String? note})>[];
   final activations = <({String userId, bool active, String? reason})>[];
 
@@ -1062,6 +1089,18 @@ class FakeVenueRepository implements VenueRepository {
   Future<ManagerAccount> createManagerAccount({required String email, required String fullName, String? phone}) async {
     accounts.add((email: email, fullName: fullName, phone: phone));
     return (userId: 'manager-${accounts.length}', created: true);
+  }
+
+  final deleted = <String>[]; // venues an admin deleted
+
+  /// Like delete_venue: the venue, and what's its with it.
+  @override
+  Future<void> deleteVenue(String venueId) async {
+    final groundIds = {for (final g in grounds) if (g.venueId == venueId) g.id};
+    venues.removeWhere((v) => v.id == venueId);
+    grounds.removeWhere((g) => g.venueId == venueId);
+    bookings.removeWhere((b) => groundIds.contains(b.groundId));
+    deleted.add(venueId);
   }
 
   @override

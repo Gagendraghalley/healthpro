@@ -160,7 +160,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.managerHome, builder: (_, __) => const ManagerHomeScreen()),
       GoRoute(path: Routes.playerHome, builder: (_, __) => const PlayerHomeScreen()),
       // Before venueManage, or 'new' would be taken for a venue's ID.
-      GoRoute(path: Routes.addVenue, builder: (_, __) => const VenueFormScreen()),
+      GoRoute(path: Routes.addVenue, builder: (_, s) => VenueFormScreen(leadId: s.uri.queryParameters['lead'])),
       GoRoute(
         path: Routes.venueManage,
         builder: (_, s) => VenueManageScreen(venueId: s.pathParameters['id']!),

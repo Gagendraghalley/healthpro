@@ -1475,6 +1475,14 @@ class AppStrings {
   static const removeManagerTitle = 'Remove this manager?';
   static const removeManagerMessage = "Customers can't book the ground until you add another manager.";
   static const managerRemoved = "Manager removed. Customers can't book this ground for now.";
+  // Admins delete a ground: one added to try things out (supabase/updates.sql, section 25).
+  static const deleteVenue = 'Delete this ground';
+  static String deleteVenueTitle(String venue) => 'Delete $venue?';
+  static const deleteVenueMessage = 'This deletes the ground and everything that is its: its bookings and '
+      'regular bookings, tournaments, inventory, and subscription and billing history. Its manager keeps '
+      "their account. It can't be undone. To stop a real ground taking bookings, pause it instead.";
+  static const typeVenueNameToDelete = "Type the ground's name to delete it";
+  static String venueDeleted(String venue) => '$venue deleted.';
   static const managerAccountHint = "We make a Kuzu Help account for this email, or use the one it has already. "
       "The first time, they open Kuzu Help, tap 'Log in', then '$forgotPassword': "
       'a code comes by email, and they choose their password.';
@@ -1631,6 +1639,9 @@ class AppStrings {
   static const leadPrice = 'Price per hour (optional)';
   static const invalidLeadPrice = 'Please enter a price from 1 to 100,000, or leave it empty';
   static const leadNotes = 'Research notes (optional)';
+  static const registerThisGround = 'Register this ground';
+  static const fromGroundLead = 'Filled in from Grounds to invite. Check the details with the owner, and add '
+      'the manager who will run it. Once registered, this ground to invite is marked Joined.';
   /// The first WhatsApp to a ground's manager, greeting them by their
   /// [ground]: what Kuzu Help is, at [site], and what they'd get, with the
   /// features [guide] to download. Neither link when there's no website.

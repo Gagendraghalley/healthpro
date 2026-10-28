@@ -134,6 +134,15 @@ class _GroundLeadScreenState extends ConsumerState<GroundLeadScreen> {
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               onPressed: () => context.push(Routes.venueManageFor(venueId)),
             ),
+          ] else if (lead.isOpen) ...[
+            // It wants to join: Register a ground, with what the research found.
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.add_business_outlined),
+              label: const Text(AppStrings.registerThisGround),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: () => context.push(Routes.addVenueFromLead(lead.id)),
+            ),
           ],
           const SizedBox(height: 20),
           if (phone == null)

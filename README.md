@@ -357,6 +357,14 @@ changed.
      Reject right there, and the Bookings card says who's playing now or next today. Run
      `updates.sql` again for the phone to be kept.
 
+   **Deleting a ground** (section 25): an admin deletes one added to try things out, or by
+   mistake, with *Delete this ground* at the bottom of its page, typing its name to confirm.
+   Everything that's its goes with it: its bookings and regular bookings, tournaments,
+   inventory, games needing an opponent, contacts, and subscription and billing history. Its
+   manager keeps their account, and a ground to invite that became it is Interested again. A
+   real ground that stops is paused instead (*Taking bookings* off), keeping its history. Run
+   the latest `updates.sql` for it.
+
    **Ground managers' accounts** (Register a venue, and Change manager on a venue): deploy `supabase/functions/create-venue-manager/` the same way as `delete-account`
    below, named `create-venue-manager`. Only admins can call it. It makes the account
    (already confirmed), or finds the one that uses the email, and the app then gives it
@@ -582,6 +590,10 @@ listed.
    Open one to call it or WhatsApp it (the invitation is typed in for you), tap where you
    are with it (Called, Interested, Joined, Said no, Wrong or closed), keep notes from the
    calls, and fix what the research got wrong with the pencil (Correct details).
+6. When one wants to join, **Register this ground** on its page opens Register a ground
+   with what the research found (name, place, phone, sport, price, indoor or not) filled in:
+   check it with the owner, add the manager's name and email, and register it. The ground
+   to invite is then marked Joined, with *Manage this ground* to open the ground it became.
 
 ## Contacts and bookings: who got in touch through Kuzu Help
 

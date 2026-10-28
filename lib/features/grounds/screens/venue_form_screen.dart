@@ -20,6 +20,7 @@ import '../../../core/utils/phone_utils.dart';
 import '../../../core/utils/price_utils.dart';
 import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/ground.dart';
+import '../../../shared/models/ground_lead.dart';
 import '../../../shared/models/venue.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/dzongkhag_field.dart';
@@ -32,6 +33,8 @@ import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/required_label.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/text_dialog.dart';
+import '../../admin/data/admin_repository.dart';
+import '../../admin/providers/admin_providers.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/venue_application_repository.dart';
 import '../data/venue_repository.dart';
@@ -54,17 +57,26 @@ import '../widgets/week_timings.dart';
 /// log in to run it.
 class VenueFormScreen extends ConsumerWidget {
   final String? venueId; // null: a new venue
+  final String? leadId; // a new venue: filled in from this ground to invite
 
-  const VenueFormScreen({super.key, this.venueId});
+  const VenueFormScreen({super.key, this.venueId, this.leadId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final venueId = this.venueId;
+    final leadId = this.leadId;
+    final ownDzongkhag = ref.watch(myProfileProvider).valueOrNull?.dzongkhag;
     return Scaffold(
       appBar: AppBar(title: Text(venueId == null ? AppStrings.addVenue : AppStrings.editVenue)),
       body: SafeArea(
         child: venueId == null
-            ? _VenueForm(existing: null, ownDzongkhag: ref.watch(myProfileProvider).valueOrNull?.dzongkhag)
+            ? leadId == null
+                ? _VenueForm(existing: null, ownDzongkhag: ownDzongkhag)
+                : AsyncView(
+                    value: ref.watch(groundLeadProvider(leadId)),
+                    onRetry: () => ref.invalidate(groundLeadProvider(leadId)),
+                    data: (lead) => _VenueForm(existing: null, ownDzongkhag: ownDzongkhag, lead: lead),
+                  )
             : AsyncView(
                 value: ref.watch(venueDetailsProvider(venueId)),
                 onRetry: () => ref.invalidate(venueDetailsProvider(venueId)),
@@ -104,8 +116,9 @@ class _VenueForm extends ConsumerStatefulWidget {
   final Ground? ground; // its type, price and timings, once it has them
   final String? ownDzongkhag; // a new venue starts in the admin's dzongkhag
   final _Applying? applying; // sent for approval, not registered (VenueApplicationForm)
+  final GroundLead? lead; // a new venue: what the research found, to start with; marked joined once it's registered
 
-  const _VenueForm({required this.existing, this.ground, this.ownDzongkhag, this.applying});
+  const _VenueForm({required this.existing, this.ground, this.ownDzongkhag, this.applying, this.lead});
 
   @override
   ConsumerState<_VenueForm> createState() => _VenueFormState();
@@ -118,11 +131,13 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
   final _formKey = GlobalKey<FormState>();
   late final _Applying? _applying = widget.applying;
   late final Venue? _venue = widget.existing;
-  late final _name = TextEditingController(text: _venue?.name);
-  late String? _dzongkhag = _venue?.dzongkhag ?? widget.ownDzongkhag;
-  late final _town = TextEditingController(text: _venue?.town);
-  late final _address = TextEditingController(text: _venue?.address);
-  late final _phone = TextEditingController(text: _venue?.phone.replaceFirst(AppConstants.countryCode, ''));
+  late final GroundLead? _lead = widget.lead;
+  late final _name = TextEditingController(text: _venue?.name ?? _lead?.name);
+  late String? _dzongkhag = _venue?.dzongkhag ?? _lead?.dzongkhag ?? widget.ownDzongkhag;
+  late final _town = TextEditingController(text: _venue?.town ?? _lead?.town);
+  late final _address = TextEditingController(text: _venue?.address ?? _lead?.address);
+  late final _phone =
+      TextEditingController(text: (_venue?.phone ?? _lead?.phone)?.replaceFirst(AppConstants.countryCode, ''));
   late final _whatsapp =
       TextEditingController(text: _venue?.whatsappNumber?.replaceFirst(AppConstants.countryCode, ''));
   late final _about = TextEditingController(text: _venue?.description);
@@ -133,20 +148,26 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
   late GeoPoint? _coordinates = _venue?.coordinates;
   // Type and price (the grounds row).
   late final Ground? _ground = widget.ground;
-  late String _sport = _ground?.sport ?? Sport.futsal;
+  late String _sport = _ground?.sport ?? _lead?.sports.where(Sport.all.contains).firstOrNull ?? Sport.futsal;
   late final _format = TextEditingController(text: _ground?.format);
   late final _surface = TextEditingController(text: _ground?.surface);
-  late bool _indoor = _ground?.isIndoor ?? false;
+  late bool _indoor = _ground?.isIndoor ?? _lead?.isIndoor ?? false;
   late bool _floodlights = _ground?.hasFloodlights ?? true;
-  late final _price = TextEditingController(text: _ground?.pricePerHourNu.toString());
+  late final _price =
+      TextEditingController(text: (_ground?.pricePerHourNu ?? _lead?.pricePerHourNu)?.toString());
   // Usually one price all day; some grounds charge more at night, for the lights.
   late bool _nightPrice = _ground?.eveningPriceNu != null;
   late final _eveningPrice = TextEditingController(text: _ground?.eveningPriceNu?.toString());
   late int _eveningFrom = _ground?.eveningFromHour ?? 18;
   // The manager, when registering a new venue; the sender, when applying.
+  // From a ground to invite, its mobile is likely the manager's.
   final _managerName = TextEditingController();
   final _managerEmail = TextEditingController();
-  final _managerPhone = TextEditingController();
+  late final _managerPhone = TextEditingController(
+      text: switch (_lead?.phone?.replaceFirst(AppConstants.countryCode, '')) {
+    final local? when PhoneUtils.isValidMobile(local) => local,
+    _ => null,
+  });
   Uint8List? _cover;
   // Applying: photos of the ground in place of the cover; the first becomes it.
   final _photos = <Uint8List>[];
@@ -244,6 +265,15 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
         );
         final id = await repo.addVenue(draft, managerId: account.userId, ground: ground, cover: _cover);
         ref.invalidate(allVenuesProvider);
+        if (_lead case final lead?) {
+          // The ground is registered either way; failing this only leaves
+          // the ground to invite unmarked, which an admin can set by hand.
+          try {
+            await ref.read(adminRepositoryProvider).markGroundLeadJoined(lead.id, id);
+          } catch (_) {}
+          ref.invalidate(groundLeadsProvider);
+          ref.invalidate(groundLeadProvider(lead.id));
+        }
         if (!mounted) return;
         final messenger = ScaffoldMessenger.of(context);
         // On to the venue itself, to add its grounds.
@@ -294,6 +324,10 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_lead != null) ...[
+              const InfoNote(icon: Icons.travel_explore_outlined, text: AppStrings.fromGroundLead),
+              const SizedBox(height: 16),
+            ],
             if (_applying != null) ...[
               const InfoNote(icon: Icons.verified_outlined, text: AppStrings.registerGroundIntro),
               const SizedBox(height: 16),

@@ -682,6 +682,43 @@ void main() {
       expect(find.text(AppStrings.noTimingsYet), findsOneWidget);
     });
 
+    testWidgets('an admin deletes a ground added to try things out, once its name is typed in', (tester) async {
+      final fakes = await openHome(tester, role: UserRole.admin);
+      await openSettingsItem(tester, AppStrings.sportsVenues);
+      await scrollAndTap(tester, find.text('Changli Futsal'));
+      await scrollAndTap(tester, find.text(AppStrings.deleteVenue));
+
+      // What goes with it, and Delete only once the name is typed in.
+      expect(find.text(AppStrings.deleteVenueTitle('Changli Futsal')), findsOneWidget);
+      expect(find.text(AppStrings.deleteVenueMessage), findsOneWidget);
+      final delete = find.widgetWithText(FilledButton, AppStrings.delete);
+      expect(tester.widget<FilledButton>(delete).onPressed, isNull);
+      final typed = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+      await tester.enterText(typed, 'Changli');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(delete).onPressed, isNull);
+      await tester.enterText(typed, ' changli futsal ');
+      await tester.pump();
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+
+      expect(fakes.venues.deleted, ['venue-1']);
+      expect(find.text(AppStrings.venueDeleted('Changli Futsal')), findsOneWidget);
+      // Back on Sports grounds, without it.
+      expect(find.text('Changli Futsal'), findsNothing);
+      expect(find.text('Paro Arena'), findsOneWidget);
+    });
+
+    testWidgets('cancelling keeps the ground; only admins can delete one', (tester) async {
+      final fakes = await openHome(tester, role: UserRole.admin);
+      await openSettingsItem(tester, AppStrings.sportsVenues);
+      await scrollAndTap(tester, find.text('Changli Futsal'));
+      await scrollAndTap(tester, find.text(AppStrings.deleteVenue));
+      await tapAndSettle(tester, AppStrings.cancel);
+      expect(fakes.venues.deleted, isEmpty);
+      expect(find.text(AppStrings.deleteVenue), findsOneWidget);
+    });
+
     testWidgets("an admin's or a worker's email can't run a venue, so no venue is registered", (tester) async {
       final fakes = await openHome(tester, role: UserRole.admin);
       fakes.venues.managerNotAllowed = true;

@@ -238,6 +238,39 @@ void main() {
     expect(find.text(AppStrings.noGroundLeads), findsOneWidget);
   });
 
+  testWidgets('a ground that wants to join is registered from its page, filled in, and marked Joined', (tester) async {
+    final fakes = await openLeads(tester);
+    await tapAndSettle(tester, 'Bebena Sports Center');
+    await scrollAndTap(tester, find.text(AppStrings.registerThisGround));
+
+    // Register a ground, with what the research found.
+    expect(find.text(AppStrings.fromGroundLead), findsOneWidget);
+    expect(find.text('Bebena Sports Center'), findsOneWidget); // its name, in the field
+    expect(find.text('77922744'), findsNWidgets(2)); // its phone, and the manager's to start with
+    expect(find.text('800'), findsOneWidget);
+    await enterField(tester, AppStrings.managerName, 'Dorji Wangmo');
+    await enterField(tester, AppStrings.managerEmail, 'dorji@example.com');
+    await tester.pumpAndSettle();
+    await scrollAndTap(tester, find.text(AppStrings.registerVenue));
+
+    final added = fakes.venues.added.single;
+    expect((added.name, added.dzongkhag, added.town, added.phone), ('Bebena Sports Center', 'Thimphu', 'Hejo', '+97577922744'));
+    final ground = fakes.venues.savedGrounds.single;
+    expect((ground.sport, ground.pricePerHourNu, ground.isIndoor), (Sport.futsal, 800, true));
+    expect(fakes.venues.accounts.single.phone, '+97577922744');
+    final lead = fakes.admin.leads.firstWhere((l) => l.id == _bebena.id);
+    expect((lead.status, lead.venueId), (GroundLeadStatus.joined, 'venue-new-1'));
+  });
+
+  testWidgets('a ground that has joined, said no or is wrong has no Register this ground', (tester) async {
+    await openLeads(tester, leads: [
+      const GroundLead(id: 'lead-no', name: 'Said No Futsal', dzongkhag: 'Thimphu', status: GroundLeadStatus.declined),
+    ]);
+    await tapChip(tester, '${AppStrings.groundLeadStatusLabel(GroundLeadStatus.declined)} (1)');
+    await tapAndSettle(tester, 'Said No Futsal');
+    expect(find.text(AppStrings.registerThisGround), findsNothing);
+  });
+
   test("the WhatsApp to a manager greets them by their ground's name and links the website and the guide", () {
     final message = AppStrings.inviteMessage(
       ground: 'Bebena Sports Center',

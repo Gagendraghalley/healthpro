@@ -66,6 +66,8 @@ class Routes {
   static const venueSubscription = '/venues/:id/subscription'; // the manager reads it; admins change it
 
   static String venueManageFor(String id) => '/venues/$id';
+  /// Register a ground, filled in from a ground to invite.
+  static String addVenueFromLead(String leadId) => '$addVenue?lead=$leadId';
   static String editVenueFor(String id) => '/venues/$id/edit';
   static String venueBookingsFor(String id) => '/venues/$id/bookings';
   static String venueTimingsFor(String venueId) => '/venues/$venueId/timings';

@@ -134,6 +134,11 @@ class AdminRepository {
         .single();
     return GroundLead.fromJson(row);
   }
+
+  /// The ground to invite joined: registered as [venueId].
+  Future<void> markGroundLeadJoined(String leadId, String venueId) async {
+    await _db.from('ground_leads').update({'status': GroundLeadStatus.joined, 'venue_id': venueId}).eq('id', leadId);
+  }
 }
 
 final adminRepositoryProvider = Provider<AdminRepository>((ref) => AdminRepository(ref.watch(supabaseProvider)));
