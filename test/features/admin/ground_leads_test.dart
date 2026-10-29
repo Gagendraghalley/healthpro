@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sports_services/core/constants/app_constants.dart';
 import 'package:sports_services/core/strings/app_strings.dart';
+import 'package:sports_services/core/utils/geo_utils.dart';
 import 'package:sports_services/shared/models/ground_lead.dart';
 import 'package:sports_services/shared/widgets/dzongkhag_field.dart';
 import 'package:sports_services/shared/widgets/required_label.dart';
@@ -303,6 +304,85 @@ void main() {
     expect(fakes.venues.accounts.single.phone, '+97577922744');
     final lead = fakes.admin.leads.firstWhere((l) => l.id == _bebena.id);
     expect((lead.status, lead.venueId), (GroundLeadStatus.joined, 'venue-new-1'));
+  });
+
+  testWidgets("registering one whose research found it on the map starts on the map: Google's link, or OpenStreetMap's",
+      (tester) async {
+    const spg = GroundLead(
+      id: 'lead-spg',
+      name: 'SPG Futsal Complex',
+      dzongkhag: 'Thimphu',
+      links: ['https://www.google.com/maps?q=27.3823429,89.4529269'],
+    );
+    const babesa = GroundLead(
+      id: 'lead-babesa',
+      name: 'Babesa Futsal Ground (BFG)',
+      dzongkhag: 'Thimphu',
+      links: ['https://mapcarta.com/W1027613628'],
+    );
+    final fakes = await openLeads(tester, leads: const [spg, babesa]);
+    fakes.location.osmPlaces['https://mapcarta.com/W1027613628'] = const GeoPoint(27.42904, 89.64549);
+
+    await tapAndSettle(tester, 'SPG Futsal Complex');
+    await scrollAndTap(tester, find.text(AppStrings.registerThisGround));
+    expect(find.text(const GeoPoint(27.3823429, 89.4529269).label), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tapAndSettle(tester, 'Babesa Futsal Ground (BFG)');
+    await scrollAndTap(tester, find.text(AppStrings.registerThisGround));
+    expect(find.text(const GeoPoint(27.42904, 89.64549).label), findsOneWidget);
+  });
+
+  testWidgets(
+      'Find it on the map looks the ground up by its name and dzongkhag, then shorter, and the one chosen is its place',
+      (tester) async {
+    final fakes = await openLeads(tester, leads: const [_debsi]);
+    const debsi = GeoPoint(27.4310920, 89.6389428);
+    // The map knows it as Debsi Futsal, without '& Bubbles'.
+    fakes.location.places['Debsi Futsal, Thimphu'] = [
+      (name: 'Debsi Futsal', address: 'Debsi Futsal, Tserina Lam, Debsi, Thimphu', place: debsi),
+    ];
+    await tapChip(tester, '${AppStrings.groundLeadStatusLabel(GroundLeadStatus.called)} (1)');
+    await tapAndSettle(tester, 'Debsi Futsal & Bubbles');
+    await scrollAndTap(tester, find.text(AppStrings.registerThisGround));
+    expect(find.text(AppStrings.notOnMapYet), findsOneWidget);
+
+    await scrollAndTap(tester, find.text(AppStrings.findOnMap));
+    expect(fakes.location.searches,
+        ['Debsi Futsal & Bubbles, Thimphu', 'Debsi Futsal & Bubbles', 'Debsi Futsal, Thimphu']);
+    expect(find.text(AppStrings.placesFound), findsOneWidget);
+    await tapAndSettle(tester, 'Debsi Futsal');
+    expect(find.text(debsi.label), findsOneWidget);
+  });
+
+  testWidgets("a ground the map doesn't know by its name says so, after looking for its name alone", (tester) async {
+    final fakes = await openLeads(tester, leads: const [_areaOne]);
+    await tapAndSettle(tester, 'Area One Futsal');
+    await scrollAndTap(tester, find.text(AppStrings.registerThisGround));
+    await scrollAndTap(tester, find.text(AppStrings.findOnMap));
+    expect(fakes.location.searches, ['Area One Futsal, Thimphu', 'Area One Futsal']);
+    expect(find.text(AppStrings.notFoundOnMap), findsOneWidget);
+    expect(find.text(AppStrings.notOnMapYet), findsOneWidget);
+  });
+
+  test("a ground to invite's place comes from its links: Google's coordinates, or its OpenStreetMap page", () {
+    const lead = GroundLead(
+      id: 'lead',
+      name: 'Somewhere',
+      dzongkhag: 'Paro',
+      links: ['https://www.facebook.com/somewhere', 'https://mapcarta.com/N13925209072'],
+      sources: ['https://www.google.com/maps?q=27.3823429,89.4529269'],
+    );
+    expect(lead.mapPlace, const GeoPoint(27.3823429, 89.4529269));
+    expect(lead.osmLink, 'https://mapcarta.com/N13925209072');
+    expect(_bebena.mapPlace, isNull);
+    expect(_bebena.osmLink, isNull);
+    // Coordinates outside Bhutan aren't its place.
+    expect(const GroundLead(id: 'x', name: 'Far', dzongkhag: 'Paro', links: ['https://maps.google.com/?q=51.5,-0.12']).mapPlace,
+        isNull);
   });
 
   testWidgets('a ground that has joined, said no or is wrong has no Register this ground', (tester) async {

@@ -151,6 +151,13 @@ class AdminRepository {
   Future<void> markGroundLeadJoined(String leadId, String venueId) async {
     await _db.from('ground_leads').update({'status': GroundLeadStatus.joined, 'venue_id': venueId}).eq('id', leadId);
   }
+
+  /// The ground registered before its manager has an email: linked to the
+  /// ground to invite, which keeps where the team is with it, and becomes
+  /// Joined once the manager is added (set_venue_manager).
+  Future<void> linkGroundLead(String leadId, String venueId) async {
+    await _db.from('ground_leads').update({'venue_id': venueId}).eq('id', leadId);
+  }
 }
 
 final adminRepositoryProvider = Provider<AdminRepository>((ref) => AdminRepository(ref.watch(supabaseProvider)));

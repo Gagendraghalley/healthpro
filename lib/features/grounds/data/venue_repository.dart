@@ -198,18 +198,40 @@ class VenueRepository {
   /// Registers a venue together with its manager ([managerId], from
   /// [createManagerAccount]) and its [ground]'s type and price, all or
   /// nothing (add_venue). Postgres error 22023: that account can't run a
-  /// venue. Returns the venue's ID.
-  Future<String> addVenue(VenueDraft draft, {required String managerId, required GroundDraft ground, Uint8List? cover}) async {
+  /// venue. A null [managerId]: their email isn't known yet, so it's kept
+  /// with [pendingManagerName] and [pendingManagerPhone] (+975XXXXXXXX) for
+  /// later, and shown to players meanwhile if [listedBeforeManager].
+  /// Returns the venue's ID.
+  Future<String> addVenue(
+    VenueDraft draft, {
+    required String? managerId,
+    required GroundDraft ground,
+    Uint8List? cover,
+    String? pendingManagerName,
+    String? pendingManagerPhone,
+    bool listedBeforeManager = false,
+  }) async {
     final id = await _db.rpc('add_venue', params: {
       'details': {
         ...draft.toJson(),
         'venue_type': VenueType.sportsGround,
         if (cover != null) 'cover_url': await _uploadCover(cover),
         'ground': ground.toJson(),
+        if (managerId == null) ...{
+          'pending_manager_name': pendingManagerName,
+          'pending_manager_phone': pendingManagerPhone,
+          'listed_before_manager': listedBeforeManager,
+        },
       },
       'manager': managerId,
     });
     return id as String;
+  }
+
+  /// Admins: shows a venue without a manager to players, with WhatsApp
+  /// only, or hides it again (venues.listed_before_manager).
+  Future<void> setListedBeforeManager(String venueId, bool listed) async {
+    await _db.from('venues').update({'listed_before_manager': listed}).eq('id', venueId);
   }
 
   /// Makes a Kuzu Help account for [email], or finds the one it has (the

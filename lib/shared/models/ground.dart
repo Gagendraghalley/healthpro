@@ -48,7 +48,7 @@ class Ground {
   final String? surface; // e.g. Artificial turf
   final bool isIndoor;
   final bool hasFloodlights;
-  final int pricePerHourNu;
+  final int? pricePerHourNu; // null: not known yet (registered before its manager), so it can't be booked
   final int? eveningPriceNu; // from [eveningFromHour]
   final int eveningFromHour;
   final bool isActive; // false: not taking bookings
@@ -82,7 +82,7 @@ class Ground {
         surface: json['surface'] as String?,
         isIndoor: json['is_indoor'] as bool? ?? false,
         hasFloodlights: json['has_floodlights'] as bool? ?? true,
-        pricePerHourNu: json['price_per_hour_nu'] as int,
+        pricePerHourNu: json['price_per_hour_nu'] as int?,
         eveningPriceNu: json['evening_price_nu'] as int?,
         eveningFromHour: json['evening_from_hour'] as int? ?? 17,
         isActive: json['is_active'] as bool? ?? true,
@@ -93,9 +93,10 @@ class Ground {
       );
 
   /// The price of the hour starting at [hour] o'clock, as book_ground works it out.
+  /// 0 without a price: such a ground has no timings, so it isn't booked.
   int priceForHour(int hour) {
     final evening = eveningPriceNu;
-    return evening != null && hour >= eveningFromHour ? evening : pricePerHourNu;
+    return evening != null && hour >= eveningFromHour ? evening : pricePerHourNu ?? 0;
   }
 
   /// The price of [hours] hours from [startHour] o'clock.
@@ -150,7 +151,7 @@ class GroundDraft {
   final String? surface;
   final bool isIndoor;
   final bool hasFloodlights;
-  final int pricePerHourNu;
+  final int? pricePerHourNu; // null: not known yet (an admin registering a ground before its manager)
   final int? eveningPriceNu;
   final int eveningFromHour;
 

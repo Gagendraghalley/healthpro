@@ -1,4 +1,5 @@
 import '../../core/constants/app_constants.dart';
+import '../../core/utils/geo_utils.dart';
 
 /// A sports ground found on the web before its manager is on Kuzu Help
 /// (supabase/updates.sql, section 23; scripts/ground_leads.ts), for admins
@@ -91,6 +92,16 @@ class GroundLead {
 
   /// The research only half found it: an old page, or a passing mention.
   bool get isUnconfirmed => confidence == GroundLeadConfidence.low;
+
+  /// Where it is, from a Google Maps link (or coordinates) among its links
+  /// and the pages it was found on: the first in Bhutan; null without one.
+  GeoPoint? get mapPlace => [...links, ...sources]
+      .map(MapsLink.parse)
+      .firstWhere((place) => place != null && place.isInBhutan, orElse: () => null);
+
+  /// Its first OpenStreetMap page (Mapcarta's, as the research finds them),
+  /// which says where it is once OpenStreetMap is asked (LocationService.osmPlace).
+  String? get osmLink => [...links, ...sources].where((link) => MapsLink.osmElement(link) != null).firstOrNull;
 
   /// Still to win: not joined, declined or wrong.
   bool get isOpen => const [GroundLeadStatus.fresh, GroundLeadStatus.called, GroundLeadStatus.interested]

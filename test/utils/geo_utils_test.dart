@@ -69,6 +69,23 @@ void main() {
     });
   });
 
+  group('MapsLink.osmElement', () {
+    test("Mapcarta's pages and OpenStreetMap's: a point (N, node) or an outline (W, way)", () {
+      expect(MapsLink.osmElement('https://mapcarta.com/N13925209072'), (type: 'node', id: '13925209072'));
+      expect(MapsLink.osmElement('https://mapcarta.com/W1027613628'), (type: 'way', id: '1027613628'));
+      expect(MapsLink.osmElement('https://mapcarta.com/es/W1083747723'), (type: 'way', id: '1083747723'));
+      expect(MapsLink.osmElement('https://www.openstreetmap.org/way/1027613628#map=19/27.42/89.64'),
+          (type: 'way', id: '1027613628'));
+      expect(MapsLink.osmElement('https://www.openstreetmap.org/node/9931442869'), (type: 'node', id: '9931442869'));
+    });
+
+    test('anything else is not one', () {
+      expect(MapsLink.osmElement('https://mapcarta.com/Thimphu'), isNull);
+      expect(MapsLink.osmElement('https://www.openstreetmap.org/relation/123'), isNull);
+      expect(MapsLink.osmElement('https://www.google.com/maps?q=27.38,89.45'), isNull);
+    });
+  });
+
   group('dzongkhags', () {
     test('the one a place is in: that of the nearest main town', () {
       expect(dzongkhagAt(const GeoPoint(27.4728, 89.6390)), 'Thimphu');

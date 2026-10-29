@@ -51,7 +51,8 @@ import '../widgets/week_timings.dart';
 /// can't be booked keeps Call and WhatsApp as the main way in.
 /// Done when: 'Book' opens the booking screen for that ground. The venue's
 /// manager sees its page as customers do, without booking; admins also get a
-/// way to run it.
+/// way to run it. A ground shown before it has a manager says booking opens
+/// soon, with WhatsApp only, and no reviews or cancelling rules.
 class VenueDetailsScreen extends ConsumerWidget {
   final String venueId;
 
@@ -108,6 +109,8 @@ class _VenuePage extends ConsumerWidget {
     final about = venue.description?.trim() ?? '';
     final policy = venue.cancellationPolicy?.trim() ?? '';
     final text = Theme.of(context).textTheme;
+    // Not on Kuzu Help yet: players message it, and can't book or review it.
+    final beforeManager = venue.shownBeforeManager;
 
     final children = [
       if (isManager) ...[
@@ -122,10 +125,14 @@ class _VenuePage extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
       ],
+      if (beforeManager) ...[
+        const InfoNote(icon: Icons.chat_rounded, text: AppStrings.bookingOpensSoon),
+        const SizedBox(height: 16),
+      ],
       _Header(venue: venue, showStatus: isManager || isAdmin),
       // Friends and teammates book it too: on WhatsApp, or anywhere. And a
       // player can ask for it for their own tournament.
-      if (venue.isListed)
+      if (venue.isListed || beforeManager)
         Wrap(
           children: [
             TextButton.icon(
@@ -133,7 +140,7 @@ class _VenuePage extends ConsumerWidget {
               label: const Text(AppStrings.shareThisGround),
               onPressed: () => shareMessage(context, ShareMessages.venue(venue)),
             ),
-            if (!isManager && !isAdmin && venue.hostsTournaments)
+            if (!isManager && !isAdmin && venue.isListed && venue.hostsTournaments)
               TextButton.icon(
                 icon: const Icon(Icons.emoji_events_outlined),
                 label: const Text(AppStrings.organizeHere),
@@ -159,24 +166,26 @@ class _VenuePage extends ConsumerWidget {
       if (ground == null)
         const InfoNote(icon: Icons.schedule_rounded, text: AppStrings.noTimingsYet)
       else
-        _GroundCard(ground: ground), // booked from the bar at the foot
-      _OpenMatchesHere(venueId: venue.id),
-      const SizedBox(height: 28),
-      const SectionHeader(AppStrings.cancelling),
-      const SizedBox(height: 10),
-      InfoNote(
-        icon: Icons.event_busy_outlined,
-        text: [
-          AppStrings.freeCancelNote(venue.freeCancelHours),
-          if (policy.isNotEmpty) policy,
-          venue.autoConfirm ? AppStrings.confirmedAtOnce : AppStrings.confirmedByVenue,
-        ].join('\n\n'),
-      ),
-      const SizedBox(height: 28),
-      _Reviews(
-        venue: venue,
-        isCustomer: ref.watch(authRepositoryProvider).isLoggedIn && !isManager && !isAdmin,
-      ),
+        _GroundCard(ground: ground, beforeManager: beforeManager), // booked from the bar at the foot
+      if (!beforeManager) ...[
+        _OpenMatchesHere(venueId: venue.id),
+        const SizedBox(height: 28),
+        const SectionHeader(AppStrings.cancelling),
+        const SizedBox(height: 10),
+        InfoNote(
+          icon: Icons.event_busy_outlined,
+          text: [
+            AppStrings.freeCancelNote(venue.freeCancelHours),
+            if (policy.isNotEmpty) policy,
+            venue.autoConfirm ? AppStrings.confirmedAtOnce : AppStrings.confirmedByVenue,
+          ].join('\n\n'),
+        ),
+        const SizedBox(height: 28),
+        _Reviews(
+          venue: venue,
+          isCustomer: ref.watch(authRepositoryProvider).isLoggedIn && !isManager && !isAdmin,
+        ),
+      ],
     ];
 
     if (side case final side?) {
@@ -305,19 +314,22 @@ class _Header extends ConsumerWidget {
                     onPressed: () => openDirections(context, place),
                   ),
                 ],
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    StarRating(rating: venue.avgRating),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        venue.reviewCount == 0 ? AppStrings.noReviewsShort : AppStrings.reviewCount(venue.reviewCount),
-                        style: TextStyle(fontWeight: FontWeight.w600, color: context.palette.inkSoft),
+                // Reviews come from bookings, which it doesn't take yet.
+                if (!venue.shownBeforeManager) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      StarRating(rating: venue.avgRating),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          venue.reviewCount == 0 ? AppStrings.noReviewsShort : AppStrings.reviewCount(venue.reviewCount),
+                          style: TextStyle(fontWeight: FontWeight.w600, color: context.palette.inkSoft),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
                 if (showStatus || venue.autoConfirm) ...[
                   const SizedBox(height: 12),
                   Wrap(
@@ -339,10 +351,13 @@ class _Header extends ConsumerWidget {
 }
 
 /// The ground's type and surface, price, the week's timings, and 'Book'.
+/// [beforeManager]: shown before it has a manager, so its price may not be
+/// known and its times aren't booked here (the note above says so).
 class _GroundCard extends StatelessWidget {
   final Ground ground;
+  final bool beforeManager;
 
-  const _GroundCard({required this.ground});
+  const _GroundCard({required this.ground, this.beforeManager = false});
 
   @override
   Widget build(BuildContext context) {
@@ -374,27 +389,33 @@ class _GroundCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            // One price all day, or the day and night prices one under the other.
-            Semantics(
-              label: AppStrings.groundPrice(ground.pricePerHourNu,
-                  eveningPrice: ground.eveningPriceNu, eveningFrom: ground.eveningFromHour),
-              excludeSemantics: true,
-              child: switch (ground.eveningPriceNu) {
-                null => Align(alignment: Alignment.centerLeft, child: PricePerHour(ground.pricePerHourNu, size: 22)),
-                final night => Column(
-                    children: [
-                      _PriceLine(label: AppStrings.dayPrice, price: ground.pricePerHourNu),
-                      const SizedBox(height: 6),
-                      _PriceLine(label: AppStrings.nightPriceFrom(ground.eveningFromHour), price: night),
-                    ],
-                  ),
-              },
-            ),
-            const SizedBox(height: 14),
-            if (ground.slots.isEmpty)
-              const InfoNote(icon: Icons.schedule_rounded, text: AppStrings.noTimingsYet)
-            else
+            // One price all day, or the day and night prices one under the
+            // other; or, not known yet, to ask.
+            switch (ground.pricePerHourNu) {
+              null => Text(AppStrings.askForPrice,
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: context.palette.inkSoft)),
+              final price => Semantics(
+                  label: AppStrings.groundPrice(price, eveningPrice: ground.eveningPriceNu, eveningFrom: ground.eveningFromHour),
+                  excludeSemantics: true,
+                  child: switch (ground.eveningPriceNu) {
+                    null => Align(alignment: Alignment.centerLeft, child: PricePerHour(price, size: 22)),
+                    final night => Column(
+                        children: [
+                          _PriceLine(label: AppStrings.dayPrice, price: price),
+                          const SizedBox(height: 6),
+                          _PriceLine(label: AppStrings.nightPriceFrom(ground.eveningFromHour), price: night),
+                        ],
+                      ),
+                  },
+                ),
+            },
+            if (ground.slots.isNotEmpty) ...[
+              const SizedBox(height: 14),
               WeekTimings(ground: ground),
+            ] else if (!beforeManager) ...[
+              const SizedBox(height: 14),
+              const InfoNote(icon: Icons.schedule_rounded, text: AppStrings.noTimingsYet),
+            ],
           ],
         ),
       ),
@@ -537,9 +558,11 @@ class _ActionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final ground = this.ground;
-    final fromPrice = ground == null
-        ? null
-        : [ground.pricePerHourNu, if (ground.eveningPriceNu case final night?) night].reduce((a, b) => a < b ? a : b);
+    final fromPrice = switch (ground) {
+      Ground(pricePerHourNu: final day?, :final eveningPriceNu) =>
+        [day, if (eveningPriceNu case final night?) night].reduce((a, b) => a < b ? a : b),
+      _ => null,
+    };
 
     final content = Column(
       mainAxisSize: MainAxisSize.min,
@@ -572,7 +595,7 @@ class _ActionBar extends StatelessWidget {
           ),
           const SizedBox(height: 10),
         ],
-        _ContactButtons(venue: venue, quiet: ground != null),
+        _ContactButtons(venue: venue, quiet: ground != null, whatsappOnly: venue.shownBeforeManager),
         // On a computer: the same page on a phone, to book (or call) there.
         if (inPanel)
           if (ShareLinks.venue(venue.id) case final link?) ...[
@@ -608,13 +631,16 @@ class _ActionBar extends StatelessWidget {
 }
 
 /// Call the venue, or WhatsApp it when it has a number for that, saying they
-/// found it on Kuzu Help. [quiet]: outlined, under 'Book'. Each tap is kept,
-/// with the player's area, for the records (Contacts and bookings).
+/// found it on Kuzu Help. [quiet]: outlined, under 'Book'. [whatsappOnly]:
+/// shown before it has a manager, so WhatsApp alone (its number's, without
+/// one for WhatsApp). Each tap is kept, with the player's area, for the
+/// records (Contacts and bookings).
 class _ContactButtons extends ConsumerWidget {
   final Venue venue;
   final bool quiet;
+  final bool whatsappOnly;
 
-  const _ContactButtons({required this.venue, this.quiet = false});
+  const _ContactButtons({required this.venue, this.quiet = false, this.whatsappOnly = false});
 
   /// Recording it never holds up or stops the call: if it fails, it just isn't recorded.
   Future<void> _open(
@@ -640,7 +666,8 @@ class _ContactButtons extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     // The website has no Call, so without a WhatsApp number it messages the phone.
-    final whatsapp = venue.whatsappNumber ?? (LauncherUtils.canCall || venue.phone.isEmpty ? null : venue.phone);
+    final canCall = LauncherUtils.canCall && !whatsappOnly;
+    final whatsapp = venue.whatsappNumber ?? (canCall || venue.phone.isEmpty ? null : venue.phone);
     void call() => _open(
         context, ref, ContactMethod.call, () => LauncherUtils.call(venue.phone), AppStrings.cannotOpenPhone);
     void message(String number) => _open(context, ref, ContactMethod.whatsapp,
@@ -651,7 +678,7 @@ class _ContactButtons extends ConsumerWidget {
 
     return Row(
       children: [
-        if (LauncherUtils.canCall)
+        if (canCall)
           Expanded(
             child: quiet
                 ? OutlinedButton.icon(
@@ -663,7 +690,7 @@ class _ContactButtons extends ConsumerWidget {
                 : FilledButton.icon(icon: callIcon, label: const Text(AppStrings.call), onPressed: call),
           ),
         if (whatsapp != null) ...[
-          if (LauncherUtils.canCall) const SizedBox(width: Space.sm),
+          if (canCall) const SizedBox(width: Space.sm),
           Expanded(
             child: quiet
                 ? OutlinedButton.icon(

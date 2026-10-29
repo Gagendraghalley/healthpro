@@ -22,6 +22,7 @@ import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/ground.dart';
 import '../../../shared/models/ground_lead.dart';
 import '../../../shared/models/venue.dart';
+import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/dzongkhag_field.dart';
 import '../../../shared/widgets/empty_state.dart';
@@ -32,6 +33,7 @@ import '../../../shared/widgets/photo_picker.dart';
 import '../../../shared/widgets/primary_button.dart';
 import '../../../shared/widgets/required_label.dart';
 import '../../../shared/widgets/section_header.dart';
+import '../../../shared/widgets/sheet_title.dart';
 import '../../../shared/widgets/text_dialog.dart';
 import '../../admin/data/admin_repository.dart';
 import '../../admin/providers/admin_providers.dart';
@@ -145,7 +147,8 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
   late int _freeCancelHours = _venue?.freeCancelHours ?? 24;
   late final _policy = TextEditingController(text: _venue?.cancellationPolicy);
   late final _paymentInfo = TextEditingController(text: _venue?.paymentInfo);
-  late GeoPoint? _coordinates = _venue?.coordinates;
+  // From a ground to invite: where its research put it, when a link said.
+  late GeoPoint? _coordinates = _venue?.coordinates ?? _lead?.mapPlace;
   // Type and price (the grounds row).
   late final Ground? _ground = widget.ground;
   late String _sport = _ground?.sport ?? _lead?.sports.where(Sport.all.contains).firstOrNull ?? Sport.futsal;
@@ -168,6 +171,8 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
     final local? when PhoneUtils.isValidMobile(local) => local,
     _ => null,
   });
+  // Registering without the manager's email: players see it meanwhile, WhatsApp only.
+  bool _showToPlayers = true;
   Uint8List? _cover;
   // Applying: photos of the ground in place of the cover; the first becomes it.
   final _photos = <Uint8List>[];
@@ -178,6 +183,31 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
   /// (Register a ground and Edit ground keep their plain labels).
   Widget _label(String text, {bool required = false}) =>
       required && _applying != null ? RequiredLabel(text) : Text(text);
+
+  /// No manager yet (one registered by an admin, or being): its price can
+  /// wait for them.
+  bool get _priceOptional => _applying == null && !(_venue?.hasManager ?? false);
+
+  /// Shown to players before it has a manager, so it needs its photo and
+  /// place on the map, for them to find it (its phone and dzongkhag are needed anyway).
+  bool get _shownWithoutManager => switch (_venue) {
+        null => _applying == null && _managerEmail.text.trim().isEmpty && _showToPlayers,
+        final venue => venue.shownBeforeManager,
+      };
+
+  @override
+  void initState() {
+    super.initState();
+    // Its research found it on OpenStreetMap (Mapcarta): where that says,
+    // unless the form has a place by the time it answers. Failing leaves the
+    // place to set by hand.
+    final link = _lead?.osmLink;
+    if (_coordinates == null && link != null) {
+      ref.read(locationServiceProvider).osmPlace(link).then((place) {
+        if (mounted && _coordinates == null && place != null && place.isInBhutan) setState(() => _coordinates = place);
+      }, onError: (_) {});
+    }
+  }
 
   @override
   void dispose() {
@@ -230,7 +260,7 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
       surface: _surface.text.orNull,
       isIndoor: _indoor,
       hasFloodlights: _floodlights,
-      pricePerHourNu: int.parse(_price.text.trim()),
+      pricePerHourNu: int.tryParse(_price.text.trim()),
       eveningPriceNu: _nightPrice ? int.parse(_eveningPrice.text.trim()) : null,
       eveningFromHour: _eveningFrom,
     );
@@ -257,18 +287,29 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
       if (venue == null) {
         final managerName = _managerName.text.trim();
         final managerEmail = _managerEmail.text.trim().toLowerCase();
-        final account = await repo.createManagerAccount(
-          email: managerEmail,
-          fullName: managerName,
-          phone: PhoneUtils.toInternational(_managerPhone.text),
+        final managerPhone = _managerPhone.text.trim().isEmpty ? null : PhoneUtils.toInternational(_managerPhone.text);
+        // No email yet: registered without a manager, who is added later.
+        final account = managerEmail.isEmpty
+            ? null
+            : await repo.createManagerAccount(email: managerEmail, fullName: managerName, phone: managerPhone);
+        final id = await repo.addVenue(
+          draft,
+          managerId: account?.userId,
+          ground: ground,
+          cover: _cover,
+          pendingManagerName: managerName.orNull,
+          pendingManagerPhone: managerPhone,
+          listedBeforeManager: _showToPlayers,
         );
-        final id = await repo.addVenue(draft, managerId: account.userId, ground: ground, cover: _cover);
         ref.invalidate(allVenuesProvider);
+        ref.invalidate(venuesProvider);
         if (_lead case final lead?) {
           // The ground is registered either way; failing this only leaves
           // the ground to invite unmarked, which an admin can set by hand.
+          // Without its manager, it keeps where the team is with it.
+          final leads = ref.read(adminRepositoryProvider);
           try {
-            await ref.read(adminRepositoryProvider).markGroundLeadJoined(lead.id, id);
+            account == null ? await leads.linkGroundLead(lead.id, id) : await leads.markGroundLeadJoined(lead.id, id);
           } catch (_) {}
           ref.invalidate(groundLeadsProvider);
           ref.invalidate(groundLeadProvider(lead.id));
@@ -279,7 +320,9 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
         context.pushReplacement(Routes.venueManageFor(id));
         messenger.showSnackBar(SnackBar(
           duration: const Duration(seconds: 8),
-          content: Text(AppStrings.venueRegistered(draft.name, managerName, managerEmail, created: account.created)),
+          content: Text(account == null
+              ? AppStrings.venueRegisteredWithoutManager(draft.name, shown: _showToPlayers)
+              : AppStrings.venueRegistered(draft.name, managerName, managerEmail, created: account.created)),
         ));
       } else {
         await repo.updateVenue(venue.id, draft, cover: _cover);
@@ -351,19 +394,31 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
                 ),
               ),
             ] else
-              _PhotoCard(
-                title: AppStrings.coverPhoto,
-                hint: AppStrings.coverPhotoHint,
-                icon: Icons.add_a_photo_outlined,
-                preview: cover != null
-                    ? Image.memory(cover, fit: BoxFit.cover)
-                    : coverUrl != null
-                        ? Image.network(coverUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox())
-                        : null,
-                onTap: () async {
-                  final picked = await pickPhoto(context);
-                  if (picked != null) setState(() => _cover = picked);
-                },
+              FormField<void>(
+                // Shown before it has a manager: players find it by its photo.
+                validator: (_) =>
+                    _shownWithoutManager && _cover == null && _venue?.coverUrl == null ? AppStrings.addPhotoToShow : null,
+                builder: (field) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _PhotoCard(
+                      title: AppStrings.coverPhoto,
+                      hint: AppStrings.coverPhotoHint,
+                      icon: Icons.add_a_photo_outlined,
+                      preview: cover != null
+                          ? Image.memory(cover, fit: BoxFit.cover)
+                          : coverUrl != null
+                              ? Image.network(coverUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox())
+                              : null,
+                      onTap: () async {
+                        final picked = await pickPhoto(context);
+                        if (picked != null) setState(() => _cover = picked);
+                        _recheck(field);
+                      },
+                    ),
+                    if (field.errorText case final error?) InlineError(error),
+                  ],
+                ),
               ),
             const SizedBox(height: 20),
             TextFormField(
@@ -396,12 +451,17 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
             ),
             const SizedBox(height: 4),
             FormField<GeoPoint>(
-              // Applying: the team needs to see where the ground is.
-              validator: (_) => _applying != null && _coordinates == null ? AppStrings.putOnMap : null,
+              // Applying: the team needs to see where the ground is; shown
+              // before it has a manager: players do, to find it.
+              validator: (_) =>
+                  (_applying != null || _shownWithoutManager) && _coordinates == null ? AppStrings.putOnMap : null,
               builder: (field) => _MapLocation(
                 value: _coordinates,
                 required: _applying != null,
                 errorText: field.errorText,
+                // Admins, often far from the ground: OpenStreetMap by its name.
+                findQueries: _applying != null ? null : _findQueries,
+                osmLink: _lead?.osmLink,
                 onChanged: (place) {
                   setState(() => _coordinates = place);
                   _recheck(field);
@@ -496,8 +556,10 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
               decoration: InputDecoration(
                 label: _label(AppStrings.pricePerHour, required: true),
                 prefixText: '${PriceUtils.currency} ',
+                helperText: _priceOptional ? AppStrings.priceLaterHint : null,
+                helperMaxLines: 2,
               ),
-              validator: _priceError,
+              validator: (v) => _priceError(v, optional: _priceOptional),
             ),
             const SizedBox(height: 8),
             Card(
@@ -533,9 +595,10 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
                 onChanged: (h) => setState(() => _eveningFrom = h ?? 18),
               ),
             ],
-            if (_venue case final venue? when _ground != null) ...[
+            // Timings once it has a price (set_ground_time_slots needs one).
+            if ((_venue, _ground) case (final venue?, final ground?) when ground.pricePerHourNu != null) ...[
               const SizedBox(height: 20),
-              _Timings(venueId: venue.id, ground: _ground),
+              _Timings(venueId: venue.id, ground: ground),
             ],
             const SizedBox(height: 20),
             const SectionHeader(AppStrings.bookings),
@@ -620,7 +683,26 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
               const SizedBox(height: 20),
               const SectionHeader(AppStrings.groundManager),
               const SizedBox(height: 10),
-              ManagerFields(name: _managerName, email: _managerEmail, phone: _managerPhone),
+              ManagerFields(name: _managerName, email: _managerEmail, phone: _managerPhone, emailLater: true),
+              // Without the email: whether players see it meanwhile.
+              ValueListenableBuilder(
+                valueListenable: _managerEmail,
+                builder: (context, email, _) => email.text.trim().isNotEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Card(
+                          child: SwitchListTile(
+                            title: const Text(AppStrings.showToPlayersNow),
+                            subtitle: Text(_showToPlayers
+                                ? '${AppStrings.shownBeforeManagerHint} ${AppStrings.showNeedsPhotoAndMap}'
+                                : AppStrings.hiddenBeforeManagerHint),
+                            value: _showToPlayers,
+                            onChanged: (on) => setState(() => _showToPlayers = on),
+                          ),
+                        ),
+                      ),
+              ),
             ],
             if (_error != null) ...[
               const SizedBox(height: 12),
@@ -646,6 +728,19 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
   /// the message goes once it's put right.
   void _recheck(FormFieldState<Object?> field) {
     if (field.hasError) field.validate();
+  }
+
+  /// What to look the ground up by on the map, in turn until one finds it:
+  /// its name as typed, without a short form in brackets ('Babesa Futsal
+  /// Ground (BFG)'), with its dzongkhag; the name alone; and the part
+  /// before an '&' or a dash ('Debsi Futsal & Bubbles' is 'Debsi Futsal' on
+  /// the map), with its dzongkhag. None until it has a name.
+  List<String> _findQueries() {
+    final name = _name.text.replaceAll(RegExp(r'\s*\([^)]*\)'), '').trim();
+    if (name.length < 2) return const [];
+    final short = name.split(RegExp(r'\s+[&–—-]\s+|\s*\|\s*')).first.trim();
+    String inDzongkhag(String n) => [n, if (_dzongkhag case final dzongkhag?) dzongkhag].join(', ');
+    return {inDzongkhag(name), name, if (short.length >= 2) inDzongkhag(short)}.toList();
   }
 }
 
@@ -784,14 +879,25 @@ class _Timings extends StatelessWidget {
 /// Where the ground is on the map, for customers' distances and directions:
 /// from the phone's location while standing at the ground, or a pasted
 /// Google Maps link. Saved with the form. [required] when applying, with
-/// [errorText] while it's missing.
+/// [errorText] while it's missing. [findQueries] (admins): what to look it
+/// up by, to choose it from what OpenStreetMap knows ('Find it on the
+/// map'), with its research's OpenStreetMap page ([osmLink]) first.
 class _MapLocation extends ConsumerStatefulWidget {
   final GeoPoint? value;
   final ValueChanged<GeoPoint?> onChanged;
   final bool required;
   final String? errorText;
+  final List<String> Function()? findQueries;
+  final String? osmLink;
 
-  const _MapLocation({required this.value, required this.onChanged, this.required = false, this.errorText});
+  const _MapLocation({
+    required this.value,
+    required this.onChanged,
+    this.required = false,
+    this.errorText,
+    this.findQueries,
+    this.osmLink,
+  });
 
   @override
   ConsumerState<_MapLocation> createState() => _MapLocationState();
@@ -800,6 +906,7 @@ class _MapLocation extends ConsumerStatefulWidget {
 class _MapLocationState extends ConsumerState<_MapLocation> {
   bool _locating = false;
   bool _readingLink = false;
+  bool _finding = false;
 
   void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
@@ -852,10 +959,58 @@ class _MapLocationState extends ConsumerState<_MapLocation> {
     }
   }
 
+  /// The places OpenStreetMap has for the ground, to choose one: its
+  /// research's page first, then those the first of [findQueries] that
+  /// finds any finds.
+  Future<void> _find(List<String> Function() findQueries) async {
+    final queries = findQueries();
+    if (queries.isEmpty) {
+      _say(AppStrings.nameGroundFirst);
+      return;
+    }
+    final service = ref.read(locationServiceProvider);
+    setState(() => _finding = true);
+    final List<FoundPlace> places;
+    try {
+      final fromResearch = switch (widget.osmLink) {
+        final link? => await service.osmPlace(link).catchError((_) => null),
+        null => null,
+      };
+      var found = const <FoundPlace>[];
+      for (final query in queries) {
+        found = await service.searchPlaces(query);
+        if (found.isNotEmpty) break;
+      }
+      places = [
+        if (fromResearch != null) (name: AppStrings.fromGroundLeadPlace, address: fromResearch.label, place: fromResearch),
+        ...found,
+      ].where((p) => p.place.isInBhutan).toList();
+    } catch (e) {
+      if (mounted) _say(ErrorMessages.from(e));
+      return;
+    } finally {
+      if (mounted) setState(() => _finding = false);
+    }
+    if (!mounted) return;
+    if (places.isEmpty) {
+      _say(AppStrings.notFoundOnMap);
+      return;
+    }
+    final chosen = await showAppSheet<GeoPoint>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _FoundPlaces(places: places),
+    );
+    if (chosen != null && mounted) _use(chosen);
+  }
+
   @override
   Widget build(BuildContext context) {
     final place = widget.value;
-    final busy = _locating || _readingLink;
+    final busy = _locating || _readingLink || _finding;
+    final findQueries = widget.findQueries;
     const spinner = SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2));
 
     return Column(
@@ -906,7 +1061,54 @@ class _MapLocationState extends ConsumerState<_MapLocation> {
           label: const Text(AppStrings.pasteMapsLink),
           onPressed: busy ? null : _pasteLink,
         ),
+        if (findQueries != null) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            icon: _finding ? spinner : const Icon(Icons.travel_explore_outlined),
+            label: const Text(AppStrings.findOnMap),
+            onPressed: busy ? null : () => _find(findQueries),
+          ),
+        ],
       ],
+    );
+  }
+}
+
+/// The places found for 'Find it on the map', each with a way to check it on
+/// Google Maps first; tapping one closes the sheet with its place.
+class _FoundPlaces extends StatelessWidget {
+  final List<FoundPlace> places;
+
+  const _FoundPlaces({required this.places});
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: SheetTitle(AppStrings.placesFound)),
+          const SizedBox(height: 4),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            child: InfoNote(icon: Icons.map_outlined, text: AppStrings.placesFoundHint),
+          ),
+          const SizedBox(height: 8),
+          for (final p in places)
+            ListTile(
+              leading: const Icon(Icons.location_on_outlined),
+              title: Text(p.name),
+              subtitle: Text(p.address, maxLines: 2, overflow: TextOverflow.ellipsis),
+              trailing: IconButton(
+                tooltip: AppStrings.checkOnMap,
+                icon: const Icon(Icons.open_in_new_rounded),
+                onPressed: () => LauncherUtils.showOnMap(p.place),
+              ),
+              onTap: () => Navigator.of(context).pop(p.place),
+            ),
+        ],
+      ),
     );
   }
 }

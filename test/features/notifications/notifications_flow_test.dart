@@ -49,6 +49,24 @@ void main() {
     expect(find.text('5 min ago'), findsNWidgets(2));
   });
 
+  testWidgets("a new ground manager's welcome says how to start, not how to find workers", (tester) async {
+    await pumpApp(tester, role: UserRole.groundManager, loggedIn: true, hasPassword: true, notifications: [
+      notice(NotificationTypes.welcome, data: {'role': UserRole.groundManager}),
+    ]);
+    await openBell(tester);
+    expect(find.text('You run a ground on Kuzu Help. Set its timings, so players can book it.'), findsOneWidget);
+    expect(find.text('Choose a service to find trusted local workers near you.'), findsNothing);
+  });
+
+  testWidgets('admins see a manager they added joined as a ground manager', (tester) async {
+    await pumpApp(tester, role: UserRole.admin, loggedIn: true, notifications: [
+      notice(NotificationTypes.newUser,
+          data: {'name': 'Pema Lhamo', 'email': 'pema@example.com', 'role': UserRole.groundManager}),
+    ]);
+    await openBell(tester);
+    expect(find.text('Pema Lhamo joined as a ground manager'), findsOneWidget);
+  });
+
   testWidgets('with none, the bell has no number and the list says so', (tester) async {
     await pumpApp(tester, loggedIn: true, hasPassword: true);
     expect(find.byType(Badge), findsOneWidget);

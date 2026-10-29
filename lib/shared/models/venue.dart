@@ -2,9 +2,10 @@ import '../../core/constants/app_constants.dart';
 import '../../core/utils/geo_utils.dart';
 import 'subscription.dart';
 
-/// A venue: one row of the venue_directory view (listed venues, what
-/// customers see), or, for its manager and admins, of the venues table with
-/// the manager's name and contacts (supabase/updates.sql, section 13).
+/// A venue: one row of the venue_directory view (listed venues, and those
+/// shown before they have a manager: what customers see), or, for its
+/// manager and admins, of the venues table with the manager's name and
+/// contacts (supabase/updates.sql, section 13).
 class Venue {
   final String id;
   final String? managerId; // null: no manager yet, so customers can't book it
@@ -33,6 +34,11 @@ class Venue {
   final String? managerEmail;
   final String? managerPhone;
   final bool managerActive; // false once an admin deactivates the manager
+  // Before it has a manager (admins): who will run it, for when their email
+  // is added, and whether players see it meanwhile (WhatsApp only).
+  final String? pendingManagerName;
+  final String? pendingManagerPhone; // +975XXXXXXXX
+  final bool listedBeforeManager;
   final bool isActive; // false: bookings are paused
   // Null in venue_directory rows: those are all subscribed.
   final VenueSubscription? subscription;
@@ -63,6 +69,9 @@ class Venue {
     this.managerEmail,
     this.managerPhone,
     this.managerActive = true,
+    this.pendingManagerName,
+    this.pendingManagerPhone,
+    this.listedBeforeManager = false,
     this.isActive = true,
     this.subscription,
   });
@@ -103,6 +112,9 @@ class Venue {
       managerEmail: manager?['email'] as String?,
       managerPhone: manager?['phone'] as String?,
       managerActive: manager?['is_active'] as bool? ?? true,
+      pendingManagerName: json['pending_manager_name'] as String?,
+      pendingManagerPhone: json['pending_manager_phone'] as String?,
+      listedBeforeManager: json['listed_before_manager'] as bool? ?? false,
       isActive: json['is_active'] as bool? ?? true,
       subscription: switch (json['subscription_ends_at']) {
         final String endsAt => VenueSubscription(
@@ -123,6 +135,10 @@ class Venue {
   /// Customers can find and book it (the database also checks that a ground
   /// is taking bookings).
   bool get isListed => hasManager && managerActive && isActive && !subscriptionEnded;
+
+  /// Not on Kuzu Help yet, but an admin shows it to players: they see it and
+  /// message it on WhatsApp, and can't book until it has a manager.
+  bool get shownBeforeManager => !hasManager && listedBeforeManager && isActive;
 
   /// Football or futsal is played here, the sports tournaments are for
   /// (TournamentSport): other grounds don't offer them.

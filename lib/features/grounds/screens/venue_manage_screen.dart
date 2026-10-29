@@ -234,7 +234,8 @@ class _Manage extends ConsumerWidget {
 }
 
 /// The ground's type, price and week of timings, and the way to change them.
-/// Before it has a type and price, the way to add them (Edit ground).
+/// Before it has a type and price, the way to add them (Edit ground); its
+/// price, when it was registered without one.
 class _TimingsCard extends StatelessWidget {
   final String venueId;
   final Ground? ground;
@@ -250,41 +251,55 @@ class _TimingsCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: ground == null
-              ? [
-                  const InfoNote(icon: anySportIcon, text: AppStrings.typeAndPriceFirst),
-                  const SizedBox(height: 12),
-                  WebNarrow(
-                    child: FilledButton.icon(
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text(AppStrings.addTypeAndPrice),
-                      onPressed: () => context.push(Routes.editVenueFor(venueId)),
-                    ),
+          children: switch (ground) {
+            null => [
+                const InfoNote(icon: anySportIcon, text: AppStrings.typeAndPriceFirst),
+                const SizedBox(height: 12),
+                WebNarrow(
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text(AppStrings.addTypeAndPrice),
+                    onPressed: () => context.push(Routes.editVenueFor(venueId)),
                   ),
-                ]
-              : [
-                  Text(
-                    [
-                      AppStrings.sportLabel(ground.sport),
-                      AppStrings.groundPrice(ground.pricePerHourNu,
-                          eveningPrice: ground.eveningPriceNu, eveningFrom: ground.eveningFromHour),
-                    ].join(' · '),
-                    style: muted,
+                ),
+              ],
+            // Registered before its manager, without a price: that first.
+            Ground(pricePerHourNu: null, :final sport) => [
+                Text(AppStrings.sportLabel(sport), style: muted),
+                const SizedBox(height: 10),
+                const InfoNote(icon: Icons.payments_outlined, text: AppStrings.addPriceFirst),
+                const SizedBox(height: 12),
+                WebNarrow(
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text(AppStrings.addPrice),
+                    onPressed: () => context.push(Routes.editVenueFor(venueId)),
                   ),
-                  const SizedBox(height: 10),
-                  if (ground.slots.isEmpty)
-                    const InfoNote(icon: Icons.schedule_rounded, text: AppStrings.noTimingsYet)
-                  else
-                    WeekTimings(ground: ground),
-                  const SizedBox(height: 12),
-                  WebNarrow(
-                    child: FilledButton.icon(
-                      icon: const Icon(Icons.schedule_rounded),
-                      label: const Text(AppStrings.setTimings),
-                      onPressed: () => context.push(Routes.venueTimingsFor(venueId)),
-                    ),
+                ),
+              ],
+            Ground(pricePerHourNu: final price?) && final ground => [
+                Text(
+                  [
+                    AppStrings.sportLabel(ground.sport),
+                    AppStrings.groundPrice(price, eveningPrice: ground.eveningPriceNu, eveningFrom: ground.eveningFromHour),
+                  ].join(' · '),
+                  style: muted,
+                ),
+                const SizedBox(height: 10),
+                if (ground.slots.isEmpty)
+                  const InfoNote(icon: Icons.schedule_rounded, text: AppStrings.noTimingsYet)
+                else
+                  WeekTimings(ground: ground),
+                const SizedBox(height: 12),
+                WebNarrow(
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.schedule_rounded),
+                    label: const Text(AppStrings.setTimings),
+                    onPressed: () => context.push(Routes.venueTimingsFor(venueId)),
                   ),
-                ],
+                ),
+              ],
+          },
         ),
       ),
     );
@@ -474,11 +489,33 @@ class _StatusCard extends ConsumerStatefulWidget {
 class _StatusCardState extends ConsumerState<_StatusCard> {
   bool _saving = false;
 
-  Future<void> _setActive(bool active) async {
+  Future<void> _setActive(bool active) => _change(() => ref.read(venueRepositoryProvider).setVenueActive(widget.venue.id, active));
+
+  /// Admins, before it has a manager: shows it to players (WhatsApp only),
+  /// once it has its photo and place on the map, or hides it.
+  Future<void> _setShown(bool shown) async {
+    final venue = widget.venue;
+    if (shown && (venue.coverUrl == null || venue.coordinates == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text(AppStrings.showNeedsPhotoAndMap),
+        action: SnackBarAction(label: AppStrings.editVenue, onPressed: () => context.push(Routes.editVenueFor(venue.id))),
+      ));
+      return;
+    }
+    await _change(() async {
+      final repo = ref.read(venueRepositoryProvider);
+      await repo.setListedBeforeManager(venue.id, shown);
+      // Shown means not paused, too.
+      if (shown && !venue.isActive) await repo.setVenueActive(venue.id, true);
+      ref.invalidate(venuesProvider);
+    });
+  }
+
+  Future<void> _change(Future<void> Function() change) async {
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(venueRepositoryProvider).setVenueActive(widget.venue.id, active);
+      await change();
       ref.invalidate(venueDetailsProvider(widget.venue.id));
       ref.invalidate(myVenuesProvider);
       ref.invalidate(allVenuesProvider);
@@ -520,21 +557,32 @@ class _StatusCardState extends ConsumerState<_StatusCard> {
               ],
             ),
             const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(AppStrings.takingBookings),
-              subtitle: Text(!venue.hasManager
-                  ? AppStrings.noManagerYet
-                  : venue.subscriptionEnded
-                      ? AppStrings.subscriptionEndedHint
-                      : !venue.isActive
-                          ? AppStrings.pausedHint
-                          : widget.canBeBooked
-                              ? AppStrings.takingBookingsHint
-                              : AppStrings.notVisibleNoGrounds),
-              value: venue.isActive,
-              onChanged: _saving ? null : _setActive,
-            ),
+            // No manager yet (only admins see this then): whether players see
+            // it meanwhile, in place of taking bookings, which it can't.
+            if (!venue.hasManager)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(AppStrings.showToPlayers),
+                subtitle: Text(venue.shownBeforeManager
+                    ? AppStrings.shownBeforeManagerHint
+                    : '${AppStrings.hiddenBeforeManagerHint} ${AppStrings.showNeedsPhotoAndMap}'),
+                value: venue.shownBeforeManager,
+                onChanged: _saving ? null : _setShown,
+              )
+            else
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(AppStrings.takingBookings),
+                subtitle: Text(venue.subscriptionEnded
+                    ? AppStrings.subscriptionEndedHint
+                    : !venue.isActive
+                        ? AppStrings.pausedHint
+                        : widget.canBeBooked
+                            ? AppStrings.takingBookingsHint
+                            : AppStrings.notVisibleNoGrounds),
+                value: venue.isActive,
+                onChanged: _saving ? null : _setActive,
+              ),
           ],
         ),
       ),
@@ -603,9 +651,15 @@ class _ManagerCardState extends ConsumerState<_ManagerCard> {
               ],
             ),
             const SizedBox(height: 10),
-            if (!venue.hasManager)
-              Text(AppStrings.noManagerYet, style: TextStyle(color: context.palette.inkSoft))
-            else ...[
+            if (!venue.hasManager) ...[
+              Text(AppStrings.noManagerYet, style: TextStyle(color: context.palette.inkSoft)),
+              // Who it was registered with, to add once their email is known.
+              if ([venue.pendingManagerName, venue.pendingManagerPhone].nonNulls.join(' · ') case final pending
+                  when pending.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(AppStrings.pendingManager(pending), style: muted),
+              ],
+            ] else ...[
               Wrap(
                 spacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -651,7 +705,7 @@ class _ManagerCardState extends ConsumerState<_ManagerCard> {
         showDragHandle: true,
         isScrollControlled: true,
         useSafeArea: true,
-        builder: (_) => _ManagerSheet(venueId: widget.venue.id, editing: editing),
+        builder: (_) => _ManagerSheet(venue: widget.venue, editing: editing),
       );
 }
 
@@ -760,14 +814,15 @@ class _DeleteVenueDialogState extends State<_DeleteVenueDialog> {
 }
 
 /// Changing the manager: the new one's name, email and phone. Their account
-/// is made (or found, when the email has one), then given the venue.
-/// [editing]: the venue whose manager's name and phone are put right instead,
-/// filled in; their email stays.
+/// is made (or found, when the email has one), then given the venue. A venue
+/// registered before its manager starts with the name and phone it was
+/// registered with. [editing]: the venue whose manager's name and phone are
+/// put right instead, filled in; their email stays.
 class _ManagerSheet extends ConsumerStatefulWidget {
-  final String venueId;
+  final Venue venue;
   final Venue? editing;
 
-  const _ManagerSheet({required this.venueId, this.editing});
+  const _ManagerSheet({required this.venue, this.editing});
 
   @override
   ConsumerState<_ManagerSheet> createState() => _ManagerSheetState();
@@ -775,10 +830,12 @@ class _ManagerSheet extends ConsumerStatefulWidget {
 
 class _ManagerSheetState extends ConsumerState<_ManagerSheet> {
   final _formKey = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.editing?.managerName);
+  late final _name = TextEditingController(text: widget.editing?.managerName ?? widget.venue.pendingManagerName);
   late final _email = TextEditingController(text: widget.editing?.managerEmail);
-  late final _phone =
-      TextEditingController(text: widget.editing?.managerPhone?.replaceFirst(AppConstants.countryCode, ''));
+  late final _phone = TextEditingController(
+      text: (widget.editing?.managerPhone ?? widget.venue.pendingManagerPhone)?.replaceFirst(AppConstants.countryCode, ''));
+
+  String get _venueId => widget.venue.id;
   bool _saving = false;
   String? _error;
 
@@ -803,8 +860,8 @@ class _ManagerSheetState extends ConsumerState<_ManagerSheet> {
     final navigator = Navigator.of(context);
     try {
       if (widget.editing != null) {
-        await repo.updateVenueManager(widget.venueId, fullName: name, phone: PhoneUtils.toInternational(_phone.text));
-        ref.invalidate(venueDetailsProvider(widget.venueId));
+        await repo.updateVenueManager(_venueId, fullName: name, phone: PhoneUtils.toInternational(_phone.text));
+        ref.invalidate(venueDetailsProvider(_venueId));
         ref.invalidate(allVenuesProvider);
         navigator.pop();
         messenger.showSnackBar(const SnackBar(content: Text(AppStrings.managerUpdated)));
@@ -815,9 +872,12 @@ class _ManagerSheetState extends ConsumerState<_ManagerSheet> {
         fullName: name,
         phone: PhoneUtils.toInternational(_phone.text),
       );
-      await repo.setVenueManager(widget.venueId, account.userId);
-      ref.invalidate(venueDetailsProvider(widget.venueId));
+      await repo.setVenueManager(_venueId, account.userId);
+      ref.invalidate(venueDetailsProvider(_venueId));
       ref.invalidate(allVenuesProvider);
+      // Its ground to invite is Joined now, and its page takes bookings once set up.
+      ref.invalidate(groundLeadsProvider);
+      ref.invalidate(venuesProvider);
       navigator.pop();
       // Straight away, not after 'Venue added' (it has what to tell them).
       messenger.hideCurrentSnackBar();

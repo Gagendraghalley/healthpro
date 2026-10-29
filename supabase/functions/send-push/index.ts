@@ -388,6 +388,8 @@ export function pushBody(type: string, data: Data): string {
         ? "Set up your worker profile. Our team checks it before customers can see you."
         : data.role === "player"
         ? "Find a sports ground near you, choose a free time and book it."
+        : data.role === "ground_manager"
+        ? "You run a ground on Kuzu Help. Set its timings, so players can book it."
         : "Choose a service to find trusted local workers near you.";
     case "new_user": return str(data.email) ?? "";
     case "worker_submitted": return "They sent their documents. Tap to check them.";

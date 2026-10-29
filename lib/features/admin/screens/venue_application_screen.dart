@@ -189,11 +189,12 @@ class _VenueApplicationScreenState extends ConsumerState<VenueApplicationScreen>
             if (ground.hasFloodlights) AppStrings.floodlights,
           ].join(' · '),
         ),
-        FactRow(
-          icon: Icons.payments_outlined,
-          label: AppStrings.pricePerHour,
-          value: PriceUtils.nu(ground.pricePerHourNu),
-        ),
+        if (ground.pricePerHourNu case final price?)
+          FactRow(
+            icon: Icons.payments_outlined,
+            label: AppStrings.pricePerHour,
+            value: PriceUtils.nu(price),
+          ),
         if (evening != null)
           FactRow(
             icon: Icons.nightlight_outlined,

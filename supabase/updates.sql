@@ -1340,6 +1340,19 @@ alter table public.venues
   add column if not exists subscription_ends_at timestamptz,
   add column if not exists subscription_kind text check (subscription_kind in ('trial', 'free', 'paid')),
   add column if not exists subscription_fee_nu int check (subscription_fee_nu between 1 and 1000000);
+-- Registered before it has a manager (add_venue): who will run it, as far
+-- as an admin knows, kept for when they add the manager with an email; and
+-- whether an admin shows it to players meanwhile, with WhatsApp only and no
+-- booking (is_shown_venue). set_venue_manager clears all three.
+alter table public.venues
+  add column if not exists pending_manager_name text check (char_length(pending_manager_name) <= 100),
+  add column if not exists pending_manager_phone text check (pending_manager_phone ~ '^\+[0-9]{8,15}$'),
+  add column if not exists listed_before_manager boolean not null default false;
+-- Shown that way, players need to find it: its photo and place on the map,
+-- besides the number and dzongkhag every venue has.
+alter table public.venues drop constraint if exists venues_listed_before_manager_check;
+alter table public.venues add constraint venues_listed_before_manager_check
+  check (not listed_before_manager or (cover_url is not null and latitude is not null));
 
 create index if not exists venues_manager_idx on public.venues (manager_id);
 create index if not exists venues_dzongkhag_idx on public.venues (dzongkhag);
@@ -1367,6 +1380,10 @@ create table if not exists public.grounds (
   created_at         timestamptz not null default now()
 );
 create index if not exists grounds_venue_idx on public.grounds (venue_id);
+-- A ground registered before its manager is on Kuzu Help may have no price
+-- yet: it takes no bookings until it has one (ground_slot_price,
+-- set_ground_time_slots).
+alter table public.grounds alter column price_per_hour_nu drop not null;
 
 -- No longer used: ground_time_slots (below) replaced it, and its rows move
 -- there. It was one row for each day a ground is open (0 = Sunday ... 6 =
@@ -1603,6 +1620,23 @@ as $$
   );
 $$;
 
+-- Customers can see it: listed, or with no manager yet and shown by an
+-- admin (listed_before_manager, not paused). Those they see with WhatsApp
+-- only, and can't book (venue_directory).
+create or replace function public.is_shown_venue(venue uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.is_listed_venue(venue)
+      or exists (
+        select 1 from public.venues v
+        where v.id = venue and v.is_active and v.manager_id is null and v.listed_before_manager
+      );
+$$;
+
 -- The ground's venue has a subscription that hasn't ended (section 14).
 create or replace function public.ground_subscribed(ground uuid)
 returns boolean
@@ -1636,16 +1670,17 @@ as $$
 $$;
 
 revoke execute on function public.is_venue_manager(), public.can_manage_venue(uuid),
-  public.can_manage_ground(uuid), public.is_listed_venue(uuid), public.has_played_at(uuid),
-  public.ground_subscribed(uuid)
+  public.can_manage_ground(uuid), public.is_listed_venue(uuid), public.is_shown_venue(uuid),
+  public.has_played_at(uuid), public.ground_subscribed(uuid)
   from public, anon;
 grant execute on function public.is_venue_manager(), public.can_manage_venue(uuid),
-  public.can_manage_ground(uuid), public.is_listed_venue(uuid), public.has_played_at(uuid),
-  public.ground_subscribed(uuid)
+  public.can_manage_ground(uuid), public.is_listed_venue(uuid), public.is_shown_venue(uuid),
+  public.has_played_at(uuid), public.ground_subscribed(uuid)
   to authenticated;
 -- Visitors who haven't logged in (the anon role) browse venues too (13c):
--- the rules they read by call these two.
-grant execute on function public.is_listed_venue(uuid), public.is_active_profile(uuid) to anon;
+-- the rules they read by call these.
+grant execute on function public.is_listed_venue(uuid), public.is_shown_venue(uuid), public.is_active_profile(uuid)
+  to anon;
 
 -- 13b. What customers see. Like worker_directory, these views run with the
 -- owner's rights and choose their rows themselves. Supabase's Security
@@ -1656,7 +1691,9 @@ grant execute on function public.is_listed_venue(uuid), public.is_active_profile
 -- venue_directory: listed venues (as is_listed_venue: with an active manager, not
 -- paused, subscribed) with at least one ground taking bookings (with timings),
 -- their lowest hourly price, sports, rating (from active customers) and place on
--- the map. (A replaced view can only gain columns at the end.)
+-- the map. Also those an admin shows before they have a manager (is_shown_venue),
+-- with their grounds, timings or not: manager_id null, so the app offers
+-- WhatsApp instead of booking. (A replaced view can only gain columns at the end.)
 create or replace view public.venue_directory with (security_invoker = false) as
 select
   v.id,
@@ -1680,16 +1717,17 @@ select
   coalesce(r.avg_rating, 0)::float8 as avg_rating,
   coalesce(r.review_count, 0)::int  as review_count,
   v.latitude,
-  v.longitude
+  v.longitude,
+  v.listed_before_manager
 from public.venues v
-join public.profiles m on m.id = v.manager_id
+left join public.profiles m on m.id = v.manager_id
 join lateral (
   select min(gr.price_per_hour_nu)                   as from_price_nu,
          count(*)::int                               as ground_count,
          array_agg(distinct gr.sport order by gr.sport) as sports
   from public.grounds gr
   where gr.venue_id = v.id and gr.is_active
-    and exists (select 1 from public.ground_time_slots s where s.ground_id = gr.id)
+    and (m.id is null or exists (select 1 from public.ground_time_slots s where s.ground_id = gr.id))
 ) g on g.ground_count > 0
 left join lateral (
   select avg(vr.rating) as avg_rating, count(*) as review_count
@@ -1697,7 +1735,11 @@ left join lateral (
   join public.profiles c on c.id = vr.customer_id
   where vr.venue_id = v.id and c.is_active
 ) r on true
-where v.is_active and m.is_active and v.subscription_ends_at > now();
+where v.is_active
+  and (
+    (m.is_active and v.subscription_ends_at > now())
+    or (v.manager_id is null and v.listed_before_manager)
+  );
 
 -- ground_booking_list: 'My bookings' for customers and the bookings screen
 -- for managers, with the ground and venue. Each user gets the bookings they
@@ -1766,11 +1808,14 @@ grant select on public.venue_directory, public.grounds, public.ground_opening_ho
   public.venue_reviews, public.ground_time_slots to anon;
 
 -- venues: their manager and admins read and edit them. Customers read
--- venue_directory instead. Only add_venue (admins) adds one, always with its
--- manager, and only set_venue_manager (admins) changes the manager.
+-- venue_directory instead. Only add_venue (admins) adds one, with its
+-- manager or none yet, and only set_venue_manager (admins) changes the
+-- manager. listed_before_manager matters only while it has none, so only
+-- admins' change anything.
 grant select on public.venues to authenticated;
 grant update (name, description, dzongkhag, town, address, phone, whatsapp_number, cover_url,
-  auto_confirm, free_cancel_hours, cancellation_policy, payment_info, is_active, latitude, longitude)
+  auto_confirm, free_cancel_hours, cancellation_policy, payment_info, is_active, latitude, longitude,
+  listed_before_manager)
   on public.venues to authenticated;
 
 drop policy if exists "venues: managers and admins read" on public.venues;
@@ -1789,8 +1834,9 @@ create policy "venues: managers and admins edit"
     or (select public.is_admin())
   );
 
--- grounds and their opening hours: everyone reads those of listed venues;
--- the manager and admins manage them. Grounds are paused (is_active), never
+-- grounds and their opening hours: everyone reads those of listed venues
+-- (and of those shown before they have a manager, is_shown_venue); the
+-- manager and admins manage them. Grounds are paused (is_active), never
 -- deleted, so past bookings keep them.
 grant select on public.grounds to authenticated;
 grant insert (venue_id, name, sport, format, surface, is_indoor, has_floodlights, price_per_hour_nu,
@@ -1801,12 +1847,12 @@ grant update (name, sport, format, surface, is_indoor, has_floodlights, price_pe
 drop policy if exists "grounds: listed ones, managers and admins read" on public.grounds;
 create policy "grounds: listed ones, managers and admins read"
   on public.grounds for select to authenticated
-  using (public.is_listed_venue(venue_id) or public.can_manage_venue(venue_id));
+  using (public.is_shown_venue(venue_id) or public.can_manage_venue(venue_id));
 
 drop policy if exists "grounds: visitors read listed ones" on public.grounds;
 create policy "grounds: visitors read listed ones"
   on public.grounds for select to anon
-  using (public.is_listed_venue(venue_id));
+  using (public.is_shown_venue(venue_id));
 
 drop policy if exists "grounds: managers and admins add" on public.grounds;
 create policy "grounds: managers and admins add"
@@ -2026,7 +2072,10 @@ grant execute on function public.set_user_roles(uuid, text[]) to authenticated;
 -- has another. The manager becomes a 'ground_manager'; a previous one who
 -- runs no other venue becomes a customer again. Workers' and admins'
 -- accounts can't be managers (they would stop being what they are), nor
--- deactivated ones. The new manager is told.
+-- deactivated ones. The new manager is told. A venue's first manager
+-- starts its free month (start_free_trial, section 14), its ground to
+-- invite (section 23) is marked joined, and what was kept before it had
+-- one (pending_manager_*, listed_before_manager) goes.
 create or replace function public.set_venue_manager(venue uuid, manager uuid)
 returns void
 language plpgsql
@@ -2059,6 +2108,12 @@ begin
   end if;
 
   update public.venues set manager_id = manager where id = venue;
+  if manager is not null then
+    update public.venues
+    set pending_manager_name = null, pending_manager_phone = null, listed_before_manager = false
+    where id = venue;
+    update public.ground_leads set status = 'joined' where venue_id = venue and status <> 'joined';
+  end if;
 
   if previous is not null and previous is distinct from manager
      and not exists (select 1 from public.venues where manager_id = previous) then
@@ -2068,6 +2123,10 @@ begin
     perform public.add_notification(manager, 'venue_assigned',
       jsonb_build_object('venue_id', venue, 'venue_name', venue_name), (select auth.uid()));
   end if;
+  -- After, so the manager is told of it. Only if it has never had a period.
+  if manager is not null and not exists (select 1 from public.venue_subscription_periods p where p.venue_id = venue) then
+    perform public.start_free_trial(venue);
+  end if;
 end;
 $$;
 
@@ -2075,9 +2134,12 @@ $$;
 -- manager can't run it (set_venue_manager), no venue is made. [details]
 -- holds the venues columns an admin fills in (name, dzongkhag, phone and
 -- so on), and under 'ground' its type and price (grounds columns: sport,
--- price_per_hour_nu and so on); its manager adds the timings. [manager] is
--- the account from create-venue-manager. Its free month starts now
--- (start_free_trial, section 14). Returns the new venue's ID.
+-- price_per_hour_nu and so on; the price may wait); its manager adds the
+-- timings. [manager] is the account from create-venue-manager, and its
+-- free month starts now (set_venue_manager). Or null, when the manager has
+-- no email yet: then details' pending_manager_name and pending_manager_phone
+-- keep who they are, and listed_before_manager whether players see it
+-- meanwhile; its free month waits for the manager. Returns the new venue's ID.
 create or replace function public.add_venue(details jsonb, manager uuid)
 returns uuid
 language plpgsql
@@ -2090,17 +2152,16 @@ begin
   if not public.is_admin() then
     raise exception 'Only admins can register venues' using errcode = '42501';
   end if;
-  if manager is null then
-    raise exception 'A venue is registered with its manager' using errcode = '22023';
-  end if;
 
   insert into public.venues (
     venue_type, name, description, dzongkhag, town, address, phone, whatsapp_number, cover_url,
-    auto_confirm, free_cancel_hours, cancellation_policy, payment_info, latitude, longitude
+    auto_confirm, free_cancel_hours, cancellation_policy, payment_info, latitude, longitude,
+    pending_manager_name, pending_manager_phone, listed_before_manager
   )
   select coalesce(d.venue_type, 'sports_ground'), d.name, d.description, d.dzongkhag, d.town, d.address,
          d.phone, d.whatsapp_number, d.cover_url, coalesce(d.auto_confirm, false),
-         coalesce(d.free_cancel_hours, 24), d.cancellation_policy, d.payment_info, d.latitude, d.longitude
+         coalesce(d.free_cancel_hours, 24), d.cancellation_policy, d.payment_info, d.latitude, d.longitude,
+         nullif(trim(d.pending_manager_name), ''), d.pending_manager_phone, coalesce(d.listed_before_manager, false)
   from jsonb_populate_record(null::public.venues, details) d
   returning id into venue;
 
@@ -2114,8 +2175,9 @@ begin
   from jsonb_populate_record(null::public.grounds, details -> 'ground') g
   where jsonb_typeof(details -> 'ground') = 'object';
 
-  perform public.set_venue_manager(venue, manager);
-  perform public.start_free_trial(venue); -- after, so the manager is told
+  if manager is not null then
+    perform public.set_venue_manager(venue, manager);
+  end if;
   return venue;
 end;
 $$;
@@ -2192,6 +2254,9 @@ begin
 
   select gr.price_per_hour_nu, gr.evening_price_nu, gr.evening_from_hour into g
   from public.grounds gr where gr.id = ground;
+  if g.price_per_hour_nu is null then
+    raise exception 'This ground has no price yet' using errcode = '42501';
+  end if;
   for i in 0 .. hours - 1 loop
     total := total + case
       when g.evening_price_nu is not null and first_hour + i >= g.evening_from_hour then g.evening_price_nu
@@ -2742,7 +2807,7 @@ $$;
 
 -- The manager (or an admin) sets a ground's timings for the whole week at
 -- once: [slots] is a list of {weekday, start_hour, end_hour}, replacing the
--- ones it had. Repeats are kept once.
+-- ones it had. Repeats are kept once. Only once it has a price.
 create or replace function public.set_ground_time_slots(ground uuid, slots jsonb)
 returns void
 language plpgsql
@@ -2752,6 +2817,10 @@ as $$
 begin
   if not public.can_manage_ground(ground) or not public.is_active_profile((select auth.uid())) then
     raise exception 'Only the ground''s manager can set its timings' using errcode = '42501';
+  end if;
+  if jsonb_array_length(coalesce(slots, '[]'::jsonb)) > 0
+     and exists (select 1 from public.grounds g where g.id = ground and g.price_per_hour_nu is null) then
+    raise exception 'Add the ground''s price before its timings' using errcode = '22023';
   end if;
   delete from public.ground_time_slots where ground_id = ground;
   insert into public.ground_time_slots (ground_id, weekday, start_hour, end_hour)
@@ -3593,14 +3662,15 @@ grant execute on function
   to authenticated;
 
 -- Grounds registered before subscriptions start their free month now, and
--- their managers are told. Running this again changes nothing.
+-- their managers are told. Running this again changes nothing. Not those
+-- without a manager yet: theirs starts with the manager (set_venue_manager).
 do $$
 declare
   venue uuid;
 begin
   for venue in
     select x.id from public.venues x
-    where x.subscription_ends_at is null
+    where x.subscription_ends_at is null and x.manager_id is not null
       and not exists (select 1 from public.venue_subscription_periods p where p.venue_id = x.id)
   loop
     perform public.start_free_trial(venue);
@@ -8688,6 +8758,55 @@ $$;
 
 revoke execute on function public.update_venue_manager(uuid, text, text) from public, anon;
 grant execute on function public.update_venue_manager(uuid, text, text) to authenticated;
+
+
+-- ---------------------------------------------------------------------
+-- 28. A new manager's notices say they joined as a ground manager
+-- ---------------------------------------------------------------------
+-- An admin adds a manager (create-venue-manager), or approves a ground
+-- (review-venue-application): the account is made first, as a customer,
+-- and its welcome and the admins' 'new user' notice (5a) say so; a moment
+-- later set_venue_manager makes it a ground manager. Then they say that
+-- instead, as claim_signup_role does for Google sign-ups. Only for an
+-- account made in the last 10 minutes: one that has been a customer for a
+-- while keeps the notice of how it joined.
+create or replace function public.handle_new_account_made_manager()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from auth.users u where u.id = new.id and u.created_at > now() - interval '10 minutes') then
+    update public.notifications n
+    set data = n.data || jsonb_build_object('role', 'ground_manager')
+    where (n.user_id = new.id and n.type = 'welcome') or (n.actor_id = new.id and n.type = 'new_user');
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.handle_new_account_made_manager() from public, anon, authenticated;
+
+drop trigger if exists profiles_new_manager_notices on public.profiles;
+create trigger profiles_new_manager_notices
+  after update of role on public.profiles
+  for each row when (new.role = 'ground_manager' and old.role is distinct from 'ground_manager')
+  execute function public.handle_new_account_made_manager();
+
+-- Managers added before this: those given a ground within 10 minutes of
+-- their account being made.
+update public.notifications n
+set data = n.data || jsonb_build_object('role', 'ground_manager')
+from public.profiles p
+join auth.users u on u.id = p.id
+where p.role = 'ground_manager'
+  and ((n.user_id = p.id and n.type = 'welcome') or (n.actor_id = p.id and n.type = 'new_user'))
+  and n.data ->> 'role' is distinct from 'ground_manager'
+  and exists (
+    select 1 from public.notifications a
+    where a.user_id = p.id and a.type = 'venue_assigned' and a.created_at < u.created_at + interval '10 minutes'
+  );
 
 
 -- Make the app's API see the new functions now, not in a few minutes.

@@ -3,7 +3,8 @@
 // from JavaScript, and its pages come after a '#' (/#/grounds/venue/<id>),
 // which search engines don't index, so they find next to nothing on it.
 // This writes plain HTML pages into the web build for the grounds players
-// can book (venue_directory): /grounds/, one for each dzongkhag
+// can book (venue_directory; those shown before they have a manager get
+// WhatsApp in place of booking): /grounds/, one for each dzongkhag
 // (/grounds/thimphu/) and one for each ground (/grounds/thimphu/<name>/),
 // each with a button into the app to book; /tournaments/ and one for each
 // tournament coming up or being played (/tournaments/<name>/), with its
@@ -45,8 +46,9 @@ async function read(path) {
 let venues, grounds;
 try {
   [venues, grounds] = await Promise.all([
-    read("venue_directory?select=id,name,description,dzongkhag,town,address,cover_url,from_price_nu,sports," +
-      "avg_rating,review_count,latitude,longitude&venue_type=eq.sports_ground&order=dzongkhag,name,id"),
+    read("venue_directory?select=id,manager_id,name,description,dzongkhag,town,address,phone,whatsapp_number," +
+      "cover_url,from_price_nu,sports,avg_rating,review_count,latitude,longitude" +
+      "&venue_type=eq.sports_ground&order=dzongkhag,name,id"),
     read("grounds?select=venue_id,name,sport,format,surface,is_indoor,has_floodlights,price_per_hour_nu," +
       "evening_price_nu,evening_from_hour&is_active=is.true&order=name"),
   ]);
@@ -106,6 +108,13 @@ const places = (...parts) => parts.flatMap((p) => String(p ?? "").split(","))
 const place = (v) => places(v.town, v.dzongkhag);
 // The app's page for a ground, where players see its free times and book.
 const appLink = (v) => `/#/grounds/venue/${v.id}`;
+// Shown before it has a manager: players message it on WhatsApp, and can't book it yet.
+const beforeManager = (v) => v.manager_id == null;
+/** WhatsApp to it, saying they found it on Kuzu Help (AppStrings.venueGreeting). */
+const whatsappLink = (v) =>
+  `https://wa.me/${String(v.whatsapp_number || v.phone).replace(/\D/g, "")}?text=${encodeURIComponent(
+    `Kuzuzangpo! I found ${v.name} on Kuzu Help and would like to ask about booking a time.`,
+  )}`;
 
 // Each ground's address on the site: its dzongkhag, then its name, made
 // different if two in a dzongkhag share one.
@@ -236,8 +245,10 @@ const crumbs = (items) => ({
 });
 
 function card(v) {
-  const facts = [place(v), sportsSentence(v.sports), v.from_price_nu ? `from ${nu(v.from_price_nu)} an hour` : "", stars(v)]
-    .filter(Boolean);
+  const facts = [
+    place(v), sportsSentence(v.sports), v.from_price_nu ? `from ${nu(v.from_price_nu)} an hour` : "",
+    beforeManager(v) ? "WhatsApp to book" : stars(v),
+  ].filter(Boolean);
   return `<li class="card"><a href="${esc(v.path)}"><b>${esc(v.name)}</b><span>${esc(facts.join(" · "))}</span></a></li>`;
 }
 
@@ -249,7 +260,9 @@ function groundLine(g) {
   const evening = g.evening_price_nu && g.evening_price_nu !== g.price_per_hour_nu
     ? ` (${nu(g.evening_price_nu)} from ${hour(g.evening_from_hour)})`
     : "";
-  return `<li><b>${esc(g.name)}</b>: ${esc(about)}. ${esc(nu(g.price_per_hour_nu))} an hour${esc(evening)}.</li>`;
+  // No price yet: a ground shown before it has a manager.
+  const price = g.price_per_hour_nu ? `${nu(g.price_per_hour_nu)} an hour${evening}` : "Ask them for the price";
+  return `<li><b>${esc(g.name)}</b>: ${esc(about)}. ${esc(price)}.</li>`;
 }
 
 function tournamentCard(t) {
@@ -267,10 +280,15 @@ function venuePage(v) {
   const others = (byDzongkhag.get(v.dzongkhag) ?? []).filter((o) => o !== v).slice(0, 8);
   const prices = v.grounds.flatMap((g) => [g.price_per_hour_nu, g.evening_price_nu]).filter(Boolean);
   const where = place(v);
-  const title = `${v.name}: ${sportsWords(v.sports)} in ${where} · Book on Kuzu Help`;
-  const description = `Book ${v.name} in ${where}: ${sportsWords(v.sports)}` +
-    (v.from_price_nu ? ` from ${nu(v.from_price_nu)} an hour` : "") +
-    `. See its free times${v.review_count ? " and reviews" : ""}, and book in a minute on Kuzu Help.`;
+  const early = beforeManager(v);
+  const title = `${v.name}: ${sportsWords(v.sports)} in ${where} · ${early ? "Kuzu Help" : "Book on Kuzu Help"}`;
+  const description = early
+    ? `${v.name} in ${where}: ${sportsWords(v.sports)}` +
+      (v.from_price_nu ? ` from ${nu(v.from_price_nu)} an hour` : "") +
+      ". Message them on WhatsApp for free times and prices: booking on Kuzu Help opens soon."
+    : `Book ${v.name} in ${where}: ${sportsWords(v.sports)}` +
+      (v.from_price_nu ? ` from ${nu(v.from_price_nu)} an hour` : "") +
+      `. See its free times${v.review_count ? " and reviews" : ""}, and book in a minute on Kuzu Help.`;
   const directions = v.latitude != null
     ? ` <a href="https://www.google.com/maps/search/?api=1&amp;query=${v.latitude},${v.longitude}">Directions</a>`
     : "";
@@ -308,8 +326,11 @@ function venuePage(v) {
     },
     body: `<nav class="crumbs"><a href="/grounds/">Grounds</a> › <a href="${esc(dzongkhagPath(v.dzongkhag))}">${esc(v.dzongkhag)}</a></nav>
 <h1>${esc(v.name)}</h1>
-<p class="lead">${esc(sportsSentence(v.sports))} in ${esc(where)}.${v.from_price_nu ? ` From ${esc(nu(v.from_price_nu))} an hour.` : ""} ${esc(stars(v))}</p>
-<p><a class="button" href="${esc(appLink(v))}">See free times and book</a></p>
+<p class="lead">${esc(sportsSentence(v.sports))} in ${esc(where)}.${v.from_price_nu ? ` From ${esc(nu(v.from_price_nu))} an hour.` : ""} ${esc(early ? "" : stars(v))}</p>
+${early
+  ? `<p>Booking on Kuzu Help opens soon. Until then, message them on WhatsApp for free times and prices.</p>
+<p><a class="button" href="${esc(whatsappLink(v))}">Message on WhatsApp</a> <a href="${esc(appLink(v))}">See it in the app</a></p>`
+  : `<p><a class="button" href="${esc(appLink(v))}">See free times and book</a></p>`}
 ${v.cover_url ? `<img class="cover" src="${esc(v.cover_url)}" alt="${esc(v.name)}" loading="lazy">` : ""}
 ${v.description ? `<p>${esc(v.description)}</p>` : ""}
 ${v.grounds.length ? `<h2>Grounds and prices</h2>\n<ul class="grounds">${v.grounds.map(groundLine).join("\n")}</ul>` : ""}
@@ -348,7 +369,7 @@ function dzongkhagPage(dz, list) {
     },
     body: `<nav class="crumbs"><a href="/grounds/">Grounds</a></nav>
 <h1>Sports grounds in ${esc(dz)}</h1>
-<p class="lead">${list.length} ground${list.length === 1 ? "" : "s"} you can book on Kuzu Help. See their free times, prices and reviews, and book in a minute: no calls to find a free slot.</p>
+<p class="lead">${list.length} ground${list.length === 1 ? "" : "s"} on Kuzu Help. See their free times, prices and reviews, and book in a minute: no calls to find a free slot.</p>
 <p><a class="button" href="/#/grounds">Find a free time</a></p>
 ${sections.join("\n")}
 ${tournamentSection(`Tournaments in ${dz}`, (t) => t.venue_dzongkhag === dz)}`,

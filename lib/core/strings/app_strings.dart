@@ -767,6 +767,14 @@ class AppStrings {
       'location.';
   static const checkOnMap = 'Check on Google Maps';
   static const removeFromMap = 'Take off the map';
+  // Admins: the ground's place from what OpenStreetMap knows (LocationService).
+  static const findOnMap = 'Find it on the map';
+  static const nameGroundFirst = "Enter the ground's name first, to look it up.";
+  static const notFoundOnMap = "The map doesn't know this ground by its name. Paste its link from Google Maps, "
+      'or stand at the ground and use your location.';
+  static const placesFound = 'Places found';
+  static const placesFoundHint = 'From OpenStreetMap, by its name. Check one on Google Maps first, then tap it.';
+  static const fromGroundLeadPlace = 'Where Grounds to invite found it';
   static const venuePhone = 'Phone for bookings';
   static const venueWhatsapp = 'WhatsApp number (optional)';
   static const venueAbout = 'About the ground (optional)';
@@ -786,9 +794,12 @@ class AppStrings {
       ? '$venue is registered, and $manager runs it. They log in with $email and "$forgotPassword" the first time.'
       : '$venue is registered, and $manager runs it. They are told in the app.';
   static const venueSaved = 'The ground is saved';
-  static String venueStatusLabel({required bool active, required bool hasManager, bool subscriptionEnded = false}) =>
+  static String venueStatusLabel(
+          {required bool active, required bool hasManager, bool subscriptionEnded = false, bool shown = false}) =>
       !hasManager
-          ? 'No manager yet'
+          ? shown
+              ? whatsappOnly
+              : 'No manager yet'
           : subscriptionEnded
               ? 'Hidden'
               : active
@@ -1469,6 +1480,30 @@ class AppStrings {
   static const manageVenue = 'Manage this ground';
   static const groundManager = 'Ground manager';
   static const noManagerYet = "No manager yet: customers can't book this ground until it has one.";
+  // A ground registered before its manager has an email (supabase/updates.sql,
+  // add_venue): shown to players with WhatsApp only, if an admin chooses.
+  static String pendingManager(String details) => 'To add as its manager: $details';
+  static const showToPlayers = 'Show to players';
+  static const showToPlayersNow = 'Show to players now';
+  // What players need to find it and get in touch (its number and dzongkhag every ground has).
+  static const showNeedsPhotoAndMap = 'To show it to players, add its photo and put it on the map.';
+  static const addPhotoToShow = 'Please add a photo of the ground to show it to players';
+  static const shownBeforeManagerHint =
+      "Players see it and message it on WhatsApp. They can book once you add its manager and they set it up.";
+  static const hiddenBeforeManagerHint =
+      'Hidden from players. Turn this on to show it with WhatsApp only, before it has a manager.';
+  static const managerEmailLaterHint = 'No email yet? Leave it empty: the ground is registered without a manager. '
+      'Add them with their email later, from Manage this ground, and booking opens once they set it up.';
+  static String venueRegisteredWithoutManager(String venue, {required bool shown}) => shown
+      ? "$venue is registered. Players see it with WhatsApp only: add its manager's email to open booking."
+      : "$venue is registered, hidden from players. Add its manager's email to open booking.";
+  static const whatsappOnly = 'WhatsApp only';
+  static const whatsappToBook = 'WhatsApp to book';
+  static const bookingOpensSoon =
+      'Booking on Kuzu Help opens soon. Until then, message them on WhatsApp for free times and prices.';
+  static const priceLaterHint = "Not known yet? Leave it empty: its manager adds it before players can book.";
+  static const addPriceFirst = "No price yet: add it, then the ground's timings.";
+  static const addPrice = 'Add price';
   static const addManager = 'Add manager';
   static const changeManager = 'Change manager';
   static const editManager = 'Edit manager';
@@ -1647,7 +1682,7 @@ class AppStrings {
   static const leadNotes = 'Research notes (optional)';
   static const registerThisGround = 'Register this ground';
   static const fromGroundLead = 'Filled in from Grounds to invite. Check the details with the owner, and add '
-      'the manager who will run it. Once registered, this ground to invite is marked Joined.';
+      'the manager who will run it. Once it has its manager, this ground to invite is marked Joined.';
   /// The first WhatsApp to a ground's manager, greeting them by their
   /// [ground]: what Kuzu Help is, at [site], and what they'd get, with the
   /// features [guide] to download. Neither link when there's no website.
@@ -3072,6 +3107,7 @@ class AppStrings {
       NotificationTypes.welcome => switch (data['role']) {
           UserRole.worker => 'Set up your worker profile. Our team checks it before customers can see you.',
           UserRole.player => 'Find a sports ground near you, choose a free time and book it.',
+          UserRole.groundManager => 'You run a ground on Kuzu Help. Set its timings, so players can book it.',
           _ => 'Choose a service to find trusted local workers near you.',
         },
       NotificationTypes.newUser => data['email'] as String? ?? '',

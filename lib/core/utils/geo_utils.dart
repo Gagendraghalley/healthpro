@@ -53,6 +53,19 @@ class MapsLink {
   static final _bare = RegExp(r'^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$');
   static final _inPath = RegExp(r'/(-?\d{1,2}\.\d{3,}),\s*\+?(-?\d{1,3}\.\d{3,})');
 
+  static final _mapcarta = RegExp(r'mapcarta\.com/(?:[a-z]{2}/)?([NW])(\d{1,15})(?![0-9])');
+  static final _osm = RegExp(r'openstreetmap\.org/(node|way)/(\d{1,15})(?![0-9])');
+
+  /// The OpenStreetMap place a link is about: a Mapcarta page
+  /// (mapcarta.com/W1027613628, as the research for Grounds to invite finds
+  /// them) or an openstreetmap.org one. [type] is 'node' (a point) or
+  /// 'way' (an outline, like a pitch's); null for any other link.
+  static ({String type, String id})? osmElement(String text) {
+    if (_mapcarta.firstMatch(text) case final m?) return (type: m.group(1) == 'N' ? 'node' : 'way', id: m.group(2)!);
+    if (_osm.firstMatch(text) case final m?) return (type: m.group(1)!, id: m.group(2)!);
+    return null;
+  }
+
   /// The short links Google Maps shares, which only say where they lead once followed.
   static bool isShortLink(String text) {
     final host = Uri.tryParse(text.trim())?.host ?? '';

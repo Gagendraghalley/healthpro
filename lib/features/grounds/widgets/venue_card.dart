@@ -100,17 +100,34 @@ class VenueCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Icon(Icons.star_rounded, size: 19, color: context.palette.gold),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            venue.reviewCount == 0
-                                ? AppStrings.noReviewsShort
-                                : '${venue.avgRating.toStringAsFixed(1)} (${AppStrings.reviewCount(venue.reviewCount)})',
-                            style: TextStyle(
-                                fontSize: 14.5, fontWeight: FontWeight.w600, color: context.palette.inkSoft),
+                        // Not on Kuzu Help yet, so no reviews: how to book it instead.
+                        if (venue.shownBeforeManager) ...[
+                          Icon(Icons.chat_rounded,
+                              size: 18,
+                              color: context.palette.isDark
+                                  ? context.palette.status(StatusTone.approved).foreground
+                                  : context.palette.whatsapp),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              AppStrings.whatsappToBook,
+                              style: TextStyle(
+                                  fontSize: 14.5, fontWeight: FontWeight.w600, color: context.palette.inkSoft),
+                            ),
                           ),
-                        ),
+                        ] else ...[
+                          Icon(Icons.star_rounded, size: 19, color: context.palette.gold),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              venue.reviewCount == 0
+                                  ? AppStrings.noReviewsShort
+                                  : '${venue.avgRating.toStringAsFixed(1)} (${AppStrings.reviewCount(venue.reviewCount)})',
+                              style: TextStyle(
+                                  fontSize: 14.5, fontWeight: FontWeight.w600, color: context.palette.inkSoft),
+                            ),
+                          ),
+                        ],
                         if (venue.coordinates case final place?) _DirectionsLink(place),
                       ],
                     ),

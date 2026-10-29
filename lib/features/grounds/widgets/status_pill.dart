@@ -61,7 +61,7 @@ class BookingStatusChip extends StatelessWidget {
 
 /// A venue's status for its manager and admins: taking bookings, paused,
 /// hidden (its subscription has ended), or no manager yet (so nobody can
-/// book it).
+/// book it), shown to players with WhatsApp only or not.
 class VenueStatusPill extends StatelessWidget {
   final Venue venue;
 
@@ -71,12 +71,17 @@ class VenueStatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return StatusPill(
       label: AppStrings.venueStatusLabel(
-          active: venue.isActive, hasManager: venue.hasManager, subscriptionEnded: venue.subscriptionEnded),
-      color: !venue.hasManager || venue.subscriptionEnded
-          ? context.palette.danger
-          : venue.isActive
-              ? context.palette.success
-              : context.palette.disabled,
+          active: venue.isActive,
+          hasManager: venue.hasManager,
+          subscriptionEnded: venue.subscriptionEnded,
+          shown: venue.shownBeforeManager),
+      color: venue.shownBeforeManager
+          ? context.palette.brand
+          : !venue.hasManager || venue.subscriptionEnded
+              ? context.palette.danger
+              : venue.isActive
+                  ? context.palette.success
+                  : context.palette.disabled,
     );
   }
 }

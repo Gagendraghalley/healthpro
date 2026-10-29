@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:sports_services/core/constants/app_constants.dart';
 import 'package:sports_services/core/router/route_names.dart';
 import 'package:sports_services/core/strings/app_strings.dart';
@@ -5,6 +7,7 @@ import 'package:sports_services/core/location/location_service.dart';
 import 'package:sports_services/core/location/my_position.dart';
 import 'package:sports_services/core/utils/bhutan_time.dart';
 import 'package:sports_services/core/utils/geo_utils.dart';
+import 'package:sports_services/core/utils/image_utils.dart';
 import 'package:sports_services/core/utils/price_utils.dart';
 import 'package:sports_services/features/customer/screens/customer_home_screen.dart';
 import 'package:sports_services/features/grounds/data/income_pdf.dart';
@@ -75,6 +78,12 @@ Future<void> openSettingsItem(WidgetTester tester, String item) async {
 /// Slot labels, as the booking screen shows them.
 String times(int start, int end) => AppStrings.hoursRange(start, end);
 
+/// Where the phone is when an admin stands at a ground in Babesa.
+const _babesa = GeoPoint(27.4380, 89.6520);
+
+/// A photo as small as they come: 1 by 1 pixel.
+final _photo = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+
 /// Register a ground: Dechen Futsal in Thimphu, Nu 1,200 an hour, run by Sonam Choden.
 Future<void> fillInVenueAndManager(WidgetTester tester) async {
   await enterField(tester, AppStrings.venueName, 'Dechen Futsal');
@@ -106,6 +115,39 @@ GroundBooking karmasRequest(Venue v, Ground g) => groundBooking(
 
 void main() {
   group('customers', () {
+    testWidgets('a ground not on Kuzu Help yet is listed with WhatsApp to book, and has no Book or Call',
+        (tester) async {
+      final fakes = await pumpApp(
+        tester,
+        roles: const [UserRole.player],
+        loggedIn: true,
+        hasPassword: true,
+        venues: [
+          venue(
+              manager: null,
+              listedBeforeManager: true,
+              coverUrl: 'https://example.com/changli.jpg',
+              coordinates: _babesa,
+              whatsapp: '+97517222222'),
+        ],
+        grounds: [const Ground(id: 'ground-1', venueId: 'venue-1', name: 'Changli Futsal', pricePerHourNu: null)],
+      );
+      await openSportsGrounds(tester);
+      expect(find.text('Changli Futsal'), findsOneWidget);
+      expect(find.text(AppStrings.whatsappToBook), findsOneWidget);
+      expect(find.text(AppStrings.noReviewsShort), findsNothing);
+
+      await scrollAndTap(tester, find.text('Changli Futsal'));
+      expect(find.text(AppStrings.bookingOpensSoon), findsOneWidget);
+      expect(find.text(AppStrings.askForPrice), findsOneWidget);
+      expect(find.text(AppStrings.book), findsNothing);
+      expect(find.text(AppStrings.call), findsNothing);
+      expect(find.text(AppStrings.whatsapp), findsOneWidget);
+      expect(find.text(AppStrings.cancelling), findsNothing);
+      expect(find.text(AppStrings.noTimingsYet), findsNothing); // that's for its manager
+      expect(fakes.venues.venues.single.isListed, isFalse);
+    });
+
     testWidgets('Customer Home offers its services; Home services stays the default', (tester) async {
       await openHome(tester);
       expect(find.text(AppStrings.whatDoYouNeed), findsOneWidget);
@@ -652,16 +694,21 @@ void main() {
 
       final register = find.text(AppStrings.registerVenue);
       await scrollAndTap(tester, register);
+      // No email yet: registered without a manager, shown to players, so
+      // it needs its photo and place on the map; the price and the
+      // manager's name and number can wait.
       for (final problem in [
         AppStrings.enterVenueName,
         AppStrings.chooseDzongkhag,
-        AppStrings.enterPrice,
-        AppStrings.enterManagerName,
-        AppStrings.invalidEmail,
+        AppStrings.addPhotoToShow,
+        AppStrings.putOnMap,
       ]) {
         expect(find.text(problem), findsOneWidget, reason: problem);
       }
-      expect(find.text(AppStrings.invalidMobile), findsNWidgets(2)); // the venue's phone, and the manager's
+      expect(find.text(AppStrings.invalidMobile), findsOneWidget); // the venue's phone
+      for (final waits in [AppStrings.enterPrice, AppStrings.enterManagerName, AppStrings.invalidEmail]) {
+        expect(find.text(waits), findsNothing, reason: waits);
+      }
       expect(fakes.venues.accounts, isEmpty);
 
       await fillInVenueAndManager(tester);
@@ -680,6 +727,97 @@ void main() {
       await tester.dragUntilVisible(
           find.text(AppStrings.noTimingsYet), find.byType(Scrollable).first, const Offset(0, -250));
       expect(find.text(AppStrings.noTimingsYet), findsOneWidget);
+    });
+
+    testWidgets("a bad email still isn't taken: only an empty one waits", (tester) async {
+      final fakes = await openHome(tester, role: UserRole.admin);
+      await openSettingsItem(tester, AppStrings.sportsVenues);
+      await tapAndSettle(tester, AppStrings.addVenue);
+      await fillInVenueAndManager(tester);
+      await enterField(tester, AppStrings.managerEmail, 'sonam@');
+      await scrollAndTap(tester, find.text(AppStrings.registerVenue));
+      expect(find.text(AppStrings.invalidEmail), findsOneWidget);
+      expect(fakes.venues.added, isEmpty);
+    });
+
+    testWidgets(
+        'an admin registers a ground before its manager has an email: shown to players with WhatsApp, '
+        'then the manager is added with the name and number kept', (tester) async {
+      ImageUtils.debugPicker = (_) async => _photo;
+      addTearDown(() => ImageUtils.debugPicker = null);
+      final fakes = await openHome(tester, role: UserRole.admin, myPosition: _babesa);
+      await openSettingsItem(tester, AppStrings.sportsVenues);
+      await tapAndSettle(tester, AppStrings.addVenue);
+
+      await scrollAndTap(tester, find.text(AppStrings.coverPhoto));
+      await tapAndSettle(tester, AppStrings.chooseFromGallery);
+      await enterField(tester, AppStrings.venueName, 'Dechen Futsal');
+      await tester.pumpAndSettle();
+      await scrollAndTap(tester, find.byType(DzongkhagField));
+      await tester.tap(find.text('Thimphu').last);
+      await tester.pumpAndSettle();
+      await enterField(tester, AppStrings.venuePhone, '17123456');
+      await scrollAndTap(tester, find.text(AppStrings.useMyLocation));
+      await enterField(tester, AppStrings.managerName, 'Sonam Choden');
+      await enterField(tester, AppStrings.managerPhone, '17555555');
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.showToPlayersNow), findsOneWidget); // on, without an email
+      await scrollAndTap(tester, find.text(AppStrings.registerVenue));
+
+      expect(fakes.venues.accounts, isEmpty); // no account until there's an email
+      final added = fakes.venues.venues.last;
+      expect((added.name, added.managerId, added.pendingManagerName, added.pendingManagerPhone),
+          ('Dechen Futsal', null, 'Sonam Choden', '+97517555555'));
+      expect(added.shownBeforeManager, isTrue);
+      expect(added.subscription, isNull); // its free month waits for the manager
+      expect(fakes.venues.savedGrounds.single.pricePerHourNu, isNull);
+      expect(find.text(AppStrings.venueRegisteredWithoutManager('Dechen Futsal', shown: true)), findsOneWidget);
+
+      // Its page: shown with WhatsApp only, and who to add as its manager.
+      expect(find.text(AppStrings.whatsappOnly), findsOneWidget);
+      expect(find.text(AppStrings.shownBeforeManagerHint), findsOneWidget);
+      expect(find.text(AppStrings.pendingManager('Sonam Choden · +97517555555')), findsOneWidget);
+
+      // Their email comes later: the sheet starts with their name and number.
+      await scrollAndTap(tester, find.text(AppStrings.addManager));
+      expect(find.widgetWithText(TextFormField, 'Sonam Choden'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, '17555555'), findsOneWidget);
+      await enterField(tester, AppStrings.managerEmail, 'sonam@example.com');
+      await tapAndSettle(tester, AppStrings.saveManager);
+
+      final account = fakes.venues.accounts.single;
+      expect((account.email, account.fullName, account.phone), ('sonam@example.com', 'Sonam Choden', '+97517555555'));
+      final run = fakes.venues.venues.last;
+      expect(run.managerId, 'manager-1');
+      expect(run.subscription?.kind, SubscriptionKind.trial); // its free month starts now
+      expect(run.shownBeforeManager, isFalse);
+
+      // Its price comes before its timings.
+      await tester.dragUntilVisible(
+          find.text(AppStrings.addPriceFirst), find.byType(Scrollable).first, const Offset(0, -250));
+      expect(find.text(AppStrings.setTimings), findsNothing);
+    });
+
+    testWidgets('a ground without a manager is shown only once an admin turns it on, with its photo and map',
+        (tester) async {
+      final fakes = await pumpApp(
+        tester,
+        role: UserRole.admin,
+        loggedIn: true,
+        hasPassword: true,
+        venues: [venue(manager: null)], // no photo, not on the map
+        grounds: [ground(slots: const [])],
+      );
+      await openSettingsItem(tester, AppStrings.sportsVenues);
+      await scrollAndTap(tester, find.text('Changli Futsal'));
+      expect(find.text(AppStrings.takingBookings), findsNothing); // it can't, without a manager
+      await tapAndSettle(tester, AppStrings.showToPlayers);
+      expect(find.text(AppStrings.showNeedsPhotoAndMap), findsOneWidget);
+      expect(fakes.venues.venues.single.listedBeforeManager, isFalse);
+
+      fakes.venues.venues[0] = venue(manager: null, coverUrl: 'https://example.com/changli.jpg', coordinates: _babesa);
+      await fakes.venues.setListedBeforeManager('venue-1', true);
+      expect(fakes.venues.venues.single.shownBeforeManager, isTrue);
     });
 
     testWidgets('an admin deletes a ground added to try things out, once its name is typed in', (tester) async {

@@ -562,7 +562,12 @@ class FakeAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<void> markGroundLeadJoined(String leadId, String venueId) async {
+  Future<void> markGroundLeadJoined(String leadId, String venueId) async => _link(leadId, venueId, joined: true);
+
+  @override
+  Future<void> linkGroundLead(String leadId, String venueId) async => _link(leadId, venueId, joined: false);
+
+  void _link(String leadId, String venueId, {required bool joined}) {
     final i = leads.indexWhere((l) => l.id == leadId);
     final l = leads[i];
     leads[i] = GroundLead(
@@ -580,7 +585,7 @@ class FakeAdminRepository implements AdminRepository {
       notes: l.notes,
       sources: l.sources,
       confidence: l.confidence,
-      status: GroundLeadStatus.joined,
+      status: joined ? GroundLeadStatus.joined : l.status,
       adminNote: l.adminNote,
       venueId: venueId,
       updatedAt: l.updatedAt,
@@ -936,8 +941,11 @@ class FakeVenueRepository implements VenueRepository {
   final managerChanges = <({String venueId, String? managerId})>[];
   bool managerNotAllowed = false; // the email is an admin's or a worker's
 
+  /// Like venue_directory: listed with a ground taking bookings, or shown
+  /// before it has a manager with a ground, timings or not.
   bool _listed(Venue v) =>
-      v.isListed && grounds.any((g) => g.venueId == v.id && g.isActive && g.slots.isNotEmpty);
+      (v.isListed && grounds.any((g) => g.venueId == v.id && g.isActive && g.slots.isNotEmpty)) ||
+      (v.shownBeforeManager && grounds.any((g) => g.venueId == v.id && g.isActive));
 
   void _replace(String id, Venue Function(Venue v) change) {
     final i = venues.indexWhere((v) => v.id == id);
@@ -1035,8 +1043,37 @@ class FakeVenueRepository implements VenueRepository {
       (v) => venueFrom(draft, id: venueId, manager: v.managerId, active: v.isActive, subscription: v.subscription));
 
   @override
-  Future<void> setVenueActive(String venueId, bool active) async => _replace(venueId,
-      (v) => venueFrom(_draftOf(v), id: v.id, manager: v.managerId, active: active, subscription: v.subscription));
+  Future<void> setVenueActive(String venueId, bool active) async => _replace(
+      venueId,
+      (v) => venueFrom(_draftOf(v),
+          id: v.id,
+          manager: v.managerId,
+          active: active,
+          subscription: v.subscription,
+          subscribed: v.subscription != null,
+          coverUrl: v.coverUrl,
+          listedBeforeManager: v.listedBeforeManager));
+
+  @override
+  Future<void> setListedBeforeManager(String venueId, bool listed) async {
+    final v = venues.firstWhere((v) => v.id == venueId);
+    // As venues_listed_before_manager_check.
+    if (listed && (v.coverUrl == null || v.coordinates == null)) {
+      throw const PostgrestException(message: 'violates check constraint', code: '23514');
+    }
+    _replace(
+        venueId,
+        (v) => venueFrom(_draftOf(v),
+            id: v.id,
+            manager: v.managerId,
+            active: v.isActive,
+            subscription: v.subscription,
+            subscribed: v.subscription != null,
+            coverUrl: v.coverUrl,
+            pendingManagerName: v.pendingManagerName,
+            pendingManagerPhone: v.pendingManagerPhone,
+            listedBeforeManager: listed));
+  }
 
   /// What section 14's functions do to the venues row (FakeSubscriptionRepository).
   void setSubscription(String venueId, VenueSubscription subscription) => _replace(
@@ -1080,24 +1117,41 @@ class FakeVenueRepository implements VenueRepository {
   @override
   Future<List<Venue>> getAllVenues() async => [...venues];
 
-  /// Like add_venue: the venue, its manager and its type and price, or none of them.
+  /// Like add_venue: the venue, its manager and its type and price, or none
+  /// of them. Without a manager: who they'll be, whether players see it
+  /// meanwhile (with its photo and place on the map), and no free month yet.
   @override
-  Future<String> addVenue(VenueDraft draft,
-      {required String managerId, required GroundDraft ground, Uint8List? cover}) async {
-    if (managerNotAllowed) {
+  Future<String> addVenue(
+    VenueDraft draft, {
+    required String? managerId,
+    required GroundDraft ground,
+    Uint8List? cover,
+    String? pendingManagerName,
+    String? pendingManagerPhone,
+    bool listedBeforeManager = false,
+  }) async {
+    if (managerNotAllowed && managerId != null) {
       throw const PostgrestException(message: "This account can't manage a venue", code: '22023');
+    }
+    final shown = managerId == null && listedBeforeManager;
+    if (shown && (cover == null || draft.coordinates == null)) {
+      throw const PostgrestException(message: 'violates check constraint', code: '23514');
     }
     added.add(draft);
     final id = 'venue-new-${added.length}';
-    final account = accounts.lastOrNull;
+    final account = managerId == null ? null : accounts.lastOrNull;
     venues.add(venueFrom(draft,
         id: id,
         manager: managerId,
         managerName: account?.fullName,
         managerEmail: account?.email,
-        // Its free month (start_free_trial).
-        subscription: VenueSubscription(
-            endsAt: VenueSubscription.periodEnd(DateTime.now(), months: 1), kind: SubscriptionKind.trial)));
+        // The photo isn't uploaded anywhere here, so there's no address to load it from.
+        pendingManagerName: managerId == null ? pendingManagerName : null,
+        pendingManagerPhone: managerId == null ? pendingManagerPhone : null,
+        listedBeforeManager: shown,
+        // Its free month (start_free_trial), once it has a manager.
+        subscribed: managerId != null,
+        subscription: _freeMonth()));
     savedGrounds.add(ground);
     grounds.add(groundFrom(ground, id: 'ground-new-${savedGrounds.length}', venueId: id));
     return id;
@@ -1128,6 +1182,7 @@ class FakeVenueRepository implements VenueRepository {
     }
     managerChanges.add((venueId: venueId, managerId: managerId));
     final account = managerId == null ? null : accounts.lastOrNull;
+    // Its first manager starts its free month, and what was kept before goes.
     _replace(
       venueId,
       (v) => venueFrom(_draftOf(v),
@@ -1136,9 +1191,14 @@ class FakeVenueRepository implements VenueRepository {
           managerName: account?.fullName,
           managerEmail: account?.email,
           active: v.isActive,
-          subscription: v.subscription),
+          coverUrl: v.coverUrl,
+          subscribed: v.subscription != null || managerId != null,
+          subscription: v.subscription ?? _freeMonth()),
     );
   }
+
+  static VenueSubscription _freeMonth() =>
+      VenueSubscription(endsAt: VenueSubscription.periodEnd(DateTime.now(), months: 1), kind: SubscriptionKind.trial);
 
   final managerEdits = <({String venueId, String fullName, String phone})>[];
 
@@ -2593,6 +2653,21 @@ class FakeLocationService implements LocationService {
 
   @override
   Future<GeoPoint?> resolveMapsLink(String text) async => links[text.trim()] ?? MapsLink.parse(text);
+
+  /// OpenStreetMap, as tests set it: the places of its pages, and what a
+  /// search by name finds (each search asked is kept in [searches]).
+  final osmPlaces = <String, GeoPoint>{};
+  final places = <String, List<FoundPlace>>{};
+  final searches = <String>[];
+
+  @override
+  Future<GeoPoint?> osmPlace(String link) async => osmPlaces[link];
+
+  @override
+  Future<List<FoundPlace>> searchPlaces(String query) async {
+    searches.add(query);
+    return places[query] ?? const [];
+  }
 }
 
 /// Like the database: bookings of one ground can't overlap (23P01), and
@@ -3173,7 +3248,12 @@ Venue venueFrom(
   String? managerPhone,
   bool active = true,
   VenueSubscription? subscription,
+  bool subscribed = true, // false: none yet (no manager has run it)
   List<String> sports = const [Sport.futsal],
+  String? coverUrl,
+  String? pendingManagerName,
+  String? pendingManagerPhone,
+  bool listedBeforeManager = false,
 }) =>
     Venue(
       id: id,
@@ -3185,13 +3265,17 @@ Venue venueFrom(
       dzongkhag: draft.dzongkhag,
       phone: draft.phone,
       whatsappNumber: draft.whatsappNumber,
+      coverUrl: coverUrl,
       autoConfirm: draft.autoConfirm,
       coordinates: draft.coordinates,
       isActive: active,
       sports: sports,
       groundCount: 1,
       fromPriceNu: 1000,
-      subscription: subscription ?? subscriptionFor(),
+      pendingManagerName: pendingManagerName,
+      pendingManagerPhone: pendingManagerPhone,
+      listedBeforeManager: listedBeforeManager,
+      subscription: subscribed ? subscription ?? subscriptionFor() : null,
     );
 
 /// A futsal venue (unless [sports] says otherwise) run by 'tashi' unless
@@ -3207,6 +3291,8 @@ Venue venue({
   String? whatsapp, // a number for WhatsApp, besides its phone
   VenueSubscription? subscription,
   List<String> sports = const [Sport.futsal],
+  String? coverUrl,
+  bool listedBeforeManager = false, // with no manager: shown to players, WhatsApp only
 }) =>
     venueFrom(
       VenueDraft(
@@ -3220,6 +3306,8 @@ Venue venue({
       manager: manager,
       subscription: subscription,
       sports: sports,
+      coverUrl: coverUrl,
+      listedBeforeManager: listedBeforeManager,
     );
 
 /// Every day's times at the test ground: 8-10 am, 4-6 pm, 6-8 pm, 7-9 pm

@@ -130,7 +130,17 @@ changed.
      played, no-show or paid; see the money collected ('Income', section 15 below); and
      pause bookings. Admins can do all of that for any ground, and change or remove its
      manager; a ground without an active manager, or without timings, can't be booked.
-     Workers' and admins' accounts can't be ground managers. Customers pick a day, then one
+     Workers' and admins' accounts can't be ground managers.
+     **Before the manager has an email**: leave the manager's email empty on Register a
+     ground (their name and mobile are kept; the price can wait too). The ground is saved
+     with no manager and no free month yet. With **Show to players** on (on the form, or on
+     the ground's page later; it needs the ground's photo and its place on the map, besides
+     its phone and dzongkhag), players see it in the app and on the website with **WhatsApp
+     only**: no Book, Call, reviews or cancelling rules, "Booking on Kuzu Help opens soon".
+     Off, it's hidden. Once they agree, **Add manager** on its page starts with the kept
+     name and mobile: add their email, and their account is made as above. Their free month
+     starts then, its ground to invite becomes Joined, and booking opens once they add its
+     price and timings. Customers pick a day, then one
      of its times, and book the whole time, up to one week ahead (by phone too), in Bhutan time; the price is
      its hours at the day price, or at the night price for hours from the time it starts (most grounds have one price all day). The database works out the price and refuses
      a time that is taken, or runs into a taken one, even when two people book at once.
@@ -151,7 +161,11 @@ changed.
      name, town or dzongkhag. Under 'Location on the map' (Edit ground, or when registering
      one) the manager or an admin sets where the ground is: 'Use my current location' while
      standing there, or a pasted Google Maps link (Share, then Copy link; short
-     `maps.app.goo.gl` links are followed). Customers then see how far away each ground is in
+     `maps.app.goo.gl` links are followed). Registering from Grounds to invite, it starts where
+     the research's map link says (a Google Maps link, or a Mapcarta page, looked up on
+     OpenStreetMap). Admins also have **Find it on the map**: OpenStreetMap's places with the
+     ground's name in its dzongkhag, to check on Google Maps and pick (no key needed; it
+     finds about half of Thimphu's grounds). Customers then see how far away each ground is in
      a straight line, and 'Directions' (on its card and its page) opens Google Maps, which
      shows the road and the drive time. No Google API key or billing is needed.
      **Location**: the first time the app needs it, it asks once to use the phone's location;
