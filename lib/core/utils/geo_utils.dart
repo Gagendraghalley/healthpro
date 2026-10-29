@@ -84,15 +84,19 @@ class MapsLink {
     return null;
   }
 
+  // A page's preview image: a map of [center] at [zoom].
+  static final _preview = RegExp(r'staticmap\?center=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)&zoom=(\d{1,2})');
+
   /// Coordinates in a Google Maps web page, for links that lead to one
-  /// without them in its address (a page's preview image has the place).
+  /// without them in its address: the place's own pin, or its preview image
+  /// when that's zoomed in on it. A place shared by its name and address
+  /// (maps.google.com?q=<address>) leads to a search whose preview is zoomed
+  /// out on wherever the person asking is: that's not the place, so null.
   static GeoPoint? parsePage(String html) {
     final decoded = _decode(html);
-    for (final pattern in [_pinned, _query, _view]) {
-      final match = pattern.firstMatch(decoded);
-      if (match == null) continue;
-      final point = _point(match);
-      if (point != null) return point;
+    if (_pinned.firstMatch(decoded) case final match?) return _point(match);
+    if (_preview.firstMatch(decoded) case final match? when (int.tryParse(match.group(3)!) ?? 0) >= 15) {
+      return _point(match);
     }
     return null;
   }

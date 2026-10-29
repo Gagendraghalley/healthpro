@@ -92,10 +92,11 @@ class LocationService {
 
   /// The coordinates in a pasted Google Maps link or in typed coordinates;
   /// null when there are none. Short links (maps.app.goo.gl) are followed
-  /// to where they lead, which needs the internet.
+  /// to where they lead, which needs the internet, and the phone app: a
+  /// browser may not read where another site's link leads.
   Future<GeoPoint?> resolveMapsLink(String text) async {
     final direct = MapsLink.parse(text);
-    if (direct != null || !MapsLink.isShortLink(text)) return direct;
+    if (direct != null || !MapsLink.isShortLink(text) || kIsWeb) return direct;
 
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {

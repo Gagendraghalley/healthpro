@@ -161,7 +161,10 @@ changed.
      name, town or dzongkhag. Under 'Location on the map' (Edit ground, or when registering
      one) the manager or an admin sets where the ground is: 'Use my current location' while
      standing there, or a pasted Google Maps link (Share, then Copy link; short
-     `maps.app.goo.gl` links are followed). Registering from Grounds to invite, it starts where
+     `maps.app.goo.gl` links are followed in the phone app, but a browser can't follow them:
+     on a computer, right-click the ground in Google Maps and click its coordinates at the top
+     of the menu, then paste those. A place shared by its name leads to no coordinates, so the
+     app asks for a dropped pin instead). Registering from Grounds to invite, it starts where
      the research's map link says (a Google Maps link, or a Mapcarta page, looked up on
      OpenStreetMap). Admins also have **Find it on the map**: OpenStreetMap's places with the
      ground's name in its dzongkhag, to check on Google Maps and pick (no key needed; it

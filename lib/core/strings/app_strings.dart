@@ -758,6 +758,12 @@ class AppStrings {
   static const mapLocation = 'Location on the map (optional)';
   static const mapLocationHint = 'Customers see how far away the ground is and get directions. Stand at the '
       'ground and use your location, or paste its link from Google Maps (Share, then Copy link).';
+  static const mapLocationHintComputer = 'Customers see how far away the ground is and get directions. In '
+      'Google Maps on this computer, right-click the ground and click the numbers at the top of the menu (its '
+      'coordinates) to copy them, then paste them with Paste a Google Maps link.';
+  static const shortLinkOnComputer = "A short link (maps.app.goo.gl) can't be opened on a computer. In Google "
+      'Maps, right-click the ground and click the numbers at the top of the menu to copy its coordinates, then '
+      'paste those.';
   static const notOnMapYet = 'Not on the map yet';
   static const onTheMap = 'On the map';
   static const useMyLocation = 'Use my current location';

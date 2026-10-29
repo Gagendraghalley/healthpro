@@ -22,7 +22,10 @@
       "Bash(/Users/user/flutter/bin/flutter pub *)",
       "Bash(curl -s -m 20 -o /dev/null -w \"%{http_code}\\\\n\" https://kuzuhelp.com/flutter_service_worker.js)",
       "Bash(curl -s -m 20 https://kuzuhelp.com/)",
-      "Bash(curl -s -m 20 -D - -o /dev/null https://kuzuhelp.com/)"
+      "Bash(curl -s -m 20 -D - -o /dev/null https://kuzuhelp.com/)",
+      "Bash(curl -s -m 20 -o /dev/null -D - \"https://maps.app.goo.gl/DCSHrDn3ruZe6Smf8\")",
+      "Bash(curl -s -m 20 \"https://api.github.com/search/code?q=maps.app.goo.gl\")",
+      "Bash(curl -s -m 20 -A \"Mozilla/5.0\" \"https://html.duckduckgo.com/html/?q=%22maps.app.goo.gl%2F%22+restaurant\")"
     ]
   }
 }

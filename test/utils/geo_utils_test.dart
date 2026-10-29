@@ -67,6 +67,15 @@ void main() {
       expect(MapsLink.parsePage(page), changlimithang);
       expect(MapsLink.parsePage('<html>nothing here, 27.465, 89.64</html>'), isNull);
     });
+
+    test("a place shared by its address: the search page's preview is wherever the asker is, so no place", () {
+      // As Google answers maps.app.goo.gl for an idli stall in Bengaluru, asked from Thimphu.
+      const page = '<meta content="https://maps.google.com/maps/api/staticmap?center=27.4563072%2C89.6466944'
+          '&amp;zoom=12&amp;size=900x900&amp;language=en" property="og:image">';
+      expect(MapsLink.parsePage(page), isNull);
+      // The place's own pin, when the page has it, is the place.
+      expect(MapsLink.parsePage('$page <a href="/maps/place/X/data=!3d12.9629!4d77.6772">'), const GeoPoint(12.9629, 77.6772));
+    });
   });
 
   group('MapsLink.osmElement', () {

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -978,6 +979,11 @@ class _MapLocationState extends ConsumerState<_MapLocation> {
       maxLength: 2000,
     );
     if (text == null || text.isEmpty || !mounted) return;
+    // A browser can't follow a short link: Google doesn't let a page read where it leads.
+    if (kIsWeb && MapsLink.parse(text) == null && MapsLink.isShortLink(text)) {
+      _say(AppStrings.shortLinkOnComputer);
+      return;
+    }
     setState(() => _readingLink = true);
     try {
       final place = await ref.read(locationServiceProvider).resolveMapsLink(text);
@@ -1055,7 +1061,9 @@ class _MapLocationState extends ConsumerState<_MapLocation> {
             ? const SectionHeader(AppStrings.mapLocationNeeded, required: true)
             : const SectionHeader(AppStrings.mapLocation),
         const SizedBox(height: 8),
-        const InfoNote(icon: Icons.near_me_outlined, text: AppStrings.mapLocationHint),
+        // On a computer, Google Maps copies a place's coordinates with a right-click.
+        const InfoNote(
+            icon: Icons.near_me_outlined, text: kIsWeb ? AppStrings.mapLocationHintComputer : AppStrings.mapLocationHint),
         const SizedBox(height: 10),
         Card(
           child: ListTile(
