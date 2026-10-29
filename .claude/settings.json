@@ -19,7 +19,10 @@
       "Bash(grep -E \"^[0-9:]+ \\\\+[0-9]+ -[0-9]+: .* \\\\[E\\\\]$\")",
       "Bash(grep -E \"^\\\\s*\\(Expected|Actual|Which\\)|\\\\[E\\\\]$\")",
       "Bash(python3 -c ' *)",
-      "Bash(/Users/user/flutter/bin/flutter pub *)"
+      "Bash(/Users/user/flutter/bin/flutter pub *)",
+      "Bash(curl -s -m 20 -o /dev/null -w \"%{http_code}\\\\n\" https://kuzuhelp.com/flutter_service_worker.js)",
+      "Bash(curl -s -m 20 https://kuzuhelp.com/)",
+      "Bash(curl -s -m 20 -D - -o /dev/null https://kuzuhelp.com/)"
     ]
   }
 }

@@ -62,7 +62,9 @@ class VenueDetailsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final details = ref.watch(venueDetailsProvider(venueId));
     final venue = details.valueOrNull?.venue;
-    final isManager = venue != null && venue.managerId == ref.watch(authRepositoryProvider).userId;
+    // A ground with no manager yet is nobody's, not that of a visitor who isn't logged in.
+    final managerId = venue?.managerId;
+    final isManager = managerId != null && managerId == ref.watch(authRepositoryProvider).userId;
     // Its type, price and timings; none until they're added.
     final ground = details.valueOrNull?.grounds.firstOrNull;
     // Only customers book, and only listed grounds with timings.
@@ -279,6 +281,22 @@ class _Header extends ConsumerWidget {
                     ),
                   ],
                 ),
+                // Not on Kuzu Help yet: its number, for players to message or save.
+                if (venue.shownBeforeManager) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(Icons.chat_rounded, size: 18, color: muted),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: SelectableText(
+                          AppStrings.whatsappNumberShown(venue.whatsappNumber ?? venue.phone),
+                          style: TextStyle(fontWeight: FontWeight.w600, color: context.palette.inkSoft),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 if (place != null) ...[
                   const SizedBox(height: 4),
                   if (here != null)

@@ -139,6 +139,8 @@ void main() {
 
       await scrollAndTap(tester, find.text('Changli Futsal'));
       expect(find.text(AppStrings.bookingOpensSoon), findsOneWidget);
+      expect(find.text(AppStrings.whatsappNumberShown('+97517222222')), findsOneWidget);
+      await tester.dragUntilVisible(find.text(AppStrings.askForPrice), find.byType(Scrollable).first, const Offset(0, -250));
       expect(find.text(AppStrings.askForPrice), findsOneWidget);
       expect(find.text(AppStrings.book), findsNothing);
       expect(find.text(AppStrings.call), findsNothing);
@@ -404,6 +406,32 @@ void main() {
   });
 
   group('visitors who have not logged in', () {
+    testWidgets("a ground not on Kuzu Help yet shows its number and WhatsApp to them, and isn't theirs to run",
+        (tester) async {
+      await pumpApp(
+        tester,
+        venues: [
+          venue(
+              manager: null,
+              listedBeforeManager: true,
+              coverUrl: 'https://example.com/jiji.jpg',
+              coordinates: _babesa,
+              whatsapp: '+97517714036'),
+        ],
+        grounds: [const Ground(id: 'ground-1', venueId: 'venue-1', name: 'Changli Futsal', pricePerHourNu: null)],
+      );
+      await scrollAndTap(tester, find.text(AppStrings.browseGrounds));
+      await scrollAndTap(tester, find.text('Changli Futsal'));
+
+      // No manager and no account are not the same person: it's a player's view.
+      expect(find.text(AppStrings.yourPublicVenue), findsNothing);
+      expect(find.text(AppStrings.whatsappOnly), findsNothing); // the status pill is for its manager and admins
+      expect(find.text(AppStrings.whatsappNumberShown('+97517714036')), findsOneWidget);
+      expect(find.text('WhatsApp: +975 17714036'), findsOneWidget);
+      expect(find.text(AppStrings.whatsapp), findsOneWidget);
+      expect(find.text(AppStrings.book), findsNothing);
+    });
+
     /// From Welcome to booking Changli Futsal tomorrow, where 6 to 8 pm is booked.
     Future<void> browseToChangli(WidgetTester tester) async {
       await scrollAndTap(tester, find.text(AppStrings.browseGrounds));

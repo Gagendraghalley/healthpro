@@ -1498,6 +1498,9 @@ class AppStrings {
       ? "$venue is registered. Players see it with WhatsApp only: add its manager's email to open booking."
       : "$venue is registered, hidden from players. Add its manager's email to open booking.";
   static const whatsappOnly = 'WhatsApp only';
+  /// 'WhatsApp: +975 17714036', its number (+975XXXXXXXX) easy to read.
+  static String whatsappNumberShown(String number) =>
+      'WhatsApp: ${number.replaceFirst(RegExp(r'^\+975(?=\d)'), '+975 ')}';
   static const whatsappToBook = 'WhatsApp to book';
   static const bookingOpensSoon =
       'Booking on Kuzu Help opens soon. Until then, message them on WhatsApp for free times and prices.';

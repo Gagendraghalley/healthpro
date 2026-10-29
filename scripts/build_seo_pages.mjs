@@ -328,7 +328,7 @@ function venuePage(v) {
 <h1>${esc(v.name)}</h1>
 <p class="lead">${esc(sportsSentence(v.sports))} in ${esc(where)}.${v.from_price_nu ? ` From ${esc(nu(v.from_price_nu))} an hour.` : ""} ${esc(early ? "" : stars(v))}</p>
 ${early
-  ? `<p>Booking on Kuzu Help opens soon. Until then, message them on WhatsApp for free times and prices.</p>
+  ? `<p>Booking on Kuzu Help opens soon. Until then, message them on WhatsApp for free times and prices: ${esc(String(v.whatsapp_number || v.phone).replace(/^\+975(?=\d)/, "+975 "))}.</p>
 <p><a class="button" href="${esc(whatsappLink(v))}">Message on WhatsApp</a> <a href="${esc(appLink(v))}">See it in the app</a></p>`
   : `<p><a class="button" href="${esc(appLink(v))}">See free times and book</a></p>`}
 ${v.cover_url ? `<img class="cover" src="${esc(v.cover_url)}" alt="${esc(v.name)}" loading="lazy">` : ""}
