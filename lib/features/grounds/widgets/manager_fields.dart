@@ -8,20 +8,25 @@ import '../../../shared/widgets/info_note.dart';
 
 /// The venue manager's name, email and mobile number, and how their first
 /// log-in works. In a Form: when an admin registers a venue, and when they
-/// change its manager.
+/// change its manager. [editing]: the same manager's details put right, so
+/// their email (their login) can't be changed.
 class ManagerFields extends StatelessWidget {
   final TextEditingController name;
   final TextEditingController email;
   final TextEditingController phone;
+  final bool editing;
 
-  const ManagerFields({super.key, required this.name, required this.email, required this.phone});
+  const ManagerFields(
+      {super.key, required this.name, required this.email, required this.phone, this.editing = false});
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const InfoNote(icon: Icons.key_outlined, text: AppStrings.managerAccountHint),
+        editing
+            ? const InfoNote(icon: Icons.edit_outlined, text: AppStrings.editManagerHint)
+            : const InfoNote(icon: Icons.key_outlined, text: AppStrings.managerAccountHint),
         const SizedBox(height: 16),
         TextFormField(
           controller: name,
@@ -32,10 +37,11 @@ class ManagerFields extends StatelessWidget {
         const SizedBox(height: 16),
         TextFormField(
           controller: email,
+          enabled: !editing,
           keyboardType: TextInputType.emailAddress,
           autocorrect: false,
           decoration: const InputDecoration(labelText: AppStrings.managerEmail),
-          validator: (v) => EmailUtils.isValid(v ?? '') ? null : AppStrings.invalidEmail,
+          validator: (v) => editing || EmailUtils.isValid(v ?? '') ? null : AppStrings.invalidEmail,
         ),
         const SizedBox(height: 16),
         TextFormField(

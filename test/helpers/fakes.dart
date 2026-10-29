@@ -1140,6 +1140,25 @@ class FakeVenueRepository implements VenueRepository {
     );
   }
 
+  final managerEdits = <({String venueId, String fullName, String phone})>[];
+
+  /// Like update_venue_manager: the manager's name and phone, their email kept.
+  @override
+  Future<void> updateVenueManager(String venueId, {required String fullName, required String phone}) async {
+    managerEdits.add((venueId: venueId, fullName: fullName, phone: phone));
+    _replace(
+      venueId,
+      (v) => venueFrom(_draftOf(v),
+          id: v.id,
+          manager: v.managerId,
+          managerName: fullName,
+          managerEmail: v.managerEmail,
+          managerPhone: phone,
+          active: v.isActive,
+          subscription: v.subscription),
+    );
+  }
+
   static VenueDraft _draftOf(Venue v) => VenueDraft(
       name: v.name, dzongkhag: v.dzongkhag, phone: v.phone, autoConfirm: v.autoConfirm, coordinates: v.coordinates);
 }
@@ -3151,6 +3170,7 @@ Venue venueFrom(
   required String? manager,
   String? managerName,
   String? managerEmail,
+  String? managerPhone,
   bool active = true,
   VenueSubscription? subscription,
   List<String> sports = const [Sport.futsal],
@@ -3160,6 +3180,7 @@ Venue venueFrom(
       managerId: manager,
       managerName: manager == null ? null : managerName ?? 'Tashi Dorji',
       managerEmail: manager == null ? null : managerEmail ?? 'tashi@example.com',
+      managerPhone: manager == null ? null : managerPhone,
       name: draft.name,
       dzongkhag: draft.dzongkhag,
       phone: draft.phone,

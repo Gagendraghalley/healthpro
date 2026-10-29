@@ -755,6 +755,37 @@ void main() {
       expect(fakes.venues.managerChanges.single, (venueId: 'venue-1', managerId: 'manager-1'));
     });
 
+    testWidgets("an admin edits a venue's manager: their name and mobile number, not their email", (tester) async {
+      final fakes = await openHome(tester, role: UserRole.admin);
+      await openSettingsItem(tester, AppStrings.sportsVenues);
+      await scrollAndTap(tester, find.text('Changli Futsal'));
+      await scrollAndTap(tester, find.text(AppStrings.editManager));
+
+      // Filled in with who runs it now; the email, their login, can't be changed.
+      expect(find.text(AppStrings.editManagerHint), findsOneWidget);
+      final email = find.widgetWithText(TextField, 'tashi@example.com');
+      expect(tester.widget<TextField>(email).enabled, isFalse);
+
+      // No mobile number yet: it's needed.
+      final save = find.text(AppStrings.saveManager);
+      await scrollAndTap(tester, save);
+      expect(find.text(AppStrings.invalidMobile), findsOneWidget);
+      expect(fakes.venues.managerEdits, isEmpty);
+
+      await enterField(tester, AppStrings.managerName, 'Tashi Dorji Wangchuk');
+      await enterField(tester, AppStrings.managerPhone, '17666666');
+      await tester.pumpAndSettle();
+      await scrollAndTap(tester, save);
+
+      expect(fakes.venues.managerEdits.single,
+          (venueId: 'venue-1', fullName: 'Tashi Dorji Wangchuk', phone: '+97517666666'));
+      expect(fakes.venues.accounts, isEmpty); // the same manager: no account made, none given the ground
+      expect(fakes.venues.managerChanges, isEmpty);
+      expect(find.text(AppStrings.managerUpdated), findsOneWidget);
+      expect(find.text('Tashi Dorji Wangchuk'), findsOneWidget);
+      expect(find.text('tashi@example.com · +97517666666'), findsOneWidget);
+    });
+
     testWidgets('an admin removes a venue\'s manager, and it stops taking bookings', (tester) async {
       final fakes = await openHome(tester, role: UserRole.admin);
       await openSettingsItem(tester, AppStrings.sportsVenues);

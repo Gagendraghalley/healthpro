@@ -235,6 +235,14 @@ class VenueRepository {
     await _db.rpc('set_venue_manager', params: {'venue': venueId, 'manager': managerId});
   }
 
+  /// Admins: puts right the venue's manager's name and mobile number
+  /// (update_venue_manager, supabase/updates.sql, section 27). Their email
+  /// stays: it's their login. [phone] is +975XXXXXXXX.
+  Future<void> updateVenueManager(String venueId, {required String fullName, required String phone}) async {
+    await _db.rpc('update_venue_manager',
+        params: {'venue': venueId, 'manager_name': fullName, 'manager_phone': phone});
+  }
+
   /// Admins: deletes the venue and everything that's its (delete_venue,
   /// supabase/updates.sql, section 25). Its manager's account stays.
   Future<void> deleteVenue(String venueId) async {

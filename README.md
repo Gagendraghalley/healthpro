@@ -368,7 +368,8 @@ changed.
    **Ground managers' accounts** (Register a venue, and Change manager on a venue): deploy `supabase/functions/create-venue-manager/` the same way as `delete-account`
    below, named `create-venue-manager`. Only admins can call it. It makes the account
    (already confirmed), or finds the one that uses the email, and the app then gives it
-   the venue.
+   the venue. **Edit manager** puts right the manager's name and mobile number (not their
+   email, which is their login): run section 27 of `updates.sql` for it.
 
    **Grounds sent by the people who run them** (section 22): as well as admins registering
    grounds, anyone who runs one taps **Register your ground** on the app's Welcome or the

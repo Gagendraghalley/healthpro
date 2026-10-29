@@ -8652,5 +8652,43 @@ create policy "ground_leads: admins add"
   with check ((select public.is_admin()) and status = 'new');
 
 
+-- ---------------------------------------------------------------------
+-- 27. Admins edit a ground's manager
+-- ---------------------------------------------------------------------
+-- Edit manager, on a ground's page: the same person, their name and mobile
+-- number put right. They are the manager's own profile, so they change on
+-- every ground the manager runs. The email stays: it is their login, and
+-- another email is another account (Change manager). The mobile is +975
+-- and 8 digits; a missing name or mobile is refused (22023).
+create or replace function public.update_venue_manager(venue uuid, manager_name text, manager_phone text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  manager uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'Only admins can edit a venue''s manager' using errcode = '42501';
+  end if;
+  select v.manager_id into manager from public.venues v where v.id = venue;
+  if manager is null then
+    raise exception 'This venue has no manager' using errcode = 'P0002';
+  end if;
+  if coalesce(btrim(manager_name), '') = '' or coalesce(manager_phone, '') !~ '^\+975[0-9]{8}$' then
+    raise exception 'A name and a mobile number (+975 and 8 digits) are needed' using errcode = '22023';
+  end if;
+
+  update public.profiles
+  set full_name = btrim(manager_name), phone = manager_phone
+  where id = manager;
+end;
+$$;
+
+revoke execute on function public.update_venue_manager(uuid, text, text) from public, anon;
+grant execute on function public.update_venue_manager(uuid, text, text) to authenticated;
+
+
 -- Make the app's API see the new functions now, not in a few minutes.
 notify pgrst, 'reload schema';

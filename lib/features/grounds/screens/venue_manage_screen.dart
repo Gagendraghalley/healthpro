@@ -623,27 +623,36 @@ class _ManagerCardState extends ConsumerState<_ManagerCard> {
               FilledButton.icon(
                 icon: const Icon(Icons.person_add_alt_1_outlined),
                 label: Text(venue.hasManager ? AppStrings.changeManager : AppStrings.addManager),
-                onPressed: () => showAppSheet<void>(
-                  context: context,
-                  showDragHandle: true,
-                  isScrollControlled: true,
-                  useSafeArea: true,
-                  builder: (_) => _ManagerSheet(venueId: venue.id),
-                ),
+                onPressed: () => _openSheet(),
               ),
-              if (venue.hasManager)
+              if (venue.hasManager) ...[
+                TextButton.icon(
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text(AppStrings.editManager),
+                  onPressed: () => _openSheet(editing: venue),
+                ),
                 TextButton.icon(
                   style: TextButton.styleFrom(foregroundColor: context.palette.danger),
                   icon: const Icon(Icons.person_remove_outlined),
                   label: const Text(AppStrings.removeManager),
                   onPressed: _remove,
                 ),
+              ],
             ],
           ],
         ),
       ),
     );
   }
+
+  /// A new manager for the venue, or ([editing]) its manager's details put right.
+  void _openSheet({Venue? editing}) => showAppSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => _ManagerSheet(venueId: widget.venue.id, editing: editing),
+      );
 }
 
 /// Admins: deletes the venue and everything that's its, once its name is
@@ -752,10 +761,13 @@ class _DeleteVenueDialogState extends State<_DeleteVenueDialog> {
 
 /// Changing the manager: the new one's name, email and phone. Their account
 /// is made (or found, when the email has one), then given the venue.
+/// [editing]: the venue whose manager's name and phone are put right instead,
+/// filled in; their email stays.
 class _ManagerSheet extends ConsumerStatefulWidget {
   final String venueId;
+  final Venue? editing;
 
-  const _ManagerSheet({required this.venueId});
+  const _ManagerSheet({required this.venueId, this.editing});
 
   @override
   ConsumerState<_ManagerSheet> createState() => _ManagerSheetState();
@@ -763,9 +775,10 @@ class _ManagerSheet extends ConsumerStatefulWidget {
 
 class _ManagerSheetState extends ConsumerState<_ManagerSheet> {
   final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  final _email = TextEditingController();
-  final _phone = TextEditingController();
+  late final _name = TextEditingController(text: widget.editing?.managerName);
+  late final _email = TextEditingController(text: widget.editing?.managerEmail);
+  late final _phone =
+      TextEditingController(text: widget.editing?.managerPhone?.replaceFirst(AppConstants.countryCode, ''));
   bool _saving = false;
   String? _error;
 
@@ -789,6 +802,14 @@ class _ManagerSheetState extends ConsumerState<_ManagerSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     try {
+      if (widget.editing != null) {
+        await repo.updateVenueManager(widget.venueId, fullName: name, phone: PhoneUtils.toInternational(_phone.text));
+        ref.invalidate(venueDetailsProvider(widget.venueId));
+        ref.invalidate(allVenuesProvider);
+        navigator.pop();
+        messenger.showSnackBar(const SnackBar(content: Text(AppStrings.managerUpdated)));
+        return;
+      }
       final account = await repo.createManagerAccount(
         email: email,
         fullName: name,
@@ -827,9 +848,9 @@ class _ManagerSheetState extends ConsumerState<_ManagerSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SheetTitle(AppStrings.groundManager),
+              SheetTitle(widget.editing == null ? AppStrings.groundManager : AppStrings.editManager),
               const SizedBox(height: 8),
-              ManagerFields(name: _name, email: _email, phone: _phone),
+              ManagerFields(name: _name, email: _email, phone: _phone, editing: widget.editing != null),
               if (_error != null) ...[
                 const SizedBox(height: 12),
                 FormError(_error!),

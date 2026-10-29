@@ -1471,6 +1471,10 @@ class AppStrings {
   static const noManagerYet = "No manager yet: customers can't book this ground until it has one.";
   static const addManager = 'Add manager';
   static const changeManager = 'Change manager';
+  static const editManager = 'Edit manager';
+  static const editManagerHint = "These are the manager's own details, so they change on every ground they run. "
+      'The email is their login and stays as it is: for someone else, use Change manager.';
+  static const managerUpdated = "The manager's details are saved.";
   static const removeManager = 'Remove manager';
   static const removeManagerTitle = 'Remove this manager?';
   static const removeManagerMessage = "Customers can't book the ground until you add another manager.";
