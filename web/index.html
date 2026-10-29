@@ -17,7 +17,7 @@
   <meta property="og:title" content="Kuzu Help">
   <meta property="og:description" content="Sports grounds and tournaments across Bhutan, in one place.">
   <!-- Bump ?v= when the icon changes: WhatsApp and Facebook cache by URL. -->
-  <meta property="og:image" content="icons/Icon-512.png?v=2">
+  <meta property="og:image" content="icons/Icon-512.png?v=3">
 
   <!-- iOS: added to the home screen -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -33,8 +33,8 @@
   <style>
     html, body { margin: 0; height: 100%; background: #FFFFFF; }
     /* Until the app has drawn its first frame (flutter_bootstrap.js takes it
-       away): the app icon, a white tile floating over its soft shadow with a
-       glint of light crossing the mark now and then, the name, and a slim bar
+       away): the app icon (the logo's mark, a maroon tile) floating over its
+       soft shadow with a glint of light crossing it now and then, the name, and a slim bar
        running underneath. The app's splash on the web
        (lib/web/web_splash.dart) draws the same, in the same place and from
        the same moment (window.khT0, below), so the hand-over can't be seen.
@@ -63,13 +63,12 @@
       position: relative; overflow: hidden;
       width: 112px; height: 112px; border-radius: 28px;
       display: grid; place-items: center;
-      background: #FFFFFF;
+      background: #6E1F12;
       box-shadow:
-        0 0 0 1px rgba(94, 26, 15, .05),
-        0 2px 4px rgba(94, 26, 15, .06),
-        0 12px 28px -10px rgba(94, 26, 15, .22);
+        0 2px 4px rgba(94, 26, 15, .08),
+        0 12px 28px -10px rgba(94, 26, 15, .30);
     }
-    .kh-mark { width: 88px; height: 88px; }
+    .kh-mark { width: 112px; height: 112px; display: block; }
     /* The glint: crosses the tile in the middle of each 3.2 s, off it otherwise. */
     .kh-sheen {
       position: absolute; inset: 0;
@@ -119,13 +118,13 @@
     <div class="kh-stage">
       <div class="kh-float">
         <div class="kh-tile">
-          <img class="kh-mark" src="assets/assets/images/logo_mark.png" alt="">
+          <img class="kh-mark" src="assets/assets/images/web_logo_mark.png" alt="">
           <div class="kh-sheen"></div>
         </div>
       </div>
       <div class="kh-shadow"></div>
     </div>
-    <img class="kh-word" src="assets/assets/images/logo_wordmark.png" alt="Kuzu Help">
+    <img class="kh-word" src="assets/assets/images/web_logo_wordmark.png" alt="Kuzu Help">
     <div class="kh-bar"><div class="kh-bar-fill"></div></div>
   </div>
   <script>

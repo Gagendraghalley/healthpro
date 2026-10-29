@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -177,19 +178,20 @@ class _WideAuthPage extends StatelessWidget {
                   children: [
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Container(
-                        width: 60,
-                        height: 60,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: p.brandTint,
-                          borderRadius: BorderRadius.circular(Radii.xl + 6),
-                          border: Border.all(color: p.brand.withValues(alpha: 0.18)),
-                        ),
-                        child: icon == null
-                            ? Image.asset(AppImages.mark, height: 40, excludeFromSemantics: true)
-                            : Icon(icon, size: 28, color: p.brand),
-                      ),
+                      // The website's mark is a tile of its own.
+                      child: icon == null
+                          ? Image.asset(AppImages.mark, width: 60, height: 60, excludeFromSemantics: true)
+                          : Container(
+                              width: 60,
+                              height: 60,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: p.brandTint,
+                                borderRadius: BorderRadius.circular(Radii.xl + 6),
+                                border: Border.all(color: p.brand.withValues(alpha: 0.18)),
+                              ),
+                              child: Icon(icon, size: 28, color: p.brand),
+                            ),
                     ),
                     const SizedBox(height: Space.lg),
                     if (pill != null) ...[
@@ -268,7 +270,9 @@ class _BackLink extends StatelessWidget {
 }
 
 /// The logo mark, or an icon, on a white tile with a soft halo. The tile is
-/// white in dark mode too, so the icon keeps the light brand orange.
+/// white in dark mode too, so the icon keeps the light brand orange. On the
+/// website the mark is an orange tile of its own, so it takes the white
+/// tile's place.
 class _Badge extends StatelessWidget {
   final IconData? icon;
 
@@ -277,6 +281,7 @@ class _Badge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = this.icon;
+    final ownTile = kIsWeb && icon == null;
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
@@ -288,14 +293,14 @@ class _Badge extends StatelessWidget {
         height: 62,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          color: ownTile ? null : Colors.white,
+          borderRadius: BorderRadius.circular(ownTile ? 15.5 : 20), // the mark's own corners: a quarter
           boxShadow: [
             BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 24, offset: const Offset(0, 10)),
           ],
         ),
         child: icon == null
-            ? Image.asset(AppImages.mark, height: 40, excludeFromSemantics: true)
+            ? Image.asset(AppImages.mark, height: ownTile ? 62 : 40, excludeFromSemantics: true)
             : Icon(icon, size: 30, color: AppPalette.light.brand),
       ),
     );

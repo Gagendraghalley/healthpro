@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/constants/app_images.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
 import 'income_pdf.dart';
@@ -27,7 +28,8 @@ class VenuePosterPdf {
       creator: AppStrings.appName,
       theme: await IncomePdf.preloadFonts(),
     );
-    final logo = pw.MemoryImage((await rootBundle.load('assets/images/logo_mark.png')).buffer.asUint8List());
+    // The website's logo, whichever device makes it: the poster sends players there.
+    final logo = pw.MemoryImage((await rootBundle.load(AppImages.webMark)).buffer.asUint8List());
 
     doc.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,
@@ -35,7 +37,7 @@ class VenuePosterPdf {
       build: (context) => pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          // The band: the logo on ivory, and the name, over the dzong's maroon.
+          // The band: the logo (its gold rim keeps it clear of the maroon) and the name, over the dzong's maroon.
           pw.Container(
             padding: const pw.EdgeInsets.fromLTRB(40, 28, 40, 28),
             decoration: pw.BoxDecoration(
@@ -44,13 +46,7 @@ class VenuePosterPdf {
             ),
             child: pw.Row(
               children: [
-                pw.Container(
-                  width: 56,
-                  height: 56,
-                  padding: const pw.EdgeInsets.all(4),
-                  decoration: pw.BoxDecoration(color: _ivory, borderRadius: pw.BorderRadius.circular(12)),
-                  child: pw.Image(logo),
-                ),
+                pw.SizedBox(width: 56, height: 56, child: pw.Image(logo)),
                 pw.SizedBox(width: 16),
                 pw.Text(AppStrings.appName,
                     style: pw.TextStyle(color: _ivory, fontSize: 30, fontWeight: pw.FontWeight.bold)),

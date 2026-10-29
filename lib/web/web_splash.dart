@@ -4,8 +4,8 @@ import '../core/constants/app_images.dart';
 import '../core/strings/app_strings.dart';
 import 'web_clock.dart';
 
-/// The splash (A1) on the website: the app icon, a white tile floating over
-/// its soft shadow with a glint of light crossing the mark now and then, the
+/// The splash (A1) on the website: the app icon (the logo's mark, a maroon
+/// tile) floating over its soft shadow with a glint of light crossing it now and then, the
 /// name, and a slim bar running underneath. The page's own loader
 /// (web/index.html) draws the same, in the same place, and fades out over
 /// this; both keep time from when the loader started ([loaderSeconds]), so
@@ -129,14 +129,14 @@ class _WebSplashState extends State<WebSplash> with SingleTickerProviderStateMix
     );
   }
 
-  /// The app icon: the mark on a white tile, with the glint [sheen] tile
-  /// widths across.
+  /// The app icon: the mark, which is its own tile, with the glint [sheen]
+  /// tile widths across.
   Widget _tile(double sheen) {
     return Container(
       width: 112,
       height: 112,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFF6E1F12),
         borderRadius: BorderRadius.circular(28),
         boxShadow: _tileShadows,
       ),
@@ -145,7 +145,7 @@ class _WebSplashState extends State<WebSplash> with SingleTickerProviderStateMix
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Image.asset(AppImages.mark, width: 88, height: 88, excludeFromSemantics: true),
+            Image.asset(AppImages.mark, width: 112, height: 112, excludeFromSemantics: true),
             Positioned.fill(
               child: FractionalTranslation(
                 translation: Offset(sheen, 0),
@@ -197,9 +197,8 @@ const _enter = Cubic(0.16, 1, 0.3, 1);
 
 /// The loader's box-shadow; a CSS blur of b is a blurRadius of (b / 2 - 0.5) / 0.57735.
 const _tileShadows = [
-  BoxShadow(color: Color(0x0D5E1A0F), spreadRadius: 1),
-  BoxShadow(color: Color(0x0F5E1A0F), offset: Offset(0, 2), blurRadius: 2.6),
-  BoxShadow(color: Color(0x385E1A0F), offset: Offset(0, 12), blurRadius: 23.4, spreadRadius: -10),
+  BoxShadow(color: Color(0x145E1A0F), offset: Offset(0, 2), blurRadius: 2.6),
+  BoxShadow(color: Color(0x4D5E1A0F), offset: Offset(0, 12), blurRadius: 23.4, spreadRadius: -10),
 ];
 
 /// CSS's 105deg, its line as long as CSS makes it across a square.

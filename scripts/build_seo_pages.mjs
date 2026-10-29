@@ -203,7 +203,7 @@ function page({ path, title, description, image, jsonLd, body }) {
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(url)}">
-<meta property="og:image" content="${esc(image || `${site}/icons/Icon-512.png?v=2`)}">
+<meta property="og:image" content="${esc(image || `${site}/icons/Icon-512.png?v=3`)}">
 <meta name="theme-color" content="#5E1A0F">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -213,7 +213,7 @@ function page({ path, title, description, image, jsonLd, body }) {
 </head>
 <body>
 <header><div class="bar">
-  <a class="brand" href="/grounds/"><img src="/icons/Icon-192.png" alt="" width="36" height="36">Kuzu Help</a>
+  <a class="brand" href="/grounds/"><img src="/favicon.png" alt="" width="36" height="36">Kuzu Help</a>
   <a class="open" href="/">Open the app</a>
 </div></header>
 <main>
@@ -484,7 +484,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 Figtree,"Se
 header{background:var(--roof);border-bottom:5px solid var(--band)}
 .bar{max-width:760px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand{display:flex;align-items:center;gap:10px;color:#FBF6EC;text-decoration:none;font:800 22px/1 "Bricolage Grotesque",Figtree,sans-serif}
-.brand img{border-radius:9px;background:#FBF6EC}
+.brand img{display:block}
 .open{color:#FBF6EC;font-weight:600}
 main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
 h1{font:800 36px/1.15 "Bricolage Grotesque",Figtree,sans-serif;margin:8px 0 10px;letter-spacing:-.5px}

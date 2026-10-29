@@ -3635,13 +3635,7 @@ class _PushCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(color: p.brandTint, borderRadius: BorderRadius.circular(10)),
-            child: Image.asset(AppImages.mark),
-          ),
+          Image.asset(AppImages.mark, width: 38, height: 38),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
