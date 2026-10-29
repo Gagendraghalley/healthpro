@@ -12,7 +12,6 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/bhutan_time.dart';
 import '../../../core/utils/error_messages.dart';
 import '../../../core/utils/phone_utils.dart';
-import '../../../core/utils/text_utils.dart';
 import '../../../shared/models/ground.dart';
 import '../../../shared/models/ground_booking.dart';
 import '../../../shared/models/income.dart';
@@ -787,14 +786,13 @@ class _ManagerSheetState extends ConsumerState<_ManagerSheet> {
     final repo = ref.read(venueRepositoryProvider);
     final name = _name.text.trim();
     final email = _email.text.trim().toLowerCase();
-    final phone = _phone.text.orNull;
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     try {
       final account = await repo.createManagerAccount(
         email: email,
         fullName: name,
-        phone: phone == null ? null : PhoneUtils.toInternational(phone),
+        phone: PhoneUtils.toInternational(_phone.text),
       );
       await repo.setVenueManager(widget.venueId, account.userId);
       ref.invalidate(venueDetailsProvider(widget.venueId));

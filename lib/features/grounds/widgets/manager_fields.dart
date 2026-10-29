@@ -47,7 +47,7 @@ class ManagerFields extends StatelessWidget {
             hintText: AppStrings.mobileHint,
             prefixText: '${AppConstants.countryCode} ',
           ),
-          validator: (v) => (v ?? '').trim().isEmpty || PhoneUtils.isValidMobile(v!) ? null : AppStrings.invalidMobile,
+          validator: (v) => PhoneUtils.isValidMobile(v ?? '') ? null : AppStrings.invalidMobile,
         ),
       ],
     );

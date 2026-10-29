@@ -655,13 +655,13 @@ void main() {
       for (final problem in [
         AppStrings.enterVenueName,
         AppStrings.chooseDzongkhag,
-        AppStrings.invalidMobile, // the venue's phone; the manager's is optional
         AppStrings.enterPrice,
         AppStrings.enterManagerName,
         AppStrings.invalidEmail,
       ]) {
         expect(find.text(problem), findsOneWidget, reason: problem);
       }
+      expect(find.text(AppStrings.invalidMobile), findsNWidgets(2)); // the venue's phone, and the manager's
       expect(fakes.venues.accounts, isEmpty);
 
       await fillInVenueAndManager(tester);
@@ -729,6 +729,30 @@ void main() {
 
       expect(find.text(AppStrings.managerNotAllowed), findsOneWidget);
       expect(fakes.venues.added, isEmpty);
+    });
+
+    testWidgets("an admin changes a venue's manager, who needs a mobile number as well as an email", (tester) async {
+      final fakes = await openHome(tester, role: UserRole.admin);
+      await openSettingsItem(tester, AppStrings.sportsVenues);
+      await scrollAndTap(tester, find.text('Changli Futsal'));
+      await scrollAndTap(tester, find.text(AppStrings.changeManager));
+
+      final save = find.text(AppStrings.saveManager);
+      await scrollAndTap(tester, save);
+      for (final problem in [AppStrings.enterManagerName, AppStrings.invalidEmail, AppStrings.invalidMobile]) {
+        expect(find.text(problem), findsOneWidget, reason: problem);
+      }
+      expect(fakes.venues.accounts, isEmpty);
+
+      await enterField(tester, AppStrings.managerName, 'Pema Lhamo');
+      await enterField(tester, AppStrings.managerEmail, 'pema@example.com');
+      await enterField(tester, AppStrings.managerPhone, '17666666');
+      await tester.pumpAndSettle();
+      await scrollAndTap(tester, save);
+
+      final account = fakes.venues.accounts.single;
+      expect((account.email, account.fullName, account.phone), ('pema@example.com', 'Pema Lhamo', '+97517666666'));
+      expect(fakes.venues.managerChanges.single, (venueId: 'venue-1', managerId: 'manager-1'));
     });
 
     testWidgets('an admin removes a venue\'s manager, and it stops taking bookings', (tester) async {

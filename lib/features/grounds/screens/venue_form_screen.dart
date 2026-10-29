@@ -257,11 +257,10 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
       if (venue == null) {
         final managerName = _managerName.text.trim();
         final managerEmail = _managerEmail.text.trim().toLowerCase();
-        final managerPhone = _managerPhone.text.orNull;
         final account = await repo.createManagerAccount(
           email: managerEmail,
           fullName: managerName,
-          phone: managerPhone == null ? null : PhoneUtils.toInternational(managerPhone),
+          phone: PhoneUtils.toInternational(_managerPhone.text),
         );
         final id = await repo.addVenue(draft, managerId: account.userId, ground: ground, cover: _cover);
         ref.invalidate(allVenuesProvider);

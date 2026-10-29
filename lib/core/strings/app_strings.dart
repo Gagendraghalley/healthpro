@@ -1489,7 +1489,7 @@ class AppStrings {
   static const managerName = "Manager's full name";
   static const enterManagerName = "Please enter the manager's name";
   static const managerEmail = "Manager's email";
-  static const managerPhone = "Manager's mobile number (optional)";
+  static const managerPhone = "Manager's mobile number";
   static const saveManager = 'Save manager';
   static String managerAdded(String name, String email, {required bool created}) => created
       ? '$name now runs this ground. Tell them to log in with $email and "$forgotPassword".'
