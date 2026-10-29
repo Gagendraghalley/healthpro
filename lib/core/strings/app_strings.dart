@@ -593,6 +593,8 @@ class AppStrings {
 
   // Sports grounds: a venue's page
   static const venueNotListed = 'This ground is not taking bookings right now.';
+  static const back = 'Back';
+  static const allGrounds = 'All grounds';
   static const book = 'Book';
   static String groundPrice(int price, {int? eveningPrice, required int eveningFrom}) => [
         '${PriceUtils.nu(price)}$perHour',

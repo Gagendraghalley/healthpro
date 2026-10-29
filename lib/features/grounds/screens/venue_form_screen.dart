@@ -382,7 +382,7 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
                   max: _maxPhotos,
                   errorText: field.errorText,
                   onAdd: () async {
-                    final picked = await pickPhoto(context);
+                    final picked = await pickPhoto(context, large: true); // the first becomes its cover
                     if (picked == null) return;
                     setState(() => _photos.add(picked));
                     _recheck(field);
@@ -411,7 +411,7 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
                               ? Image.network(coverUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox())
                               : null,
                       onTap: () async {
-                        final picked = await pickPhoto(context);
+                        final picked = await pickPhoto(context, large: true); // a cover, on computers too
                         if (picked != null) setState(() => _cover = picked);
                         _recheck(field);
                       },

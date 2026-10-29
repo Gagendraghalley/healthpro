@@ -40,9 +40,11 @@ class VenueCover extends StatelessWidget {
     return SizedBox(
       height: height,
       width: double.infinity,
+      // High: the smoothest scaling, as a photo is often shown wider than it is.
       child: url == null
           ? placeholder
-          : Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => placeholder),
+          : Image.network(url,
+              fit: BoxFit.cover, filterQuality: FilterQuality.high, errorBuilder: (_, __, ___) => placeholder),
     );
   }
 }

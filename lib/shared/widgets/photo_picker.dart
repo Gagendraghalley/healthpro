@@ -8,8 +8,9 @@ import 'app_sheet.dart';
 import 'icon_tile.dart';
 
 /// Asks 'Take a photo' or 'Choose from gallery', then returns the compressed
-/// JPEG, or null if the user cancelled (B1, B3, D1).
-Future<Uint8List?> pickPhoto(BuildContext context) async {
+/// JPEG, or null if the user cancelled (B1, B3, D1). [large]: a ground's
+/// cover, kept bigger and clearer (ImageUtils.pickAndCompress).
+Future<Uint8List?> pickPhoto(BuildContext context, {bool large = false}) async {
   final source = await showAppSheet<ImageSource>(
     context: context,
     showDragHandle: true,
@@ -36,7 +37,7 @@ Future<Uint8List?> pickPhoto(BuildContext context) async {
   );
   if (source == null) return null;
   try {
-    return await ImageUtils.pickAndCompress(source: source);
+    return await ImageUtils.pickAndCompress(source: source, large: large);
   } on PlatformException {
     // Usually camera or photo access was refused.
     if (context.mounted) {

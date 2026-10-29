@@ -82,15 +82,45 @@ class VenueDetailsScreen extends ConsumerWidget {
         venue == null || isManager ? null : _ActionBar(venue: venue, ground: bookable ? ground : null, inPanel: wide);
 
     return Scaffold(
-      appBar: wide ? null : AppBar(),
+      // Opened from a shared link, with nothing to go back to: the other grounds.
+      appBar: wide
+          ? null
+          : AppBar(
+              leading: context.canPop()
+                  ? null
+                  : IconButton(
+                      tooltip: AppStrings.allGrounds,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      onPressed: () => context.go(Routes.grounds),
+                    ),
+            ),
       body: AsyncView(
         value: details,
         onRetry: () => ref.invalidate(venueDetailsProvider(venueId)),
         data: (details) => details == null
             ? const EmptyState(icon: anySportIcon, message: AppStrings.venueNotListed)
-            : _VenuePage(details: details, isManager: isManager, side: wide ? actions : null),
+            : _VenuePage(details: details, isManager: isManager, wide: wide, side: wide ? actions : null),
       ),
       bottomNavigationBar: wide ? null : actions,
+    );
+  }
+}
+
+/// A wide browser window has no bar with a back arrow: back where they came
+/// from, or (from a shared link) to every ground, to look at others.
+class _BackToGrounds extends StatelessWidget {
+  const _BackToGrounds();
+
+  @override
+  Widget build(BuildContext context) {
+    final canPop = context.canPop();
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        icon: const Icon(Icons.arrow_back_rounded),
+        label: Text(canPop ? AppStrings.back : AppStrings.allGrounds),
+        onPressed: () => canPop ? context.pop() : context.go(Routes.grounds),
+      ),
     );
   }
 }
@@ -98,9 +128,10 @@ class VenueDetailsScreen extends ConsumerWidget {
 class _VenuePage extends ConsumerWidget {
   final VenueDetails details;
   final bool isManager;
+  final bool wide; // a wide browser window: no bar above, so its own way back
   final Widget? side; // beside the page, in a wide browser window
 
-  const _VenuePage({required this.details, required this.isManager, this.side});
+  const _VenuePage({required this.details, required this.isManager, this.wide = false, this.side});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -115,6 +146,10 @@ class _VenuePage extends ConsumerWidget {
     final beforeManager = venue.shownBeforeManager;
 
     final children = [
+      if (wide) ...[
+        const _BackToGrounds(),
+        const SizedBox(height: 8),
+      ],
       if (isManager) ...[
         const InfoNote(icon: Icons.visibility_outlined, text: AppStrings.yourPublicVenue),
         const SizedBox(height: 16),
