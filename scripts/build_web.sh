@@ -34,8 +34,12 @@ flutter build web --release \
 cp privacy.html build/web/privacy.html
 
 # The home page's address for Google: SITE_URL, so www.kuzuhelp.com counts as
-# the same page, not a second copy (README, 'Showing up on Google').
-sed "s|</title>|</title><link rel=\"canonical\" href=\"${SITE_URL%/}/\">|" build/web/index.html > build/web/index.tmp
+# the same page, not a second copy (README, 'Showing up on Google'). And the
+# picture in shared links' previews at its full address, as WhatsApp and
+# Facebook need it.
+sed -e "s|</title>|</title><link rel=\"canonical\" href=\"${SITE_URL%/}/\">|" \
+  -e "s|content=\"icons/Icon-512.png|content=\"${SITE_URL%/}/icons/Icon-512.png|" \
+  build/web/index.html > build/web/index.tmp
 mv build/web/index.tmp build/web/index.html
 
 # Plain pages of the grounds, which Google can read, with sitemap.xml and
