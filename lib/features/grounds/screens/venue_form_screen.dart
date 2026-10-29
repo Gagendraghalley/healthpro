@@ -174,6 +174,10 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
   // Registering without the manager's email: players see it meanwhile, WhatsApp only.
   bool _showToPlayers = true;
   Uint8List? _cover;
+  // The cover picked: how many pixels wide. A small one (often one saved
+  // from the web) looks blurry across a computer's screen, which says so.
+  int? _coverWidth;
+  static const _sharpCoverWidth = 1200;
   // Applying: photos of the ground in place of the cover; the first becomes it.
   final _photos = <Uint8List>[];
   bool _saving = false;
@@ -385,14 +389,17 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
                     final picked = await pickPhoto(context, large: true); // the first becomes its cover
                     if (picked == null) return;
                     setState(() => _photos.add(picked));
+                    _measureCover(_photos.first);
                     _recheck(field);
                   },
                   onRemove: (i) {
                     setState(() => _photos.removeAt(i));
+                    _measureCover(_photos.firstOrNull);
                     _recheck(field);
                   },
                 ),
               ),
+              ..._smallCoverNote(),
             ] else
               FormField<void>(
                 // Shown before it has a manager: players find it by its photo.
@@ -412,11 +419,15 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
                               : null,
                       onTap: () async {
                         final picked = await pickPhoto(context, large: true); // a cover, on computers too
-                        if (picked != null) setState(() => _cover = picked);
+                        if (picked != null) {
+                          setState(() => _cover = picked);
+                          _measureCover(picked);
+                        }
                         _recheck(field);
                       },
                     ),
                     if (field.errorText case final error?) InlineError(error),
+                    ..._smallCoverNote(),
                   ],
                 ),
               ),
@@ -729,6 +740,30 @@ class _VenueFormState extends ConsumerState<_VenueForm> {
   void _recheck(FormFieldState<Object?> field) {
     if (field.hasError) field.validate();
   }
+
+  /// Notes how wide [photo], the cover, is (null: none now). One that can't
+  /// be read is left unsaid: the upload says if it's no good.
+  Future<void> _measureCover(Uint8List? photo) async {
+    if (photo == null) {
+      setState(() => _coverWidth = null);
+      return;
+    }
+    try {
+      final image = await decodeImageFromList(photo);
+      final width = image.width;
+      image.dispose();
+      if (mounted) setState(() => _coverWidth = width);
+    } catch (_) {}
+  }
+
+  /// Under the photos: the cover is too small to look sharp on a computer.
+  List<Widget> _smallCoverNote() => switch (_coverWidth) {
+        final width? when width < _sharpCoverWidth => [
+            const SizedBox(height: 10),
+            InfoNote(icon: Icons.photo_size_select_large_rounded, text: AppStrings.smallCoverPhoto(width)),
+          ],
+        _ => const [],
+      };
 
   /// What to look the ground up by on the map, in turn until one finds it:
   /// its name as typed, without a short form in brackets ('Babesa Futsal

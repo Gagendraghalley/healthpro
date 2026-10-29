@@ -779,6 +779,10 @@ void main() {
 
       await scrollAndTap(tester, find.text(AppStrings.coverPhoto));
       await tapAndSettle(tester, AppStrings.chooseFromGallery);
+      // A photo 1 pixel wide: it would look blurry on computers, and the form says so.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.smallCoverPhoto(1)), findsOneWidget);
       await enterField(tester, AppStrings.venueName, 'Dechen Futsal');
       await tester.pumpAndSettle();
       await scrollAndTap(tester, find.byType(DzongkhagField));

@@ -593,6 +593,9 @@ class AppStrings {
 
   // Sports grounds: a venue's page
   static const venueNotListed = 'This ground is not taking bookings right now.';
+  static String smallCoverPhoto(int width) => 'This photo is only $width pixels wide, so it looks blurry on '
+      "computers. One straight from a phone's camera looks sharp; photos saved from Google or Facebook are "
+      'usually too small.';
   static const back = 'Back';
   static const allGrounds = 'All grounds';
   static const book = 'Book';
