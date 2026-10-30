@@ -637,6 +637,14 @@ page on the next deploy, and the nightly one (step 3) keeps each tournament's st
 (registering, being played) up to date and takes down those that are over. A page that's
 gone answers with `web/404.html` and the status 404, so Google drops it from its results.
 
+These pages are for Google, not for people: someone who opens one from Google (or Facebook,
+or any other website) goes straight on to the same page in the app: `/grounds/` and a
+dzongkhag's page to the grounds list, a ground's to that ground, a tournament's to that
+tournament. Google reads pages with no website before them, so it stays and reads the
+page, and the page stays in Google's results. Back returns to Google. Opened by typing the
+address, or from a link on the pages themselves, they show as they are. The visit still
+counts as from google.com (the page passes it on to the app).
+
 1. The website's address is **https://kuzuhelp.com** (bought through Cloudflare, in the
    same account as the website, the `kuzuhelp` Pages project). It's attached in Compute →
    Workers & Pages → `kuzuhelp` → **Custom domains** (`kuzuhelp.com` and `www.kuzuhelp.com`);

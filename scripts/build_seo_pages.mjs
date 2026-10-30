@@ -8,7 +8,9 @@
 // (/grounds/thimphu/) and one for each ground (/grounds/thimphu/<name>/),
 // each with a button into the app to book; /tournaments/ and one for each
 // tournament coming up or being played (/tournaments/<name>/), with its
-// teams; plus sitemap.xml and robots.txt (README, 'Showing up on Google'). scripts/build_web.sh runs it after the
+// teams; plus sitemap.xml and robots.txt (README, 'Showing up on Google').
+// They're for search engines: people who open one from Google (or any other
+// website) go straight on to the same page in the app. scripts/build_web.sh runs it after the
 // Flutter build, so a new ground gets its page on the next deploy. Nothing
 // to install (Node 18+).
 //
@@ -197,12 +199,23 @@ const shownTournaments = (test) => (tournaments ?? []).filter(test).slice(0, 6);
 // ---------------------------------------------------------------------------
 // The pages.
 
-function page({ path, title, description, image, jsonLd, body }) {
+/** A page; [app] is the same page in the app, where visitors are sent on to. */
+function page({ path, app, title, description, image, jsonLd, body }) {
   const url = site + path;
+  // Opened from Google or another website: on to the app before anything
+  // shows, keeping where they came from for counting the visit (WebReferrer
+  // in the app). Search engines open pages with no referrer, so they stay
+  // and read this one; going back returns to Google.
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+if (document.referrer && new URL(document.referrer).host !== location.host) {
+  try { sessionStorage.setItem("kuzu-referrer", document.referrer); } catch (e) {}
+  location.replace(${JSON.stringify(app).replace(/</g, "\\u003c")});
+}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
@@ -294,6 +307,7 @@ function venuePage(v) {
     : "";
   return page({
     path: v.path,
+    app: appLink(v),
     title,
     description,
     image: v.cover_url,
@@ -353,6 +367,7 @@ function dzongkhagPage(dz, list) {
   });
   return page({
     path: dzongkhagPath(dz),
+    app: "/#/grounds",
     title: `${heading[0].toUpperCase()}${heading.slice(1)} · Book online · Kuzu Help`,
     description: `${list.length} sports ground${list.length === 1 ? "" : "s"} in ${dz} to book on Kuzu Help: ` +
       `${sportsWords([...sports, ...(hasOthers ? ["other"] : [])])}. See free times, prices and reviews, and book in a minute.`,
@@ -380,6 +395,7 @@ function indexPage() {
   const dzongkhags = [...byDzongkhag.keys()];
   return page({
     path: "/grounds/",
+    app: "/#/grounds",
     title: "Book futsal, football, basketball and badminton grounds in Bhutan · Kuzu Help",
     // Google shows it under the link: no count until there's a ground to count.
     description: venues.length
@@ -422,6 +438,7 @@ function tournamentPage(t) {
   ].filter(Boolean);
   return page({
     path: t.path,
+    app,
     title: `${t.title}: ${sport.toLowerCase()} tournament in ${t.where || "Bhutan"} · Kuzu Help`,
     description: `${sport} tournament at ${venue}, ${when}. ${t.state.sentence} See the teams and fixtures on Kuzu Help.`,
     image: t.banner_url,
@@ -477,6 +494,7 @@ function tournamentsIndexPage() {
   const section = (name, list) => list.length ? `<h2>${esc(name)}</h2>\n<ul class="cards">${list.map(tournamentCard).join("\n")}</ul>` : "";
   return page({
     path: "/tournaments/",
+    app: "/#/tournaments",
     title: `${heading[0].toUpperCase()}${heading.slice(1)} · Kuzu Help`,
     description: `${all.length} tournament${all.length === 1 ? "" : "s"} coming up or being played on Kuzu Help. ` +
       "See the fixtures and teams, and register your team.",

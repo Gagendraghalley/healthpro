@@ -7,11 +7,16 @@ abstract final class WebReferrer {
   /// 'google.com'); null when it was typed in, opened from an app that
   /// doesn't say, came from this website itself, or this isn't the website.
   static String? host() {
-    final from = Uri.tryParse(page.documentReferrer() ?? '');
-    final host = _bare(from?.host ?? '');
-    if (host.isEmpty || host == _bare(Uri.base.host)) return null;
+    final here = _bare(Uri.base.host);
+    var host = _hostOf(page.documentReferrer());
+    // Sent on from one of the pages for Google (scripts/build_seo_pages.mjs):
+    // the website before that page.
+    if (host == here) host = _hostOf(page.forwardedReferrer());
+    if (host.isEmpty || host == here) return null;
     return host;
   }
+
+  static String _hostOf(String? address) => _bare(Uri.tryParse(address ?? '')?.host ?? '');
 
   static String _bare(String host) => host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
 }
