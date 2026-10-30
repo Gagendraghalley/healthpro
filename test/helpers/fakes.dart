@@ -11,11 +11,7 @@ import 'package:sports_services/core/location/my_position.dart';
 import 'package:sports_services/core/utils/geo_utils.dart';
 import 'package:sports_services/features/admin/data/admin_repository.dart';
 import 'package:sports_services/features/auth/data/auth_repository.dart';
-import 'package:sports_services/features/customer/data/contact_repository.dart';
-import 'package:sports_services/features/customer/data/directory_repository.dart';
-import 'package:sports_services/features/customer/data/report_repository.dart';
-import 'package:sports_services/features/customer/data/review_repository.dart';
-import 'package:sports_services/features/customer/data/saved_workers_repository.dart';
+import 'package:sports_services/features/grounds/data/contact_repository.dart';
 import 'package:sports_services/features/grounds/data/booking_repository.dart';
 import 'package:sports_services/features/grounds/data/inventory_repository.dart';
 import 'package:sports_services/features/grounds/data/opponent_repository.dart';
@@ -23,13 +19,10 @@ import 'package:sports_services/features/grounds/logic/inventory_catalogue.dart'
 import 'package:sports_services/features/grounds/data/subscription_repository.dart';
 import 'package:sports_services/features/grounds/data/venue_application_repository.dart';
 import 'package:sports_services/features/grounds/data/venue_repository.dart';
-import 'package:sports_services/features/jobs/data/job_repository.dart';
 import 'package:sports_services/features/notifications/data/notification_repository.dart';
 import 'package:sports_services/features/notifications/data/push_repository.dart';
 import 'package:sports_services/features/profile/data/profile_repository.dart';
 import 'package:sports_services/features/tournaments/data/tournament_repository.dart';
-import 'package:sports_services/features/worker/data/work_photo_repository.dart';
-import 'package:sports_services/features/worker/data/worker_repository.dart';
 import 'package:sports_services/core/utils/bhutan_time.dart';
 import 'package:sports_services/shared/models/app_notification.dart';
 import 'package:sports_services/shared/models/ground.dart';
@@ -38,13 +31,9 @@ import 'package:sports_services/shared/models/contact_activity.dart';
 import 'package:sports_services/shared/models/ground_lead.dart';
 import 'package:sports_services/shared/models/income.dart';
 import 'package:sports_services/shared/models/inventory_item.dart';
-import 'package:sports_services/shared/models/job_request.dart';
 import 'package:sports_services/shared/models/opponent_post.dart';
 import 'package:sports_services/shared/models/profile.dart';
 import 'package:sports_services/shared/models/regular_booking.dart';
-import 'package:sports_services/shared/models/report.dart';
-import 'package:sports_services/shared/models/review.dart';
-import 'package:sports_services/shared/models/service_category.dart';
 import 'package:sports_services/shared/models/subscription.dart';
 import 'package:sports_services/shared/models/tournament.dart';
 import 'package:sports_services/shared/models/tournament_extras.dart';
@@ -53,12 +42,6 @@ import 'package:sports_services/shared/models/tournament_team.dart';
 import 'package:sports_services/shared/models/venue.dart';
 import 'package:sports_services/shared/models/venue_application.dart';
 import 'package:sports_services/shared/models/venue_review.dart';
-import 'package:sports_services/shared/models/verification.dart';
-import 'package:sports_services/shared/models/work_photo.dart';
-import 'package:sports_services/shared/models/worker_listing.dart';
-import 'package:sports_services/shared/models/worker_profile.dart';
-import 'package:sports_services/shared/models/worker_progress.dart';
-import 'package:sports_services/shared/models/worker_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -238,7 +221,6 @@ class FakeProfileRepository implements ProfileRepository {
       id: profile.id,
       fullName: fullName,
       role: profile.role,
-      roles: profile.roles,
       email: profile.email,
       avatarUrl: profile.avatarUrl,
       dzongkhag: dzongkhag,
@@ -255,7 +237,6 @@ class FakeProfileRepository implements ProfileRepository {
       id: profile.id,
       fullName: fullName,
       role: profile.role,
-      roles: profile.roles,
       email: profile.email,
       isActive: profile.isActive,
     );
@@ -268,7 +249,6 @@ class FakeProfileRepository implements ProfileRepository {
       id: profile.id,
       fullName: profile.fullName,
       role: profile.role,
-      roles: profile.roles,
       email: profile.email,
       phone: phone,
       avatarUrl: profile.avatarUrl,
@@ -278,248 +258,12 @@ class FakeProfileRepository implements ProfileRepository {
       deactivatedReason: profile.deactivatedReason,
     );
   }
-
-  // Like the database, these only change a customer or a worker; never an admin.
-  @override
-  Future<void> becomeCustomer() async => _switch(from: UserRole.worker, to: UserRole.customer);
-
-  void _switch({required String from, required String to}) {
-    if (profile.role != from) return;
-    profile = _with(role: to);
-  }
-
-  /// The account was made just now (by a Google sign-in), for claimSignUpRole.
-  bool isNewAccount = false;
-  final claimedRoles = <String>[];
-
-  /// Like claim_signup_role: only a new account that is just a customer
-  /// takes the role, and then has only that one.
-  @override
-  Future<void> claimSignUpRole(String role) async {
-    claimedRoles.add(role);
-    if (!isNewAccount || profile.role != UserRole.customer || profile.roles.any((r) => r != UserRole.customer)) {
-      return;
-    }
-    profile = Profile(
-      id: profile.id,
-      fullName: profile.fullName,
-      role: role,
-      roles: [role],
-      email: profile.email,
-      isActive: profile.isActive,
-    );
-  }
-
-  final addedRoles = <String>[];
-
-  /// Like add_my_role: the account keeps its roles and gains [role]; a
-  /// player who adds home services becomes a customer.
-  @override
-  Future<void> addRole(String role) async {
-    addedRoles.add(role);
-    profile = _with(
-      role: role == UserRole.customer && profile.role == UserRole.player ? UserRole.customer : profile.role,
-      roles: {...profile.roles, role},
-    );
-  }
-
-  /// [profile] with another main role, keeping (like the database) the
-  /// customer and player roles it had.
-  Profile _with({required String role, Iterable<String> roles = const []}) => Profile(
-        id: profile.id,
-        fullName: profile.fullName,
-        role: role,
-        roles: {role, ...profile.roles, ...roles}
-            .where((r) => r == role || UserRole.addable.contains(r))
-            .toList(),
-        email: profile.email,
-        phone: profile.phone,
-        avatarUrl: profile.avatarUrl,
-        dzongkhag: profile.dzongkhag,
-        town: profile.town,
-        isActive: profile.isActive,
-        deactivatedReason: profile.deactivatedReason,
-      );
 }
 
-class FakeWorkerRepository implements WorkerRepository {
-  FakeWorkerRepository({this.workerProfile, this.services = const [], this.verification});
-
-  WorkerProfile? workerProfile;
-  List<WorkerService> services;
-  Verification? verification;
-  int verificationsSent = 0;
-  int reviewRequests = 0;
-  final availabilityChanges = <bool>[];
-
-  @override
-  Future<WorkerProgress> getMyProgress() async {
-    final worker = workerProfile;
-    if (worker == null) return WorkerProgress.notStarted;
-    return WorkerProgress(
-      hasProfile: true,
-      hasServices: services.isNotEmpty,
-      hasVerification: verification != null,
-      status: worker.verificationStatus,
-    );
-  }
-
-  @override
-  Future<WorkerProfile?> getMyWorkerProfile() async => workerProfile;
-
-  @override
-  Future<void> saveWorkerDetails({
-    required String whatsappNumber,
-    required int yearsExperience,
-    String? bio,
-  }) async {
-    workerProfile = WorkerProfile(
-      id: me,
-      whatsappNumber: whatsappNumber,
-      yearsExperience: yearsExperience,
-      bio: bio,
-      isAvailable: workerProfile?.isAvailable ?? true,
-      verificationStatus: workerProfile?.verificationStatus ?? VerificationStatus.pending,
-      adminNotes: workerProfile?.adminNotes,
-    );
-  }
-
-  @override
-  Future<List<WorkerService>> getMyServices() async => services;
-
-  @override
-  Future<void> saveServices(Map<String, String?> priceNotes) async {
-    services = [
-      for (final entry in priceNotes.entries)
-        WorkerService(workerId: me, categoryId: entry.key, priceNote: entry.value),
-    ];
-  }
-
-  @override
-  Future<Verification?> getMyVerification() async => verification;
-
-  @override
-  Future<void> submitVerification({Uint8List? cid, Uint8List? certificate}) async {
-    verificationsSent++;
-    verification = Verification(workerId: me, cidPath: '$me/cid.jpg', submittedAt: DateTime.now());
-  }
-
-  @override
-  Future<void> setAvailability(bool available) async => availabilityChanges.add(available);
-
-  @override
-  Future<void> requestReview() async {
-    reviewRequests++;
-    final worker = workerProfile!;
-    workerProfile = WorkerProfile(
-      id: worker.id,
-      yearsExperience: worker.yearsExperience,
-      isAvailable: worker.isAvailable,
-      verificationStatus: VerificationStatus.pending,
-    );
-  }
-}
-
-class FakeDirectoryRepository implements DirectoryRepository {
-  FakeDirectoryRepository({
-    this.categories = const [plumber, electrician],
-    this.workers = const [],
-    this.services = const {},
-  });
-
-  final List<ServiceCategory> categories;
-  final List<WorkerListing> workers;
-  final Map<String, List<WorkerService>> services; // by worker ID
-
-  @override
-  Future<List<ServiceCategory>> getCategories() async => categories;
-
-  @override
-  Future<List<WorkerResult>> searchWorkers({
-    required String categoryId,
-    required String? dzongkhag,
-    required WorkerSort sort,
-    bool includeUnlisted = false,
-  }) async {
-    return [
-      for (final worker in workers)
-        if ((dzongkhag == null || worker.dzongkhag == dzongkhag) &&
-            (worker.isApproved || includeUnlisted))
-          for (final service in services[worker.id] ?? const <WorkerService>[])
-            if (service.categoryId == categoryId) (worker: worker, priceNote: service.priceNote),
-    ];
-  }
-
-  @override
-  Future<List<WorkerListing>> searchByName(String query) async => workers
-      .where((w) => w.isApproved && w.fullName.toLowerCase().contains(query.trim().toLowerCase()))
-      .toList();
-
-  @override
-  Future<WorkerDetails?> getWorker(String id) async {
-    final worker = workers.where((w) => w.id == id).firstOrNull;
-    return worker == null ? null : (worker: worker, services: services[id] ?? const []);
-  }
-}
-
-class FakeReviewRepository implements ReviewRepository {
-  FakeReviewRepository([List<Review>? reviews]) : reviews = reviews ?? [];
-
-  final List<Review> reviews;
-
-  @override
-  Future<List<Review>> getReviews(String workerId) async =>
-      reviews.where((r) => r.workerId == workerId).toList();
-
-  @override
-  Future<Review?> getMyReview(String workerId) async =>
-      reviews.where((r) => r.workerId == workerId && r.customerId == me).firstOrNull;
-
-  @override
-  Future<void> saveReview({required String workerId, required int rating, String? comment}) async {
-    reviews.removeWhere((r) => r.workerId == workerId && r.customerId == me);
-    reviews.insert(
-      0,
-      Review(
-        id: 'review-${reviews.length + 1}',
-        workerId: workerId,
-        customerId: me,
-        rating: rating,
-        comment: comment,
-        createdAt: DateTime(2026, 9, 28),
-      ),
-    );
-  }
-
-  final replies = <({String reviewId, String reply})>[];
-
-  @override
-  Future<void> replyToReview(String reviewId, String reply) async {
-    replies.add((reviewId: reviewId, reply: reply));
-    final i = reviews.indexWhere((r) => r.id == reviewId);
-    final r = reviews[i];
-    reviews[i] = Review(
-      id: r.id,
-      workerId: r.workerId,
-      customerId: r.customerId,
-      rating: r.rating,
-      comment: r.comment,
-      createdAt: r.createdAt,
-      reply: reply,
-      repliedAt: DateTime(2026, 9, 29),
-    );
-  }
-}
-
-/// Approving or deactivating changes [directory] and [users], as the database would.
 class FakeAdminRepository implements AdminRepository {
-  FakeAdminRepository(this.directory, this.users, [List<Report>? reports, List<GroundLead>? leads])
-      : reports = reports ?? [],
-        leads = leads ?? [];
+  FakeAdminRepository(this.users, [List<GroundLead>? leads]) : leads = leads ?? [];
 
-  final FakeDirectoryRepository directory;
   final List<Profile> users;
-  final List<Report> reports;
   final List<GroundLead> leads; // grounds to invite
   final savedLeads = <GroundLead>[];
 
@@ -592,49 +336,14 @@ class FakeAdminRepository implements AdminRepository {
     );
   }
 
-  final decisions = <({String workerId, String status, String? note})>[];
   final activations = <({String userId, bool active, String? reason})>[];
-
-  @override
-  Future<List<Report>> getReports({required String status}) async =>
-      reports.where((r) => r.status == status).toList();
-
-  @override
-  Future<void> setReportStatus(String reportId, String status) async {
-    final i = reports.indexWhere((r) => r.id == reportId);
-    final r = reports[i];
-    reports[i] = Report(
-      id: r.id,
-      workerId: r.workerId,
-      workerName: r.workerName,
-      reporterName: r.reporterName,
-      reporterEmail: r.reporterEmail,
-      reason: r.reason,
-      details: r.details,
-      status: status,
-      createdAt: r.createdAt,
-    );
-  }
-
-  @override
-  Future<List<WorkerListing>> getPendingWorkers() async =>
-      directory.workers.where((w) => w.verificationStatus == VerificationStatus.pending).toList();
-
-  @override
-  Future<WorkerDocuments?> getDocuments(String workerId) async => null;
-
-  @override
-  Future<void> setVerification(String workerId, String status, {String? note}) async {
-    decisions.add((workerId: workerId, status: status, note: note));
-    _updateWorker(workerId, status: status);
-  }
 
   @override
   Future<List<Profile>> getUsers({String search = '', String? role}) async => users
       .where((u) =>
           (u.fullName.toLowerCase().contains(search.toLowerCase()) ||
               (u.email ?? '').toLowerCase().contains(search.toLowerCase())) &&
-          (role == null || u.allRoles.contains(role)))
+          (role == null || u.role == role))
       .toList();
 
   @override
@@ -652,67 +361,17 @@ class FakeAdminRepository implements AdminRepository {
         deactivatedReason: active ? null : reason,
       );
     }
-    _updateWorker(userId, isActive: active);
-  }
-
-  final roleChanges = <({String userId, Set<String> roles})>[];
-
-  /// Like set_user_roles: exactly [roles], and the main role follows.
-  @override
-  Future<void> setUserRoles(String userId, Set<String> roles) async {
-    roleChanges.add((userId: userId, roles: roles));
-    final i = users.indexWhere((u) => u.id == userId);
-    final u = users[i];
-    final main = UserRole.mainOf(roles);
-    users[i] = Profile(
-      id: u.id,
-      fullName: u.fullName,
-      role: main,
-      roles: [main, ...roles.where((r) => r != main)],
-      email: u.email,
-      isActive: u.isActive,
-      deactivatedReason: u.deactivatedReason,
-    );
   }
 
   final deletedUsers = <String>[];
 
-  /// Like delete-account: the account goes, and a worker leaves the directory.
+  /// Like delete-account: the account goes.
   @override
   Future<void> deleteUser(String userId) async {
     deletedUsers.add(userId);
     users.removeWhere((u) => u.id == userId);
-    directory.workers.removeWhere((w) => w.id == userId);
   }
 
-  void _updateWorker(String id, {String? status, bool? isActive}) {
-    final i = directory.workers.indexWhere((w) => w.id == id);
-    if (i < 0) return;
-    final w = directory.workers[i];
-    directory.workers[i] = WorkerListing(
-      id: w.id,
-      fullName: w.fullName,
-      dzongkhag: w.dzongkhag,
-      town: w.town,
-      bio: w.bio,
-      yearsExperience: w.yearsExperience,
-      whatsappNumber: w.whatsappNumber,
-      isAvailable: w.isAvailable,
-      avgRating: w.avgRating,
-      reviewCount: w.reviewCount,
-      verificationStatus: status ?? w.verificationStatus,
-      isActive: isActive ?? w.isActive,
-    );
-  }
-}
-
-class FakeReportRepository implements ReportRepository {
-  final reports = <({String workerId, String reason, String? details})>[];
-
-  @override
-  Future<void> submitReport({required String workerId, required String reason, String? details}) async {
-    reports.add((workerId: workerId, reason: reason, details: details));
-  }
 }
 
 /// Like Realtime, every change sends the whole list again, newest first.
@@ -772,30 +431,18 @@ class FakePushRepository implements PushRepository {
   Stream<Map<String, dynamic>> get openedNotifications => _taps.stream;
 }
 
-/// [contacted]: workers the customer has been in touch with, so may review.
 /// [activity]: everyone who got in touch, as admins see them (newest first);
 /// managers' counts are made from it.
 class FakeContactRepository implements ContactRepository {
-  FakeContactRepository(this.contacted, [List<ContactActivity>? activity]) : activity = activity ?? [];
+  FakeContactRepository([List<ContactActivity>? activity]) : activity = activity ?? [];
 
-  final Set<String> contacted;
   final List<ContactActivity> activity;
-  final recorded = <({String workerId, String method})>[];
   final recordedVenues = <({String venueId, String method, ContactArea? area})>[];
-
-  @override
-  Future<void> recordContact(String workerId, String method, {ContactArea? area}) async {
-    recorded.add((workerId: workerId, method: method));
-    contacted.add(workerId);
-  }
 
   @override
   Future<void> recordVenueContact(String venueId, String method, {ContactArea? area}) async {
     recordedVenues.add((venueId: venueId, method: method, area: area));
   }
-
-  @override
-  Future<bool> hasContacted(String workerId) async => contacted.contains(workerId);
 
   @override
   Future<ContactSummary> getVenueSummary(String venueId, DateTime firstDay, DateTime lastDay) async {
@@ -819,103 +466,7 @@ class FakeContactRepository implements ContactRepository {
       activity.where((a) => since == null || !a.createdAt.isBefore(since)).take(limit).toList();
 }
 
-/// [saved] holds worker IDs, most recently saved first.
-class FakeSavedWorkersRepository implements SavedWorkersRepository {
-  FakeSavedWorkersRepository(this.directory, this.saved);
-
-  final FakeDirectoryRepository directory;
-  final List<String> saved;
-
-  @override
-  Future<List<WorkerListing>> getSavedWorkers() async => [
-        for (final id in saved)
-          ...directory.workers.where((w) => w.id == id && w.isApproved && w.isActive),
-      ];
-
-  @override
-  Future<bool> isSaved(String workerId) async => saved.contains(workerId);
-
-  @override
-  Future<void> setSaved(String workerId, {required bool saved}) async {
-    this.saved.remove(workerId);
-    if (saved) this.saved.insert(0, workerId);
-  }
-}
-
-/// Photos by worker ID. Adding needs the phone's camera, so tests don't.
-class FakeWorkPhotoRepository implements WorkPhotoRepository {
-  FakeWorkPhotoRepository(this.photos);
-
-  final Map<String, List<WorkPhoto>> photos;
-
-  @override
-  Future<List<WorkPhoto>> getPhotos(String workerId) async => [...?photos[workerId]];
-
-  @override
-  Future<void> addPhoto(Uint8List photo) async {
-    final mine = photos.putIfAbsent(me, () => []);
-    mine.insert(0, WorkPhoto(id: 'photo-${mine.length + 1}', workerId: me, path: '$me/new.jpg', url: ''));
-  }
-
-  @override
-  Future<void> deletePhoto(WorkPhoto photo) async => photos[photo.workerId]?.remove(photo);
-}
-
-/// Like the database: one open request per customer and worker, and only
-/// allowed status changes. [me] is the customer or the worker.
-class FakeJobRepository implements JobRepository {
-  FakeJobRepository(this.jobs);
-
-  final List<JobRequest> jobs;
-  final photosSent = <Uint8List>[];
-
-  @override
-  Future<List<JobRequest>> getMyJobs({required bool asWorker}) async =>
-      jobs.where((j) => (asWorker ? j.workerId : j.customerId) == me).toList();
-
-  @override
-  Future<void> sendRequest({
-    required String workerId,
-    String? categoryId,
-    required String description,
-    String? whenNeeded,
-    required String address,
-    required String contactPhone,
-    Uint8List? photo,
-  }) async {
-    if (jobs.any((j) => j.customerId == me && j.workerId == workerId && j.isOpen)) {
-      throw const PostgrestException(message: 'duplicate key value', code: '23505');
-    }
-    if (photo != null) photosSent.add(photo);
-    jobs.insert(
-      0,
-      JobRequest(
-        id: 'job-${jobs.length + 1}',
-        customerId: me,
-        workerId: workerId,
-        customerName: 'Test',
-        description: description,
-        whenNeeded: whenNeeded,
-        address: address,
-        contactPhone: contactPhone,
-        status: JobStatus.pending,
-        createdAt: DateTime.now(),
-      ),
-    );
-  }
-
-  @override
-  Future<void> setStatus(String requestId, String status, {String? note}) async {
-    final i = jobs.indexWhere((j) => j.id == requestId);
-    final accepting = status == JobStatus.accepted || status == JobStatus.declined;
-    jobs[i] = jobs[i].withStatus(status, note: accepting && (note ?? '').isNotEmpty ? note : null);
-  }
-
-  @override
-  Future<String> photoUrl(String path) async => 'https://example.com/$path';
-}
-
-/// Like the database: customers see listed venues (with an active manager,
+/// Like the database: players see listed venues (with an active manager,
 /// and a ground taking bookings with some timings); their manager ([me]) and
 /// admins see any.
 /// Free times come from the open [bookings], which FakeBookingRepository shares.
@@ -3184,35 +2735,6 @@ class FakeOpponentRepository implements OpponentRepository {
 
 // Test data.
 
-const plumber = ServiceCategory(id: 'cat-plumber', name: 'Plumber', icon: 'plumber', isActive: true);
-const electrician =
-    ServiceCategory(id: 'cat-electrician', name: 'Electrician', icon: 'electrician', isActive: true);
-
-WorkerListing listing({
-  required String id,
-  required String name,
-  String dzongkhag = 'Thimphu',
-  String? town,
-  double rating = 4.5,
-  int reviewCount = 2,
-  int years = 5,
-  bool available = true,
-  String status = VerificationStatus.approved,
-}) =>
-    WorkerListing(
-      verificationStatus: status,
-      id: id,
-      fullName: name,
-      dzongkhag: dzongkhag,
-      town: town,
-      bio: 'I fix taps and pipes.',
-      yearsExperience: years,
-      whatsappNumber: '+97517123456',
-      isAvailable: available,
-      avgRating: rating,
-      reviewCount: reviewCount,
-    );
-
 AppNotification notice(
   String type, {
   String? id,
@@ -3425,29 +2947,14 @@ OpponentReply opponentReply(String id, String team, {String postId = 'post-1', S
       createdAt: DateTime.now().subtract(const Duration(minutes: 30)),
     );
 
-WorkerService offers(String workerId, ServiceCategory category, {String? price}) => WorkerService(
-      workerId: workerId,
-      categoryId: category.id,
-      priceNote: price,
-      categoryName: category.name,
-      categoryIcon: category.icon,
-    );
-
 /// Every fake, for checking what the app did.
 class Fakes {
   Fakes({
     required this.auth,
     required this.profile,
-    required this.worker,
-    required this.directory,
-    required this.reviews,
-    required this.reports,
     required this.admin,
     required this.notifications,
     required this.contacts,
-    required this.saved,
-    required this.workPhotos,
-    required this.jobs,
     required this.push,
     required this.venues,
     required this.venueApplications,
@@ -3462,16 +2969,9 @@ class Fakes {
 
   final FakeAuthRepository auth;
   final FakeProfileRepository profile;
-  final FakeWorkerRepository worker;
-  final FakeDirectoryRepository directory;
-  final FakeReviewRepository reviews;
-  final FakeReportRepository reports;
   final FakeAdminRepository admin;
   final FakeNotificationRepository notifications;
   final FakeContactRepository contacts;
-  final FakeSavedWorkersRepository saved;
-  final FakeWorkPhotoRepository workPhotos;
-  final FakeJobRepository jobs;
   final FakePushRepository push;
   final FakeVenueRepository venues;
   final FakeVenueApplicationRepository venueApplications;
@@ -3486,23 +2986,14 @@ class Fakes {
 
 Future<Fakes> pumpApp(
   WidgetTester tester, {
-  String role = UserRole.customer,
-  List<String> roles = const [], // other roles the account has (profiles.roles)
+  String role = UserRole.player,
   bool loggedIn = false,
   bool hasPassword = false,
-  FakeWorkerRepository? worker,
-  FakeDirectoryRepository? directory,
-  FakeReviewRepository? reviews,
   Map<String, Object> savedSettings = const {},
   bool active = true,
   String? deactivatedReason,
   List<Profile> users = const [], // what an admin sees under Users
   List<AppNotification> notifications = const [],
-  List<Report> reports = const [], // what an admin sees under Reports
-  Set<String> contacted = const {}, // workers the customer may review
-  List<String> saved = const [],
-  Map<String, List<WorkPhoto>> workPhotos = const {},
-  List<JobRequest> jobs = const [],
   List<Venue> venues = const [],
   List<Ground> grounds = const [],
   List<GroundBooking> bookings = const [],
@@ -3537,7 +3028,6 @@ Future<Fakes> pumpApp(
     ...savedSettings,
   });
 
-  directory ??= FakeDirectoryRepository();
   final auth = FakeAuthRepository(loggedIn: loggedIn, hasPassword: hasPassword);
   final venueFake = FakeVenueRepository(
     venues: [...venues],
@@ -3550,7 +3040,6 @@ Future<Fakes> pumpApp(
     id: me,
     fullName: 'Test',
     role: role,
-    roles: {role, ...roles}.toList(),
     email: 'test@example.com',
     isActive: active,
     deactivatedReason: deactivatedReason,
@@ -3558,16 +3047,9 @@ Future<Fakes> pumpApp(
   final fakes = Fakes(
     auth: auth,
     profile: profile,
-    worker: worker ?? FakeWorkerRepository(),
-    directory: directory,
-    reviews: reviews ?? FakeReviewRepository(),
-    reports: FakeReportRepository(),
-    admin: FakeAdminRepository(directory, [...users], [...reports], [...groundLeads]),
+    admin: FakeAdminRepository([...users], [...groundLeads]),
     notifications: FakeNotificationRepository([...notifications]),
-    contacts: FakeContactRepository({...contacted}, [...contactActivity]),
-    saved: FakeSavedWorkersRepository(directory, [...saved]),
-    workPhotos: FakeWorkPhotoRepository({for (final e in workPhotos.entries) e.key: [...e.value]}),
-    jobs: FakeJobRepository([...jobs]),
+    contacts: FakeContactRepository([...contactActivity]),
     push: FakePushRepository(),
     venues: venueFake,
     venueApplications: FakeVenueApplicationRepository(venueFake, applications: venueApplications),
@@ -3598,16 +3080,9 @@ Future<Fakes> pumpApp(
     overrides: [
       authRepositoryProvider.overrideWithValue(fakes.auth),
       profileRepositoryProvider.overrideWithValue(fakes.profile),
-      workerRepositoryProvider.overrideWithValue(fakes.worker),
-      directoryRepositoryProvider.overrideWithValue(fakes.directory),
-      reviewRepositoryProvider.overrideWithValue(fakes.reviews),
-      reportRepositoryProvider.overrideWithValue(fakes.reports),
       adminRepositoryProvider.overrideWithValue(fakes.admin),
       notificationRepositoryProvider.overrideWithValue(fakes.notifications),
       contactRepositoryProvider.overrideWithValue(fakes.contacts),
-      savedWorkersRepositoryProvider.overrideWithValue(fakes.saved),
-      workPhotoRepositoryProvider.overrideWithValue(fakes.workPhotos),
-      jobRepositoryProvider.overrideWithValue(fakes.jobs),
       pushRepositoryProvider.overrideWithValue(fakes.push),
       venueRepositoryProvider.overrideWithValue(fakes.venues),
       venueApplicationRepositoryProvider.overrideWithValue(fakes.venueApplications),

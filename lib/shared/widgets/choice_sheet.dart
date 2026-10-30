@@ -172,7 +172,7 @@ class _ChoiceSheetState<T> extends State<_ChoiceSheet<T>> {
 }
 
 /// 'Coming soon' beside an option that can't be picked yet: dark ink on gold
-/// in both modes, like the 'Soon' badge on Customer Home.
+/// in both modes.
 class _UnavailableBadge extends StatelessWidget {
   final String note;
 

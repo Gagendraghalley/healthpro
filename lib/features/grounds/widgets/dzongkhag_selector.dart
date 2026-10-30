@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/dzongkhags.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../shared/widgets/choice_sheet.dart';
-import '../providers/search_providers.dart';
+import '../providers/area_providers.dart';
 
 /// Button showing the chosen dzongkhag; opens 'All dzongkhags' (once more
 /// than one is open) and a list of all 20, narrowed by typing (a name, another

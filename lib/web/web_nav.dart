@@ -49,8 +49,7 @@ class WebNavSection {
   const WebNavSection({this.title, required this.items});
 }
 
-/// What the sidebar offers [profile]: the sports side of Kuzu Help, as the
-/// website is (WebLayout.sportsOnly). A venue manager runs their venue (and
+/// What the sidebar offers [profile]. A venue manager runs their venue (and
 /// gets its pages too when they have one, [venues]); everyone else books
 /// grounds and follows the tournaments, as a player does; admins also get
 /// the admin pages for venues and accounts.

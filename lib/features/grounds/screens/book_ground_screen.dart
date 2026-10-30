@@ -30,7 +30,6 @@ import '../../../web/web_layout.dart';
 import '../../../web/web_widgets.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/providers/auth_providers.dart';
-import '../../profile/data/profile_repository.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/booking_repository.dart';
 import '../providers/booking_providers.dart';
@@ -281,33 +280,14 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
     }
   }
 
-  /// A visitor: straight to signing up as a player ([signUp]; an email that
-  /// has an account gets sports grounds added), or to logging in; once
-  /// they're in, the splash brings them back here, to the same day and time.
+  /// A visitor: straight to signing up ([signUp]; an email that has an
+  /// account just logs in), or to logging in; once they're in, the splash
+  /// brings them back here, to the same day and time.
   void _continueToBook({required bool signUp}) {
     ref.read(afterLoginRouteProvider.notifier).state = Routes.bookGroundFor(widget.venue.id, widget.ground.id);
     ref.read(chosenTimeProvider.notifier).state = (groundId: widget.ground.id, day: _day, slot: _slot);
     ref.read(chosenRoleProvider.notifier).state = signUp ? UserRole.player : null;
     context.push(Routes.login);
-  }
-
-  /// Logged in without sports grounds (a customer, a worker): adds them to
-  /// the account, and the booking form appears.
-  Future<void> _addGrounds() async {
-    setState(() {
-      _sending = true;
-      _error = null;
-    });
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(profileRepositoryProvider).addRole(UserRole.player);
-      ref.invalidate(myProfileProvider);
-      messenger.showSnackBar(SnackBar(content: Text(AppStrings.serviceAdded(UserRole.player))));
-    } catch (e) {
-      if (mounted) setState(() => _error = ErrorMessages.from(e));
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
   }
 
   @override
@@ -325,12 +305,9 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
     final ground = widget.ground;
     final slot = _slot;
     final paymentInfo = venue.paymentInfo?.trim() ?? '';
-    // Sports grounds are their own service: an account without them adds
-    // them first (the database checks too). Still loading: the form.
-    final needsGrounds = widget.profile?.hasRole(UserRole.player) == false;
     // One booking of a ground at a time: until it's over, no other here.
     final current = widget.loggedIn ? ref.watch(myCurrentBookingAtProvider(ground.id)) : null;
-    final canBook = widget.loggedIn && !needsGrounds && current == null;
+    final canBook = widget.loggedIn && current == null;
 
     // The day and time; then who's booking, and Book.
     final choose = <Widget>[
@@ -490,11 +467,7 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
             child: const Text(AppStrings.myBookings),
           ),
         )
-      else if (widget.loggedIn) ...[
-        const InfoNote(icon: anySportIcon, text: AppStrings.addGroundsNote),
-        const SizedBox(height: 16),
-        PrimaryButton(label: AppStrings.addService(UserRole.player), isLoading: _sending, onPressed: _addGrounds),
-      ] else ...[
+      else ...[
         const InfoNote(icon: Icons.person_outline_rounded, text: AppStrings.logInToBookNote),
         const SizedBox(height: 16),
         PrimaryButton(label: AppStrings.createAccountToBook, onPressed: () => _continueToBook(signUp: true)),

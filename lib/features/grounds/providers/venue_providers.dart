@@ -5,16 +5,15 @@ import '../../../shared/models/contact_activity.dart';
 import '../../../shared/models/ground_booking.dart';
 import '../../../shared/models/venue.dart';
 import '../../../shared/models/venue_review.dart';
-import '../../customer/data/contact_repository.dart';
-import '../../customer/providers/search_providers.dart';
+import '../data/contact_repository.dart';
+import 'area_providers.dart';
 import '../data/venue_repository.dart';
 
 // Riverpod providers: venues customers can book, one venue's page, free
 // times, reviews; the venues a manager runs; every venue (admins).
 // Screens watch these; these call the repositories in ../data/.
 
-/// Sports grounds: listed venues in the dzongkhag chosen on Customer Home
-/// (the same choice as for workers).
+/// Sports grounds: listed venues in the dzongkhag chosen on the player's home.
 final venuesProvider = FutureProvider.autoDispose<List<Venue>>((ref) async {
   final repo = ref.watch(venueRepositoryProvider);
   final area = await ref.watch(selectedDzongkhagProvider.future);
@@ -30,7 +29,7 @@ final nearestFirstProvider = StateProvider<bool>((ref) => false);
 /// 'See how far each ground is' closed with its ✕: hidden until the app is closed.
 final distancePromptClosedProvider = StateProvider<bool>((ref) => false);
 
-/// Search grounds (from Customer Home): what's typed, and the venues found.
+/// Search grounds (from the player's home): what's typed, and the venues found.
 final venueSearchProvider = StateProvider.autoDispose<String>((ref) => '');
 
 final venueSearchResultsProvider = FutureProvider.autoDispose<List<Venue>>((ref) {

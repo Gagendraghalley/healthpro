@@ -40,7 +40,6 @@ void main() {
     final opened = catchLinks(tester);
     final fakes = await pumpApp(
       tester,
-      roles: const [UserRole.player],
       loggedIn: true,
       hasPassword: true,
       venues: [venue(whatsapp: '+97517222222')],
@@ -83,15 +82,6 @@ void main() {
       atChangli('c2', ContactMethod.call, const Duration(days: 3), visitor: 'visitor-1', dzongkhag: 'Paro'),
       atChangli('c3', ContactMethod.booking, const Duration(days: 10),
           user: 'karma', name: 'Karma Wangdi', phone: '+97517123456'),
-      ContactActivity(
-        id: 'c4',
-        method: ContactMethod.call,
-        workerId: 'pema',
-        placeName: 'Pema Dorji',
-        userId: 'sonam',
-        userName: 'Sonam Choden',
-        createdAt: now.subtract(const Duration(days: 12)),
-      ),
       atChangli('c5', ContactMethod.whatsapp, const Duration(days: 40), user: 'dorji', name: 'Dorji Wangchuk'),
     ];
 
@@ -101,22 +91,17 @@ void main() {
       await tester.pumpAndSettle();
       await scrollAndTap(tester, find.text(AppStrings.contactActivity));
 
-      // The last 30 days: four, from three people (Karma twice).
-      expect(find.text(AppStrings.contactTotals(calls: 2, whatsapps: 1, bookings: 1)), findsOneWidget);
-      expect(find.text(AppStrings.peopleCount(3)), findsOneWidget);
+      // The last 30 days: three, from two people (Karma twice).
+      expect(find.text(AppStrings.contactTotals(calls: 1, whatsapps: 1, bookings: 1)), findsOneWidget);
+      expect(find.text(AppStrings.peopleCount(2)), findsOneWidget);
       expect(find.text('Karma Wangdi'), findsNWidgets(2));
       expect(find.text('+97517123456'), findsNWidgets(2));
       expect(find.text('Babesa, Thimphu'), findsOneWidget);
       expect(find.text(AppStrings.visitorNotLoggedIn), findsOneWidget);
       expect(find.text('Dorji Wangchuk'), findsNothing); // 40 days ago
 
-      await tapAndSettle(tester, AppStrings.workersLabel);
-      expect(find.text('Sonam Choden'), findsOneWidget);
-      expect(find.text('Karma Wangdi'), findsNothing);
-
-      await tapAndSettle(tester, AppStrings.filterAll);
       await tapAndSettle(tester, AppStrings.allTime);
-      expect(find.text(AppStrings.peopleCount(4)), findsOneWidget);
+      expect(find.text(AppStrings.peopleCount(3)), findsOneWidget);
     });
   });
 

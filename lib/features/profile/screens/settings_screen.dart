@@ -13,21 +13,18 @@ import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/avatar_image.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/settings_group.dart';
-import '../../../web/web_layout.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../data/profile_repository.dart';
 import '../providers/profile_providers.dart';
 
 /// D1 Settings
 /// Purpose: Account management for everyone; admins also reach their tools here.
-/// No role switching here, so nobody gets confused: an account's roles come
-/// from signing up (another service with the same email adds it), and
-/// admins change them in Users.
+/// No role switching: everyone is a player; admins make ground managers.
 /// A grouped list, as phone settings are: the profile at the top (tap it to
 /// edit), then Admin tools, Account and Display, and Log out and Delete
 /// account at the foot.
-/// Backend: Updates profiles. Customers and workers can delete their account
-/// (the delete-account Edge Function); admins can't.
+/// Backend: Updates profiles. Players and ground managers can delete their
+/// account (the delete-account Edge Function); admins can't.
 /// Done when: Logout, and deleting the account, return to Welcome.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -93,31 +90,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onRetry: () => ref.invalidate(myProfileProvider),
           data: (profile) {
             final role = profile?.role;
-            // Workers edit everything customers see on B1 (in the phone apps).
-            final isWorker = role == UserRole.worker && !WebLayout.sportsOnly;
-            void editProfile() => context.push(isWorker ? Routes.workerSetup : Routes.editProfile);
+            void editProfile() => context.push(Routes.editProfile);
 
             final adminTools = SettingsGroup(
               title: AppStrings.adminTools,
               children: [
-                // Workers and their reports are home services, which the website leaves out.
-                if (!WebLayout.sportsOnly)
-                  SettingsTile(
-                    icon: Icons.how_to_reg_outlined,
-                    label: AppStrings.workersAwaitingApproval,
-                    onTap: () => context.push(Routes.pendingWorkers),
-                  ),
                 SettingsTile(
                   icon: Icons.manage_accounts_outlined,
                   label: AppStrings.users,
                   onTap: () => context.push(Routes.users),
                 ),
-                if (!WebLayout.sportsOnly)
-                  SettingsTile(
-                    icon: Icons.flag_outlined,
-                    label: AppStrings.reports,
-                    onTap: () => context.push(Routes.reports),
-                  ),
                 SettingsTile(
                   icon: Icons.stadium_outlined,
                   label: AppStrings.sportsVenues,
@@ -150,18 +132,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       label: AppStrings.changePassword,
                       onTap: () => context.push(Routes.setPassword),
                     ),
-                    if (isWorker) ...[
-                      SettingsTile(
-                        icon: Icons.handyman_outlined,
-                        label: AppStrings.myServices,
-                        onTap: () => context.push(Routes.workerServices),
-                      ),
-                      SettingsTile(
-                        icon: Icons.photo_library_outlined,
-                        label: AppStrings.yourWorkPhotos,
-                        onTap: () => context.push(Routes.workPhotos),
-                      ),
-                    ],
                   ],
                 );
             const display = SettingsGroup(title: AppStrings.display, children: [_DarkModeSwitch()]);

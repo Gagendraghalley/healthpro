@@ -25,7 +25,22 @@
       "Bash(curl -s -m 20 -D - -o /dev/null https://kuzuhelp.com/)",
       "Bash(curl -s -m 20 -o /dev/null -D - \"https://maps.app.goo.gl/DCSHrDn3ruZe6Smf8\")",
       "Bash(curl -s -m 20 \"https://api.github.com/search/code?q=maps.app.goo.gl\")",
-      "Bash(curl -s -m 20 -A \"Mozilla/5.0\" \"https://html.duckduckgo.com/html/?q=%22maps.app.goo.gl%2F%22+restaurant\")"
+      "Bash(curl -s -m 20 -A \"Mozilla/5.0\" \"https://html.duckduckgo.com/html/?q=%22maps.app.goo.gl%2F%22+restaurant\")",
+      "Bash(curl -sL https://kuzuhelp.com/privacy)",
+      "Bash(awk 'NR>=1041' supabase/updates.sql)",
+      "Bash(awk -F: '{printf \"%d:%s\\\\n\", $1+1040, substr\\($0, index\\($0,$2\\)\\)}')",
+      "Bash(awk 'NR>95' supabase/updates.sql)",
+      "Bash(awk -F: '{printf \"%d:%s\\\\n\", $1+95, substr\\($0, index\\($0,$2\\)\\)}')",
+      "Bash(sed -i '' \"s#import 'search_providers.dart';#import 'area_providers.dart';#\" lib/features/grounds/providers/contact_area.dart)",
+      "Bash(sed -i '' \"s#import '../providers/search_providers.dart';#import '../providers/area_providers.dart';#\" lib/features/grounds/widgets/dzongkhag_selector.dart)",
+      "Bash(sed -i '' \"/^import '..\\\\/..\\\\/profile\\\\/providers\\\\/profile_providers.dart';$/d\" lib/features/grounds/widgets/open_match_widgets.dart)",
+      "Bash(sed -i '' \"/^import '..\\\\/..\\\\/profile\\\\/data\\\\/profile_repository.dart';$/d\" lib/features/tournaments/screens/register_team_screen.dart)",
+      "Bash(python3 \"/private/tmp/claude-501/-Users-user-Documents-Personal-Project-Kuzu-Help-Project-kuzu-help/0c29948d-7dbe-4872-9df2-72d6dd1a5d7e/scratchpad/sweep_strings.py\" lib/core/strings/app_strings.dart lib test)",
+      "Bash(python3 /private/tmp/claude-501/-Users-user-Documents-Personal-Project-Kuzu-Help-Project-kuzu-help/0c29948d-7dbe-4872-9df2-72d6dd1a5d7e/scratchpad/sweep_strings.py lib/core/strings/app_strings.dart lib test)",
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); [print\\(i.get\\('filename'\\), i.get\\('size'\\), i.get\\('scale'\\), i.get\\('idiom'\\)\\) for i in d['images']]\")",
+      "Bash(/opt/homebrew/bin/node scripts/build_logo.mjs)",
+      "Bash('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --headless --disable-gpu --hide-scrollbars --window-size=420,900 --screenshot=/private/tmp/claude-501/-Users-user-Documents-Personal-Project-Kuzu-Help-Project-kuzu-help/0c29948d-7dbe-4872-9df2-72d6dd1a5d7e/scratchpad/privacy.png file://__TRACKED_VAR__/privacy.html)",
+      "Bash(python3 -c \"print\\(len\\('futsal,football,basketball,badminton,ground,turf,booking,Bhutan,Thimphu,tournament,match'\\), len\\('Book sports grounds in Bhutan'\\), len\\('Book futsal, football, basketball and badminton grounds in Bhutan.'\\), len\\('Find a free time at a futsal, football, basketball or badminton ground near you and book it in a few taps. Find a team to play, and follow tournaments.'\\)\\)\")"
     ]
   }
 }

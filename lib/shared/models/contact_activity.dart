@@ -1,16 +1,15 @@
 import '../../core/constants/app_constants.dart';
 
 /// Someone getting in touch through Kuzu Help (supabase/updates.sql, section
-/// 24): a tap on Call or WhatsApp on a ground's or a worker's page, or a
-/// ground booked in the app. Only admins read these (contact_activity).
+/// 24): a tap on Call or WhatsApp on a ground's page, or a ground booked in
+/// the app. Only admins read these (contact_activity).
 /// [method] is a ContactMethod value; [userId] is null for a visitor who
 /// wasn't logged in ([visitorId]), or an account since deleted.
 class ContactActivity {
   final String id;
   final String method;
   final String? venueId; // a ground's page, or its booking
-  final String? workerId; // a worker's page
-  final String placeName; // the ground's or the worker's name
+  final String placeName; // the ground's name
   final String? userId;
   final String? visitorId; // the random ID a visitor's browser or phone keeps
   final String? userName;
@@ -25,7 +24,6 @@ class ContactActivity {
     required this.id,
     required this.method,
     this.venueId,
-    this.workerId,
     this.placeName = '',
     this.userId,
     this.visitorId,
@@ -42,7 +40,6 @@ class ContactActivity {
         id: json['id'] as String,
         method: json['method'] as String? ?? ContactMethod.call,
         venueId: json['venue_id'] as String?,
-        workerId: json['worker_id'] as String?,
         placeName: json['place_name'] as String? ?? '',
         userId: json['user_id'] as String?,
         visitorId: json['visitor_id'] as String?,
@@ -54,9 +51,6 @@ class ContactActivity {
         bookingStatus: json['booking_status'] as String?,
         createdAt: DateTime.parse(json['created_at'] as String),
       );
-
-  /// A ground's (its page or a booking), not a worker's.
-  bool get isGround => venueId != null;
 
   /// Someone who wasn't logged in.
   bool get isVisitor => userId == null && visitorId != null;

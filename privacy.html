@@ -37,32 +37,82 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:15px;text-a
 </style>
 </head>
 <body>
-<header><div class="top"><svg viewBox="-6 -4 132 132" aria-hidden="true"><defs><filter id="mbevel" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="1.1" result="b"/><feSpecularLighting in="b" surfaceScale="2.6" specularConstant=".75" specularExponent="22" lighting-color="#fff" result="s"><feDistantLight azimuth="225" elevation="42"/></feSpecularLighting><feComposite in="s" in2="SourceAlpha" operator="in" result="s2"/><feComposite in="SourceGraphic" in2="s2" operator="arithmetic" k1="0" k2="1" k3="0.55" k4="0"/></filter><filter id="mbevelS" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="0.5" result="b"/><feSpecularLighting in="b" surfaceScale="1.6" specularConstant=".8" specularExponent="26" lighting-color="#fff" result="s"><feDistantLight azimuth="225" elevation="40"/></feSpecularLighting><feComposite in="s" in2="SourceAlpha" operator="in" result="s2"/><feComposite in="SourceGraphic" in2="s2" operator="arithmetic" k1="0" k2="1" k3="0.6" k4="0"/></filter><filter id="msoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter><filter id="msoft2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.7"/></filter><filter id="mdrop" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="3" result="b"/><feOffset dx="2" dy="5" result="o"/><feFlood flood-color="#2B1407" flood-opacity=".32"/><feComposite in2="o" operator="in" result="sh"/><feMerge><feMergeNode in="sh"/><feMergeNode in="SourceGraphic"/></feMerge></filter><radialGradient id="mgold" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#FFF6CF"/><stop offset=".28" stop-color="#FFD258"/><stop offset=".7" stop-color="#E39A16"/><stop offset="1" stop-color="#8F560A"/></radialGradient><linearGradient id="mgoldRod" x1="0" x2="1"><stop offset="0" stop-color="#FFE59A"/><stop offset=".45" stop-color="#F3B72C"/><stop offset="1" stop-color="#9C620B"/></linearGradient><linearGradient id="mband" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CF512C"/><stop offset="1" stop-color="#8E2D16"/></linearGradient><linearGradient id="mroof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#95361F"/><stop offset=".55" stop-color="#6E1F12"/><stop offset="1" stop-color="#4E130A"/></linearGradient><linearGradient id="mlightX" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient><pattern id="mtiles" width="3.2" height="40" patternUnits="userSpaceOnUse"><rect x="0" width=".7" height="40" fill="#2A0803" opacity=".26"/><rect x=".7" width=".5" height="40" fill="#fff" opacity=".05"/></pattern><clipPath id="mcR1"><path d="M2 59 Q20 55 30 47 L42 36 H78 L90 47 Q100 55 118 59 Q60 51 2 59 Z"/></clipPath><clipPath id="mcR2"><path d="M32 32 Q42 30 47 25 L60 13 L73 25 Q78 30 88 32 Q60 27 32 32 Z"/></clipPath><clipPath id="mcBody"><path d="M18 56 H102 V92 Q102 100 94 100 H48 L30 114 L33 100 H26 Q18 100 18 92 Z"/></clipPath><linearGradient id="mbody" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="#FFA54C"/><stop offset=".5" stop-color="#EE7B1F"/><stop offset="1" stop-color="#CF5D0E"/></linearGradient><linearGradient id="mchrome" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".35" stop-color="#F3EFE8"/><stop offset=".55" stop-color="#C9C1B5"/><stop offset=".75" stop-color="#F7F4EF"/><stop offset="1" stop-color="#A39B8F"/></linearGradient><mask id="mwm" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120"><g transform="rotate(-35 60 83)"><g fill="#fff"><rect x="39" y="79.5" width="33" height="7" rx="3.5"/><circle cx="75" cy="83" r="8.5"/></g><rect x="76" y="80" width="10" height="6" rx="1" fill="#000"/></g></mask><path id="mBodyP" d="M18 56 H102 V92 Q102 100 94 100 H48 L30 114 L33 100 H26 Q18 100 18 92 Z"/><path id="mRoof1P" d="M2 59 Q20 55 30 47 L42 36 H78 L90 47 Q100 55 118 59 Q60 51 2 59 Z"/><path id="mRoof2P" d="M32 32 Q42 30 47 25 L60 13 L73 25 Q78 30 88 32 Q60 27 32 32 Z"/><rect id="mBandR" x="18" y="56" width="84" height="9"/><rect id="mDrumR" x="46" y="29" width="28" height="8"/></defs><g filter="url(#mdrop)"><use href="#mBodyP" transform="translate(1.440 3.600)" fill="#9C430A"/><use href="#mBodyP" transform="translate(1.400 3.500)" fill="#9C430A"/><use href="#mBodyP" transform="translate(1.360 3.400)" fill="#9C430A"/><use href="#mBodyP" transform="translate(1.320 3.300)" fill="#9C430A"/><use href="#mBodyP" transform="translate(1.280 3.200)" fill="#9C430A"/><use href="#mBodyP" transform="translate(1.240 3.100)" fill="#9C430A"/><use href="#mBodyP" transform="translate(1.200 3.000)" fill="#9C430A"/><use href="#mBodyP" transform="translate(1.160 2.900)" fill="#9C430A"/><use href="#mBodyP" transform="translate(1.120 2.800)" fill="#9C430A"/><use href="#mBodyP" transform="translate(1.080 2.700)" fill="#9C430A"/><use href="#mBodyP" transform="translate(1.040 2.600)" fill="#9C430A"/><use href="#mBodyP" transform="translate(1.000 2.500)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.960 2.400)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.920 2.300)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.880 2.200)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.840 2.100)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.800 2.000)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.760 1.900)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.720 1.800)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.680 1.700)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.640 1.600)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.600 1.500)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.560 1.400)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.520 1.300)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.480 1.200)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.440 1.100)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.400 1.000)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.360 0.900)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.320 0.800)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.280 0.700)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.240 0.600)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.200 0.500)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.160 0.400)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.120 0.300)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.080 0.200)" fill="#9C430A"/><use href="#mBodyP" transform="translate(0.040 0.100)" fill="#9C430A"/><use href="#mBodyP" fill="url(#mbody)" filter="url(#mbevel)"/><g clip-path="url(#mcBody)"><ellipse cx="52" cy="66" rx="46" ry="9" fill="#fff" opacity=".22" filter="url(#msoft)"/><path d="M18 92 Q18 100 26 100 H33 L30 114 L48 100 H94 Q102 100 102 92 V99 H18Z" fill="#000" opacity=".06"/></g><use href="#mBandR" transform="translate(0.720 1.800)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.680 1.700)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.640 1.600)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.600 1.500)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.560 1.400)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.520 1.300)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.480 1.200)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.440 1.100)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.400 1.000)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.360 0.900)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.320 0.800)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.280 0.700)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.240 0.600)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.200 0.500)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.160 0.400)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.120 0.300)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.080 0.200)" fill="#6A1D0C"/><use href="#mBandR" transform="translate(0.040 0.100)" fill="#6A1D0C"/><rect x="18" y="56" width="84" height="9" fill="url(#mband)"/><rect x="18" y="64.4" width="84" height=".9" fill="#5A1708" opacity=".55"/><ellipse cx="36.5" cy="61.6" rx="2.6" ry="1.6" fill="#3A0E04" opacity=".45" filter="url(#msoft2)"/><circle cx="36" cy="60.5" r="2.5" fill="url(#mgold)"/><circle cx="35.2" cy="59.6" r=".7" fill="#fff" opacity=".85"/><ellipse cx="60.5" cy="61.6" rx="2.6" ry="1.6" fill="#3A0E04" opacity=".45" filter="url(#msoft2)"/><circle cx="60" cy="60.5" r="2.5" fill="url(#mgold)"/><circle cx="59.2" cy="59.6" r=".7" fill="#fff" opacity=".85"/><ellipse cx="84.5" cy="61.6" rx="2.6" ry="1.6" fill="#3A0E04" opacity=".45" filter="url(#msoft2)"/><circle cx="84" cy="60.5" r="2.5" fill="url(#mgold)"/><circle cx="83.2" cy="59.6" r=".7" fill="#fff" opacity=".85"/><g clip-path="url(#mcBody)"><path d="M2 59 Q60 51 118 59 L118 64 Q60 57 2 64Z" fill="#2A0803" opacity=".55" filter="url(#msoft)"/></g><g mask="url(#mwm)"><g transform="translate(1.2 2.2)" fill="#3A1505" opacity=".35" filter="url(#msoft2)"><g transform="rotate(-35 60 83)"><rect x="39" y="79.5" width="33" height="7" rx="3.5"/><circle cx="75" cy="83" r="8.5"/></g></g></g><g transform="translate(.5 1)" mask="url(#mwm)"><rect x="0" y="0" width="120" height="120" fill="#8B8478"/></g><g mask="url(#mwm)" filter="url(#mbevelS)"><g transform="rotate(-35 60 83)"><rect x="35" y="72" width="54" height="22" fill="url(#mchrome)"/></g></g><use href="#mDrumR" transform="translate(0.480 1.120)" fill="#6A1D0C"/><use href="#mDrumR" transform="translate(0.440 1.027)" fill="#6A1D0C"/><use href="#mDrumR" transform="translate(0.400 0.933)" fill="#6A1D0C"/><use href="#mDrumR" transform="translate(0.360 0.840)" fill="#6A1D0C"/><use href="#mDrumR" transform="translate(0.320 0.747)" fill="#6A1D0C"/><use href="#mDrumR" transform="translate(0.280 0.653)" fill="#6A1D0C"/><use href="#mDrumR" transform="translate(0.240 0.560)" fill="#6A1D0C"/><use href="#mDrumR" transform="translate(0.200 0.467)" fill="#6A1D0C"/><use href="#mDrumR" transform="translate(0.160 0.373)" fill="#6A1D0C"/><use href="#mDrumR" transform="translate(0.120 0.280)" fill="#6A1D0C"/><use href="#mDrumR" transform="translate(0.080 0.187)" fill="#6A1D0C"/><use href="#mDrumR" transform="translate(0.040 0.093)" fill="#6A1D0C"/><rect x="46" y="29" width="28" height="8" fill="url(#mband)"/><rect x="46" y="29" width="28" height="8" fill="url(#mlightX)"/><use href="#mRoof1P" transform="translate(1.000 3.000)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.967 2.900)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.933 2.800)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.900 2.700)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.867 2.600)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.833 2.500)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.800 2.400)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.767 2.300)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.733 2.200)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.700 2.100)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.667 2.000)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.633 1.900)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.600 1.800)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.567 1.700)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.533 1.600)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.500 1.500)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.467 1.400)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.433 1.300)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.400 1.200)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.367 1.100)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.333 1.000)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.300 0.900)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.267 0.800)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.233 0.700)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.200 0.600)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.167 0.500)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.133 0.400)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.100 0.300)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.067 0.200)" fill="#3A0D05"/><use href="#mRoof1P" transform="translate(0.033 0.100)" fill="#3A0D05"/><use href="#mRoof1P" fill="url(#mroof)" filter="url(#mbevel)"/><g clip-path="url(#mcR1)"><rect x="0" y="30" width="120" height="40" fill="url(#mtiles)"/><rect x="0" y="30" width="120" height="40" fill="url(#mlightX)"/><path d="M30 47 L42 36 H78 L90 47" fill="none" stroke="#C15A35" stroke-width=".9" opacity=".7"/></g><path d="M2 59 Q60 51 118 59" fill="none" stroke="#B5482A" stroke-width=".8" opacity=".9"/><path d="M46 31 H74 V33.5 H46Z" fill="#2A0803" opacity=".45" filter="url(#msoft2)"/><use href="#mRoof2P" transform="translate(0.700 1.960)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.667 1.867)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.633 1.773)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.600 1.680)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.567 1.587)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.533 1.493)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.500 1.400)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.467 1.307)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.433 1.213)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.400 1.120)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.367 1.027)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.333 0.933)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.300 0.840)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.267 0.747)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.233 0.653)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.200 0.560)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.167 0.467)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.133 0.373)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.100 0.280)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.067 0.187)" fill="#3A0D05"/><use href="#mRoof2P" transform="translate(0.033 0.093)" fill="#3A0D05"/><use href="#mRoof2P" fill="url(#mroof)" filter="url(#mbevel)"/><g clip-path="url(#mcR2)"><rect x="0" y="10" width="120" height="25" fill="url(#mtiles)"/><rect x="30" y="10" width="60" height="25" fill="url(#mlightX)"/></g><path d="M32 32 Q60 27 88 32" fill="none" stroke="#B5482A" stroke-width=".7" opacity=".9"/><path d="M47 25 L60 13 L73 25" fill="none" stroke="#C15A35" stroke-width=".6" opacity=".5"/><rect x="59.1" y="2.6" width="2.6" height="8" rx="1.2" fill="#8F560A"/><rect x="58.7" y="2" width="2.6" height="8" rx="1.2" fill="url(#mgoldRod)"/><circle cx="60.4" cy="12.6" r="3.6" fill="#8F560A"/><circle cx="60" cy="12" r="3.6" fill="url(#mgold)"/><circle cx="58.8" cy="10.8" r="1" fill="#fff" opacity=".9"/></g></svg><span class="brand">Kuzu Help</span></div></header>
+<header><div class="top"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+<defs>
+<linearGradient id="m-bg" x1="0" y1="0" x2=".9" y2="1">
+  <stop offset="0" stop-color="#8E2D17"/><stop offset=".5" stop-color="#6E1F12"/><stop offset="1" stop-color="#3F0D06"/>
+</linearGradient>
+<radialGradient id="m-glow" cx=".3" cy=".08" r=".85">
+  <stop offset="0" stop-color="#FFD9A0" stop-opacity=".2"/><stop offset="1" stop-color="#FFD9A0" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="m-rim" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#FFE6A6"/><stop offset=".45" stop-color="#F5B82E"/><stop offset="1" stop-color="#B9791C"/>
+</linearGradient>
+<linearGradient id="m-line" gradientUnits="userSpaceOnUse" x1="0" y1="33" x2="0" y2="87">
+  <stop offset="0" stop-color="#FFF9EE"/><stop offset="1" stop-color="#EBD8BC"/>
+</linearGradient>
+<radialGradient id="m-ball" cx=".36" cy=".3" r=".78">
+  <stop offset="0" stop-color="#FFEDB5"/><stop offset=".5" stop-color="#F5B82E"/><stop offset="1" stop-color="#C27E12"/>
+</radialGradient>
+<mask id="m-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="120">
+  <rect width="120" height="120" fill="#FFFFFF"/><circle cx="60" cy="60" r="13" fill="#000000"/>
+</mask>
+<filter id="m-shadow" x="-10%" y="-10%" width="120%" height="125%" color-interpolation-filters="sRGB">
+  <feDropShadow dx="0" dy="1.4" stdDeviation="1.4" flood-color="#1A0402" flood-opacity=".45"/>
+</filter>
+</defs>
+<rect width="120" height="120" rx="30" fill="url(#m-bg)"/>
+<rect width="120" height="120" rx="30" fill="url(#m-glow)"/>
+<rect x="1.6" y="1.6" width="116.8" height="116.8" rx="28.4" fill="none" stroke="url(#m-rim)" stroke-width="3.2"/>
+<g transform="translate(60 60) scale(1) translate(-60 -60)">
+  <g filter="url(#m-shadow)">
+    <g mask="url(#m-cut)" fill="none" stroke="url(#m-line)" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="24" y="33" width="72" height="54" rx="8"/>
+      <path d="M60 33V87M24 48H33.5V72H24M96 48H86.5V72H96"/>
+    </g>
+    <circle cx="60" cy="60" r="9.2" fill="url(#m-ball)"/>
+  </g>
+  <ellipse cx="56.8" cy="56.4" rx="3.4" ry="2.1" transform="rotate(-35 56.8 56.4)" fill="#FFFFFF" fill-opacity=".45"/>
+</g>
+</svg><span class="brand">Kuzu Help</span></div></header>
 <main>
 <h1>Privacy Policy</h1>
-<p class="date">Effective date: 27 October 2026</p>
+<p class="date">Effective date: 30 October 2026</p>
 
 <div class="summary">
-<p><strong>In short:</strong> Kuzu Help connects people in Bhutan with local skilled workers. We collect only what we need to run the app. Workers’ profiles are shown to app users so customers can contact them. CID documents are private and used only to verify workers. We never sell your data.</p>
+<p><strong>In short:</strong> Kuzu Help helps people in Bhutan find and book sports grounds, find a team to play and follow tournaments. We collect only what we need to run it. Your phone number goes to the ground you book, not to everyone. We never sell your data.</p>
 </div>
 
 <h2>Who we are</h2>
-<p>Kuzu Help (“we”, “us”) is a mobile app operated by Gagen Ghalley, Thimphu, Bhutan. This policy explains how the Kuzu Help app collects, uses, shares and protects your information.</p>
+<p>Kuzu Help (“we”, “us”) is a mobile app and website operated by Gagen Ghalley, Thimphu, Bhutan. This policy explains how Kuzu Help collects, uses, shares and protects your information.</p>
 <p>Contact: <a href="mailto:kuzuhelp@gmail.com">kuzuhelp@gmail.com</a></p>
 
 <h2>Information we collect</h2>
-<h3>All users</h3>
+<h3>Everyone with an account</h3>
 <ul>
-<li><strong>Account details:</strong> your name and your email address or phone number, used to log in with a one-time code.</li>
-<li><strong>Location you choose:</strong> your dzongkhag and town, typed or selected by you. We never store your exact GPS position.</li>
-<li><strong>When you tap Call or WhatsApp</strong> on a sports ground’s or a worker’s page: that you did, which one, when, and your rough area (your dzongkhag and town from your profile, the dzongkhag you are browsing, or the dzongkhag your phone is in if you have let the app use your location). If you are not logged in, a random number kept on your device lets us count a repeated tap once; it does not identify you.</li>
-<li><strong>Profile photo</strong>, if you add one.</li>
-<li><strong>Reviews and reports</strong> you write about workers.</li>
+<li><strong>Account details:</strong> your name and email address, and a password, or the Google or Apple account you choose to sign in with. With Apple you may hide your email; Apple then gives us a private relay address.</li>
+<li><strong>Profile:</strong> a photo if you add one, your phone number if you give one, and the dzongkhag and town you choose.</li>
+<li><strong>Bookings:</strong> the ground and time, your team’s name and how many players, the name and phone number to reach you, how you pay, the journal number of any advance you paid by mBoB or mPay, and any note to the ground.</li>
+<li><strong>Reviews</strong> you write about grounds you played at.</li>
+<li><strong>Tournaments:</strong> for a team you register, its name and logo, the captain’s name, phone and email, and the players’ names and shirt numbers. If you organize a tournament, your mobile number.</li>
+<li><strong>Finding a match:</strong> when your team looks for an opponent, or asks to play one, its name, a phone number and your note.</li>
+<li><strong>Notifications:</strong> a token from your phone so we can send you push notifications.</li>
 </ul>
-<h3>Workers only</h3>
+<h3>Ground managers</h3>
 <ul>
-<li>Services offered, price notes, years of experience, a short description and a WhatsApp number.</li>
-<li><strong>Verification documents:</strong> a photo of your Citizenship Identity Card (CID) and, optionally, training certificates.</li>
+<li>The ground’s details (name, address, phone, WhatsApp, photos and its place on the map), the bookings you take by phone (the name and phone number of who called), your equipment records, the money your ground collects, and your subscription payments, with photos of receipts if you add them.</li>
+</ul>
+<h3>Registering a ground</h3>
+<ul>
+<li>If you send a ground for approval, its details and photos, and your name, email and mobile number, so our team can check it and set up your account.</li>
+</ul>
+<h3>When you tap Call or WhatsApp on a ground’s page</h3>
+<ul>
+<li>That you did, which ground, when, and your rough area: the dzongkhag and town from your profile, the dzongkhag you are browsing, or the dzongkhag your phone is in if you have let the app use your location. If you are not logged in, a random number kept on your device lets us count a repeated tap once; it does not identify you.</li>
+</ul>
+<h3>Your location</h3>
+<ul>
+<li>If you allow it, the app uses your phone’s location on your phone to show the grounds nearest you and how far they are. We don’t store your exact position. A ground manager can use their phone’s location to mark where their ground is; that place is saved as the ground’s.</li>
 </ul>
 <h3>Collected automatically</h3>
 <ul>
@@ -72,64 +122,72 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:15px;text-a
 <h2>How we use your information</h2>
 <ul>
 <li>To create and manage your account and log you in.</li>
-<li>To show approved workers to customers searching for services.</li>
-<li>To count how many people contact or book grounds and workers through Kuzu Help, so we can improve the app and show each ground how many players reach it.</li>
-<li>To verify that workers are who they say they are.</li>
-<li>To display ratings and reviews, and to investigate reports about workers.</li>
-<li>To keep the app safe, prevent misuse and fix problems.</li>
+<li>To make your bookings and send them to the ground, and to tell you and the ground when something changes.</li>
+<li>To run tournaments and match requests: registration, fixtures, results and messages to teams.</li>
+<li>To show grounds their bookings, income and records, and to bill grounds for their subscription.</li>
+<li>To count how many people contact or book grounds through Kuzu Help, so we can improve the app and show each ground how many players reach it.</li>
+<li>To display reviews, keep the app safe, prevent misuse and fix problems.</li>
 <li>To contact you about your account or important changes to the app.</li>
 </ul>
 
 <h2>Who can see your information</h2>
 <div class="wrap"><table>
 <tr><th>Information</th><th>Who can see it</th></tr>
-<tr><td>Approved worker’s name, photo, town, services, prices, experience, phone and WhatsApp number, rating and reviews</td><td>All logged-in app users</td></tr>
-<tr><td>Customer’s name, phone or email, and location</td><td>Only the customer and our admin team</td></tr>
-<tr><td>CID and certificate images</td><td>Only the worker who uploaded them and our admin team</td></tr>
-<tr><td>Reports about workers</td><td>Only the person who reported and our admin team</td></tr>
+<tr><td>Grounds: name, place, photos, prices, times, phone and WhatsApp</td><td>Everyone</td></tr>
+<tr><td>Your booking, with your name, phone, team and payment details</td><td>You, that ground’s manager, and our admin team. Others only see that the time is taken</td></tr>
+<tr><td>Reviews of grounds</td><td>Everyone, without your name</td></tr>
+<tr><td>Tournament teams, squads, fixtures and results</td><td>Everyone, while the tournament is public; once it’s over, the people taking part</td></tr>
+<tr><td>A team’s captain contacts, fees and payments</td><td>The team, whoever runs the tournament, and our admin team</td></tr>
+<tr><td>A team looking for an opponent: its name and note</td><td>Everyone. Its phone number only goes to the team chosen to play, the ground’s manager and our admin team</td></tr>
+<tr><td>Your profile (name, email, phone, area)</td><td>You and our admin team</td></tr>
 <tr><td>Who tapped Call or WhatsApp, or booked, with their name, phone and rough area</td><td>Only our admin team. A ground’s manager sees only how many people got in touch and from which dzongkhags, never who</td></tr>
 </table></div>
 
 <h2>Sharing with service providers</h2>
-<p>We do not sell or rent your personal information. We share it only with service providers that help us run the app, and only as needed:</p>
+<p>We do not sell or rent your personal information. We share it only with service providers that help us run Kuzu Help, and only as needed:</p>
 <ul>
-<li><strong>Supabase</strong> – stores our database, files and login system on cloud servers located in [SINGAPORE / MUMBAI].</li>
-<li><strong>[EMAIL OR SMS PROVIDER NAME]</strong> – sends one-time login codes.</li>
-<li><strong>Google Play</strong> – distributes the app and may collect crash and usage statistics under Google’s own privacy policy.</li>
+<li><strong>Supabase</strong> – stores our database and files on cloud servers outside Bhutan, and runs our login system, which emails one-time codes.</li>
+<li><strong>Google Firebase Cloud Messaging</strong> – delivers push notifications to your phone.</li>
+<li><strong>Google (Gmail)</strong> – sends emails such as invoices to ground managers and tournament news to team captains.</li>
+<li><strong>Google and Apple</strong> – if you choose Continue with Google or Continue with Apple, to confirm who you are.</li>
+<li><strong>OpenStreetMap</strong> – when a ground manager or our team finds a ground’s place on the map, what they look up is sent to OpenStreetMap.</li>
+<li><strong>Cloudflare</strong> – hosts our website.</li>
+<li><strong>Google Play and the Apple App Store</strong> – distribute the app and may collect crash and usage statistics under their own privacy policies.</li>
 </ul>
 <p>We may also share information if required by the laws of Bhutan, or to protect the safety of our users.</p>
 <p>When you tap Call or WhatsApp, your phone’s dialler or the WhatsApp app opens. Anything you share there is handled by your phone provider or by WhatsApp, not by Kuzu Help.</p>
+<p>We do not use your information for advertising, and we do not track you across other companies’ apps or websites.</p>
 
 <h2>How we protect your information</h2>
 <ul>
 <li>All data travels over encrypted (HTTPS) connections.</li>
 <li>Database security rules ensure each user can only access the information they are allowed to see.</li>
-<li>CID documents are kept in private storage that is never publicly accessible.</li>
+<li>Photos of payment receipts, and of grounds sent for approval, are kept in private storage that is never publicly accessible.</li>
 </ul>
 <p>No system is perfectly secure, but we work to protect your information and will inform affected users if a serious breach occurs.</p>
 
 <h2>How long we keep information</h2>
 <ul>
-<li>Account and profile information: until you delete your account.</li>
-<li>CID and certificate images: until your account is deleted, or earlier if you ask us to remove them after verification.</li>
-<li>Reports: up to 12 months after they are closed, to handle repeated problems.</li>
-<li>Records of taps on Call and WhatsApp: when you delete your account, your name and phone are removed from them; what remains (when, which ground or worker, and the dzongkhag) is kept only as anonymous counts.</li>
+<li>Account, profile and bookings: until you delete your account.</li>
+<li>Tournament results: a team you registered stays in the tournament’s results after you delete your account, without being linked to you.</li>
+<li>A ground’s records and billing: as long as the ground is on Kuzu Help, and as the law requires for payments.</li>
+<li>Records of taps on Call and WhatsApp: when you delete your account, your name and phone are removed from them; what remains (when, which ground, and the dzongkhag) is kept only as anonymous counts.</li>
 </ul>
 
 <h2 id="delete-account">Your choices and deleting your account</h2>
 <p>You can view and edit your profile in the app at any time.</p>
 <p><strong>To delete your account and data:</strong></p>
 <ul>
-<li>In the app, open <strong>Profile → Settings → Delete account</strong>, or</li>
-<li>Email <a href="mailto:kuzuhelp@gmail.com">kuzuhelp@gmail.com</a> from the email linked to your account (or include your registered phone number) with the subject “Delete my Kuzu Help account”.</li>
+<li>In the app, open <strong>Settings → Delete account</strong>, or</li>
+<li>Email <a href="mailto:kuzuhelp@gmail.com">kuzuhelp@gmail.com</a> from the email linked to your account with the subject “Delete my Kuzu Help account”.</li>
 </ul>
-<p>We delete your account, profile, photos, verification documents, services and reviews within 30 days. Some limited records may be kept longer if required by law.</p>
+<p>Deleting in the app removes your account, profile, photo, bookings and reviews straight away; by email, we do it within 30 days. Some limited records may be kept longer if required by law.</p>
 
 <h2>Children</h2>
 <p>Kuzu Help is intended for people aged 18 and over. We do not knowingly collect information from children. If you believe a child has created an account, please contact us and we will delete it.</p>
 
 <h2>Changes to this policy</h2>
-<p>We may update this policy as the app changes. We will update the effective date above and, for important changes, notify users in the app.</p>
+<p>We may update this policy as Kuzu Help changes. We will update the effective date above and, for important changes, notify users in the app.</p>
 
 <h2>Contact us</h2>
 <p>Questions about this policy or your data: <a href="mailto:kuzuhelp@gmail.com">kuzuhelp@gmail.com</a></p>

@@ -1,5 +1,5 @@
-/// Maps the venue_reviews table (supabase/updates.sql, section 13). Like
-/// workers' reviews, they don't show the customer's name.
+/// Maps the venue_reviews table (supabase/updates.sql, section 13). They
+/// don't show the player's name.
 class VenueReview {
   final String id;
   final String venueId;

@@ -15,7 +15,7 @@ import '../../core/strings/app_strings.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/theme_mode.dart';
 import '../../core/utils/launcher_utils.dart';
-import '../../features/customer/providers/search_providers.dart';
+import '../../features/grounds/providers/area_providers.dart';
 import '../../features/grounds/providers/venue_providers.dart';
 import '../../features/grounds/widgets/sport_icon.dart';
 import '../../features/grounds/widgets/venue_card.dart';

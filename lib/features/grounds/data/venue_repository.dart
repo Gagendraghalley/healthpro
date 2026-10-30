@@ -252,7 +252,7 @@ class VenueRepository {
   }
 
   /// Gives the venue its manager, or none ([managerId] null). The database
-  /// refuses admins', workers' and deactivated accounts (Postgres error 22023).
+  /// refuses admins' and deactivated accounts (Postgres error 22023).
   Future<void> setVenueManager(String venueId, String? managerId) async {
     await _db.rpc('set_venue_manager', params: {'venue': venueId, 'manager': managerId});
   }

@@ -16,9 +16,9 @@ import '../utils/price_utils.dart';
 class AppStrings {
   static const appName = 'Kuzu Help';
 
-  // Welcome (A2). Sports lead: grounds and tournaments first, home services after.
+  // Welcome (A2): grounds first, then tournaments.
   static const welcomeTitle = 'Book a ground.\nPlay your game.';
-  static const tagline = 'Sports grounds, tournaments and trusted home services, all in one app.';
+  static const tagline = 'Book sports grounds near you, find a team to play and follow tournaments.';
   static const trustVerified = 'Verified';
   static const trustReviews = 'Real reviews';
   static const trustNearby = 'Near you';
@@ -29,16 +29,6 @@ class AppStrings {
   static const browseGroundsInfo = 'See free times at grounds near you and book by the hour.';
   static String sportGrounds(String sport) => '${sportLabel(sport)} grounds';
   static const tournamentsInfo = 'Football and futsal fixtures, tables and results. Register your team.';
-  static const moreFromKuzuHelp = 'More from Kuzu Help';
-  static const homeServicesInfo = 'Find verified plumbers, electricians, carpenters and more, or join as a worker.';
-  // Home services, split in two once chosen.
-  static const homeServicesQuestion = 'Are you looking for help, or offering it?';
-  static const needService = 'Find a service';
-  static const needServiceWho = 'I need help at home';
-  static const needServiceInfo = 'Compare verified workers near you, then call, WhatsApp or send a job request.';
-  static const offerService = 'Offer your services';
-  static const offerServiceWho = 'I am a worker';
-  static const offerServiceInfo = 'Add your services and prices. Once our team checks your CID, customers can find you.';
   static const alreadyHaveAccount = 'Already have an account?';
 
   // Login (A3, A4, A5)
@@ -63,11 +53,7 @@ class AppStrings {
   static const sendingCode = 'Sending code…';
   static const wrongPassword =
       "Wrong email or password. If you haven't set a password yet, tap 'Forgot password?'.";
-  static String signingUpAs(String role) => switch (role) {
-        UserRole.worker => 'You are signing up to offer your services.',
-        UserRole.player => 'You are signing up to book sports grounds.',
-        _ => 'You are signing up to find workers.',
-      };
+  static String signingUpAs(String role) => 'You are signing up to book sports grounds.';
   static const newHereCreateAccount = 'New to Kuzu Help? Create an account';
   static const continueWithGoogle = 'Continue with Google';
   static const orUseEmail = 'or use your email';
@@ -77,12 +63,6 @@ class AppStrings {
   static const appleSignInFailed =
       "Couldn't sign in with Apple. Please try again, or use your email.";
   static const signInMethodOff = "This way of signing in isn't available yet. Please use your email.";
-  static const alreadyRegisteredTitle = 'This email is already registered';
-  static const alreadyRegisteredHelp = 'Log in with this email and your password instead. '
-      "Forgot your password? Tap 'Forgot password?' on the log in screen.";
-  static const alreadyRegisteredWorkerTip =
-      'To offer your services, sign up with another email, or ask our team to add it to this account.';
-  static const logInInstead = 'Log in instead';
   static const createPasswordTitle = 'Create a password';
   static const newPasswordTitle = 'Choose a new password';
   static const createPasswordHint = "You'll use it with your email to log in next time.";
@@ -106,9 +86,7 @@ class AppStrings {
   static const passwordChanged = 'Your password is changed';
   static const reauthenticationNeeded =
       "For your safety, please log out and use 'Forgot password?' to change your password.";
-  static const noAccountFound =
-      'No account uses this email yet. Go back and choose '
-      '"$needService" or "$offerService" to sign up.';
+  static const noAccountFound = 'No account uses this email yet. Tap "$newHereCreateAccount" below to sign up.';
   static const verifyTitle = 'Check your email';
   static String codeSentTo(String email) => 'Enter the 6-digit code we sent to $email';
   static const enterCode = 'Enter the 6-digit code';
@@ -119,20 +97,7 @@ class AppStrings {
   static const wrongCode = 'That code is wrong or has expired. Please try again.';
   static const tooManyAttempts = 'Too many attempts. Please wait a minute and try again.';
 
-  // Worker (B)
-  static const pendingMessage =
-      'Your profile is being checked. This usually takes 1–2 days.';
-  static const availableForWork = 'Available for work';
-  static const notAvailable = 'Not available';
-  static const cidExplanation =
-      'We need a photo of your CID to confirm who you are. '
-      'It stays private and is only seen by our team.';
-  static String setupStep(int step, int of) => 'Step $step of $of';
-
-  // B1 Profile setup
-  static const workerProfileTitle = 'Your worker profile';
-  static const workerProfileHint = 'This is what customers see. Clear details get more calls.';
-  static const photoHint = 'A clear photo of your face helps customers trust you.';
+  // Photos, phone numbers and places, on forms everywhere
   static const addPhoto = 'Add photo';
   static const changePhoto = 'Change photo';
   static const takePhoto = 'Take a photo';
@@ -140,108 +105,27 @@ class AppStrings {
   static const photoAccessDenied =
       'Could not open the camera or photos. Please allow access in your phone settings.';
   static const photoNotUsable = "That photo couldn't be used. Please try another one (a JPG or PNG).";
-  static const mobileNumber = 'Mobile number (calls and WhatsApp)';
   static const mobileHint = '17XXXXXX or 77XXXXXX';
   static const invalidMobile = 'Please enter an 8-digit number starting with 17 or 77';
   static const dzongkhag = 'Dzongkhag';
   static const chooseDzongkhag = 'Please choose your dzongkhag';
   static const town = 'Town or village (optional)';
-  static const yearsExperience = 'Years of experience';
-  static const invalidYears = 'Please enter a number from 0 to 60';
-  static const bio = 'About you (optional)';
-  static const bioHint = 'e.g. I have fixed taps, pipes and water tanks in Thimphu for 8 years.';
-  static const saveAndContinue = 'Save and continue';
   static const save = 'Save';
   static const saved = 'Saved';
-
-  // B2 Services and prices
-  static const servicesTitle = 'Your services';
-  static const servicesHint =
-      'Tick the work you do. A price is optional, but customers find it helpful.';
-  static const priceNote = 'Price (optional)';
-  static const priceNoteHint = 'e.g. Nu 500 per visit';
-  static const chooseOneService = 'Please choose at least one service';
-
-  // B3 Verification
-  static const verificationTitle = 'Confirm who you are';
-  static const cidPhoto = 'CID card photo';
-  static const certificatePhoto = 'Training certificate (optional)';
-  static const certificateHint = 'If you have one, it shows our team you are trained.';
-  static const tapToAddPhoto = 'Tap to take or choose a photo';
   static const photoReady = 'Photo ready to send. Tap to change.';
-  static const alreadySent = 'Already sent. Tap to replace.';
-  static const addCidPhoto = 'Please add a photo of your CID card';
-  static const consent =
-      'I agree that the Kuzu Help team may look at these documents to confirm who I am.';
-  static const consentNeeded = 'Please tick the box to agree';
-  static const sendForChecking = 'Send for checking';
 
-  // B4 Pending approval
-  static const pendingTitle = 'Thanks! We have your details';
-  static const rejectedTitle = 'Your profile needs changes';
-  static const rejectedMessage = 'Please fix the details below, then send them for checking again.';
-  static const approvedTitle = "You're approved!";
-  static const approvedMessage = 'Customers can now find you and call you.';
   static const adminNoteLabel = 'Message from our team';
-  static const stepProfile = 'Profile';
-  static const stepServices = 'Services';
-  static const stepDocuments = 'Documents';
-  static const stepTeamCheck = 'Checked by our team';
-  static const stepDone = 'Done';
-  static const stepWaiting = 'Waiting';
-  static const needChanges = 'Need to change something?';
   static const editProfile = 'Edit profile';
-  static const editServices = 'Edit services';
-  static const updateDocuments = 'Update documents';
-  static const sendAgain = 'Send for checking again';
-  static const checkAgain = 'Check again';
-  static const goToDashboard = 'Go to my dashboard';
-
-  // B5 Worker dashboard
-  static const availableHint = 'Customers can see you are taking work.';
-  static const notAvailableHint = 'Customers see that you are busy right now.';
-  static const yourServices = 'Your services';
   static const edit = 'Edit';
-  static const seePublicProfile = 'View my public profile';
-  static const recentReviews = 'Recent reviews';
-  static const noReviewsForWorker = 'No reviews yet. Reviews from your customers will show here.';
-  static const notListedNow = "Customers can't see your profile right now.";
-  static const seeMyStatus = 'See my status';
-
-  // Customer (C)
   static const call = 'Call';
   static const whatsapp = 'WhatsApp';
   static const writeReview = 'Write a review';
-  static const reportWorker = 'Report this worker';
-  static const verified = 'Verified';
   static const available = 'Available';
-  static String noWorkersYet(String service) =>
-      'No ${service.toLowerCase()}s in this area yet – check back soon';
-  static String noWorkersAnywhere(String service) =>
-      'No ${service.toLowerCase()}s yet – check back soon';
   static const allDzongkhags = 'All dzongkhags';
-  static const awaitingApproval = 'Awaiting approval';
-  static const notApproved = 'Not approved';
 
-  // Admin (Phase 5): approving workers
-  static const adminCheck = 'Admin check';
-  static const adminPendingHint =
-      "Customers can't see this worker until you approve them. Check their details and CID first.";
-  static const adminApprovedHint = 'Approved: customers can find and call this worker.';
-  static const adminRejectedHint =
-      'Rejected: the worker sees your note and can send their details again.';
-  static const cid = 'CID';
-  static const certificate = 'Certificate';
-  static const noDocumentsYet = "They haven't sent their documents yet.";
+  // Admin (Phase 5)
   static const approve = 'Approve';
   static const reject = 'Reject';
-  static String workerApproved(String name) => '$name is approved. Customers can now see them.';
-  static String workerRejected(String name) => '$name is rejected. They will see your note.';
-  static const rejectTitle = 'What should they fix?';
-  static const rejectHint = 'e.g. Your CID photo is blurry. Please take it again in good light.';
-  static const rejectNoteNeeded = 'Please tell the worker what to fix';
-  static const workersAwaitingApproval = 'Workers awaiting approval';
-  static const noneAwaitingApproval = 'No workers are waiting for approval.';
   static const close = 'Close';
   static const databaseUpdateNeeded =
       'The database needs an update: run supabase/updates.sql in the Supabase SQL Editor.';
@@ -257,15 +141,12 @@ class AppStrings {
   static const deactivateTitle = 'Deactivate this account?';
   static const deactivateHint = 'Reason (they will see it), e.g. Several reports of not showing up.';
   static const deactivate = 'Deactivate';
-  static const deactivatedWorkerHint =
-      "Deactivated: customers can't see this worker, and they can't use the app.";
   static String userDeactivated(String name) => '$name is deactivated.';
   static String userReactivated(String name) => '$name can use the app again.';
   static const adminsCantBeDeactivated = "Admins can't be deactivated or deleted.";
   static String deleteUserTitle(String name) => "Delete $name's account?";
   static String deleteUserMessage(String role) => [
-        'Their profile, photos, reviews, reports, job requests and bookings are deleted for good.',
-        if (role == UserRole.worker) 'Their worker profile and documents too.',
+        'Their profile, photo, reviews and bookings are deleted for good.',
         if (role == UserRole.groundManager)
           "Their venues stay, without a manager, and can't be booked until you choose another. "
               'Bookings they took by phone, and time they blocked, are deleted.',
@@ -273,241 +154,57 @@ class AppStrings {
             'To keep someone out, deactivate them instead.',
       ].join('\n\n');
   static String userDeleted(String name) => "$name's account is deleted.";
-  static const editRoles = 'Edit roles';
-  static String rolesTitle(String name) => 'Roles for $name';
-  static String roleHint(String role) => switch (role) {
-        UserRole.worker => 'Offers services. Our team checks them before customers see them.',
-        UserRole.groundManager => 'Chosen from Sports venues, with the venue they run.',
-        UserRole.player => 'Sports grounds: books grounds.',
-        _ => 'Home services: finds and contacts workers.',
-      };
-  static const workerNotWithManager = "A ground manager can't be a worker too.";
-  static String mainRoleNote(String role) => 'Main role: ${roleLabel(role)}. It decides the screen they start on.';
-  static const pickARole = 'Choose at least one role.';
-  static String rolesSaved(String name) => 'Roles saved for $name.';
   static const userDeletionNeedsUpdate =
       'Deleting users needs the latest delete-account function: deploy '
       'supabase/functions/delete-account in Supabase again.';
-  static const openWorkerPage = 'Open worker page';
-
-  // Admin: reports from customers (C5)
-  static const reports = 'Reports';
-  static String reportStatusLabel(String status) => switch (status) {
-        ReportStatus.reviewed => 'Reviewed',
-        ReportStatus.closed => 'Closed',
-        _ => 'Open',
-      };
-  static String noReports(String status) => 'No ${reportStatusLabel(status).toLowerCase()} reports.';
-  static String reportedBy(String name) => 'Reported by ${name.isEmpty ? 'a customer' : name}';
-  static const reportHandlingHint = "Check the worker's page, and deactivate them there if needed. "
-      'The customer who sent the report is told when you mark it reviewed or closed.';
-  static const markReviewed = 'Mark as reviewed';
-  static const closeReport = 'Close report';
-  static const reopenReport = 'Open again';
-  static String reportStatusChanged(String status) => switch (status) {
-        ReportStatus.reviewed => 'Marked as reviewed. The customer who sent it is told.',
-        ReportStatus.closed => 'Report closed. The customer who sent it is told.',
-        _ => 'The report is open again.',
-      };
 
   // Shown to a deactivated user
   static const deactivatedTitle = 'Your account is deactivated';
   static const deactivatedMessage = "You can't use Kuzu Help with this account. "
       'If you think this is a mistake, please contact the Kuzu Help team.';
-  static const whatsappGreeting =
-      'Kuzuzangpo! I found you on Kuzu Help and would like to ask about your work.';
+  static const whatsappGreeting = 'Kuzuzangpo! I found you on Kuzu Help.';
   /// A ground's WhatsApp, from its page.
   static String venueGreeting(String venue) =>
       'Kuzuzangpo! I found $venue on Kuzu Help and would like to ask about booking a time.';
   /// A ground's WhatsApp, from a booking on My bookings.
   static String bookingGreeting(String venue) => "Kuzuzangpo! I'm writing about my booking at $venue on Kuzu Help.";
 
-  // C1 Customer home
+  // Greeting, and choosing an area
   static String greeting(String? name) =>
       name == null || name.isEmpty ? 'Kuzuzangpo!' : 'Kuzuzangpo, $name';
-  static const whatDoYouNeed = 'What do you need help with?';
   static const yourArea = 'Your area';
   static const chooseArea = 'Choose your dzongkhag';
   static const searchDzongkhags = 'Type a dzongkhag or town';
   static const dzongkhagComingSoon = 'Coming soon'; // beside a dzongkhag not open yet (kLiveDzongkhags)
   static String nothingMatches(String typed) => 'Nothing matches "$typed".';
-  static const trustNote = 'Every worker is checked by our team before they appear here.';
-  static const tapAService = 'Tap a service to see trusted workers near you.';
-  static const noServicesYet = 'No services are listed yet – check back soon.';
 
-  // C2 Worker list
-  static const sortBy = 'Sort by';
-  static String sortLabel(WorkerSort sort) => switch (sort) {
-        WorkerSort.rating => 'Highest rated',
-        WorkerSort.reviews => 'Most reviews',
-        WorkerSort.experience => 'Most experienced',
-      };
+  // Ratings and reviews
   static String reviewCount(int n) => n == 1 ? '1 review' : '$n reviews';
-  static String years(int n) => n == 1 ? '1 year' : '$n years';
   static const noReviewsShort = 'No reviews yet';
-  static String workerCount(int n) => n == 1 ? '1 worker' : '$n workers';
-
-  // C3 Worker details
   static const rating = 'Rating';
   static const reviews = 'Reviews';
-  static const yearsLabel = 'Years of work';
-  static const newWorker = 'New';
   static const about = 'About';
-  static const services = 'Services';
-  static const servicesAndPrices = 'Services and prices';
-  static const verifiedExplainer = 'Kuzu Help has checked their CID and certificate.';
   static const askForPrice = 'Ask for the price';
   static const editReview = 'Edit your review';
-  static const noReviewsYet = 'No reviews yet. Be the first to share how the work went.';
-  static const workerNotListed = 'This worker is not listed any more.';
-  static const notAvailableNow = 'Not taking new work right now. You can still call to ask.';
-  static const yourPublicProfile = 'This is how customers see your profile.';
   static const cannotOpenPhone = 'Could not open the phone app on this device.';
   static const cannotOpenWhatsapp = 'Could not open WhatsApp. Is it installed?';
-
-  // C4 Write a review
-  static const howWasTheWork = 'How was the work?';
   static String ratingWord(int stars) =>
       const ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'][stars];
   static String starsLabel(int n) => n == 1 ? '1 star' : '$n stars';
   static String ratedOutOf5(double rating) => 'Rated ${rating.toStringAsFixed(1)} out of 5';
   static const chooseRating = 'Please tap the stars to give a rating';
-  static const reviewComment = 'Tell others about the work (optional)';
-  static const reviewCommentHint = 'Was it on time? Was the price fair? Would you call again?';
+  static const reviewComment = 'Tell others about the ground (optional)';
   static const postReview = 'Post review';
   static const updateReview = 'Update review';
   static const reviewSaved = 'Thank you for your review!';
-
-  // C5 Report a worker
-  static const reportIntro =
-      'Tell us what went wrong. Our team reads every report, '
-      'and the worker is not told who reported them.';
-  static const whatHappened = 'What happened?';
-  static String reportReason(String code) => switch (code) {
-        'did_not_show_up' => 'Did not show up',
-        'poor_work' => 'Poor quality work',
-        'overcharged' => 'Charged too much',
-        'rude_or_unsafe' => 'Rude or unsafe behaviour',
-        _ => 'Something else',
-      };
-  static const chooseReason = 'Please choose what happened';
-  static const reportDetails = 'Details';
-  static const reportDetailsOptional = 'Details (optional)';
-  static const reportDetailsHint = 'What happened, and when?';
-  static const reportDetailsNeeded = 'Please tell us what happened';
-  static const sendReport = 'Send report';
-  static const reportSent = 'Thank you. Our team will look into it.';
-
-  // Reviews only after getting in touch; workers' replies
-  static const reviewAfterContact =
-      'You can review this worker after you call, message or send them a job request.';
   static const reply = 'Reply';
-  static const editReply = 'Edit reply';
-  static const replyTitle = 'Reply to this review';
-  static const replyHint = 'e.g. Thank you! Sorry I was late, the road was closed.';
-  static const replyNeeded = 'Please write your reply';
-  static const replyFromWorker = 'Reply from the worker';
-  static const replySaved = 'Your reply is saved. The customer is told.';
-
-  // Photos of past work
-  static const workPhotos = 'Photos of work';
-  static const yourWorkPhotos = 'Photos of your work';
-  static String workPhotosHint(int max) =>
-      'Show customers jobs you have finished. They see these on your page. Up to $max photos.';
-  static const noWorkPhotos = 'No photos yet. Add photos of jobs you have finished.';
-  static String workPhotosFull(int max) => 'You have $max photos. Remove one to add another.';
-  static const removePhotoTitle = 'Remove this photo?';
   static const remove = 'Remove';
-  static const photoAdded = 'Photo added. Customers can see it now.';
-
-  // Search and saved workers
-  static const searchWorkers = 'Search workers by name';
-  static const typeToSearch = 'Type at least 2 letters of a name.';
-  static String noWorkersNamed(String name) => 'No workers called "$name" yet.';
-  static const availableNow = 'Available now';
-  static String noneAvailableNow(String service) =>
-      'No ${service.toLowerCase()}s are available right now. Turn off "$availableNow" to see everyone.';
-  static const savedWorkers = 'Saved workers';
-  static const saveWorker = 'Save worker';
-  static const unsaveWorker = 'Remove from saved workers';
-  static const workerSaved = 'Saved. Find them under Saved workers.';
-  static const workerUnsaved = 'Removed from saved workers.';
-  static const noSavedWorkers = "No saved workers yet. Tap the heart on a worker's page to save them.";
-
-  // Job requests
-  static const requestJob = 'Request a job';
-  static const myJobRequests = 'My job requests';
-  static const jobRequests = 'Job requests';
-  static String jobRequestIntro(String name) =>
-      "Tell $name what you need. They'll answer here, and can call you on your number.";
-  static const jobService = 'Service';
-  static const jobDescription = 'What needs doing?';
-  static const jobDescriptionHint = 'e.g. The kitchen tap drips and the pipe under the sink leaks.';
-  static const describeJob = 'Please describe the job';
-  static const jobWhen = 'When do you need it? (optional)';
-  static const jobWhenHint = 'e.g. Tomorrow morning, or any weekday';
-  static const jobAddress = 'Where is the job?';
-  static const jobAddressHint = 'e.g. Changzamtog, near the school';
-  static const enterAddress = 'Please say where the job is';
   static const jobPhone = 'Your phone number';
-  static const jobPhoto = 'Photo of the job (optional)';
-  static const jobPhotoHint = "A photo helps the worker see what's needed.";
   static const sendRequest = 'Send request';
-  static const jobRequestSent = "Request sent. We'll let you know when they answer.";
-  static const jobAlreadyOpen = 'You already have an open request with this worker.';
-  static const seeYourRequest = 'See your job request';
-  static const workerNotTakingWork = "This worker isn't taking new work right now.";
-  static String jobStatusLabel(String status) => switch (status) {
-        JobStatus.accepted => 'Accepted',
-        JobStatus.declined => 'Declined',
-        JobStatus.cancelled => 'Cancelled',
-        JobStatus.completed => 'Done',
-        _ => 'Waiting for answer',
-      };
-  static const activeJobs = 'Active';
-  static const pastJobs = 'Past';
-  static String noJobs({required bool active, required bool asWorker}) => active
-      ? asWorker
-          ? 'No job requests right now. New ones show here and under the bell.'
-          : 'No open requests. Find a worker and tap "$requestJob".'
-      : 'Nothing here yet.';
-  static String newJobRequests(int n) =>
-      n == 0 ? 'No new requests' : n == 1 ? '1 new request' : '$n new requests';
-  static String jobFrom(String name) => 'From ${name.isEmpty ? 'a customer' : name}';
-  static String jobTo(String name) => 'To ${name.isEmpty ? 'a worker' : name}';
-  static const jobWhenLabel = 'When';
-  static const jobWhereLabel = 'Where';
   static const jobPhoneLabel = 'Phone';
-  static const messageFromWorker = 'Message from the worker';
-  static const acceptJob = 'Accept';
-  static const declineJob = 'Decline';
-  static const markDone = 'Mark as done';
-  static const cancelRequest = 'Cancel request';
-  static const acceptJobTitle = 'Accept this job?';
-  static const acceptJobHint = 'Message for the customer (optional), e.g. I can come at 9am.';
-  static const declineJobTitle = 'Decline this job?';
-  static const declineJobHint = 'Reason (optional), e.g. I am fully booked this week.';
-  static const cancelRequestTitle = 'Cancel this request?';
-  static const markDoneTitle = 'Mark this job as done?';
-  static const keepIt = 'Keep it';
-  static String jobStatusChanged(String status) => switch (status) {
-        JobStatus.accepted => 'Accepted. The customer is told.',
-        JobStatus.declined => 'Declined. The customer is told.',
-        JobStatus.cancelled => 'Request cancelled.',
-        _ => 'Marked as done.',
-      };
-
-  // C1 Customer home: the three services
-  static const homeServices = 'Home services';
-  static const sportsGrounds = 'Sports grounds';
-  static const partyDining = 'Party & dining';
-  static const comingSoon = 'Soon';
-  static const bookAGround = 'Book a ground for any sport near you';
-  static const planAParty = 'Plan a farewell, birthday or office party';
-  static const partyComingSoon = 'Coming soon: book restaurants and bars for farewells, birthdays, '
-      'office parties and more, right here in Kuzu Help.';
 
   // Sports grounds: finding one
+  static const sportsGrounds = 'Sports grounds';
   static const allSports = 'All sports';
   static String sportLabel(String sport) => switch (sport) {
         Sport.futsal => 'Futsal',
@@ -534,7 +231,6 @@ class AppStrings {
   // Play tonight (supabase/updates.sql, section 21): every free time left
   // today (or tomorrow) at the grounds in the chosen area, a tap from booking.
   static const playTonight = 'Play tonight';
-  static const playTonightHint = 'Every free time left today, a tap from booking';
   /// On the grounds' list: '6 free times left today'.
   // The shortcuts above the grounds: Play tonight, Find a match, Tournaments.
   static String playTonightShort(int n) => n == 0 ? "See what's free" : '$n free today';
@@ -549,11 +245,6 @@ class AppStrings {
   static const bookThenPostHint = 'Book a ground, then post your game from My bookings: teams ask to play you.';
   static String nextBooking(String when, String venue) => 'Next: $when · $venue';
 
-  static String freeTimesToday(int n) => switch (n) {
-        0 => playTonightHint,
-        1 => '1 free time left today',
-        _ => '$n free times left today',
-      };
   /// Over the list: '6 free times at 3 grounds · Tap a time to book it.'
   static String freeTimesSummary(int times, int grounds) =>
       '${times == 1 ? '1 free time' : '$times free times'} at ${grounds == 1 ? '1 ground' : '$grounds grounds'}. '
@@ -702,7 +393,6 @@ class AppStrings {
   static const alreadyBookedHereShort =
       'You already have a booking at this ground. You can book it again once that time is over.';
   static const timeNotBookable = "This time can't be booked. Please choose another.";
-  static const ownGround = 'This is your own ground. Block the time from your bookings instead.';
 
   // Sports grounds: My bookings (customers)
   static const upcoming = 'Upcoming';
@@ -846,7 +536,6 @@ class AppStrings {
   static const copyToOtherDays = 'Copy to other days';
   static const monToFri = 'Mon – Fri';
   static const satAndSun = 'Sat & Sun';
-  static String copiedTimes(int fromWeekday, String to) => "${weekdayLong(fromWeekday)}'s times copied to $to";
   static const weekAtAGlance = 'Week at a glance';
   static const glanceBookable = 'Times to book';
   static const glanceOverlap = 'Overlapping';
@@ -913,7 +602,7 @@ class AppStrings {
       };
   static String blockedFor(String? reason) =>
       reason == null || reason.trim().isEmpty ? 'Blocked' : 'Blocked: ${reason.trim()}';
-  static String bookedBy(String name) => name.isEmpty ? 'A customer' : name;
+  static String bookedBy(String name) => name.isEmpty ? 'A player' : name;
   // Today at a glance, bookings by day, and quick answers
   static const todayAtGround = 'Today at the ground';
   static String bookingCount(int n) => n == 1 ? '1 booking' : '$n bookings';
@@ -1082,7 +771,7 @@ class AppStrings {
   static const notPaidYetLabel = 'Not paid yet';
   /// 'Not paid yet (2)'.
   static String notPaidYet(int bookings) => '$notPaidYetLabel ($bookings)';
-  /// 'Karma Wangdi · Changzamtog FC', or 'A customer'.
+  /// 'Karma Wangdi · Changzamtog FC', or 'A player'.
   static String bookerAndTeam(String name, String? team) =>
       [bookedBy(name), if (team != null && team.trim().isNotEmpty) team.trim()].join(' · ');
   static const byDay = 'By day';
@@ -1346,7 +1035,6 @@ class AppStrings {
   static const opponentPosted = 'Posted. Teams can now ask to play under Find a match.';
   static const alreadySearching = 'This game is already looking for an opponent.';
   static const gameOver = 'This game has started, or it is cancelled.';
-  static const gameEndsBeforeStart = 'The game ends after it starts: choose a later time.';
   // Where a search stands.
   static String opponentStatusLabel(String status, {bool over = false}) => switch (status) {
         _ when over && OpponentStatus.isLive(status) => 'Over',
@@ -1434,12 +1122,6 @@ class AppStrings {
   static const searchStoppedByTeam = 'Stopped. Teams that asked are told.';
   // Find a match: everyone, logged in or not.
   static const findMatch = 'Find a match';
-  static const findMatchHint = 'Teams looking for an opponent';
-  static String openMatchesCount(int n) => switch (n) {
-        0 => findMatchHint,
-        1 => '1 team needs an opponent',
-        _ => '$n teams need an opponent',
-      };
   static const openMatches = 'Open matches';
   static const yourRequests = 'Your requests';
   static String noOpenMatches({required bool everywhere}) => everywhere
@@ -1471,7 +1153,6 @@ class AppStrings {
   static const logInToPlayNote = 'Create a free account with your name and email, or log in. You come straight back '
       'here to ask to play.';
   static const createAccountToPlay = 'Create a free account to play';
-  static const addGroundsToPlay = 'Add sports grounds to this account to ask to play a match.';
   /// A request to play, for the player: where it stands.
   static String myReplyStatusLabel(String status, {required String postStatus, required bool over}) => switch (status) {
         OpponentReplyStatus.accepted => over ? 'Played' : 'You play!',
@@ -1548,7 +1229,7 @@ class AppStrings {
       ? '$name now runs this ground. Tell them to log in with $email and "$forgotPassword".'
       : '$name now runs this ground. They are told in the app.';
   static const managerNotAllowed =
-      "This email is an admin's, a worker's or a deactivated account. Please use another email for the ground.";
+      "This email is an admin's or a deactivated account. Please use another email for the ground.";
   static const managerSetupMissing =
       'Adding managers is not set up yet: deploy supabase/functions/create-venue-manager in Supabase.';
 
@@ -1601,7 +1282,6 @@ class AppStrings {
   static const placeLabel = 'Place';
   static const addressLabel = 'Address';
   static const groundLabel = 'Ground';
-  static const surfaceLabel = 'Surface';
   static const confirmsAtOnce = 'Confirmed at once';
   static const confirmsByHand = 'The manager confirms each one';
   static const rulesLabel = 'Cancellation rules';
@@ -1727,7 +1407,6 @@ class AppStrings {
       };
   static String daysBack(int days) => '$days days';
   static const allTime = 'All time';
-  static const workersLabel = 'Workers';
   static String contactTotals({required int calls, required int whatsapps, required int bookings}) => [
         calls == 1 ? '1 call' : '$calls calls',
         '$whatsapps WhatsApp',
@@ -2012,7 +1691,6 @@ class AppStrings {
   static const tournamentsComingUp = 'Coming up';
   static const tournamentsFinished = 'Finished';
   static const tournamentNotFound = "This tournament isn't available.";
-  static String teamsCount(int n) => n == 1 ? '1 team' : '$n teams';
   static String seasonLabel(String season) => 'Season $season';
 
   /// 'Sat 7 Nov 2026', or 'Sat 7 Nov – Sun 8 Nov 2026'.
@@ -2057,10 +1735,8 @@ class AppStrings {
   static const logInToOrganizeNote =
       'Create a free account with your name and email, or log in. You come straight back here.';
   static const createAccountToOrganize = 'Create a free account';
-  static const addGroundsToOrganize = 'Add sports grounds to this account to organize a tournament.';
   static const organizeTournamentHint = 'Choose a ground and your days; once its manager agrees, teams register here.';
   static const organizeHere = 'Hold a tournament here';
-  static const organizeHereHint = "Ask this ground's manager for it on your days";
   static const chooseGroundTitle = 'Where will it be played?';
   static const chooseGroundHint = "Its manager gets your request for the days and times you choose.";
   static const searchGroundsField = 'Search grounds';
@@ -2125,7 +1801,6 @@ class AppStrings {
   static String aboutYourTournament(String name) => 'Hello, I am writing about your tournament $name on Kuzu Help.';
   static const requestAgreed = 'Agreed. The time is held on your ground, and the organizer has been told.';
   static const requestDeclined = 'Declined. The organizer has been told.';
-  static const dailyFromTo = 'Each day';
 
   // A tournament's page
   static const overview = 'Overview';
@@ -2255,7 +1930,6 @@ class AppStrings {
   static const thirdPlaceMatch = 'Third-place match';
   static String matchNumber(int number) => 'Match $number';
   static const postponed = 'Postponed';
-  static const versus = 'v';
   static const fullTime = 'Full time';
   static const daysLabel = 'Days';
   static const allDays = 'All days';
@@ -2501,8 +2175,6 @@ class AppStrings {
   static const logInToRegisterNote =
       'Teams register with a free Kuzu Help account, so you hear when your team is approved and when it plays.';
   static const createAccountToRegister = 'Create a free account to register';
-  static const addGroundsToRegister =
-      'Tournaments are part of sports grounds. Add them to this account to register a team.';
   static String squadSize(int min, int max, int count) =>
       'Add $min to $max players: ${count == 1 ? '1 is' : '$count are'} filled in.';
   static const acceptTermsFirst = 'Please accept the terms and conditions.';
@@ -2864,38 +2536,22 @@ class AppStrings {
   /// The sun-or-moon button's tooltip: what a tap does.
   static String switchTheme({required bool toDark}) => toDark ? 'Switch to dark mode' : 'Switch to light mode';
   static String roleLabel(String role) => switch (role) {
-        UserRole.worker => 'Worker',
         UserRole.admin => 'Admin',
         UserRole.groundManager => 'Ground manager',
-        UserRole.player => 'Player',
-        _ => 'Customer',
+        _ => 'Player',
       };
-
-  // One account, more than one service (UserRole.addable)
-  /// The service a role is for.
-  static String serviceLabel(String role) => role == UserRole.player ? 'Sports grounds' : 'Home services';
-  static String addingToAccount(String role) => 'This email already has a Kuzu Help account. Enter the code to '
-      'log in: ${serviceLabel(role).toLowerCase()} are added to it, and you keep everything you have.';
-  static String addService(String role) => 'Use this account for ${serviceLabel(role).toLowerCase()}';
-  static String serviceAdded(String role) => '${serviceLabel(role)} added to your account.';
-  static const addGroundsNote = 'Sports grounds are a separate service from home services. Add them to this '
-      'account to book: same log-in, and you keep everything you have.';
-  static const myServices = 'My services';
-  static const stopOfferingServices = 'Stop offering services';
-  static const stopOfferingServicesMessage = "Customers won't see your worker profile. "
-      'To offer your services later, ask our team to add it to your account.';
-  static const onlyWantToFindWorkers = 'I only want to find workers';
+  /// Signing up with an email that has an account: the code logs them in.
+  static const addingToAccount =
+      'This email already has a Kuzu Help account. Enter the code to log in, and you keep everything you have.';
   static const logoutConfirm = 'Log out of Kuzu Help?';
   static const cancel = 'Cancel';
-  static const continueLabel = 'Continue';
   static const emailCantChange = "Used to log in. It can't be changed here.";
   static const profileSaved = 'Your profile is saved';
   static const deleteAccount = 'Delete account';
   static const deleteAccountHint = 'Remove your account and details for good';
   static const deleteAccountTitle = 'Delete your account?';
   static const deleteAccountMessage =
-      'Your profile, photo, reviews and reports are deleted for good. If you offer services, '
-      "your worker profile and documents are deleted too. This can't be undone.";
+      "Your profile, photo, bookings and reviews are deleted for good. This can't be undone.";
   static const deleteForGood = 'Delete for good';
   static const accountDeleted = 'Your account is deleted.';
   static const accountDeletionNotSetUp =
@@ -2958,42 +2614,25 @@ class AppStrings {
     return switch (type) {
       NotificationTypes.welcome => 'Welcome to Kuzu Help!',
       NotificationTypes.newUser =>
-        '${text('name', 'Someone')} joined as a ${roleLabel(text('role', UserRole.customer)).toLowerCase()}',
-      NotificationTypes.workerSubmitted => '${text('name', 'A worker')} is waiting for approval',
-      NotificationTypes.workerResubmitted => '${text('name', 'A worker')} asks to be checked again',
-      NotificationTypes.reportNew => 'New report about ${text('worker_name', 'a worker')}',
-      NotificationTypes.workerApproved => approvedTitle,
-      NotificationTypes.workerRejected => rejectedTitle,
-      NotificationTypes.reviewNew => 'A customer rated you ${starsLabel(rating)}',
-      NotificationTypes.reviewUpdated => 'A customer changed their rating to ${starsLabel(rating)}',
-      NotificationTypes.contact => 'A customer is getting in touch',
-      NotificationTypes.reportUpdated => 'Update on your report about ${text('worker_name', 'a worker')}',
+        '${text('name', 'Someone')} joined as a ${roleLabel(text('role', UserRole.player)).toLowerCase()}',
       NotificationTypes.accountDeactivated => deactivatedTitle,
       NotificationTypes.accountReactivated => 'Your account is active again',
-      NotificationTypes.reviewReply => '${text('worker_name', 'The worker')} replied to your review',
-      NotificationTypes.jobNew => 'New job request from ${text('customer_name', 'a customer')}',
-      NotificationTypes.jobAccepted => '${text('worker_name', 'The worker')} accepted your job request',
-      NotificationTypes.jobDeclined => "${text('worker_name', 'The worker')} can't take your job",
-      NotificationTypes.jobCancelled => '${text('customer_name', 'The customer')} cancelled their job request',
-      NotificationTypes.jobCompleted => data['by'] == 'worker'
-          ? '${text('worker_name', 'The worker')} marked your job as done'
-          : '${text('customer_name', 'The customer')} marked the job as done',
       NotificationTypes.venueAssigned => data['approved'] == true
           ? groundApproved(text('venue_name', 'Your ground'))
           : 'You now run ${text('venue_name', 'a ground')}',
       NotificationTypes.bookingNew => data['status'] == BookingStatus.confirmed
-          ? '${text('customer_name', 'A customer')} booked ${text('ground_name', 'your ground')}'
-          : 'New booking request from ${text('customer_name', 'a customer')}',
+          ? '${text('customer_name', 'A player')} booked ${text('ground_name', 'your ground')}'
+          : 'New booking request from ${text('customer_name', 'a player')}',
       NotificationTypes.bookingConfirmed => '${text('venue_name', 'The ground')} confirmed your booking',
       NotificationTypes.bookingRejected => "${text('venue_name', 'The ground')} can't take your booking",
       NotificationTypes.bookingCancelled => data['by'] == 'customer'
-          ? '${text('customer_name', 'A customer')} cancelled their booking'
+          ? '${text('customer_name', 'A player')} cancelled their booking'
           : '${text('venue_name', 'The ground')} cancelled your booking',
       NotificationTypes.bookingExpired => "${text('venue_name', 'The ground')} didn't answer your request",
       NotificationTypes.bookingCompleted => 'How was ${text('venue_name', 'the ground')}?',
-      NotificationTypes.venueReviewNew => 'A customer rated your ground ${starsLabel(rating)}',
+      NotificationTypes.venueReviewNew => 'A player rated your ground ${starsLabel(rating)}',
       NotificationTypes.venueReviewUpdated =>
-        'A customer changed their rating of your ground to ${starsLabel(rating)}',
+        'A player changed their rating of your ground to ${starsLabel(rating)}',
       NotificationTypes.subscriptionUpdated => switch (data['kind']) {
           SubscriptionKind.paid => 'Payment received for ${text('venue_name', 'your ground')}',
           SubscriptionKind.free => 'More free time for ${text('venue_name', 'your ground')}',
@@ -3072,7 +2711,7 @@ class AppStrings {
         'You play ${text('team_name', 'your match')} ${_noticeClock(data, 'starts_at')}',
       NotificationTypes.tournamentMatchReminder =>
         'Match ${data['match_number'] ?? ''} starts ${_noticeClock(data, 'starts_at')}',
-      NotificationTypes.bookingRequestExpiring => "Answer ${text('customer_name', 'a customer')}'s request",
+      NotificationTypes.bookingRequestExpiring => "Answer ${text('customer_name', 'a player')}'s request",
       NotificationTypes.venueApplication =>
         '${text('name', 'Someone')} wants to list ${text('venue_name', 'their ground')}',
       _ => appName,
@@ -3118,37 +2757,12 @@ class AppStrings {
     final until = lastDay == null ? '' : ' until $lastDay';
     final fee = data['fee_nu'] as int?;
     return switch (type) {
-      NotificationTypes.welcome => switch (data['role']) {
-          UserRole.worker => 'Set up your worker profile. Our team checks it before customers can see you.',
-          UserRole.player => 'Find a sports ground near you, choose a free time and book it.',
-          UserRole.groundManager => 'You run a ground on Kuzu Help. Set its timings, so players can book it.',
-          _ => 'Choose a service to find trusted local workers near you.',
-        },
+      NotificationTypes.welcome => data['role'] == UserRole.groundManager
+          ? 'You run a ground on Kuzu Help. Set its timings, so players can book it.'
+          : 'Find a sports ground near you, choose a free time and book it.',
       NotificationTypes.newUser => data['email'] as String? ?? '',
-      NotificationTypes.workerSubmitted => 'They sent their documents. Tap to check them.',
-      NotificationTypes.workerResubmitted => 'They have fixed their details. Tap to check them.',
-      NotificationTypes.reportNew => reportReason(data['reason'] as String? ?? ''),
-      NotificationTypes.workerApproved => approvedMessage,
-      NotificationTypes.workerRejected => note.isEmpty ? rejectedMessage : note,
-      NotificationTypes.reviewNew || NotificationTypes.reviewUpdated => 'Tap to see your reviews.',
-      NotificationTypes.contact => data['method'] == ContactMethod.whatsapp
-          ? 'They tapped WhatsApp on your profile, so check your messages.'
-          : 'They tapped Call on your profile, so expect a phone call.',
-      NotificationTypes.reportUpdated => switch (data['status']) {
-          'reviewed' => 'Our team has looked into it. Thank you for telling us.',
-          'closed' => 'Our team has closed it. Thank you for telling us.',
-          _ => 'Our team is looking into it.',
-        },
       NotificationTypes.accountDeactivated => note.isEmpty ? deactivatedMessage : note,
       NotificationTypes.accountReactivated => 'You can use Kuzu Help again.',
-      NotificationTypes.reviewReply => 'Tap to read it.',
-      NotificationTypes.jobNew => [
-          if (data['category'] case final String category) category,
-          'Tap to see the job and reply.',
-        ].join(' · '),
-      NotificationTypes.jobAccepted => note.isEmpty ? "They'll call you on the number you gave." : note,
-      NotificationTypes.jobDeclined => note.isEmpty ? 'Try another worker for this job.' : note,
-      NotificationTypes.jobCompleted => data['by'] == 'worker' ? 'How did it go? Leave a review.' : '',
       NotificationTypes.venueAssigned => data['approved'] == true
           ? groundApprovedInfo
           : 'Answer its bookings, and keep its type, price and timings up to date here.',

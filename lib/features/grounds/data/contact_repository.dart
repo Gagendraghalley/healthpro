@@ -12,25 +12,14 @@ import '../../../shared/models/contact_activity.dart';
 /// 24): their dzongkhag, and their area in it when known.
 typedef ContactArea = ({String? dzongkhag, String? town});
 
-/// The only place in this feature that talks to Supabase about people
-/// getting in touch through Kuzu Help: with workers (supabase/updates.sql,
-/// sections 5g and 7) and grounds, and the records of it (section 24).
+/// The only place that talks to Supabase about people getting in touch with
+/// grounds through Kuzu Help, and the records of it (supabase/updates.sql,
+/// section 24).
 class ContactRepository {
   final SupabaseClient _db;
   ContactRepository(this._db);
 
   static const _visitorKey = 'contact_visitor_id';
-
-  /// C3: the customer tapped Call or WhatsApp (a ContactMethod value). The
-  /// worker is told someone is getting in touch, at most once a day.
-  Future<void> recordContact(String workerId, String method, {ContactArea? area}) async {
-    await _db.rpc('record_contact', params: {
-      'worker_id': workerId,
-      'method': method,
-      'dzongkhag': area?.dzongkhag,
-      'town': area?.town,
-    });
-  }
 
   /// Someone tapped Call or WhatsApp (a ContactMethod value) on a ground's
   /// page, logged in or not.
@@ -65,18 +54,6 @@ class ContactRepository {
     final hex = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
     return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-'
         '${hex.substring(16, 20)}-${hex.substring(20)}';
-  }
-
-  /// C4: customers can only review workers they have called, messaged or
-  /// sent a job request.
-  Future<bool> hasContacted(String workerId) async {
-    final row = await _db
-        .from('worker_contacts')
-        .select('worker_id')
-        .eq('worker_id', workerId)
-        .eq('customer_id', _db.auth.currentUser!.id)
-        .maybeSingle();
-    return row != null;
   }
 
   /// A ground's manager (or an admin): how many got in touch with [venueId]

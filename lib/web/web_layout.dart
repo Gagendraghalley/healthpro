@@ -15,11 +15,9 @@ abstract final class WebLayout {
 
   static bool isWide(BuildContext context) => kIsWeb && MediaQuery.sizeOf(context).width >= minWidth;
 
-  /// The website is Kuzu Help's sports side alone, for now: grounds,
-  /// bookings and tournaments. Home services (finding and being a worker,
-  /// job requests) stay in the phone apps; on the web their pages lead
-  /// home, and nothing links to them. False on Android and iOS.
-  static const sportsOnly = kIsWeb;
+  /// The website, which has its own landing page and frames; false on
+  /// Android and iOS. Both are sports grounds and tournaments only.
+  static const isWebsite = kIsWeb;
 
   static bool hasFullSidebar(BuildContext context) => MediaQuery.sizeOf(context).width >= fullSidebarWidth;
 

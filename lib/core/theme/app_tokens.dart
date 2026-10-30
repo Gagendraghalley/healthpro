@@ -28,16 +28,16 @@ abstract final class Radii {
   static const pill = 999.0;
 }
 
-/// Every status the app shows as a coloured tag, across workers, jobs and
-/// grounds. Each has its own colours in [AppPalette.status].
+/// Every status the app shows as a coloured tag, across grounds, bookings
+/// and tournaments. Each has its own colours in [AppPalette.status].
 enum StatusTone {
-  /// A worker taking work now.
+  /// Open, free, taking part.
   available,
 
-  /// A worker not taking work now.
+  /// Closed, not taking part, over.
   unavailable,
 
-  /// Checked by Kuzu Help (the customer-facing trust seal). Blue, like the
+  /// Checked by Kuzu Help (the trust seal players look for). Blue, like the
   /// verified tick people know from Facebook and WhatsApp.
   verified,
 
@@ -113,7 +113,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color danger;
   final Color onDanger;
   final Color whatsapp; // white text passes AA on it
-  final Color heart; // saved workers
 
   final Map<StatusTone, StatusColors> statuses;
 
@@ -142,7 +141,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.danger,
     required this.onDanger,
     required this.whatsapp,
-    required this.heart,
     required this.statuses,
   });
 
@@ -182,7 +180,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     danger: Color(0xFFC62828),
     onDanger: Color(0xFFFFFFFF),
     whatsapp: Color(0xFF0E7C6E),
-    heart: Color(0xFFD64545),
     statuses: {
       StatusTone.available: StatusColors(Color(0xFF17663A), Color(0xFFE6F4EC)),
       StatusTone.unavailable: StatusColors(Color(0xFF5B616B), Color(0xFFEEF0F3)),
@@ -229,7 +226,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     danger: Color(0xFFFF8A80),
     onDanger: Color(0xFF2A0A08),
     whatsapp: Color(0xFF0E7C6E),
-    heart: Color(0xFFFF7A7A),
     statuses: {
       StatusTone.available: StatusColors(Color(0xFF74D69E), Color(0xFF14301F)),
       StatusTone.unavailable: StatusColors(Color(0xFFB0B6C0), Color(0xFF23262C)),

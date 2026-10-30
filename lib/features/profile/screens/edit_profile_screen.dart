@@ -25,7 +25,6 @@ import '../providers/profile_providers.dart';
 /// pinned at the foot.
 /// Backend: Updates the profiles row; uploads a new avatar.
 /// Done when: Changes show everywhere after saving.
-/// Workers edit these on B1 instead, together with what customers see.
 class EditProfileScreen extends ConsumerWidget {
   const EditProfileScreen({super.key});
 

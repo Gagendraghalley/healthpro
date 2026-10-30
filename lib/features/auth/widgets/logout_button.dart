@@ -5,7 +5,7 @@ import '../../../core/strings/app_strings.dart';
 import '../providers/auth_providers.dart';
 
 /// App bar button that logs out; the router then shows Welcome.
-/// Used where Settings (D1) isn't offered: set password (A5) and worker setup (B1).
+/// Used where Settings (D1) isn't offered: set password (A5).
 class LogoutButton extends ConsumerWidget {
   const LogoutButton({super.key});
 

@@ -216,7 +216,6 @@ class _Menu extends ConsumerWidget {
                             style: TextStyle(color: p.ink, fontSize: 16, fontWeight: FontWeight.w700),
                           ),
                           Text(
-                            // The website is the sports side: customers and workers book as players.
                             AppStrings.roleLabel(switch (profile.role) {
                               UserRole.groundManager || UserRole.admin => profile.role,
                               _ => UserRole.player,

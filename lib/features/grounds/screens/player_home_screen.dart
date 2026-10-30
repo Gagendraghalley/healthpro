@@ -12,9 +12,8 @@ import '../../profile/widgets/settings_button.dart';
 import 'venue_list_screen.dart';
 
 /// Player's home
-/// Purpose: The first screen of players, who signed up to book sports
-/// grounds: the grounds near them and their bookings, apart from the home
-/// services customers use. Home services can be added in Settings.
+/// Purpose: The first screen of everyone who signs up (and of admins): the
+/// grounds near them and their bookings.
 /// Backend: As SportsGroundsSection (venue_directory, ground_booking_list).
 /// Done when: A player finds a ground, books it, and finds the booking again.
 class PlayerHomeScreen extends ConsumerWidget {

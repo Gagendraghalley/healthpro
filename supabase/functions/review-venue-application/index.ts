@@ -119,8 +119,8 @@ Deno.serve(async (req) => {
   let managerId: string;
   let password: string | undefined;
   if (existing) {
-    if (existing.role === "admin" || existing.role === "worker" || existing.is_active === false) {
-      return problem(409, "not_allowed", "This email is an admin's or a worker's account, or a deactivated one, " +
+    if (existing.role === "admin" || existing.is_active === false) {
+      return problem(409, "not_allowed", "This email is an admin's account, or a deactivated one, " +
         "so it can't run a ground. Send it back, asking them for another email.");
     }
     // A sign-up whose code was never entered: confirm it, so logging in works.

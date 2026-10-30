@@ -1,30 +1,93 @@
-create or replace function public.set_worker_verification(worker_id uuid, new_status text, note text default null)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if not public.is_admin() then
-    raise exception 'Only admins can approve or reject workers' using errcode = '42501';
-  end if;
-  if new_status not in ('pending', 'approved', 'rejected') then
-    raise exception 'Unknown status: %', new_status using errcode = '22023';
-  end if;
+-- ---------------------------------------------------------------------
+-- 0. Home services, taken out for now
+-- ---------------------------------------------------------------------
+-- Kuzu Help is sports grounds only for now. Home services (workers, the
+-- customers who hired them, their job requests, reviews and reports) come
+-- back in a later phase. Databases made with the first schema.sql, and with
+-- the first versions of this file's sections 1 to 11, have their tables:
+-- this takes them out, with everything in them. On a new database, or run
+-- again, it finds nothing to take. Customers and workers become players
+-- (section 13); notices about home services go (section 5), and so do
+-- taps on workers' Call and WhatsApp (section 24). Their storage buckets
+-- (verification-docs, work-photos and job-photos) can only be emptied and
+-- deleted in Supabase -> Storage (README, 'Home services, taken out').
+-- Sections 1, 4 and 6 to 11 were home services' and went with them; the
+-- others keep their numbers, which the rest of this file refers to.
+drop policy if exists "storage: photos upload into own folder" on storage.objects;
+drop policy if exists "storage: photos delete own" on storage.objects;
+drop policy if exists "storage: photos read own, job photos by the job's worker" on storage.objects;
 
-  update public.worker_profiles
-  set verification_status = new_status,
-      admin_notes = case when new_status = 'rejected' then note end
-  where id = worker_id;
+-- Their views (worker_directory, report_list) go with them.
+drop table if exists
+  public.job_requests, public.saved_workers, public.work_photos, public.worker_contacts, public.reports,
+  public.reviews, public.worker_verifications, public.worker_services, public.worker_profiles,
+  public.service_categories
+  cascade;
 
-  if not found then
-    raise exception 'No worker with this ID' using errcode = 'P0002';
-  end if;
-end;
-$$;
+drop function if exists
+  public.set_worker_verification(uuid, text, text),
+  public.become_customer(),
+  public.become_worker(),
+  public.request_review(),
+  public.record_contact(uuid, text),
+  public.record_contact(uuid, text, text, text),
+  public.has_contacted(uuid),
+  public.set_report_status(uuid, text),
+  public.reply_to_review(uuid, text),
+  public.set_job_status(uuid, text, text),
+  public.prepare_job_request(),
+  public.handle_job_request_sent(),
+  public.handle_job_status_changed(),
+  public.handle_worker_documents_sent(),
+  public.handle_verification_changed(),
+  public.handle_review_saved(),
+  public.handle_report_sent(),
+  public.handle_report_status_changed(),
+  public.handle_review_reply(),
+  public.add_my_role(text),
+  public.claim_signup_role(text),
+  public.set_user_roles(uuid, text[]),
+  public.is_worker();
 
-revoke execute on function public.set_worker_verification(uuid, text, text) from public, anon;
-grant execute on function public.set_worker_verification(uuid, text, text) to authenticated;
+-- schema.sql's storage rules covered workers' documents too: avatars only
+-- now, as schema.sql makes them.
+drop policy if exists "storage: read own files, admins read verification docs" on storage.objects;
+
+drop policy if exists "storage: upload into own folder" on storage.objects;
+create policy "storage: upload into own folder"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "storage: replace own files" on storage.objects;
+create policy "storage: replace own files"
+  on storage.objects for update to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "storage: delete own files" on storage.objects;
+create policy "storage: delete own files"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "storage: read own files" on storage.objects;
+create policy "storage: read own files"
+  on storage.objects for select to authenticated
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
 
 
 -- ---------------------------------------------------------------------
@@ -33,16 +96,15 @@ grant execute on function public.set_worker_verification(uuid, text, text) to au
 -- A deactivated user:
 --   * sees 'Your account is deactivated' (with the admin's reason) when they
 --     open the app, and nothing else;
---   * if a worker, is hidden from customers (worker_directory, section 4);
---   * can't write anything through the API: the rules below refuse it;
---   * has their reviews hidden, and left out of workers' ratings.
+--   * can't write anything through the API: the rules refuse it;
+--   * has their reviews of grounds hidden, and left out of the ratings (13b).
 -- Admins can't be deactivated, so there is always a way back in.
 alter table public.profiles
   add column if not exists is_active boolean not null default true,
   add column if not exists deactivated_reason text check (char_length(deactivated_reason) <= 500);
 
 -- False once an admin has deactivated the user (or if there's no such user).
--- 'security definer' so the rules below can check other users' rows.
+-- 'security definer' so the rules can check other users' rows.
 create or replace function public.is_active_profile(user_id uuid)
 returns boolean
 language sql
@@ -85,81 +147,16 @@ $$;
 revoke execute on function public.set_user_active(uuid, boolean, text) from public, anon;
 grant execute on function public.set_user_active(uuid, boolean, text) to authenticated;
 
--- Deactivated users can't write. Same rules as schema.sql section 5, plus
--- the is_active_profile() check.
+-- Deactivated users can't change their profile (schema.sql's rule, plus
+-- the is_active_profile() check).
 alter policy "profiles: update own" on public.profiles
   using (id = (select auth.uid()))
   with check (id = (select auth.uid()) and (select public.is_active_profile((select auth.uid()))));
 
-alter policy "worker_profiles: workers create their own" on public.worker_profiles
-  with check (
-    id = (select auth.uid())
-    and (select public.is_worker())
-    and (select public.is_active_profile((select auth.uid())))
-  );
-
-alter policy "worker_profiles: update own" on public.worker_profiles
-  using (id = (select auth.uid()))
-  with check (id = (select auth.uid()) and (select public.is_active_profile((select auth.uid()))));
-
-alter policy "worker_services: workers add their own" on public.worker_services
-  with check (worker_id = (select auth.uid()) and (select public.is_active_profile((select auth.uid()))));
-
-alter policy "worker_services: workers edit their own" on public.worker_services
-  using (worker_id = (select auth.uid()))
-  with check (worker_id = (select auth.uid()) and (select public.is_active_profile((select auth.uid()))));
-
-alter policy "worker_services: workers remove their own" on public.worker_services
-  using (worker_id = (select auth.uid()) and (select public.is_active_profile((select auth.uid()))));
-
-alter policy "worker_verifications: workers add their own" on public.worker_verifications
-  with check (worker_id = (select auth.uid()) and (select public.is_active_profile((select auth.uid()))));
-
-alter policy "worker_verifications: workers update their own" on public.worker_verifications
-  using (worker_id = (select auth.uid()))
-  with check (worker_id = (select auth.uid()) and (select public.is_active_profile((select auth.uid()))));
-
-alter policy "reviews: write your own" on public.reviews
-  with check (customer_id = (select auth.uid()) and (select public.is_active_profile((select auth.uid()))));
-
-alter policy "reviews: edit your own" on public.reviews
-  using (customer_id = (select auth.uid()))
-  with check (customer_id = (select auth.uid()) and (select public.is_active_profile((select auth.uid()))));
-
-alter policy "reports: report as yourself" on public.reports
-  with check (reporter_id = (select auth.uid()) and (select public.is_active_profile((select auth.uid()))));
-
--- Reviews by deactivated customers are hidden.
-alter policy "reviews: everyone reads" on public.reviews
-  using (public.is_active_profile(customer_id));
-
 
 -- ---------------------------------------------------------------------
--- 3. Switching roles, and checking emails
+-- 3. Checking emails
 -- ---------------------------------------------------------------------
--- B1 'I only want to find workers', for someone who signed up as a worker
--- by mistake: worker -> customer. It only changes that one role, so admins
--- can never switch. The worker profile is kept (hidden by section 4) in
--- case an admin makes them a worker again.
-create or replace function public.become_customer()
-returns void
-language sql
-security definer
-set search_path = ''
-as $$
-  update public.profiles
-  set role = 'customer'
-  where id = (select auth.uid()) and role = 'worker';
-$$;
-
-revoke execute on function public.become_customer() from public, anon;
-grant execute on function public.become_customer() to authenticated;
-
--- schema.sql's become_worker() ('Become a worker' in Settings) isn't for
--- users any more: Settings has no role switching, so nobody gets confused.
--- Roles come from signing up, and admins change them (set_user_roles, 13d).
-revoke execute on function public.become_worker() from public, anon, authenticated;
-
 -- A3: is there a confirmed account with this email? Callable before logging
 -- in, so sign-up can say 'already registered' (instead of quietly logging the
 -- person in) and log-in can say 'no account'. This does tell anyone whether
@@ -183,48 +180,17 @@ grant execute on function public.is_email_registered(text) to anon, authenticate
 
 
 -- ---------------------------------------------------------------------
--- 4. What customers see: approved, active, current workers, rated by
---    active customers. (Same columns as in schema.sql; replacing the view
---    keeps its grants.) It runs with the owner's rights, on purpose
---    (schema.sql): never with the caller's (security_invoker).
--- ---------------------------------------------------------------------
-create or replace view public.worker_directory with (security_invoker = false) as
-select
-  w.id,
-  p.full_name,
-  p.avatar_url,
-  p.dzongkhag,
-  p.town,
-  w.bio,
-  w.years_experience,
-  w.whatsapp_number,
-  w.is_available,
-  coalesce(avg(r.rating), 0)::float8 as avg_rating,
-  count(r.id)::int                   as review_count
-from public.worker_profiles w
-join public.profiles p on p.id = w.id
-left join public.reviews r
-  on r.worker_id = w.id
-  and exists (select 1 from public.profiles c where c.id = r.customer_id and c.is_active)
-where w.verification_status = 'approved' and p.is_active and p.role = 'worker'
-group by w.id, p.id;
-
-
--- ---------------------------------------------------------------------
 -- 5. Notifications
 -- ---------------------------------------------------------------------
 -- Each user's own list of what has happened that concerns them, under the
--- bell on their home screen. Only this section's functions add to it, never
--- the app, so a notification always means it really happened:
---   admins:    someone registered; a worker sent their documents or asks to
---              be checked again; a customer reported a worker
---   workers:   approved or rejected; a customer reviewed them, or tapped
---              Call or WhatsApp on their page
---   customers: the team has dealt with their report
+-- bell on their home screen. Only the database's functions add to it (this
+-- section's, and those of the sections after it), never the app, so a
+-- notification always means it really happened:
+--   admins:    someone registered
 --   everyone:  welcome; account deactivated or reactivated
--- The app words each one from [type] and [data] (app_strings.dart), so it
--- can be translated. Workers aren't told which customer reviewed or
--- contacted them, as the app doesn't show reviewers' names.
+-- and sports grounds, tournaments, billing and games theirs (sections 13 to
+-- 20). The app words each one from [type] and [data] (app_strings.dart), so
+-- it can be translated.
 create table if not exists public.notifications (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null references public.profiles (id) on delete cascade,
@@ -235,6 +201,17 @@ create table if not exists public.notifications (
   created_at  timestamptz not null default now()
 );
 create index if not exists notifications_user_idx on public.notifications (user_id, created_at desc);
+
+-- Home services' notices went with them (section 0). Welcomes and 'new
+-- user' notices that said customer or worker say player, as those accounts
+-- are now.
+delete from public.notifications
+where type in ('worker_submitted', 'worker_resubmitted', 'worker_approved', 'worker_rejected', 'review_new',
+               'review_updated', 'review_reply', 'contact', 'report_new', 'report_updated', 'job_new',
+               'job_accepted', 'job_declined', 'job_cancelled', 'job_completed');
+update public.notifications
+set data = data || jsonb_build_object('role', 'player')
+where type in ('welcome', 'new_user') and data ->> 'role' in ('customer', 'worker');
 
 alter table public.notifications enable row level security;
 revoke all on public.notifications from anon, authenticated;
@@ -267,7 +244,7 @@ begin
 end;
 $$;
 
--- Adding notifications. The app can't call these; the triggers below do.
+-- Adding notifications. The app can't call these; the triggers do.
 -- No [recipient] (a venue without a manager, section 13): nobody is told.
 create or replace function public.add_notification(recipient uuid, kind text, details jsonb default '{}', actor uuid default null)
 returns void
@@ -334,134 +311,6 @@ create trigger on_auth_user_confirmed
   for each row when (old.email_confirmed_at is null and new.email_confirmed_at is not null)
   execute function public.handle_user_registered();
 
--- 5b. A worker sent their documents for checking for the first time (B3).
-create or replace function public.handle_worker_documents_sent()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  perform public.add_admin_notification('worker_submitted',
-    jsonb_build_object(
-      'worker_id', new.worker_id,
-      'name', (select full_name from public.profiles where id = new.worker_id)),
-    new.worker_id);
-  return new;
-end;
-$$;
-
-drop trigger if exists worker_verifications_notify on public.worker_verifications;
-create trigger worker_verifications_notify
-  after insert on public.worker_verifications
-  for each row execute function public.handle_worker_documents_sent();
-
--- 5c. An admin approved or rejected a worker (section 1): the worker. A
--- rejected worker asked to be checked again (B4): the admins.
-create or replace function public.handle_verification_changed()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if new.verification_status = 'approved' then
-    perform public.add_notification(new.id, 'worker_approved', '{}', (select auth.uid()));
-  elsif new.verification_status = 'rejected' then
-    perform public.add_notification(new.id, 'worker_rejected',
-      jsonb_build_object('note', new.admin_notes), (select auth.uid()));
-  elsif old.verification_status = 'rejected' and new.id = (select auth.uid()) then
-    perform public.add_admin_notification('worker_resubmitted',
-      jsonb_build_object('worker_id', new.id, 'name', (select full_name from public.profiles where id = new.id)),
-      new.id);
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists worker_profiles_verification_notify on public.worker_profiles;
-create trigger worker_profiles_verification_notify
-  after update of verification_status on public.worker_profiles
-  for each row when (old.verification_status is distinct from new.verification_status)
-  execute function public.handle_verification_changed();
-
--- 5d. A customer reviewed a worker, or changed their review (C4): the worker.
--- Saving the same review again changes nothing, so tells no one.
-create or replace function public.handle_review_saved()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  perform public.add_notification(new.worker_id,
-    case when tg_op = 'INSERT' then 'review_new' else 'review_updated' end,
-    jsonb_build_object('worker_id', new.worker_id, 'rating', new.rating),
-    new.customer_id);
-  return new;
-end;
-$$;
-
-drop trigger if exists reviews_notify_new on public.reviews;
-create trigger reviews_notify_new
-  after insert on public.reviews
-  for each row execute function public.handle_review_saved();
-
-drop trigger if exists reviews_notify_changed on public.reviews;
-create trigger reviews_notify_changed
-  after update of rating, comment on public.reviews
-  for each row when (old.rating is distinct from new.rating or old.comment is distinct from new.comment)
-  execute function public.handle_review_saved();
-
--- 5e. A customer reported a worker (C5): the admins. The worker isn't told.
--- An admin changed the report's status (in the Supabase dashboard): the
--- customer who sent it.
-create or replace function public.handle_report_sent()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  perform public.add_admin_notification('report_new',
-    jsonb_build_object(
-      'report_id', new.id,
-      'worker_id', new.worker_id,
-      'worker_name', (select full_name from public.profiles where id = new.worker_id),
-      'reason', new.reason),
-    new.reporter_id);
-  return new;
-end;
-$$;
-
-drop trigger if exists reports_notify_new on public.reports;
-create trigger reports_notify_new
-  after insert on public.reports
-  for each row execute function public.handle_report_sent();
-
-create or replace function public.handle_report_status_changed()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  perform public.add_notification(new.reporter_id, 'report_updated',
-    jsonb_build_object(
-      'report_id', new.id,
-      'worker_name', (select full_name from public.profiles where id = new.worker_id),
-      'status', new.status),
-    (select auth.uid()));
-  return new;
-end;
-$$;
-
-drop trigger if exists reports_notify_status on public.reports;
-create trigger reports_notify_status
-  after update of status on public.reports
-  for each row when (old.status is distinct from new.status)
-  execute function public.handle_report_status_changed();
-
 -- 5f. An admin deactivated or reactivated a user (section 2): that user.
 create or replace function public.handle_account_status_changed()
 returns trigger
@@ -483,558 +332,6 @@ create trigger profiles_active_notify
   after update of is_active on public.profiles
   for each row when (old.is_active is distinct from new.is_active)
   execute function public.handle_account_status_changed();
-
--- 5g. C3: a customer tapped Call or WhatsApp on a worker's page. It's
--- recorded in worker_contacts (a customer can only review workers they've
--- been in touch with, section 7), and the worker is told someone is getting
--- in touch: at most once a day for each customer and worker; only for
--- workers customers can see; never for yourself. [method] is 'call' or
--- 'whatsapp'. Sending a job request counts as getting in touch too (section 11).
--- Each tap is also kept for the records, with [dzongkhag] and [town], where
--- the customer is, roughly (contact_events, section 24).
-create table if not exists public.worker_contacts (
-  worker_id    uuid not null references public.worker_profiles (id) on delete cascade,
-  customer_id  uuid not null references public.profiles (id) on delete cascade,
-  first_at     timestamptz not null default now(),
-  last_at      timestamptz not null default now(),
-  constraint worker_contacts_pkey primary key (worker_id, customer_id)
-);
-
-alter table public.worker_contacts enable row level security;
-revoke all on public.worker_contacts from anon, authenticated;
-grant select on public.worker_contacts to authenticated;
-
-drop policy if exists "worker_contacts: customers read their own" on public.worker_contacts;
-create policy "worker_contacts: customers read their own"
-  on public.worker_contacts for select to authenticated
-  using (customer_id = (select auth.uid()));
-
--- Contacts from before this table: Call/WhatsApp taps already notified, and
--- reviews already written (so their authors can still edit them).
-insert into public.worker_contacts (worker_id, customer_id, first_at, last_at)
-select n.user_id, n.actor_id, min(n.created_at), max(n.created_at)
-from public.notifications n
-where n.type = 'contact' and n.actor_id is not null
-  and exists (select 1 from public.worker_profiles w where w.id = n.user_id)
-group by n.user_id, n.actor_id
-on conflict on constraint worker_contacts_pkey do nothing;
-
-insert into public.worker_contacts (worker_id, customer_id, first_at, last_at)
-select worker_id, customer_id, created_at, created_at from public.reviews
-on conflict on constraint worker_contacts_pkey do nothing;
-
--- The one without the area, from before section 24: calling it by name would
--- otherwise be ambiguous.
-drop function if exists public.record_contact(uuid, text);
-
-create or replace function public.record_contact(
-  worker_id uuid, method text, dzongkhag text default null, town text default null)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  me uuid := (select auth.uid());
-  previous timestamptz;
-begin
-  if method not in ('call', 'whatsapp') then
-    raise exception 'Unknown contact method: %', method using errcode = '22023';
-  end if;
-  if me is null or me = record_contact.worker_id or not public.is_active_profile(me) then
-    return;
-  end if;
-  if not exists (select 1 from public.worker_directory d where d.id = record_contact.worker_id) then
-    return;
-  end if;
-
-  select c.last_at into previous from public.worker_contacts c
-  where c.worker_id = record_contact.worker_id and c.customer_id = me;
-
-  insert into public.worker_contacts as c (worker_id, customer_id)
-  values (record_contact.worker_id, me)
-  on conflict on constraint worker_contacts_pkey do update set last_at = now();
-
-  if previous is null or previous < now() - interval '1 day' then
-    perform public.add_notification(record_contact.worker_id, 'contact',
-      jsonb_build_object('method', method), me);
-  end if;
-
-  if not public.is_admin() then
-    perform public.add_contact_event(null, record_contact.worker_id, me, null, method, dzongkhag, town);
-  end if;
-end;
-$$;
-
-revoke execute on function public.record_contact(uuid, text, text, text) from public, anon;
-grant execute on function public.record_contact(uuid, text, text, text) to authenticated;
-
-
--- ---------------------------------------------------------------------
--- 6. Reports, for admins in the app
--- ---------------------------------------------------------------------
--- Settings -> Reports: each report with the names of the worker and of the
--- customer who sent it. The view runs with the caller's rights
--- (security_invoker), so the tables' rules still apply: admins see every
--- report; anyone else only their own, without other people's names.
-create or replace view public.report_list with (security_invoker = true) as
-select
-  r.id,
-  r.worker_id,
-  w.full_name  as worker_name,
-  w.avatar_url as worker_avatar_url,
-  r.reporter_id,
-  c.full_name  as reporter_name,
-  c.email      as reporter_email,
-  r.reason,
-  r.details,
-  r.status,
-  r.created_at
-from public.reports r
-left join public.profiles w on w.id = r.worker_id
-left join public.profiles c on c.id = r.reporter_id;
-
-revoke all on public.report_list from anon, authenticated;
-grant select on public.report_list to authenticated;
-
--- Admins: mark a report 'reviewed' or 'closed', or 'open' again. The
--- customer who sent it is told (section 5e).
-create or replace function public.set_report_status(report_id uuid, new_status text)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  if not public.is_admin() then
-    raise exception 'Only admins can update reports' using errcode = '42501';
-  end if;
-  if new_status not in ('open', 'reviewed', 'closed') then
-    raise exception 'Unknown status: %', new_status using errcode = '22023';
-  end if;
-
-  update public.reports set status = new_status where id = report_id;
-
-  if not found then
-    raise exception 'No report with this ID' using errcode = 'P0002';
-  end if;
-end;
-$$;
-
-revoke execute on function public.set_report_status(uuid, text) from public, anon;
-grant execute on function public.set_report_status(uuid, text) to authenticated;
-
-
--- ---------------------------------------------------------------------
--- 7. Reviews only from customers who got in touch
--- ---------------------------------------------------------------------
--- C4: a customer can only review a worker they have called, messaged or sent
--- a job request (worker_contacts, section 5g), which makes fake reviews
--- harder. These replace section 2's review rules, adding that check.
-create or replace function public.has_contacted(worker uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (
-    select 1 from public.worker_contacts
-    where worker_id = worker and customer_id = (select auth.uid())
-  );
-$$;
-
-revoke execute on function public.has_contacted(uuid) from public, anon;
-grant execute on function public.has_contacted(uuid) to authenticated;
-
-alter policy "reviews: write your own" on public.reviews
-  with check (
-    customer_id = (select auth.uid())
-    and (select public.is_active_profile((select auth.uid())))
-    and public.has_contacted(worker_id)
-  );
-
-alter policy "reviews: edit your own" on public.reviews
-  using (customer_id = (select auth.uid()))
-  with check (
-    customer_id = (select auth.uid())
-    and (select public.is_active_profile((select auth.uid())))
-    and public.has_contacted(worker_id)
-  );
-
--- Customers change only their own words; the worker's reply (section 8) is
--- the worker's. worker_id and customer_id are here because saving a review
--- again (upsert) sets them to the same values.
-revoke update on public.reviews from authenticated;
-grant update (worker_id, customer_id, rating, comment) on public.reviews to authenticated;
-
-
--- ---------------------------------------------------------------------
--- 8. Workers reply to reviews
--- ---------------------------------------------------------------------
--- One public reply per review, shown under it. Only the worker who was
--- reviewed can write it; an empty reply removes it. The customer is told.
-alter table public.reviews
-  add column if not exists reply text check (char_length(reply) <= 500),
-  add column if not exists replied_at timestamptz;
-
-create or replace function public.reply_to_review(review_id uuid, reply_text text)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  cleaned text := nullif(trim(reply_text), '');
-begin
-  if char_length(cleaned) > 500 then
-    raise exception 'Replies can be up to 500 characters' using errcode = '22001';
-  end if;
-
-  update public.reviews r
-  set reply = cleaned,
-      replied_at = case when cleaned is null then null else now() end
-  where r.id = review_id
-    and r.worker_id = (select auth.uid())
-    and public.is_active_profile((select auth.uid()));
-
-  if not found then
-    raise exception 'Only the worker who was reviewed can reply' using errcode = '42501';
-  end if;
-end;
-$$;
-
-revoke execute on function public.reply_to_review(uuid, text) from public, anon;
-grant execute on function public.reply_to_review(uuid, text) to authenticated;
-
-create or replace function public.handle_review_reply()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  perform public.add_notification(new.customer_id, 'review_reply',
-    jsonb_build_object(
-      'worker_id', new.worker_id,
-      'worker_name', (select full_name from public.profiles where id = new.worker_id)),
-    new.worker_id);
-  return new;
-end;
-$$;
-
-drop trigger if exists reviews_notify_reply on public.reviews;
-create trigger reviews_notify_reply
-  after update of reply on public.reviews
-  for each row when (new.reply is not null and new.reply is distinct from old.reply)
-  execute function public.handle_review_reply();
-
-
--- ---------------------------------------------------------------------
--- 9. Photos of past work
--- ---------------------------------------------------------------------
--- Up to 12 per worker, on their page. Public like avatars (anyone with the
--- link can see them), in work-photos/<worker-id>/.
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values
-  ('work-photos', 'work-photos', true, 2097152, array['image/jpeg', 'image/png', 'image/webp']),
-  ('job-photos', 'job-photos', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
-on conflict (id) do nothing;
-
-create table if not exists public.work_photos (
-  id          uuid primary key default gen_random_uuid(),
-  worker_id   uuid not null default auth.uid() references public.worker_profiles (id) on delete cascade,
-  path        text not null,
-  created_at  timestamptz not null default now(),
-  check (split_part(path, '/', 1) = worker_id::text)
-);
-create index if not exists work_photos_worker_idx on public.work_photos (worker_id, created_at desc);
-
-alter table public.work_photos enable row level security;
-revoke all on public.work_photos from anon, authenticated;
-grant select, delete on public.work_photos to authenticated;
-grant insert (worker_id, path) on public.work_photos to authenticated;
-
-drop policy if exists "work_photos: everyone reads" on public.work_photos;
-create policy "work_photos: everyone reads"
-  on public.work_photos for select to authenticated
-  using (true);
-
-drop policy if exists "work_photos: workers add their own" on public.work_photos;
-create policy "work_photos: workers add their own"
-  on public.work_photos for insert to authenticated
-  with check (
-    worker_id = (select auth.uid())
-    and (select public.is_worker())
-    and (select public.is_active_profile((select auth.uid())))
-    and (select count(*) from public.work_photos p where p.worker_id = (select auth.uid())) < 12
-  );
-
-drop policy if exists "work_photos: workers remove their own" on public.work_photos;
-create policy "work_photos: workers remove their own"
-  on public.work_photos for delete to authenticated
-  using (worker_id = (select auth.uid()));
-
-
--- ---------------------------------------------------------------------
--- 10. Saved workers
--- ---------------------------------------------------------------------
--- The heart on a worker's page: customers keep workers to call again.
--- Private to each customer.
-create table if not exists public.saved_workers (
-  customer_id  uuid not null default auth.uid() references public.profiles (id) on delete cascade,
-  worker_id    uuid not null references public.worker_profiles (id) on delete cascade,
-  created_at   timestamptz not null default now(),
-  primary key (customer_id, worker_id)
-);
-
-alter table public.saved_workers enable row level security;
-revoke all on public.saved_workers from anon, authenticated;
-grant select, delete on public.saved_workers to authenticated;
-grant insert (customer_id, worker_id) on public.saved_workers to authenticated;
-
-drop policy if exists "saved_workers: read own" on public.saved_workers;
-create policy "saved_workers: read own"
-  on public.saved_workers for select to authenticated
-  using (customer_id = (select auth.uid()));
-
-drop policy if exists "saved_workers: add own" on public.saved_workers;
-create policy "saved_workers: add own"
-  on public.saved_workers for insert to authenticated
-  with check (customer_id = (select auth.uid()) and (select public.is_active_profile((select auth.uid()))));
-
-drop policy if exists "saved_workers: remove own" on public.saved_workers;
-create policy "saved_workers: remove own"
-  on public.saved_workers for delete to authenticated
-  using (customer_id = (select auth.uid()));
-
-
--- ---------------------------------------------------------------------
--- 11. Job requests
--- ---------------------------------------------------------------------
--- A customer describes a job to a worker who is taking work: what, where,
--- when, a phone number to reach them and an optional photo. The worker
--- accepts or declines (with an optional note); either can mark an accepted
--- job done; the customer can cancel until then. Each step notifies the
--- other person. One open (pending or accepted) request per customer and
--- worker. Names are copied in when it's sent, so each side sees the other's
--- name without reading their profile. Sending one counts as getting in touch
--- (section 7).
-create table if not exists public.job_requests (
-  id             uuid primary key default gen_random_uuid(),
-  customer_id    uuid not null default auth.uid() references public.profiles (id) on delete cascade,
-  worker_id      uuid not null references public.worker_profiles (id) on delete cascade,
-  category_id    uuid references public.service_categories (id) on delete set null,
-  description    text not null check (char_length(trim(description)) between 1 and 1000),
-  when_needed    text check (char_length(when_needed) <= 100),
-  address        text not null check (char_length(trim(address)) between 1 and 200),
-  contact_phone  text not null check (contact_phone ~ '^\+[0-9]{8,15}$'),
-  photo_path     text,
-  status         text not null default 'pending'
-                 check (status in ('pending', 'accepted', 'declined', 'cancelled', 'completed')),
-  worker_note    text check (char_length(worker_note) <= 500),
-  customer_name  text not null default '',
-  worker_name    text not null default '',
-  created_at     timestamptz not null default now(),
-  updated_at     timestamptz not null default now(),
-  check (customer_id <> worker_id),
-  check (split_part(photo_path, '/', 1) = customer_id::text)
-);
-create index if not exists job_requests_worker_idx on public.job_requests (worker_id, created_at desc);
-create index if not exists job_requests_customer_idx on public.job_requests (customer_id, created_at desc);
-create unique index if not exists job_requests_one_open_idx
-  on public.job_requests (customer_id, worker_id) where status in ('pending', 'accepted');
-
-drop trigger if exists job_requests_updated_at on public.job_requests;
-create trigger job_requests_updated_at before update on public.job_requests
-  for each row execute function public.set_updated_at();
-
--- Copies in both names, and makes sure a new request starts as pending.
-create or replace function public.prepare_job_request()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  new.customer_name := coalesce((select full_name from public.profiles where id = new.customer_id), '');
-  new.worker_name := coalesce((select full_name from public.profiles where id = new.worker_id), '');
-  new.status := 'pending';
-  new.worker_note := null;
-  return new;
-end;
-$$;
-
-drop trigger if exists job_requests_prepare on public.job_requests;
-create trigger job_requests_prepare before insert on public.job_requests
-  for each row execute function public.prepare_job_request();
-
-alter table public.job_requests enable row level security;
-revoke all on public.job_requests from anon, authenticated;
-grant select on public.job_requests to authenticated;
-grant insert (customer_id, worker_id, category_id, description, when_needed, address, contact_phone, photo_path)
-  on public.job_requests to authenticated;
-
-drop policy if exists "job_requests: the customer, the worker and admins read" on public.job_requests;
-create policy "job_requests: the customer, the worker and admins read"
-  on public.job_requests for select to authenticated
-  using (
-    customer_id = (select auth.uid())
-    or worker_id = (select auth.uid())
-    or (select public.is_admin())
-  );
-
--- Only to workers customers can see who are taking work (B5 'Available').
-drop policy if exists "job_requests: customers send their own" on public.job_requests;
-create policy "job_requests: customers send their own"
-  on public.job_requests for insert to authenticated
-  with check (
-    customer_id = (select auth.uid())
-    and (select public.is_active_profile((select auth.uid())))
-    and exists (select 1 from public.worker_directory d where d.id = worker_id and d.is_available)
-  );
-
--- The only way to change a request's status:
---   the worker:   pending -> accepted or declined ([note] is shown to the customer)
---   the customer: pending or accepted -> cancelled
---   either:       accepted -> completed
-create or replace function public.set_job_status(request_id uuid, new_status text, note text default null)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  me uuid := (select auth.uid());
-  j public.job_requests;
-begin
-  select * into j from public.job_requests where id = request_id for update;
-  if not found or me is null or me not in (j.customer_id, j.worker_id) then
-    raise exception 'No job request with this ID' using errcode = 'P0002';
-  end if;
-  if not public.is_active_profile(me) then
-    raise exception 'This account is deactivated' using errcode = '42501';
-  end if;
-  if not (
-    (me = j.worker_id and j.status = 'pending' and new_status in ('accepted', 'declined'))
-    or (me = j.customer_id and j.status in ('pending', 'accepted') and new_status = 'cancelled')
-    or (j.status = 'accepted' and new_status = 'completed')
-  ) then
-    raise exception 'A % job request cannot become %', j.status, new_status using errcode = '22023';
-  end if;
-
-  update public.job_requests
-  set status = new_status,
-      worker_note = case
-        when new_status in ('accepted', 'declined') then left(nullif(trim(note), ''), 500)
-        else worker_note
-      end
-  where id = request_id;
-end;
-$$;
-
-revoke execute on function public.set_job_status(uuid, text, text) from public, anon;
-grant execute on function public.set_job_status(uuid, text, text) to authenticated;
-
--- A new request: the worker is told, and the customer has now been in touch.
-create or replace function public.handle_job_request_sent()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  insert into public.worker_contacts (worker_id, customer_id)
-  values (new.worker_id, new.customer_id)
-  on conflict on constraint worker_contacts_pkey do update set last_at = now();
-
-  perform public.add_notification(new.worker_id, 'job_new',
-    jsonb_build_object(
-      'job_id', new.id,
-      'customer_name', new.customer_name,
-      'category', (select name from public.service_categories where id = new.category_id)),
-    new.customer_id);
-  return new;
-end;
-$$;
-
-drop trigger if exists job_requests_notify_new on public.job_requests;
-create trigger job_requests_notify_new
-  after insert on public.job_requests
-  for each row execute function public.handle_job_request_sent();
-
--- Accepted or declined: the customer. Cancelled: the worker. Done: whoever
--- didn't mark it.
-create or replace function public.handle_job_status_changed()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  details jsonb := jsonb_build_object(
-    'job_id', new.id,
-    'worker_id', new.worker_id,
-    'worker_name', new.worker_name,
-    'customer_name', new.customer_name,
-    'note', new.worker_note,
-    'by', case when (select auth.uid()) = new.worker_id then 'worker' else 'customer' end);
-begin
-  if new.status in ('accepted', 'declined') then
-    perform public.add_notification(new.customer_id, 'job_' || new.status, details, new.worker_id);
-  elsif new.status = 'cancelled' then
-    perform public.add_notification(new.worker_id, 'job_cancelled', details, new.customer_id);
-  elsif new.status = 'completed' then
-    if (select auth.uid()) = new.worker_id then
-      perform public.add_notification(new.customer_id, 'job_completed', details, new.worker_id);
-    else
-      perform public.add_notification(new.worker_id, 'job_completed', details, new.customer_id);
-    end if;
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists job_requests_notify_status on public.job_requests;
-create trigger job_requests_notify_status
-  after update of status on public.job_requests
-  for each row when (old.status is distinct from new.status)
-  execute function public.handle_job_status_changed();
-
--- Storage for sections 9 and 11. Uploads only into your own <user-id>/
--- folder, as for the other buckets (schema.sql, section 6). work-photos is
--- public; a job photo can be read by the customer who sent it, the worker it
--- was sent to, and admins.
-drop policy if exists "storage: photos upload into own folder" on storage.objects;
-create policy "storage: photos upload into own folder"
-  on storage.objects for insert to authenticated
-  with check (
-    bucket_id in ('work-photos', 'job-photos')
-    and (storage.foldername(name))[1] = (select auth.uid())::text
-  );
-
-drop policy if exists "storage: photos delete own" on storage.objects;
-create policy "storage: photos delete own"
-  on storage.objects for delete to authenticated
-  using (
-    bucket_id in ('work-photos', 'job-photos')
-    and (storage.foldername(name))[1] = (select auth.uid())::text
-  );
-
-drop policy if exists "storage: photos read own, job photos by the job's worker" on storage.objects;
-create policy "storage: photos read own, job photos by the job's worker"
-  on storage.objects for select to authenticated
-  using (
-    bucket_id in ('work-photos', 'job-photos')
-    and (
-      (storage.foldername(name))[1] = (select auth.uid())::text
-      or (bucket_id = 'job-photos' and (select public.is_admin()))
-      or (bucket_id = 'job-photos' and exists (
-        select 1 from public.job_requests j
-        where j.photo_path = objects.name and j.worker_id = (select auth.uid())
-      ))
-    )
-  );
 
 
 -- ---------------------------------------------------------------------
@@ -1189,18 +486,21 @@ begin
 end;
 $$;
 
--- Ground managers are a fourth kind of user; only set_venue_manager makes one.
--- They were called venue managers ('venue_manager') at first: renamed here.
--- Players, a fifth, book sports grounds: kept apart from customers, who use
--- the home services. They sign up from a ground (the app sends role
--- 'player', handle_new_user below).
+-- Three kinds of user: players, who book sports grounds (everyone who signs
+-- up, handle_new_user below); ground managers, who run a venue (only
+-- set_venue_manager makes one); and admins. Ground managers were called
+-- venue managers ('venue_manager') at first. Customers and workers, who
+-- used home services, are players now that those are out (section 0).
 alter table public.profiles drop constraint if exists profiles_role_check;
 update public.profiles set role = 'ground_manager' where role = 'venue_manager';
+update public.profiles set role = 'player' where role in ('customer', 'worker');
+alter table public.profiles alter column role set default 'player';
 alter table public.profiles add constraint profiles_role_check
-  check (role in ('customer', 'worker', 'admin', 'ground_manager', 'player'));
+  check (role in ('admin', 'ground_manager', 'player'));
 
--- schema.sql's, now letting people sign up as players too. Never as an
--- admin or ground manager: those are only given by admins.
+-- As schema.sql makes it now (its first version made customers and
+-- workers): everyone signs up as a player. Never as an admin or ground
+-- manager: those are only given by admins.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -1212,8 +512,7 @@ begin
   values (
     new.id,
     coalesce(trim(new.raw_user_meta_data ->> 'full_name'), ''),
-    case when new.raw_user_meta_data ->> 'role' in ('worker', 'player') then new.raw_user_meta_data ->> 'role'
-         else 'customer' end,
+    'player',
     new.email,
     case when coalesce(new.phone, '') <> '' then '+' || new.phone end
   );
@@ -1235,8 +534,7 @@ begin
   insert into public.profiles (id, full_name, role, email, phone)
   select u.id,
          coalesce(trim(u.raw_user_meta_data ->> 'full_name'), ''),
-         case when u.raw_user_meta_data ->> 'role' in ('worker', 'player') then u.raw_user_meta_data ->> 'role'
-              else 'customer' end,
+         'player',
          u.email,
          case when coalesce(u.phone, '') <> '' then '+' || u.phone end
   from auth.users u
@@ -1289,9 +587,9 @@ begin
       drop column if exists verification_status,
       drop column if exists admin_notes;
     drop index if exists public.venues_owner_idx;
-    -- Customers who listed a venue now manage it.
+    -- Players who listed a venue now manage it.
     update public.profiles p set role = 'ground_manager'
-    where p.role = 'customer' and exists (select 1 from public.venues v where v.manager_id = p.id);
+    where p.role = 'player' and exists (select 1 from public.venues v where v.manager_id = p.id);
   end if;
 end;
 $$;
@@ -1514,13 +812,12 @@ drop trigger if exists venue_reviews_updated_at on public.venue_reviews;
 create trigger venue_reviews_updated_at before update on public.venue_reviews
   for each row execute function public.set_updated_at();
 
--- One account, more than one service: profiles.role is the main role (the
--- home the app opens), and roles every role the account has. Someone who
--- signs up for another service with the same email gets that role too
--- (add_my_role, 13d): a customer who books grounds as well is a customer and
--- a player. Only customer and player are added this way. The trigger keeps
--- roles in step: it always holds role, plus customer and player once added,
--- whatever role becomes later. Users can't change either column themselves.
+-- profiles.role is the main role (the home the app opens), and roles every
+-- role the account has: its role, and player. Everyone is a player, so
+-- ground managers and admins can book other grounds and run tournaments
+-- there too (has_role, below). The trigger keeps roles in step, whatever
+-- role becomes; users can't change either column themselves. (Customers
+-- and workers, home services' roles, went with them: section 0.)
 alter table public.profiles add column if not exists roles text[] not null default '{}';
 
 create or replace function public.keep_profile_roles()
@@ -1529,10 +826,7 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  new.roles := array(
-    select distinct r from unnest(array[new.role] || coalesce(new.roles, '{}')) r
-    where r = new.role or r in ('customer', 'player')
-    order by r);
+  new.roles := array(select distinct r from unnest(array[new.role, 'player']) r order by r);
   return new;
 end;
 $$;
@@ -1541,12 +835,10 @@ drop trigger if exists profiles_keep_roles on public.profiles;
 create trigger profiles_keep_roles before insert or update of role, roles on public.profiles
   for each row execute function public.keep_profile_roles();
 
--- Accounts from before roles: their role. Those who have booked a ground are
--- players too, so they go on booking.
-update public.profiles set roles = roles where not (role = any(roles));
-update public.profiles p set roles = p.roles || array['player']
-where not ('player' = any(p.roles))
-  and exists (select 1 from public.ground_bookings b where b.booked_by = p.id and b.kind = 'customer');
+-- Accounts from before roles, or with home services' roles: set as above.
+update public.profiles
+set roles = roles
+where roles is distinct from array(select distinct r from unnest(array[role, 'player']) r order by r);
 
 -- 13a. Helpers for the rules below.
 -- The caller's account has [check_role] (profiles.roles), or is an admin's.
@@ -1682,8 +974,8 @@ grant execute on function public.is_venue_manager(), public.can_manage_venue(uui
 grant execute on function public.is_listed_venue(uuid), public.is_shown_venue(uuid), public.is_active_profile(uuid)
   to anon;
 
--- 13b. What customers see. Like worker_directory, these views run with the
--- owner's rights and choose their rows themselves. Supabase's Security
+-- 13b. What players see. These views run with the owner's rights and
+-- choose their rows themselves. Supabase's Security
 -- Advisor reports them as 'security definer views'; that is on purpose. Don't
 -- turn security_invoker on for them: visitors and customers would then get
 -- 'permission denied for table venues', or no venues at all. Running this
@@ -1946,133 +1238,13 @@ create policy "venue_reviews: edit your own"
 
 -- 13d. Functions the app calls.
 
--- The caller uses another service with the same account: 'player' (sports
--- grounds) or 'customer' (home services) is added to their roles, keeping
--- the ones they have. Called when someone signs up for it with an email
--- that already has an account (once they've entered the code), or adds it
--- in the app. A player who adds home services opens Customer Home from then
--- on, which has sports grounds too.
-create or replace function public.add_my_role(new_role text)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  me uuid := (select auth.uid());
-begin
-  if new_role is null or new_role not in ('customer', 'player') then
-    raise exception 'Only home services or sports grounds can be added' using errcode = '22023';
-  end if;
-  if me is null or not public.is_active_profile(me) then
-    raise exception 'This account can''t add services' using errcode = '42501';
-  end if;
-  update public.profiles
-  set roles = roles || array[new_role],
-      role = case when new_role = 'customer' and role = 'player' then 'customer' else role end
-  where id = me;
-end;
-$$;
-
-revoke execute on function public.add_my_role(text) from public, anon;
-grant execute on function public.add_my_role(text) to authenticated;
-
--- A3 'Continue with Google': a Google sign-in can't send the role picked on
--- Welcome as an email sign-up's metadata does, so handle_new_user makes
--- every new Google account a customer. Straight after, the app calls this
--- to make it a 'worker' or 'player' instead. Only for an account made in
--- the last 10 minutes that is still just a customer, so it can't be used
--- to change role later (admins do that: set_user_roles).
-create or replace function public.claim_signup_role(new_role text)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  me uuid := (select auth.uid());
-begin
-  if new_role is null or new_role not in ('worker', 'player') then
-    raise exception 'Only worker or player can be picked when signing up' using errcode = '22023';
-  end if;
-  update public.profiles p
-  set role = new_role, roles = '{}' -- keep_profile_roles puts the new role in
-  where p.id = me
-    and p.role = 'customer' and p.roles <@ array['customer'] and p.is_active
-    and exists (select 1 from auth.users u where u.id = me and u.created_at > now() - interval '10 minutes');
-  if found then
-    -- Their welcome and the admins' 'new user' notice (5a) were made with
-    -- the account, as a customer's: they now say the role picked.
-    update public.notifications n
-    set data = n.data || jsonb_build_object('role', new_role)
-    where (n.user_id = me and n.type = 'welcome') or (n.actor_id = me and n.type = 'new_user');
-  end if;
-end;
-$$;
-
-revoke execute on function public.claim_signup_role(text) from public, anon;
-grant execute on function public.claim_signup_role(text) to authenticated;
-
--- Admins: Settings -> Users -> Edit roles. [new_roles] is every role the
--- account should have: 'customer', 'player' and 'worker', and
--- 'ground_manager' kept as it is (managers are chosen from Sports venues,
--- set_venue_manager). The main role, the home the app opens, follows:
--- ground manager or worker when there, else customer, else player. A
--- worker who stops being one keeps their worker profile, hidden, as with
--- become_customer. Admins' roles aren't changed here, and nobody becomes
--- an admin: that stays in the SQL editor.
-create or replace function public.set_user_roles(target uuid, new_roles text[])
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  p public.profiles;
-  wanted text[] := array(select distinct r from unnest(coalesce(new_roles, '{}')) r);
-begin
-  if not public.is_admin() or not public.is_active_profile((select auth.uid())) then
-    raise exception 'Only admins can change roles' using errcode = '42501';
-  end if;
-  select * into p from public.profiles where id = target for update;
-  if not found then
-    raise exception 'No user with this ID' using errcode = 'P0002';
-  end if;
-  if p.role = 'admin' then
-    raise exception 'Admins'' roles can''t be changed here' using errcode = '42501';
-  end if;
-  if cardinality(wanted) = 0 or not wanted <@ array['customer', 'player', 'worker', 'ground_manager'] then
-    raise exception 'Roles are customer, player, worker and ground_manager; at least one' using errcode = '22023';
-  end if;
-  if ('ground_manager' = any(wanted)) <> (p.role = 'ground_manager') then
-    raise exception 'Ground managers are chosen from Sports venues' using errcode = '22023';
-  end if;
-  if 'ground_manager' = any(wanted) and 'worker' = any(wanted) then
-    raise exception 'A ground manager can''t be a worker too' using errcode = '22023';
-  end if;
-
-  update public.profiles
-  set role = case
-        when 'ground_manager' = any(wanted) then 'ground_manager'
-        when 'worker' = any(wanted) then 'worker'
-        when 'customer' = any(wanted) then 'customer'
-        else 'player'
-      end,
-      roles = wanted -- keep_profile_roles keeps the main role, customer and player
-  where id = target;
-end;
-$$;
-
-revoke execute on function public.set_user_roles(uuid, text[]) from public, anon;
-grant execute on function public.set_user_roles(uuid, text[]) to authenticated;
-
 -- Admins give a venue its manager: an account made by the
 -- create-venue-manager Edge Function, or one that already exists. [manager]
--- null removes the manager, and customers can't book the venue until it
+-- null removes the manager, and players can't book the venue until it
 -- has another. The manager becomes a 'ground_manager'; a previous one who
--- runs no other venue becomes a customer again. Workers' and admins'
--- accounts can't be managers (they would stop being what they are), nor
--- deactivated ones. The new manager is told. A venue's first manager
+-- runs no other venue becomes a player again. Admins' accounts can't be
+-- managers (they would stop being admins), nor deactivated ones. The new
+-- manager is told. A venue's first manager
 -- starts its free month (start_free_trial, section 14), its ground to
 -- invite (section 23) is marked joined, and what was kept before it had
 -- one (pending_manager_*, listed_before_manager) goes.
@@ -2100,8 +1272,8 @@ begin
     if not found then
       raise exception 'No user with this ID' using errcode = 'P0002';
     end if;
-    if target.role in ('admin', 'worker') or not target.is_active then
-      raise exception 'This account can''t manage a venue: it is an admin''s or a worker''s, or deactivated'
+    if target.role = 'admin' or not target.is_active then
+      raise exception 'This account can''t manage a venue: it is an admin''s, or deactivated'
         using errcode = '22023';
     end if;
     update public.profiles set role = 'ground_manager' where id = manager;
@@ -2117,7 +1289,7 @@ begin
 
   if previous is not null and previous is distinct from manager
      and not exists (select 1 from public.venues where manager_id = previous) then
-    update public.profiles set role = 'customer' where id = previous and role = 'ground_manager';
+    update public.profiles set role = 'player' where id = previous and role = 'ground_manager';
   end if;
   if manager is not null and manager is distinct from previous then
     perform public.add_notification(manager, 'venue_assigned',
@@ -2306,7 +1478,7 @@ begin
     raise exception 'This account can''t make bookings' using errcode = '42501';
   end if;
   if not public.has_role('player') then
-    raise exception 'Add sports grounds to this account first (add_my_role)' using errcode = '42501';
+    raise exception 'Only players can do this' using errcode = '42501';
   end if;
 
   select gr.price_per_hour_nu, gr.evening_price_nu, gr.evening_from_hour, gr.is_active,
@@ -5178,7 +4350,7 @@ begin
 
   if not is_manager then
     if not public.has_role('player') then
-      raise exception 'Add sports grounds to this account first (add_my_role)' using errcode = '42501';
+      raise exception 'Only players can do this' using errcode = '42501';
     end if;
     if not public.tournament_registration_open(t) then
       raise exception 'Registration for this tournament is closed' using errcode = 'KH423';
@@ -7642,7 +6814,7 @@ begin
     raise exception 'This account can''t ask to play' using errcode = '42501';
   end if;
   if not public.has_role('player') then
-    raise exception 'Add sports grounds to this account first (add_my_role)' using errcode = '42501';
+    raise exception 'Only players can do this' using errcode = '42501';
   end if;
   select * into p from public.opponent_posts x where x.id = post;
   if not found or not public.is_listed_venue(p.venue_id) then
@@ -8470,7 +7642,7 @@ create policy "ground_leads: admins edit"
 -- ---------------------------------------------------------------------
 -- 24. Getting in touch through Kuzu Help: calls, WhatsApp and bookings
 -- ---------------------------------------------------------------------
--- Every tap on Call or WhatsApp on a ground's or a worker's page is kept in
+-- Every tap on Call or WhatsApp on a ground's page is kept in
 -- contact_events, with where the person was, roughly: a dzongkhag and town
 -- (the dzongkhag the phone is in, when the app already has its place; else
 -- their profile's area; else the area they were looking at grounds in).
@@ -8485,19 +7657,32 @@ create policy "ground_leads: admins edit"
 
 create table if not exists public.contact_events (
   id          uuid primary key default gen_random_uuid(),
-  venue_id    uuid references public.venues (id) on delete cascade,
-  worker_id   uuid references public.worker_profiles (id) on delete cascade,
+  venue_id    uuid not null references public.venues (id) on delete cascade,
   user_id     uuid references public.profiles (id) on delete set null, -- null: a visitor, or an account since deleted
   visitor_id  uuid,                                                   -- visitors only
   method      text not null check (method in ('call', 'whatsapp')),
   dzongkhag   text check (char_length(dzongkhag) <= 40),
   town        text check (char_length(town) <= 80),
-  created_at  timestamptz not null default now(),
-  constraint contact_events_one_place check ((venue_id is null) <> (worker_id is null))
+  created_at  timestamptz not null default now()
 );
 create index if not exists contact_events_venue_idx on public.contact_events (venue_id, created_at desc);
-create index if not exists contact_events_worker_idx on public.contact_events (worker_id, created_at desc);
 create index if not exists contact_events_created_idx on public.contact_events (created_at desc);
+
+-- Taps on workers' pages too, at first: they went with home services
+-- (section 0), and so does what kept them.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'contact_events' and column_name = 'worker_id') then
+    drop view if exists public.contact_activity;
+    delete from public.contact_events where worker_id is not null;
+    alter table public.contact_events drop constraint if exists contact_events_one_place;
+    alter table public.contact_events drop column worker_id;
+    alter table public.contact_events alter column venue_id set not null;
+  end if;
+end;
+$$;
+drop function if exists public.add_contact_event(uuid, uuid, uuid, uuid, text, text, text);
 
 -- Only the functions below write them, and contact_activity reads them.
 alter table public.contact_events enable row level security;
@@ -8506,7 +7691,7 @@ revoke all on public.contact_events from anon, authenticated;
 -- Keeps one tap, unless the same person made the same one in the last hour.
 -- The area is cut to what the table holds; empty is left out.
 create or replace function public.add_contact_event(
-  venue uuid, worker uuid, by_user uuid, visitor uuid, method text, dzongkhag text, town text)
+  venue uuid, by_user uuid, visitor uuid, method text, dzongkhag text, town text)
 returns void
 language plpgsql
 security definer
@@ -8518,18 +7703,16 @@ begin
   end if;
   if exists (
     select 1 from public.contact_events e
-    where e.venue_id is not distinct from add_contact_event.venue
-      and e.worker_id is not distinct from add_contact_event.worker
+    where e.venue_id = add_contact_event.venue
       and e.method = add_contact_event.method
       and e.created_at > now() - interval '1 hour'
       and case when by_user is not null then e.user_id = by_user else e.visitor_id = visitor end
   ) then
     return;
   end if;
-  insert into public.contact_events (venue_id, worker_id, user_id, visitor_id, method, dzongkhag, town)
+  insert into public.contact_events (venue_id, user_id, visitor_id, method, dzongkhag, town)
   values (
     add_contact_event.venue,
-    add_contact_event.worker,
     by_user,
     case when by_user is null then visitor end,
     add_contact_event.method,
@@ -8539,10 +7722,10 @@ begin
 end;
 $$;
 
-revoke execute on function public.add_contact_event(uuid, uuid, uuid, uuid, text, text, text)
+revoke execute on function public.add_contact_event(uuid, uuid, uuid, text, text, text)
   from public, anon, authenticated;
 
--- C3 for grounds: someone tapped Call or WhatsApp on a ground's page.
+-- Someone tapped Call or WhatsApp on a ground's page.
 -- Anyone, logged in or not ([visitor]: the random ID of one who isn't);
 -- only grounds players can see. A flood of visitors' taps on one ground (a
 -- script) stops counting after 100 in an hour.
@@ -8575,7 +7758,7 @@ begin
   ) >= 100 then
     return;
   end if;
-  perform public.add_contact_event(venue, null, me, visitor, method, dzongkhag, town);
+  perform public.add_contact_event(venue, me, visitor, method, dzongkhag, town);
 end;
 $$;
 
@@ -8593,8 +7776,7 @@ select
   e.id,
   e.method,
   e.venue_id,
-  e.worker_id,
-  coalesce(v.name, w.full_name, '') as place_name,
+  v.name      as place_name,
   e.user_id,
   e.visitor_id,
   p.full_name as user_name,
@@ -8605,8 +7787,7 @@ select
   null::text  as booking_status,
   e.created_at
 from public.contact_events e
-left join public.venues v on v.id = e.venue_id
-left join public.profiles w on w.id = e.worker_id
+join public.venues v on v.id = e.venue_id
 left join public.profiles p on p.id = e.user_id
 where (select public.is_admin())
 union all
@@ -8614,7 +7795,6 @@ select
   b.id,
   'booking',
   v.id,
-  null,
   v.name,
   b.booked_by,
   null,
@@ -8764,12 +7944,11 @@ grant execute on function public.update_venue_manager(uuid, text, text) to authe
 -- 28. A new manager's notices say they joined as a ground manager
 -- ---------------------------------------------------------------------
 -- An admin adds a manager (create-venue-manager), or approves a ground
--- (review-venue-application): the account is made first, as a customer,
+-- (review-venue-application): the account is made first, as a player,
 -- and its welcome and the admins' 'new user' notice (5a) say so; a moment
 -- later set_venue_manager makes it a ground manager. Then they say that
--- instead, as claim_signup_role does for Google sign-ups. Only for an
--- account made in the last 10 minutes: one that has been a customer for a
--- while keeps the notice of how it joined.
+-- instead. Only for an account made in the last 10 minutes: one that has
+-- been a player for a while keeps the notice of how it joined.
 create or replace function public.handle_new_account_made_manager()
 returns trigger
 language plpgsql

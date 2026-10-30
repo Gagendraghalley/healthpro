@@ -20,7 +20,6 @@ import '../../helpers/fakes.dart';
 Future<Fakes> openGrounds(
   WidgetTester tester, {
   String role = UserRole.groundManager,
-  List<String> roles = const [],
   String? manager = me,
   VenueSubscription? subscription,
   List<SubscriptionPeriod> periods = const [],
@@ -29,7 +28,6 @@ Future<Fakes> openGrounds(
     pumpApp(
       tester,
       role: role,
-      roles: roles,
       loggedIn: true,
       hasPassword: true,
       venues: [
@@ -144,12 +142,7 @@ void main() {
   });
 
   testWidgets("players can't find a ground whose subscription has ended", (tester) async {
-    await openGrounds(tester,
-        role: UserRole.customer,
-        roles: [UserRole.player],
-        manager: 'tashi',
-        subscription: subscriptionFor(daysLeft: -1));
-    await tapAndSettle(tester, AppStrings.sportsGrounds);
+    await openGrounds(tester, role: UserRole.player, manager: 'tashi', subscription: subscriptionFor(daysLeft: -1));
     expect(find.text('Changli Futsal'), findsNothing);
     expect(find.text(AppStrings.noVenuesYet(everywhere: false)), findsOneWidget);
 

@@ -9,7 +9,6 @@ import 'package:sports_services/core/utils/bhutan_time.dart';
 import 'package:sports_services/core/utils/geo_utils.dart';
 import 'package:sports_services/core/utils/image_utils.dart';
 import 'package:sports_services/core/utils/price_utils.dart';
-import 'package:sports_services/features/customer/screens/customer_home_screen.dart';
 import 'package:sports_services/features/grounds/data/income_pdf.dart';
 import 'package:sports_services/features/grounds/screens/player_home_screen.dart';
 import 'package:sports_services/features/grounds/widgets/day_strip.dart';
@@ -29,21 +28,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/fakes.dart';
 
-// Sports grounds: Customer Home's second service. Admins add each ground
-// (a venue, with its type and price) and the one person who runs it; that
-// ground manager sets its times and answers its bookings; customers book a
-// whole time.
+// Sports grounds. Admins add each ground (a venue, with its type and price)
+// and the one person who runs it; that ground manager sets its times and
+// answers its bookings; players book a whole time.
 
 /// A booking at the test venue's ground, made once the test has them.
 typedef GroundBookingSeed = GroundBooking Function(Venue venue, Ground ground);
 
 /// Changli Futsal (Thimphu), run by [manager] ('tashi'; [me]; null: nobody
-/// yet), and Paro Arena in Paro. The test user also books grounds ([roles]:
-/// a player too), unless the test says otherwise.
+/// yet), and Paro Arena in Paro. The test user is a player unless [role]
+/// says otherwise; players start on the grounds.
 Future<Fakes> openHome(
   WidgetTester tester, {
-  String role = UserRole.customer,
-  List<String> roles = const [UserRole.player],
+  String role = UserRole.player,
   String? manager = 'tashi',
   List<GroundBookingSeed> seeds = const [],
   bool withGround = true,
@@ -54,7 +51,6 @@ Future<Fakes> openHome(
   return pumpApp(
     tester,
     role: role,
-    roles: roles,
     loggedIn: true,
     hasPassword: true,
     venues: [v, venue(id: 'venue-paro', name: 'Paro Arena', dzongkhag: 'Paro')],
@@ -62,11 +58,6 @@ Future<Fakes> openHome(
     bookings: [for (final seed in seeds) seed(v, g)],
     myPosition: myPosition,
   );
-}
-
-Future<void> openSportsGrounds(WidgetTester tester) async {
-  await tester.tap(find.text(AppStrings.sportsGrounds).first);
-  await tester.pumpAndSettle();
 }
 
 Future<void> openSettingsItem(WidgetTester tester, String item) async {
@@ -119,7 +110,6 @@ void main() {
         (tester) async {
       final fakes = await pumpApp(
         tester,
-        roles: const [UserRole.player],
         loggedIn: true,
         hasPassword: true,
         venues: [
@@ -132,7 +122,6 @@ void main() {
         ],
         grounds: [const Ground(id: 'ground-1', venueId: 'venue-1', name: 'Changli Futsal', pricePerHourNu: null)],
       );
-      await openSportsGrounds(tester);
       expect(find.text('Changli Futsal'), findsOneWidget);
       expect(find.text(AppStrings.whatsappToBook), findsOneWidget);
       expect(find.text(AppStrings.noReviewsShort), findsNothing);
@@ -150,33 +139,16 @@ void main() {
       expect(fakes.venues.venues.single.isListed, isFalse);
     });
 
-    testWidgets('Customer Home offers its services; Home services stays the default', (tester) async {
+    testWidgets('players start on the grounds near them', (tester) async {
       await openHome(tester);
-      expect(find.text(AppStrings.whatDoYouNeed), findsOneWidget);
-      expect(find.text('Plumber'), findsOneWidget);
-
-      await openSportsGrounds(tester);
-      expect(find.text(AppStrings.bookAGround), findsOneWidget);
+      expect(find.byType(PlayerHomeScreen), findsOneWidget);
       expect(find.text('Changli Futsal'), findsOneWidget);
       expect(find.text(PriceUtils.nu(1000)), findsOneWidget); // From Nu. 1,000 /hour
       expect(find.text('Paro Arena'), findsNothing); // another dzongkhag
-      expect(find.text('Plumber'), findsNothing);
-
-      if (showPartyDining) {
-        await tapAndSettle(tester, AppStrings.partyDining);
-        expect(find.text(AppStrings.partyComingSoon), findsOneWidget);
-      } else {
-        expect(find.text(AppStrings.partyDining), findsNothing);
-      }
-
-      await tapAndSettle(tester, AppStrings.homeServices);
-      expect(find.text('Plumber'), findsOneWidget);
     });
 
     testWidgets('search finds grounds by name or place in any dzongkhag', (tester) async {
       await openHome(tester);
-      expect(find.text(AppStrings.searchGrounds), findsNothing); // Home services searches workers
-      await openSportsGrounds(tester);
 
       await tapAndSettle(tester, AppStrings.searchGrounds);
       expect(find.text(AppStrings.typeToSearchGrounds), findsOneWidget);
@@ -197,14 +169,12 @@ void main() {
 
     testWidgets('a venue nobody runs yet is not listed', (tester) async {
       await openHome(tester, manager: null);
-      await openSportsGrounds(tester);
       expect(find.text('Changli Futsal'), findsNothing);
       expect(find.text(AppStrings.noVenuesYet(everywhere: false)), findsOneWidget);
     });
 
     testWidgets('a customer books one of the ground\'s evening times', (tester) async {
       final fakes = await openHome(tester);
-      await openSportsGrounds(tester);
       await scrollAndTap(tester, find.text('Changli Futsal'));
       expect(find.text(AppStrings.everyDay), findsOneWidget); // the same times every day
       expect(find.text(AppStrings.hoursShort(18, 20)), findsOneWidget); // '6 – 8 pm'
@@ -231,7 +201,6 @@ void main() {
             venue: v, ground: g, start: tomorrowAt(18), hours: 2, bookedBy: 'karma', status: BookingStatus.confirmed),
         (v, g) => groundBooking(id: 'booking-2', venue: v, ground: g, start: tomorrowAt(20), hours: 2, bookedBy: 'pema'),
       ]);
-      await openSportsGrounds(tester);
       await scrollAndTap(tester, find.text('Changli Futsal'));
       await scrollAndTap(tester, find.text(AppStrings.book));
       await tapAndSettle(tester, AppStrings.tomorrow);
@@ -260,7 +229,6 @@ void main() {
             contactName: 'Dorji Wangmo',
             status: BookingStatus.confirmed),
       ]);
-      await openSportsGrounds(tester);
       await scrollAndTap(tester, find.text('Changli Futsal'));
       await scrollAndTap(tester, find.text(AppStrings.book));
       await tapAndSettle(tester, AppStrings.tomorrow);
@@ -272,7 +240,6 @@ void main() {
       final tomorrow = BhutanTime.weekdayOf(BhutanTime.today().add(const Duration(days: 1)));
       fakes.venues.regulars.add(RegularBooking(
           id: 'regular-1', groundId: 'ground-1', weekday: tomorrow, startHour: 18, endHour: 20, name: 'Sonam'));
-      await openSportsGrounds(tester);
       await scrollAndTap(tester, find.text('Changli Futsal'));
       await scrollAndTap(tester, find.text(AppStrings.book));
       await tapAndSettle(tester, AppStrings.tomorrow);
@@ -286,7 +253,6 @@ void main() {
 
     testWidgets('customers can book up to one week ahead, and no further', (tester) async {
       await openHome(tester);
-      await openSportsGrounds(tester);
       await scrollAndTap(tester, find.text('Changli Futsal'));
       await scrollAndTap(tester, find.text(AppStrings.book));
       expect(find.text(AppStrings.bookUpToAWeek), findsOneWidget);
@@ -301,7 +267,6 @@ void main() {
     testWidgets('if someone else books the time first, the customer is told to choose another', (tester) async {
       final fakes = await openHome(tester);
       fakes.bookings.takeNextBooking = true;
-      await openSportsGrounds(tester);
       await scrollAndTap(tester, find.text('Changli Futsal'));
       await scrollAndTap(tester, find.text(AppStrings.book));
       await tapAndSettle(tester, AppStrings.tomorrow);
@@ -319,7 +284,6 @@ void main() {
       await openHome(tester, seeds: [
         (v, g) => groundBooking(venue: v, ground: g, start: tomorrowAt(18), hours: 2, status: BookingStatus.confirmed),
       ]);
-      await openSportsGrounds(tester);
       await scrollAndTap(tester, find.text('Changli Futsal'));
       await scrollAndTap(tester, find.text(AppStrings.book));
 
@@ -341,7 +305,6 @@ void main() {
       await openHome(tester, seeds: [
         (v, g) => groundBooking(venue: v, ground: g, start: past, hours: 2, status: BookingStatus.confirmed),
       ]);
-      await openSportsGrounds(tester);
       await scrollAndTap(tester, find.text('Changli Futsal'));
       await scrollAndTap(tester, find.text(AppStrings.book));
       expect(find.text(AppStrings.sendBookingRequest), findsOneWidget);
@@ -350,7 +313,6 @@ void main() {
     testWidgets('booked there meanwhile from another phone: the database refuses, and the app says why',
         (tester) async {
       final fakes = await openHome(tester);
-      await openSportsGrounds(tester);
       await scrollAndTap(tester, find.text('Changli Futsal'));
       await scrollAndTap(tester, find.text(AppStrings.book));
       fakes.bookings.bookings.add(groundBooking(
@@ -372,7 +334,6 @@ void main() {
       final fakes = await openHome(tester, seeds: [
         (v, g) => groundBooking(venue: v, ground: g, start: tomorrowAt(18)),
       ]);
-      await openSportsGrounds(tester);
       await tapAndSettle(tester, AppStrings.myBookings);
       expect(find.text(AppStrings.bookingStatusLabel(BookingStatus.pending)), findsOneWidget);
 
@@ -391,7 +352,6 @@ void main() {
         (v, g) => groundBooking(
             venue: v, ground: g, start: DateTime.now().subtract(const Duration(days: 2)), status: BookingStatus.confirmed),
       ]);
-      await openSportsGrounds(tester);
       await tapAndSettle(tester, AppStrings.myBookings);
       await tapAndSettle(tester, AppStrings.past);
       await scrollAndTap(tester, find.text('Changli Futsal'));
@@ -454,7 +414,7 @@ void main() {
     }
 
     /// [role]: the account that logs in or signs up, as the database makes it.
-    Future<Fakes> openWelcome(WidgetTester tester, {bool hasPassword = true, String role = UserRole.customer}) {
+    Future<Fakes> openWelcome(WidgetTester tester, {bool hasPassword = true, String role = UserRole.player}) {
       final v = venue();
       final g = ground();
       return pumpApp(
@@ -471,15 +431,14 @@ void main() {
     }
 
     /// Back on Changli Futsal's booking screen, now with the form; back leads
-    /// to their home: Customer Home, or a player's.
-    Future<void> expectBackOnChangli(WidgetTester tester, {bool playerHome = false}) async {
+    /// to their home.
+    Future<void> expectBackOnChangli(WidgetTester tester) async {
       expect(find.text(AppStrings.bookGround), findsOneWidget);
       expect(find.text('Changli Futsal'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, bookingPhone), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.byType(PlayerHomeScreen), playerHome ? findsOneWidget : findsNothing);
-      expect(find.text(AppStrings.whatDoYouNeed), playerHome ? findsNothing : findsOneWidget); // no home services
+      expect(find.byType(PlayerHomeScreen), findsOneWidget);
     }
 
     testWidgets("a sport's tile on Welcome opens the grounds for that sport", (tester) async {
@@ -515,31 +474,8 @@ void main() {
       expect(find.text(AppStrings.everyDay), findsOneWidget); // its page, with its times
     });
 
-    testWidgets('a customer logs in from a ground, adds sports grounds to the account, and books', (tester) async {
-      final fakes = await openWelcome(tester);
-      await browseToChangli(tester);
-
-      await scrollAndTap(tester, find.text(AppStrings.logInToBook)); // straight to logging in
-      expect(find.widgetWithText(FilledButton, AppStrings.logIn), findsOneWidget);
-      expect(find.widgetWithText(TextFormField, AppStrings.name), findsNothing); // not signing up
-      await enterField(tester, AppStrings.email, FakeAuthRepository.registeredEmail);
-      await enterField(tester, AppStrings.password, FakeAuthRepository.correctPassword);
-      await tester.tap(find.widgetWithText(FilledButton, AppStrings.logIn));
-      await tester.pumpAndSettle();
-      expect(fakes.auth.isLoggedIn, isTrue);
-
-      // Home services only so far: sports grounds are their own service.
-      expect(find.text(AppStrings.addGroundsNote), findsOneWidget);
-      expect(find.widgetWithText(TextFormField, bookingPhone), findsNothing);
-      await scrollAndTap(tester, find.text(AppStrings.addService(UserRole.player)));
-      expect(fakes.profile.addedRoles, [UserRole.player]);
-      expect(fakes.profile.profile.roles, containsAll([UserRole.customer, UserRole.player]));
-      expect(find.text(AppStrings.serviceAdded(UserRole.player)), findsOneWidget);
-      await expectBackOnChangli(tester); // Customer Home, which has both
-    });
-
-    testWidgets('an existing player logs in from a ground and books straight away', (tester) async {
-      await openWelcome(tester, role: UserRole.player);
+    testWidgets('a player logs in from a ground and books straight away', (tester) async {
+      await openWelcome(tester);
       await browseToChangli(tester);
       await scrollAndTap(tester, find.text(AppStrings.logInToBook));
       await enterField(tester, AppStrings.email, FakeAuthRepository.registeredEmail);
@@ -547,15 +483,14 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, AppStrings.logIn));
       await tester.pumpAndSettle();
 
-      expect(find.text(AppStrings.addGroundsNote), findsNothing);
-      await expectBackOnChangli(tester, playerHome: true);
+      await expectBackOnChangli(tester);
     });
 
     /// The summary of tomorrow, 8 to 10 pm, at Changli Futsal's prices.
     final chosenEightToTen = find.text(AppStrings.bookingTime(tomorrowAt(20), tomorrowAt(22)));
 
     testWidgets('the day and time chosen before logging in are still chosen after it', (tester) async {
-      await openWelcome(tester, role: UserRole.player);
+      await openWelcome(tester);
       await browseToChangli(tester); // tomorrow
       await tapAndSettle(tester, times(20, 22));
       expect(chosenEightToTen, findsOneWidget);
@@ -572,7 +507,7 @@ void main() {
     });
 
     testWidgets('and after signing up, setting a password on the way', (tester) async {
-      await openWelcome(tester, hasPassword: false, role: UserRole.player);
+      await openWelcome(tester, hasPassword: false);
       await browseToChangli(tester);
       await tapAndSettle(tester, times(20, 22));
 
@@ -590,7 +525,7 @@ void main() {
     });
 
     testWidgets('a time someone booked while they logged in is let go, saying so', (tester) async {
-      final fakes = await openWelcome(tester, role: UserRole.player);
+      final fakes = await openWelcome(tester);
       await browseToChangli(tester);
       await tapAndSettle(tester, times(20, 22));
       await scrollAndTap(tester, find.text(AppStrings.logInToBook));
@@ -609,7 +544,7 @@ void main() {
     });
 
     testWidgets('a new player signs up from a ground, sets a password and comes back to it', (tester) async {
-      final fakes = await openWelcome(tester, hasPassword: false, role: UserRole.player);
+      final fakes = await openWelcome(tester, hasPassword: false);
       await browseToChangli(tester);
 
       await scrollAndTap(tester, find.text(AppStrings.createAccountToBook)); // straight to signing up
@@ -623,53 +558,34 @@ void main() {
       await enterField(tester, AppStrings.confirmPassword, 'druk-2026');
       await tapAndSettle(tester, AppStrings.savePassword);
 
-      expect(fakes.auth.sentCodes.single.role, UserRole.player); // a player's account, not a customer's
-      await expectBackOnChangli(tester, playerHome: true); // grounds, no home services
-    });
-
-    testWidgets('a new player continues with Google from a ground and comes back to it', (tester) async {
-      final fakes = await openWelcome(tester, hasPassword: false); // made a customer by the database
-      fakes.profile.isNewAccount = true;
-      await browseToChangli(tester);
-
-      await scrollAndTap(tester, find.text(AppStrings.createAccountToBook));
-      await tapAndSettle(tester, AppStrings.continueWithGoogle);
-
-      expect(fakes.profile.claimedRoles, [UserRole.player]);
-      expect(fakes.profile.profile.roles, [UserRole.player]); // a player's account, not a customer's
-      expect(find.text(AppStrings.createPasswordTitle), findsNothing);
-      await expectBackOnChangli(tester, playerHome: true);
-    });
-
-    testWidgets('a customer continues with Google from a ground: sports grounds are added', (tester) async {
-      final fakes = await openWelcome(tester); // an account from before
-      await browseToChangli(tester);
-
-      await scrollAndTap(tester, find.text(AppStrings.createAccountToBook));
-      await tapAndSettle(tester, AppStrings.continueWithGoogle);
-
-      expect(fakes.profile.addedRoles, [UserRole.player]);
-      expect(fakes.profile.profile.role, UserRole.customer); // still a customer too
+      expect(fakes.auth.sentCodes.single.role, UserRole.player);
       await expectBackOnChangli(tester);
     });
 
-    testWidgets('signing up from a ground with an email that has an account adds sports grounds to it',
-        (tester) async {
-      final fakes = await openWelcome(tester); // a customer's account
+    testWidgets('a new player continues with Google from a ground and comes back to it', (tester) async {
+      await openWelcome(tester, hasPassword: false);
+      await browseToChangli(tester);
+
+      await scrollAndTap(tester, find.text(AppStrings.createAccountToBook));
+      await tapAndSettle(tester, AppStrings.continueWithGoogle);
+
+      expect(find.text(AppStrings.createPasswordTitle), findsNothing);
+      await expectBackOnChangli(tester);
+    });
+
+    testWidgets('signing up from a ground with an email that has an account logs in with the code', (tester) async {
+      final fakes = await openWelcome(tester);
       await browseToChangli(tester);
 
       await scrollAndTap(tester, find.text(AppStrings.createAccountToBook));
       await enterField(tester, AppStrings.name, 'Dorji');
       await enterField(tester, AppStrings.email, FakeAuthRepository.registeredEmail);
       await tapAndSettle(tester, AppStrings.sendCode);
-      expect(find.text(AppStrings.alreadyRegisteredTitle), findsNothing); // not turned away
       expect(fakes.auth.sentCodes.single.role, isNull); // a log-in code: no new account
-      expect(find.text(AppStrings.addingToAccount(UserRole.player)), findsOneWidget);
+      expect(find.text(AppStrings.addingToAccount), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), '123456');
       await tester.pumpAndSettle();
-      expect(fakes.profile.addedRoles, [UserRole.player]);
-      expect(fakes.profile.profile.role, UserRole.customer); // still a customer too
       await expectBackOnChangli(tester);
     });
 
@@ -681,18 +597,6 @@ void main() {
 
       expect(find.text(AppStrings.signUpTitle), findsOneWidget); // not back to the ground, nor Welcome
       expect(find.widgetWithText(TextFormField, AppStrings.name), findsOneWidget);
-    });
-
-    testWidgets("a player's Settings can't add home services: roles come from signing up", (tester) async {
-      final fakes = await openHome(tester, role: UserRole.player, roles: const []);
-      expect(find.byType(PlayerHomeScreen), findsOneWidget);
-      expect(find.text(AppStrings.whatDoYouNeed), findsNothing); // grounds only
-
-      await tester.tap(find.byTooltip(AppStrings.settings));
-      await tester.pumpAndSettle();
-      expect(find.text(AppStrings.addService(UserRole.customer)), findsNothing);
-      expect(find.text(AppStrings.addService(UserRole.player)), findsNothing);
-      expect(fakes.profile.addedRoles, isEmpty);
     });
 
     testWidgets('the rest of the app still needs an account', (tester) async {
@@ -1453,7 +1357,6 @@ void main() {
     Future<Fakes> openGrounds(WidgetTester tester, {bool allowed = false, LocationProblem? problem}) async {
       final fakes = await pumpApp(
         tester,
-        roles: const [UserRole.player],
         loggedIn: true,
         hasPassword: true,
         venues: [venue(coordinates: changli), venue(id: 'venue-babesa', name: 'Babesa Futsal', coordinates: babesa)],
@@ -1462,7 +1365,6 @@ void main() {
         locationAllowed: allowed,
       );
       fakes.location.problem = problem;
-      await openSportsGrounds(tester);
       return fakes;
     }
 
@@ -1565,7 +1467,6 @@ void main() {
 
       Future<Fakes> openNear(WidgetTester tester, {GeoPoint at = inParo, bool askedBefore = true}) => pumpApp(
             tester,
-            roles: const [UserRole.player],
             loggedIn: true,
             hasPassword: true,
             venues: [
@@ -1581,7 +1482,6 @@ void main() {
 
       testWidgets('starts as the dzongkhag the phone is in; one picked by hand stays', (tester) async {
         await openNear(tester);
-        await openSportsGrounds(tester);
         expect(area('Paro'), findsOneWidget);
         expect(find.text('Paro Arena'), findsOneWidget);
         expect(find.text('Changli Futsal'), findsNothing);
@@ -1603,7 +1503,6 @@ void main() {
       testWidgets('the first time, the app asks for the location by itself, once', (tester) async {
         final fakes = await openNear(tester, askedBefore: false);
         expect(fakes.location.asked, 1);
-        await openSportsGrounds(tester);
         expect(area('Paro'), findsOneWidget);
         final prefs = await SharedPreferences.getInstance();
         expect(prefs.getBool(MyPosition.askedKey), isTrue); // not again
@@ -1611,7 +1510,6 @@ void main() {
 
       testWidgets('in a dzongkhag not open yet, it stays Thimphu', (tester) async {
         await openNear(tester, at: inHaa);
-        await openSportsGrounds(tester);
         expect(area('Thimphu'), findsOneWidget);
         expect(find.text('Changli Futsal'), findsOneWidget);
         expect(find.text('Haa Arena'), findsNothing);
@@ -1622,7 +1520,6 @@ void main() {
       const sanFrancisco = GeoPoint(37.785834, -122.406417); // the iOS simulator's 'Apple' location
       final fakes = await pumpApp(
         tester,
-        roles: const [UserRole.player],
         loggedIn: true,
         hasPassword: true,
         venues: [venue(coordinates: changli)],
@@ -1630,7 +1527,6 @@ void main() {
         myPosition: sanFrancisco,
         locationAllowed: true,
       );
-      await openSportsGrounds(tester);
       expect(find.textContaining('km away'), findsNothing);
 
       await scrollAndTap(tester, find.text(AppStrings.nearestFirst));
@@ -1662,7 +1558,6 @@ void main() {
 
     testWidgets('a ground not on the map has no distance or directions', (tester) async {
       await openHome(tester, myPosition: nearBabesa);
-      await openSportsGrounds(tester);
       expect(find.text(AppStrings.nearestFirst), findsNothing);
       expect(find.text(AppStrings.directionsShort), findsNothing);
       await scrollAndTap(tester, find.text('Changli Futsal'));

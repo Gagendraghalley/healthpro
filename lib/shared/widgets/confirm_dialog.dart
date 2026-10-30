@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/strings/app_strings.dart';
 
-/// Asks before doing something big (log out, delete account, become a
-/// worker). True only when the user taps [confirmLabel].
+/// Asks before doing something big (log out, delete account). True only
+/// when the user taps [confirmLabel].
 Future<bool> confirm(
   BuildContext context, {
   required String title,
@@ -35,11 +35,3 @@ Future<bool> confirm(
   );
   return result ?? false;
 }
-
-/// Worker -> customer, from Settings (D1) or profile setup (B1).
-Future<bool> confirmStopOfferingServices(BuildContext context) => confirm(
-      context,
-      title: AppStrings.stopOfferingServices,
-      message: AppStrings.stopOfferingServicesMessage,
-      confirmLabel: AppStrings.continueLabel,
-    );

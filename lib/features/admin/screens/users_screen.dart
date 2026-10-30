@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 import '../../../core/constants/app_constants.dart';
-import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/error_messages.dart';
@@ -15,19 +13,17 @@ import '../../../shared/widgets/avatar_image.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/info_note.dart';
-import '../../../shared/widgets/verified_badge.dart';
+import '../../../shared/widgets/status_badge.dart';
 import '../../../web/web_card_grid.dart';
-import '../../customer/providers/search_providers.dart';
-import '../../customer/providers/worker_details_providers.dart';
 import '../../grounds/providers/venue_providers.dart';
 import '../data/admin_repository.dart';
 import '../providers/admin_providers.dart';
 import '../widgets/note_dialog.dart';
-import '../widgets/roles_dialog.dart';
 
-/// Admin: every user, searchable by name or email and shown by role. Tap one to change their
-/// roles, deactivate (blacklist) or reactivate them, delete their account,
-/// or open a worker's page. Admins' accounts can't be changed.
+/// Admin: every user, searchable by name or email and shown by role. Tap one
+/// to deactivate (blacklist) or reactivate them, or delete their account.
+/// Admins' accounts can't be changed. Ground managers are chosen from a
+/// ground's page (Sports venues).
 class UsersScreen extends ConsumerStatefulWidget {
   const UsersScreen({super.key});
 
@@ -144,7 +140,7 @@ class _UserTile extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final role in user.allRoles) _RoleTag(role: role), // one per service they use
+                _RoleTag(role: user.role),
                 if (!user.isActive) const DeactivatedBadge(),
               ],
             ),
@@ -212,16 +208,6 @@ class _UserActionsState extends ConsumerState<_UserActions> {
     );
   }
 
-  Future<void> _editRoles() async {
-    final user = widget.user;
-    final roles = await showRolesDialog(context, user);
-    if (roles == null) return;
-    await _save(
-      () => ref.read(adminRepositoryProvider).setUserRoles(user.id, roles),
-      done: AppStrings.rolesSaved(user.fullName),
-    );
-  }
-
   Future<void> _delete() async {
     final user = widget.user;
     final ok = await confirm(
@@ -246,15 +232,12 @@ class _UserActionsState extends ConsumerState<_UserActions> {
   /// and says [done]; or shows the error and stays.
   Future<void> _save(Future<void> Function() action, {required String done}) async {
     if (!mounted) return;
-    final user = widget.user;
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     try {
       await action();
       ref.invalidate(usersProvider);
-      ref.invalidate(workerDetailsProvider(user.id));
-      ref.invalidate(workerSearchProvider);
       navigator.pop();
       messenger.showSnackBar(SnackBar(content: Text(done)));
     } catch (e) {
@@ -299,28 +282,7 @@ class _UserActionsState extends ConsumerState<_UserActions> {
               const SizedBox(height: 16),
               InfoNote(icon: Icons.block, iconColor: context.palette.danger, text: reason),
             ],
-            const SizedBox(height: 16),
-            if (user.role != UserRole.admin)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.manage_accounts_outlined, color: Theme.of(context).colorScheme.primary),
-                title: const Text(AppStrings.editRoles),
-                subtitle: Text(user.allRoles.map(AppStrings.roleLabel).join(', ')),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _saving ? null : _editRoles,
-              ),
-            if (user.role == UserRole.worker)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.handyman_outlined, color: Theme.of(context).colorScheme.primary),
-                title: const Text(AppStrings.openWorkerPage),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.pop(context);
-                  context.push(Routes.workerDetailsFor(user.id));
-                },
-              ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 24),
             if (_saving)
               const Center(child: CircularProgressIndicator())
             else if (user.role == UserRole.admin)

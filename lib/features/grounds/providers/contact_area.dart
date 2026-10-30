@@ -4,12 +4,12 @@ import '../../../core/constants/dzongkhags.dart';
 import '../../../core/location/my_position.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/contact_repository.dart';
-import 'search_providers.dart';
+import 'area_providers.dart';
 
 /// Where someone tapping Call or WhatsApp is, roughly, for the records
 /// (supabase/updates.sql, section 24): the dzongkhag the phone is in, when
 /// the app already has its place; else their profile's area; else the
-/// dzongkhag they're looking at grounds or workers in. Only what the app
+/// dzongkhag they're looking at grounds in. Only what the app
 /// already knows: this never asks for the phone's place, or loads anything.
 /// Their profile's town goes only with its own dzongkhag.
 ContactArea contactArea(WidgetRef ref) {

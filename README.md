@@ -1,31 +1,19 @@
 # Kuzu Help (version 1)
 
-Flutter + Supabase marketplace connecting customers with verified local workers.
+Flutter + Supabase app and website for booking sports grounds in Bhutan.
 
 ## About
 
-Kuzu Help is a mobile app for Android and iPhone with two services: **sports grounds**
-(book futsal and football grounds by the hour, find a team to play, follow tournaments;
-grounds run their bookings, tournaments and billing from it) and **home services** (below).
-The website, kuzuhelp.com, is the sports grounds only; home services are in the app.
+Kuzu Help is a mobile app for Android and iPhone, and a website (kuzuhelp.com), for
+**sports grounds** in Bhutan: players find futsal, football, basketball and badminton
+grounds near them, see their free times and book by the hour, find a team to play, and
+follow and enter tournaments; grounds run their bookings, tournaments, equipment and
+billing from it. Every important step sends an in-app notification and, once set up, a
+push notification to the person's phone.
 
-For home services, it helps people in Bhutan find trusted
-local workers, such as plumbers, electricians, carpenters, appliance repairers, painters
-and masons, in their own dzongkhag. Customers choose a service and their dzongkhag, then
-see a list of workers with their ratings, prices and years of experience, and can show
-only the workers who are available now. On a worker's page they can read reviews, look at
-photos of past work, call or WhatsApp the worker directly, send a job request that says
-what needs doing, where and when, save the worker for later, and leave a review once they
-have been in touch. Workers sign up, set up a profile with the services they offer and
-their prices, and upload their CID and a certificate. An admin checks these documents and
-approves or rejects the worker, and only approved workers are shown to customers. Once
-approved, workers run everything from their dashboard: they switch their availability on
-or off, accept or decline job requests, reply to reviews and add up to 12 photos of their
-work. Admins also read the reports customers send about workers and can deactivate
-accounts that break the rules. Every important step, such as a new job request, an
-approval or a new review, sends an in-app notification and, once set up, a push
-notification to the person's phone, so customers, workers and admins always know what has
-changed.
+**Home services** (workers and the customers who hired them) were part of it at first,
+and come back in a later phase: they were taken out of the app and the database
+(see *Home services, taken out* below). Git history has their code.
 
 ## First-time setup
 
@@ -60,56 +48,21 @@ changed.
    Then run `supabase/updates.sql` in the SQL Editor (copy all of it, paste, Run). It is
    safe to run again, so run the latest version whenever the app says "The database
    needs an update". It adds:
-   - **Approving workers**: admins approve or reject workers in the app (Settings →
-     Workers awaiting approval, or the 'Admin check' card on any worker's page, which
-     shows their CID and certificate). Customers only see approved workers.
-   - **Deactivating users**: admins blacklist users from Settings → Users or the 'Admin
-     check' card. A deactivated user only sees why and can log out; the database refuses
-     their changes, hides them from customers and hides their reviews. Admins can't be
-     deactivated.
-   - **Switching roles and checking emails**: workers can stop offering services (become
-     customers); sign-up says when an email is already registered and log-in says when
-     it isn't. Admins can't switch to customer or worker.
+   - **Home services, taken out** (section 0): takes the home services' tables out of
+     databases that had them, with everything in them, and makes their customers and
+     workers players. See *Home services, taken out* below first.
+   - **Deactivating users**: admins blacklist users from Settings → Users. A deactivated
+     user only sees why and can log out; the database refuses their changes and hides
+     their reviews. Admins can't be deactivated.
+   - **Checking emails**: log-in says when no account uses an email.
    - **Notifications**: a bell on every home screen with each user's own list, updated
      live (it adds the `notifications` table to Supabase Realtime). The database adds
-     them itself, so they can't be faked from the app:
-     - admins: someone registered (after entering their email code), a worker sent their
-       documents or asks to be checked again, a customer reported a worker;
-     - workers: approved or rejected (with the admin's note), a customer reviewed them,
-       or tapped Call or WhatsApp on their page (at most once a day per customer);
-     - customers: an admin changed the status of their report (in the dashboard);
-     - everyone: welcome, and account deactivated or reactivated.
-
-     Workers aren't told which customer reviewed or contacted them, as reviews don't
-     show names. Tapping a notification opens what it's about (the worker's page, Users,
-     Reports, or the worker's dashboard).
-   - **Reports**: admins read customers' reports in the app (Settings → Reports), open the
-     worker's page, and mark each report reviewed or closed. The customer who sent it is
-     notified.
-   - **Reviews only after getting in touch**: a customer can review a worker once they've
-     tapped Call or WhatsApp on their page, or sent them a job request (the database
-     checks this, so fake reviews are harder). Earlier reviewers keep their reviews.
-   - **Replies to reviews**: workers answer a review from their dashboard or their own
-     page; the reply shows under it and the customer is notified.
-   - **Photos of work**: workers add up to 12 photos of finished jobs (Dashboard or
-     Settings → Photos of your work), shown on their page. Stored in the public
-     `work-photos` bucket.
-   - **Search and saved workers**: search workers by name from Customer Home, an
-     "Available now" filter on the worker list, and a heart to save workers (Customer Home →
-     Saved workers).
-   - **Job requests**: customers describe a job (what, where, when, their phone number and
-     an optional photo in the private `job-photos` bucket) from a worker's page. Workers
-     accept or decline with an optional note, either side marks it done, and customers can
-     cancel until then. Each step notifies the other person. One open request per customer
-     and worker; only workers set to "Available" can get them.
-   - **Dzongkha category names**: fill in `service_categories.name_dz` in the Table Editor
-     and Customer Home shows it under the English name. The rest of the app is English
-     until its text (all in `app_strings.dart`) is translated.
-   - **Sports grounds** (section 13): Customer Home offers Home services (the workers
-     above), and Sports grounds only to accounts that use them too (the player role) and
-     to admins: someone who signed up to find workers sees home services only. A third,
-     Party & dining, is hidden until it's ready
-     (`showPartyDining` in `customer_home_screen.dart`). An admin
+     them itself, so they can't be faked from the app: admins hear someone registered
+     (after entering their email code); everyone gets a welcome, and hears their account
+     was deactivated or reactivated; sports grounds, tournaments and billing add their own
+     (sections 13 to 20). Tapping a notification opens what it's about.
+   - **Sports grounds** (section 13): players (everyone who signs up) start on the
+     grounds near them and their bookings. An admin
      registers each futsal or football ground together with its **ground manager**, the one
      person who runs it (Settings → Sports grounds → Register a ground: the ground's details,
      its type and price per hour, and the manager's name, email and phone, saved together;
@@ -130,7 +83,7 @@ changed.
      played, no-show or paid; see the money collected ('Income', section 15 below); and
      pause bookings. Admins can do all of that for any ground, and change or remove its
      manager; a ground without an active manager, or without timings, can't be booked.
-     Workers' and admins' accounts can't be ground managers.
+     Admins' accounts can't be ground managers.
      **Before the manager has an email**: leave the manager's email empty on Register a
      ground (their name and mobile are kept; the price can wait too). The ground is saved
      with no manager and no free month yet. With **Show to players** on (on the form, or on
@@ -140,23 +93,20 @@ changed.
      Off, it's hidden. Once they agree, **Add manager** on its page starts with the kept
      name and mobile: add their email, and their account is made as above. Their free month
      starts then, its ground to invite becomes Joined, and booking opens once they add its
-     price and timings. Customers pick a day, then one
+     price and timings. Players pick a day, then one
      of its times, and book the whole time, up to one week ahead (by phone too), in Bhutan time; the price is
      its hours at the day price, or at the night price for hours from the time it starts (most grounds have one price all day). The database works out the price and refuses
      a time that is taken, or runs into a taken one, even when two people book at once.
      Requests the manager doesn't answer within 12 hours are cancelled and the time is free
-     again. Each step notifies the other person, and customers can review a ground once they
+     again. Each step notifies the other person, and players can review a ground once they
      have played there. Sports grounds are public: from Welcome ('Browse sports grounds')
      anyone can see grounds, prices, timings, reviews and which times are booked, on hold or
      free, without an account; 'Create a free account to book' or 'I have an account: log
-     in' takes them there, then back to the ground. People who sign up from a ground are
-     **players** (role `player`), apart from customers, who use the home services; a
-     player's home is the grounds and their bookings. One email can use both services:
-     signing up for the other one with the same email (or 'Use this account for sports
-     grounds' on a ground's booking screen, after 'Log in to book') adds that role to the
-     account (`profiles.roles`, `add_my_role`), and a customer who plays too keeps Customer
-     Home, which then has sports grounds as well. Only accounts with the player role can book a
-     ground. Cover photos go in the public `venue-photos` bucket.
+     in' takes them there, then back to the ground. Everyone who signs up is a **player**
+     (role `player`), whose home is the grounds and their bookings; ground managers and
+     admins are players too (`profiles.roles`), so they can book other grounds. Signing up
+     with an email that has an account just logs into it. Cover photos go in the public
+     `venue-photos` bucket.
      **Finding grounds**: 'Search grounds by name or place' finds them anywhere in Bhutan by
      name, town or dzongkhag. Under 'Location on the map' (Edit ground, or when registering
      one) the manager or an admin sets where the ground is: 'Use my current location' while
@@ -168,16 +118,16 @@ changed.
      the research's map link says (a Google Maps link, or a Mapcarta page, looked up on
      OpenStreetMap). Admins also have **Find it on the map**: OpenStreetMap's places with the
      ground's name in its dzongkhag, to check on Google Maps and pick (no key needed; it
-     finds about half of Thimphu's grounds). Customers then see how far away each ground is in
+     finds about half of Thimphu's grounds). Players then see how far away each ground is in
      a straight line, and 'Directions' (on its card and its page) opens Google Maps, which
      shows the road and the drive time. No Google API key or billing is needed.
      **Location**: the first time the app needs it, it asks once to use the phone's location;
      after that only when someone taps 'Nearest first' or 'How far is it from me?'. 'Your
      area' then starts as the dzongkhag the phone is in (the nearest main town in
-     `dzongkhags.dart`), for workers and grounds alike; one picked by hand stays until the app
+     `dzongkhags.dart`); one picked by hand stays until the app
      is closed. Outside Bhutan no distances are shown. Every dzongkhag picker narrows as you
      type: a name, another spelling (Wangdi, Chukha) or a town (Phuentsholing, Gelephu). Optional: to tell
-     customers about expired requests straight away, turn on pg_cron (Database → Extensions)
+     players about expired requests straight away, turn on pg_cron (Database → Extensions)
      and run the `cron.schedule` line at the end of section 13 once.
      Words: in the app, a venue (the place, e.g. Babesa Futsal Ground) is called a
      **ground**. In the database it is a `venues` row with one `grounds` row (its type and
@@ -441,6 +391,26 @@ changed.
    flutter run --dart-define-from-file=config/dev.json
    ```
 
+## Home services, taken out
+
+Kuzu Help is sports grounds only for now; home services (workers, customers, job requests,
+workers' reviews and reports) come back in a later phase. Their screens and code are out of
+the app (git history has them), and `supabase/updates.sql` section 0 takes them out of the
+database. On a database that had them, once:
+
+1. **Back up first** (Backups, below): taking them out deletes workers' profiles, services,
+   documents' records, reviews, reports, job requests and saved workers for good.
+2. Run the latest `supabase/updates.sql`. Customers and workers become players; admins and
+   ground managers keep their roles. Notices about home services go from everyone's bell.
+3. Supabase → **Storage**: empty and delete the buckets `verification-docs` (workers' CID
+   photos: private data, so don't leave it there), `work-photos` and `job-photos`. The
+   database can't delete storage, so this is by hand.
+4. Deploy the Edge Functions again: `delete-account`, `send-push`, `create-venue-manager`
+   and `review-venue-application`.
+5. Release the apps and the website.
+
+To bring them back later, start from commit `0a7c0b4` (*fixed map issues*), the last one with them.
+
 ## Push notifications (optional; Android and iPhone)
 
 Every notification in the bell can also reach the phone when the app is closed. Until
@@ -618,7 +588,7 @@ listed.
 
 ## Contacts and bookings: who got in touch through Kuzu Help
 
-Every tap on **Call** or **WhatsApp** on a ground's or a worker's page is kept, with who
+Every tap on **Call** or **WhatsApp** on a ground's page is kept, with who
 tapped it and where they were, roughly: a dzongkhag and town. That's the dzongkhag the phone
 is in when the app already has its location (it never asks for it for this), otherwise their
 profile's area, otherwise the dzongkhag they're browsing. Never an exact position. Visitors who
@@ -631,15 +601,13 @@ says it's about their booking on Kuzu Help).
 - **Admins**: Settings → **Contacts and bookings** lists each tap and each ground booked in
   the app, newest first, with the person's name, phone and area. On top: how many calls,
   WhatsApp messages and bookings, from how many people. Pick the last 7, 30 or 90 days or all
-  time, and grounds or workers (the website shows grounds only).
+  time.
 - **Ground managers**: **Through Kuzu Help** on their ground's home shows how many called,
   messaged or booked this month and last, and from which dzongkhags, never who. Tapping Call
   isn't agreeing to give the ground your number.
 
-To set it up, run the latest `supabase/updates.sql` (section 24; it also changes
-`record_contact` in section 5g), then release the apps and the website. Phones not yet updated
-keep working: their worker taps are kept without an area, and their ground taps aren't kept.
-When an account is deleted, its taps stay as anonymous counts. The privacy policy
+To set it up, run the latest `supabase/updates.sql` (section 24), then release the apps and
+the website. When an account is deleted, its taps stay as anonymous counts. The privacy policy
 (`privacy.html`) says all this; update the stores' privacy answers to match (below).
 
 ## Showing up on Google
@@ -804,25 +772,18 @@ before. The app uses Google's own account picker and hands Supabase the ID token
 3. **Supabase** → Authentication → Sign In / Providers → **Google**: turn it on. *Client
    IDs*: the Web client ID, a comma, then the iOS client ID. *Client Secret*: the Web
    client's secret. Leave *Skip nonce checks* off (the app sends a nonce). Save.
-4. Run the latest `supabase/updates.sql` (13d adds `claim_signup_role`).
-5. Run with the new `config/dev.json`, tap *Find a service → Continue with Google*, pick an
-   account: you land on Customer Home with your Google name.
+4. Run the latest `supabase/updates.sql`.
+5. Run with the new `config/dev.json`, tap *Log in → New to Kuzu Help? Create an account →
+   Continue with Google*, pick an account: you land on the grounds with your Google name.
 
 How it fits the rest of sign-up:
-- In the phone apps, Google (and Apple) only make an account when signing up, i.e. after
-  picking on Welcome how they'll use Kuzu Help. Logging in with a Google or Apple account
+- In the phone apps, Google (and Apple) only make an account when signing up. Logging in with a Google or Apple account
   whose email no account uses says *No account uses this email yet*, as logging in with a
   password does, and makes nothing (the app checks `is_email_registered` before Supabase
   signs in). The website signs it up as a player instead (see the website's notes below).
-- The database makes every new Google account a customer (Google can't carry the role the
-  way the email code's metadata does). Right after, the splash calls `claim_signup_role`,
-  which makes it a worker or player when that's what they picked on Welcome. It only works
-  on an account made in the last 10 minutes, so it can't be used to change role later.
+- The database makes every new account a player, Google's and Apple's too.
 - Signing in with Google with an email that already has an account logs into that account
-  (Supabase links the two); picking home services or sports grounds adds that service, as
-  the email code does. Picking *Offer your services* doesn't turn an existing account into
-  a worker: an admin adds the role in Settings → Users → *Edit roles* (Settings has no
-  role switching for users, so nobody gets confused).
+  (Supabase links the two).
 - Google accounts skip *Create a password*. They can add one in Settings → *Change
   password* (or with *Forgot password?*) to log in with email too.
 - If the button shows an error, check the Web client ID in both `config/dev.json` and
@@ -981,14 +942,13 @@ Once:
 3. Fill in the listing, much as in the Play Console: description, keywords, support URL,
    **Privacy Policy URL** (https://kuzuhelp.com/privacy: `privacy.html`, published with the
    website; the old copy in the public `kuzuhelp-privacy` repo isn't kept up to date),
-   category, age rating, price (free), and **App Privacy** (what's collected: name, email,
-   phone, photos, coarse location, product interaction (taps on Call and WhatsApp, see
-   Contacts and bookings), reviews and other content, as declared in Play's Data safety:
-   approximate location and app interactions there). Screenshots: at least one of a
-   6.9-inch iPhone (e.g. the iPhone 16 Pro Max simulator).
+   category (Sports), age rating, price (free), and **App Privacy** (see *App Store
+   listing and App Privacy* below: nothing is used to track anyone). Screenshots: at least
+   one of a 6.9-inch iPhone (e.g. the iPhone 16 Pro Max simulator).
 4. *App Review Information*: reviewers can't receive the email code, so give them an
    account that already has a password (email and password), and say in the notes what
-   to try (finding a worker, a sports ground, and that sign-up is by email code).
+   to try (browsing and booking a ground without logging in first, Find a match,
+   Tournaments, and that sign-up is by email code).
 
 Each release: raise `version:` in `pubspec.yaml` as for Google Play (the number after `+`
 must go up for every upload to App Store Connect too), then:
@@ -1012,6 +972,71 @@ Once it has been processed (up to about 30 minutes), install it from **TestFligh
 own iPhone and check it, then on the version's page pick the build → *Add for Review* →
 *Submit*. Review usually takes a day or two.
 
+## App Store listing and App Privacy
+
+What the store listings say (App Store Connect → the app → the version's page; Play Console
+→ Main store listing). Apple refuses a description that names other platforms, so it
+doesn't mention Android.
+
+- **Subtitle** (30 characters at most): Book sports grounds in Bhutan
+- **Promotional text**: Find a free time at a futsal, football, basketball or badminton
+  ground near you and book it in a few taps. Find a team to play, and follow tournaments.
+- **Keywords**: futsal,football,basketball,badminton,ground,turf,booking,Bhutan,Thimphu,tournament,match
+- **Description**:
+
+  ```
+  Kuzu Help is the easy way to play sport in Bhutan.
+
+  BOOK A GROUND
+  • Futsal, football, basketball and badminton grounds near you, with prices, photos and reviews
+  • See free times for the week ahead and book a whole slot in a few taps
+  • Pay at the ground, or send an advance by mBoB or mPay
+  • Hear the moment the ground confirms your booking
+  • Play tonight: every time still free today, in one list
+  • How far each ground is, and directions
+
+  FIND A MATCH
+  • Have a ground but no one to play? Ask for an opponent
+  • Or ask to play a team that needs one
+
+  TOURNAMENTS
+  • Fixtures, tables, results and top scorers
+  • Register your team, or run your own tournament at a ground
+
+  FOR GROUND MANAGERS
+  • Answer booking requests, take bookings by phone, and block time for repairs
+  • Hold the same time every week for teams that always play then
+  • See the money your ground collects, keep track of equipment, and run tournaments
+
+  Look around grounds and tournaments without an account. Create a free account with
+  your email, Google or Apple to book.
+  ```
+
+- **Google Play short description** (80 at most): Book futsal, football, basketball and
+  badminton grounds in Bhutan.
+
+**App Privacy** (Account Holder or Admin only). Nothing is used to track anyone: answer
+**No** to "used for tracking" for every type, and no App Tracking Transparency is needed.
+Every type below is linked to the user.
+
+| Data type | Used for |
+| --- | --- |
+| Name, Email Address, Phone Number | App Functionality |
+| Coarse Location (the dzongkhag of a tap on Call or WhatsApp) | App Functionality, Analytics |
+| Precise Location (a manager marking where their ground is) | App Functionality |
+| Photos or Videos (profile photo, ground photos, team logos, receipts) | App Functionality |
+| Other User Content (reviews, booking notes, teams and squads) | App Functionality |
+| Purchase History (bookings and their prices) | App Functionality |
+| User ID | App Functionality |
+| Device ID (the push token; visitors' random ID) | App Functionality, Analytics |
+| Product Interaction (taps on Call and WhatsApp, bookings) | App Functionality, Analytics |
+
+Not collected: Contacts, Emails or Text Messages, Physical Address, Other Contact Info,
+Crash Data, Performance Data, Health, Financial Info, Browsing or Search History.
+
+**Age rating** (App Information → Age Ratings): no In-App Controls: *Parental Controls*
+and *Age Assurance* are None.
+
 ## Platform settings to add after step 2
 
 **android/app/src/main/AndroidManifest.xml**
@@ -1029,21 +1054,18 @@ own iPhone and check it, then on the version's page pick the build → *Add for 
 | Folder | Contains |
 | --- | --- |
 | `lib/core` | Supabase client, theme, routes, constants, all display strings, utilities |
-| `lib/features/auth` | A1–A5: splash, welcome/role, login, verify code, set password; 'account deactivated' |
-| `lib/features/worker` | B1–B5: profile setup, services, verification, pending, dashboard; photos of work |
-| `lib/features/customer` | C1–C5: home, worker list, details, review, report; search by name, saved workers |
-| `lib/features/jobs` | Job requests: the request form, and the list both sides answer from |
-| `lib/features/grounds` | Sports grounds: venues, booking a ground, My bookings, venue reviews; the ground manager's home, grounds, bookings and blocked time; subscriptions and billing; the ground's inventory (equipment, lending, what to buy; `logic/inventory_catalogue.dart`: what grounds usually have); opponents (posting a game that needs one, Find a match, asking to play) |
+| `lib/features/auth` | A1–A5: splash, welcome, login, verify code, set password; 'account deactivated' |
+| `lib/features/grounds` | Sports grounds: venues, the area players look in and the record of who got in touch, booking a ground, My bookings, venue reviews; the ground manager's home, grounds, bookings and blocked time; subscriptions and billing; the ground's inventory (equipment, lending, what to buy; `logic/inventory_catalogue.dart`: what grounds usually have); opponents (posting a game that needs one, Find a match, asking to play) |
 | `lib/features/tournaments` | Tournaments: their public pages, registering a team, players organizing their own (asking a ground's manager for the ground, who agrees or declines), and running one (setup, entries and payments, groups and the draw, fixtures, results, winners, officials, exports); `logic/` plans fixtures and works out tables, knockouts, suspensions and stats |
 | `lib/features/profile` | D1: settings, edit profile, change password, logout, delete account |
-| `lib/features/admin` | Workers awaiting approval, Sports venues (with Ground applications and Grounds to invite), Users, Reports, and the 'Admin check' card (approve, reject, deactivate) |
+| `lib/features/admin` | Sports venues (with Ground applications and Grounds to invite), Billing, Users (deactivate, delete), Contacts and bookings |
 | `lib/features/notifications` | The bell (unread count) and the Notifications screen |
 | `lib/shared` | Models and reusable widgets |
 | `lib/web` | The website in a wide browser window: its landing page, frames, sidebar, theme and typeface (only the web build uses it; phones and narrow windows get the app's screens) |
 | `web/fonts` | The website's typeface, Inter (SIL Open Font License), cut down to Latin letters. The website serves it, so the phone apps don't carry it; they stay in Plus Jakarta Sans (`assets/fonts`) |
 | `web/badges` | Google Play's and the App Store's own badges, for the website's "Get the app" section, footer and phone-browser card. The store links they open are in `lib/web/web_get_app.dart` (`AppStores`) |
-| `supabase/` | `schema.sql` (run once), `updates.sql` (run after it; safe to re-run), and the Edge Functions: delete-account (Settings → Delete account), send-push (push notifications), send-invoice (payment invoices by email), send-tournament-email (tournament news to teams' captains), create-venue-manager (ground managers' accounts) and review-venue-application (approving grounds sent from Register your ground, and emailing their login) |
-| `scripts/` | `release.sh`: build and upload to both stores in one command; `play_upload.mjs`: its Google Play upload; `build_web.sh`: the website's build on Cloudflare; `build_seo_pages.mjs`: its pages for Google (see Showing up on Google); `ground_leads.ts`: grounds to invite, found with Claude (see Finding grounds to invite) |
+| `supabase/` | `schema.sql` (run once on a new project), `updates.sql` (run after it; safe to re-run), and the Edge Functions: delete-account (Settings → Delete account), send-push (push notifications), send-invoice (payment invoices by email), send-tournament-email (tournament news to teams' captains), create-venue-manager (ground managers' accounts) and review-venue-application (approving grounds sent from Register your ground, and emailing their login) |
+| `scripts/` | `release.sh`: build and upload to both stores in one command; `play_upload.mjs`: its Google Play upload; `build_web.sh`: the website's build on Cloudflare; `build_seo_pages.mjs`: its pages for Google (see Showing up on Google); `ground_leads.ts`: grounds to invite, found with Claude (see Finding grounds to invite); `build_logo.mjs`: the logo, and every icon and launch screen drawn from it |
 | `.github/workflows/` | `backup.yml`: the weekly backup to Cloudflare R2 (see Backups); `rebuild-site.yml`: the website built again every night, for new grounds' pages (see Showing up on Google) |
 
 Each feature has `screens/` (display only), `providers/` (Riverpod state) and

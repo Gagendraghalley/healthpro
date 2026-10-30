@@ -155,8 +155,7 @@ function text(data: Data, key: string, fallback: string): string {
 const starsLabel = (n: number) => (n === 1 ? "1 star" : `${n} stars`);
 
 const roleLabel = (role: string) =>
-  ({ worker: "Worker", admin: "Admin", ground_manager: "Ground manager", player: "Player" } as Record<string, string>)[role] ??
-    "Customer";
+  ({ admin: "Admin", ground_manager: "Ground manager" } as Record<string, string>)[role] ?? "Player";
 
 // Bookings are in Bhutan time (UTC+6 all year), like AppStrings.bookingTime.
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -240,57 +239,31 @@ const billingMethod = (method: string) =>
     string
   >)[method] ?? "Other";
 
-const reportReason = (code: string) =>
-  ({
-    did_not_show_up: "Did not show up",
-    poor_work: "Poor quality work",
-    overcharged: "Charged too much",
-    rude_or_unsafe: "Rude or unsafe behaviour",
-  } as Record<string, string>)[code] ?? "Something else";
-
 export function pushTitle(type: string, data: Data): string {
   const rating = typeof data.rating === "number" ? data.rating : 0;
   switch (type) {
     case "welcome": return "Welcome to Kuzu Help!";
-    case "new_user": return `${text(data, "name", "Someone")} joined as a ${roleLabel(text(data, "role", "customer")).toLowerCase()}`;
-    case "worker_submitted": return `${text(data, "name", "A worker")} is waiting for approval`;
-    case "worker_resubmitted": return `${text(data, "name", "A worker")} asks to be checked again`;
-    case "report_new": return `New report about ${text(data, "worker_name", "a worker")}`;
-    case "worker_approved": return "You're approved!";
-    case "worker_rejected": return "Your profile needs changes";
-    case "review_new": return `A customer rated you ${starsLabel(rating)}`;
-    case "review_updated": return `A customer changed their rating to ${starsLabel(rating)}`;
-    case "contact": return "A customer is getting in touch";
-    case "report_updated": return `Update on your report about ${text(data, "worker_name", "a worker")}`;
+    case "new_user": return `${text(data, "name", "Someone")} joined as a ${roleLabel(text(data, "role", "player")).toLowerCase()}`;
     case "account_deactivated": return "Your account is deactivated";
     case "account_reactivated": return "Your account is active again";
-    case "review_reply": return `${text(data, "worker_name", "The worker")} replied to your review`;
-    case "job_new": return `New job request from ${text(data, "customer_name", "a customer")}`;
-    case "job_accepted": return `${text(data, "worker_name", "The worker")} accepted your job request`;
-    case "job_declined": return `${text(data, "worker_name", "The worker")} can't take your job`;
-    case "job_cancelled": return `${text(data, "customer_name", "The customer")} cancelled their job request`;
-    case "job_completed":
-      return data.by === "worker"
-        ? `${text(data, "worker_name", "The worker")} marked your job as done`
-        : `${text(data, "customer_name", "The customer")} marked the job as done`;
     case "venue_assigned":
       return data.approved === true
         ? `${text(data, "venue_name", "Your ground")} is approved!`
         : `You now run ${text(data, "venue_name", "a ground")}`;
     case "booking_new":
       return data.status === "confirmed"
-        ? `${text(data, "customer_name", "A customer")} booked ${text(data, "ground_name", "your ground")}`
-        : `New booking request from ${text(data, "customer_name", "a customer")}`;
+        ? `${text(data, "customer_name", "A player")} booked ${text(data, "ground_name", "your ground")}`
+        : `New booking request from ${text(data, "customer_name", "a player")}`;
     case "booking_confirmed": return `${text(data, "venue_name", "The ground")} confirmed your booking`;
     case "booking_rejected": return `${text(data, "venue_name", "The ground")} can't take your booking`;
     case "booking_cancelled":
       return data.by === "customer"
-        ? `${text(data, "customer_name", "A customer")} cancelled their booking`
+        ? `${text(data, "customer_name", "A player")} cancelled their booking`
         : `${text(data, "venue_name", "The ground")} cancelled your booking`;
     case "booking_expired": return `${text(data, "venue_name", "The ground")} didn't answer your request`;
     case "booking_completed": return `How was ${text(data, "venue_name", "the ground")}?`;
-    case "venue_review_new": return `A customer rated your ground ${starsLabel(rating)}`;
-    case "venue_review_updated": return `A customer changed their rating of your ground to ${starsLabel(rating)}`;
+    case "venue_review_new": return `A player rated your ground ${starsLabel(rating)}`;
+    case "venue_review_updated": return `A player changed their rating of your ground to ${starsLabel(rating)}`;
     case "subscription_updated":
       return data.kind === "paid"
         ? `Payment received for ${text(data, "venue_name", "your ground")}`
@@ -371,7 +344,7 @@ export function pushTitle(type: string, data: Data): string {
     case "booking_reminder": return `Your game at ${text(data, "venue_name", "the ground")} starts ${noticeClock(data.starts_at)}`;
     case "opponent_reminder": return `You play ${text(data, "team_name", "your match")} ${noticeClock(data.starts_at)}`;
     case "tournament_match_reminder": return `Match ${num(data.match_number) ?? ""} starts ${noticeClock(data.starts_at)}`;
-    case "booking_request_expiring": return `Answer ${text(data, "customer_name", "a customer")}'s request`;
+    case "booking_request_expiring": return `Answer ${text(data, "customer_name", "a player")}'s request`;
     case "venue_application": return `${text(data, "name", "Someone")} wants to list ${text(data, "venue_name", "their ground")}`;
     default: return "Kuzu Help";
   }
@@ -384,39 +357,13 @@ export function pushBody(type: string, data: Data): string {
   const fee = num(data.fee_nu);
   switch (type) {
     case "welcome":
-      return data.role === "worker"
-        ? "Set up your worker profile. Our team checks it before customers can see you."
-        : data.role === "player"
-        ? "Find a sports ground near you, choose a free time and book it."
-        : data.role === "ground_manager"
+      return data.role === "ground_manager"
         ? "You run a ground on Kuzu Help. Set its timings, so players can book it."
-        : "Choose a service to find trusted local workers near you.";
+        : "Find a sports ground near you, choose a free time and book it.";
     case "new_user": return str(data.email) ?? "";
-    case "worker_submitted": return "They sent their documents. Tap to check them.";
-    case "worker_resubmitted": return "They have fixed their details. Tap to check them.";
-    case "report_new": return reportReason(str(data.reason) ?? "");
-    case "worker_approved": return "Customers can now find you and call you.";
-    case "worker_rejected": return note || "Please fix the details below, then send them for checking again.";
-    case "review_new":
-    case "review_updated": return "Tap to see your reviews.";
-    case "contact":
-      return data.method === "whatsapp"
-        ? "They tapped WhatsApp on your profile, so check your messages."
-        : "They tapped Call on your profile, so expect a phone call.";
-    case "report_updated":
-      return data.status === "reviewed"
-        ? "Our team has looked into it. Thank you for telling us."
-        : data.status === "closed"
-        ? "Our team has closed it. Thank you for telling us."
-        : "Our team is looking into it.";
     case "account_deactivated":
       return note || "You can't use Kuzu Help with this account. If you think this is a mistake, please contact the Kuzu Help team.";
     case "account_reactivated": return "You can use Kuzu Help again.";
-    case "review_reply": return "Tap to read it.";
-    case "job_new": return [str(data.category), "Tap to see the job and reply."].filter((s) => s !== undefined).join(" · ");
-    case "job_accepted": return note || "They'll call you on the number you gave.";
-    case "job_declined": return note || "Try another worker for this job.";
-    case "job_completed": return data.by === "worker" ? "How did it go? Leave a review." : "";
     case "venue_assigned":
       return data.approved === true
         ? "You run it now. Set its timings so players can book it."

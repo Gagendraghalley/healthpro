@@ -1,5 +1,4 @@
-/// Text only the website shows; the rest comes from AppStrings. The website
-/// is the sports side of Kuzu Help (WebLayout.sportsOnly).
+/// Text only the website shows; the rest comes from AppStrings.
 abstract final class WebStrings {
   static const sportsSection = 'Sports';
   static const venueSection = 'Your ground';
@@ -128,7 +127,7 @@ abstract final class WebStrings {
     ),
     ('Nearest grounds first', "Your phone's location puts the closest grounds at the top, with directions a tap away."),
     ('Always a tap away', 'Stay logged in and book a free hour from your home screen, wherever you are.'),
-    ('Home services too', 'Only in the app: find verified plumbers, electricians, carpenters and more.'),
+    ('Find a match', 'Your team has a ground but no one to play? Ask for an opponent, and say yes in a tap.'),
   ];
   static const onGooglePlay = 'Get it on Google Play';
   static const onAppStore = 'Download on the App Store';
@@ -151,7 +150,7 @@ abstract final class WebStrings {
   static const appFaq = 'Can I use my account in the app?';
   static const appFaqAnswer = 'Yes. The app and this website share one account, so there is nothing new to sign up for.';
   static const getTheApp = 'Get the Kuzu Help app';
-  static const getTheAppInfo = 'Booking news on your phone, the nearest grounds first, and home services.';
+  static const getTheAppInfo = 'Booking news on your phone, the nearest grounds first, and your matches.';
   static const mockTime = '7:42';
   static const mockNow = 'now';
   static const mockSearch = 'Search grounds';

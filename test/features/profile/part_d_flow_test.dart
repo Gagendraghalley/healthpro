@@ -32,7 +32,7 @@ void main() {
 
     expect(find.text('Test'), findsOneWidget);
     expect(find.text('test@example.com'), findsOneWidget);
-    expect(find.text(AppStrings.roleLabel(UserRole.customer)), findsOneWidget);
+    expect(find.text(AppStrings.roleLabel(UserRole.player)), findsOneWidget);
   });
 
   testWidgets('Dark mode switches the whole app, and is remembered on the phone', (tester) async {
@@ -136,8 +136,7 @@ void main() {
     await openSettings(tester);
 
     expect(find.text(AppStrings.users), findsNothing);
-    expect(find.text(AppStrings.workersAwaitingApproval), findsNothing);
-    expect(find.text(AppStrings.reports), findsNothing);
+    expect(find.text(AppStrings.adminTools), findsNothing);
   });
 
   testWidgets('deleting the account asks first, then deletes it and returns to Welcome', (tester) async {
@@ -157,33 +156,20 @@ void main() {
     expect(find.text(AppStrings.whatToDo), findsOneWidget); // back on Welcome
   });
 
-  testWidgets('a worker can stop offering services and becomes a customer', (tester) async {
-    final fakes = await pumpApp(tester, role: UserRole.worker, loggedIn: true, hasPassword: true);
-    // New workers start on profile setup (B1), which has a way out too.
-    await scrollAndTap(tester, find.text(AppStrings.onlyWantToFindWorkers));
-    expect(find.text(AppStrings.stopOfferingServicesMessage), findsOneWidget);
-    await confirmDialog(tester, AppStrings.continueLabel);
-
-    expect(fakes.profile.profile.role, UserRole.customer);
-    expect(find.text(AppStrings.whatDoYouNeed), findsOneWidget);
-  });
-
-  testWidgets('admins cannot switch to customer or worker, or delete their account', (tester) async {
+  testWidgets('admins cannot delete their account', (tester) async {
     await pumpApp(tester, role: UserRole.admin, loggedIn: true);
     await tester.tap(find.byTooltip(AppStrings.settings));
     await tester.pumpAndSettle();
 
-    expect(find.text(AppStrings.stopOfferingServices), findsNothing);
+    expect(find.text(AppStrings.adminTools), findsOneWidget);
     expect(find.text(AppStrings.deleteAccount), findsNothing);
   });
 
-  testWidgets("Settings has no role switching: roles come from signing up, and admins' Users", (tester) async {
-    final fakes = await openSettings(tester); // a customer
+  testWidgets('Settings has no role switching, and nothing about home services', (tester) async {
+    final fakes = await openSettings(tester); // a player
 
-    expect(find.text(AppStrings.stopOfferingServices), findsNothing);
-    expect(find.text(AppStrings.addService(UserRole.player)), findsNothing);
-    expect(find.text(AppStrings.addService(UserRole.customer)), findsNothing);
-    expect(find.textContaining('worker'), findsNothing); // no 'Become a worker'
-    expect(fakes.profile.profile.role, UserRole.customer);
+    expect(find.textContaining('worker'), findsNothing);
+    expect(find.textContaining('Home services'), findsNothing);
+    expect(fakes.profile.profile.role, UserRole.player);
   });
 }

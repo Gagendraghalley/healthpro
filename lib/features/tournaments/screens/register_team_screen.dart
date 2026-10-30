@@ -26,7 +26,6 @@ import '../../../shared/widgets/section_header.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../grounds/widgets/fact_row.dart';
-import '../../profile/data/profile_repository.dart';
 import '../../profile/providers/profile_providers.dart';
 import '../data/tournament_repository.dart';
 import '../providers/tournament_page.dart';
@@ -89,7 +88,6 @@ class _Gate extends ConsumerWidget {
     if (profile == null) return const Center(child: CircularProgressIndicator());
     if (page.canManage) return _TeamForm(page: page, existing: existing, profile: profile);
 
-    if (!profile.hasRole(UserRole.player)) return _AddGrounds(page: page);
     if (!t.registrationOpen()) {
       return EmptyState(
         icon: Icons.event_busy_outlined,
@@ -142,55 +140,6 @@ class _LogInFirst extends ConsumerWidget {
           onPressed: () => _continue(context, ref, signUp: false),
           child: const Text(AppStrings.logInToBook),
         ),
-      ],
-    );
-  }
-}
-
-/// Logged in without sports grounds (a customer, a worker): adds them, as
-/// booking a ground does.
-class _AddGrounds extends ConsumerStatefulWidget {
-  final TournamentPage page;
-
-  const _AddGrounds({required this.page});
-
-  @override
-  ConsumerState<_AddGrounds> createState() => _AddGroundsState();
-}
-
-class _AddGroundsState extends ConsumerState<_AddGrounds> {
-  bool _saving = false;
-  String? _error;
-
-  Future<void> _add() async {
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(profileRepositoryProvider).addRole(UserRole.player);
-      ref.invalidate(myProfileProvider);
-      messenger.showSnackBar(SnackBar(content: Text(AppStrings.serviceAdded(UserRole.player))));
-    } catch (e) {
-      if (mounted) setState(() => _error = ErrorMessages.from(e));
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        const InfoNote(icon: tournamentIcon, text: AppStrings.addGroundsToRegister),
-        if (_error != null) ...[
-          const SizedBox(height: 12),
-          FormError(_error!),
-        ],
-        const SizedBox(height: 16),
-        PrimaryButton(label: AppStrings.addService(UserRole.player), isLoading: _saving, onPressed: _add),
       ],
     );
   }

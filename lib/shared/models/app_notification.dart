@@ -19,9 +19,6 @@ class AppNotification {
 
   bool get isRead => readAt != null;
 
-  /// The worker it's about, for opening their page.
-  String? get workerId => data['worker_id'] as String?;
-
   /// The venue it's about (sports grounds), for opening it.
   String? get venueId => data['venue_id'] as String?;
 

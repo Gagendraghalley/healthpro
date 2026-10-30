@@ -6,7 +6,7 @@ import '../../../core/utils/bhutan_time.dart';
 import '../../../shared/models/opponent_post.dart';
 import '../../../shared/models/regular_booking.dart';
 import '../../auth/data/auth_repository.dart';
-import '../../customer/providers/search_providers.dart';
+import 'area_providers.dart';
 import '../data/opponent_repository.dart';
 import 'booking_providers.dart';
 import 'venue_providers.dart';

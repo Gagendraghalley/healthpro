@@ -59,8 +59,9 @@ Deno.serve(async (req) => {
   }
 
   // Files are named <user-id>/<file> (lib/core/utils/storage_paths.dart).
-  // Buckets that aren't there (venue-docs, once deleted) are skipped:
-  // listing one would fail and stop the deletion.
+  // Buckets that aren't there (venue-docs, and home services' three once
+  // deleted: README, 'Home services, taken out') are skipped: listing one
+  // would fail and stop the deletion.
   const { data: buckets, error: bucketsError } = await admin.storage.listBuckets();
   if (bucketsError) return json({ error: bucketsError.message }, 500);
   const existing = new Set(buckets.map((b: { id: string }) => b.id));

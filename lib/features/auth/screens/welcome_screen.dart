@@ -8,7 +8,6 @@ import '../../../core/constants/app_images.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../shared/widgets/app_sheet.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/theme_toggle_button.dart';
 import '../../../web/pages/web_welcome_page.dart';
@@ -23,21 +22,18 @@ import '../widgets/dzong_hero.dart';
 
 /// A2 Welcome
 /// Purpose: What people come to do comes first, explained before they
-/// choose. Sports lead: book a ground (browsing needs no account), straight
-/// to one sport if they like, or follow the tournaments; or, for those who
-/// run a ground, send it for approval (no account needed).
-/// Home services comes after, and splits into finding a worker (signs up a
-/// customer) and offering services (signs up a worker). Logging in, for
-/// everyone with an account, closes the page.
+/// choose: book a ground (browsing needs no account), straight to one sport
+/// if they like, or follow the tournaments; or, for those who run a ground,
+/// send it for approval (no account needed). Logging in, for everyone with
+/// an account, closes the page; signing up is from there, or from booking.
 /// Layout: the brand's roof (as on log in, so the two read as one app) with
 /// the logo and Log in across the top, staying there while the rest scrolls,
-/// then a sports headline and why to trust it; then Book a sports ground as the featured card, with a tile for
-/// each sport, and Tournaments under it; then, set apart as the second
-/// service, Home services. Home services opens a sheet with its two halves,
-/// each saying who it's for.
-/// Backend: None; remembers the chosen role for sign-up.
-/// Done when: Each choice opens sign-up with its role, the grounds (narrowed
-/// to a sport from its tile), or the tournaments; Log in opens login.
+/// then a sports headline and why to trust it; then Book a sports ground as
+/// the featured card, with a tile for each sport, then Tournaments and
+/// Register your ground.
+/// Backend: None.
+/// Done when: Each choice opens the grounds (narrowed to a sport from its
+/// tile), the tournaments or Register your ground; Log in opens login.
 class WelcomeScreen extends ConsumerWidget {
   const WelcomeScreen({super.key});
 
@@ -51,20 +47,14 @@ class WelcomeScreen extends ConsumerWidget {
     // Someone who runs a ground sends it for approval, with no account.
     void registerGround() => context.push(Routes.registerGround);
 
-    final p = context.palette;
     final text = Theme.of(context).textTheme;
     final barExtent = MediaQuery.paddingOf(context).top + _TopBar.height;
-
-    Future<void> chooseHomeService() async {
-      final role = await _chooseHomeService(context);
-      if (role != null) continueAs(role); // signs up
-    }
 
     // The website, at any width: its landing page, sports only (lib/web/),
     // so a phone's browser shows all of it too. A narrow window doesn't get
     // the web's theme by itself (WebTheme.scope), so the page brings it.
     // The phone apps keep the screen below.
-    if (WebLayout.sportsOnly) {
+    if (WebLayout.isWebsite) {
       final page = WebWelcomePage(
         onLogIn: () => continueAs(null),
         onSignUp: () => continueAs(UserRole.player),
@@ -113,8 +103,7 @@ class WelcomeScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        // The website is the sports side alone.
-                        WebLayout.sportsOnly ? WebStrings.tagline : AppStrings.tagline,
+                        WebLayout.isWebsite ? WebStrings.tagline : AppStrings.tagline,
                         style: text.bodyLarge?.copyWith(
                           color: Colors.white.withValues(alpha: 0.9),
                           fontWeight: FontWeight.w500,
@@ -122,8 +111,8 @@ class WelcomeScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: Space.sm),
-                      // Why it can be trusted: grounds and workers are
-                      // checked by admins, and only real customers review.
+                      // Why it can be trusted: grounds are checked by
+                      // admins, and only players who played there review.
                       const Wrap(
                         spacing: Space.xs,
                         runSpacing: Space.xs,
@@ -166,30 +155,10 @@ class WelcomeScreen extends ConsumerWidget {
                         info: AppStrings.registerGroundInfo,
                         onTap: registerGround,
                       ),
-                      // In a phone's browser: the app, which has the rest.
-                      if (WebLayout.sportsOnly) ...[
+                      // In a phone's browser: the app.
+                      if (WebLayout.isWebsite) ...[
                         const SizedBox(height: Space.xl),
                         const WebGetAppCard(),
-                      ],
-                      // The second service, set apart under a quieter label;
-                      // the website leaves it to the phone apps.
-                      if (!WebLayout.sportsOnly) ...[
-                        const SizedBox(height: Space.xl),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            AppStrings.moreFromKuzuHelp,
-                            style: text.titleSmall?.copyWith(color: p.muted, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        const SizedBox(height: Space.xs),
-                        _ChoiceCard(
-                          icon: Icons.handyman_rounded,
-                          title: AppStrings.homeServices,
-                          info: AppStrings.homeServicesInfo,
-                          // Then: finding a worker, or being one.
-                          onTap: chooseHomeService,
-                        ),
                       ],
                     ],
                   ),
@@ -465,40 +434,26 @@ class _SportTile extends StatelessWidget {
   }
 }
 
-/// One choice, the same everywhere on Welcome and in Home services, on its
-/// own card (with [color], if given). See [_ChoiceRow].
+/// One choice, the same everywhere on Welcome, on its own card. See [_ChoiceRow].
 class _ChoiceCard extends StatelessWidget {
   final IconData icon;
-  final String? tag;
   final String title;
   final String info;
-  final Color? color;
   final VoidCallback onTap;
 
-  const _ChoiceCard({
-    required this.icon,
-    required this.title,
-    required this.info,
-    required this.onTap,
-    this.tag,
-    this.color,
-  });
+  const _ChoiceCard({required this.icon, required this.title, required this.info, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: color,
-      child: _ChoiceRow(icon: icon, tag: tag, title: title, info: info, onTap: onTap),
-    );
+    return Card(child: _ChoiceRow(icon: icon, title: title, info: info, onTap: onTap));
   }
 }
 
-/// A choice's tappable row: an icon, an optional [tag] saying who it's for,
-/// the [title], one sentence of [info], and a chevron. [filled]: the
-/// brand-filled icon of the choice Kuzu Help leads with.
+/// A choice's tappable row: an icon, the [title], one sentence of [info],
+/// and a chevron. [filled]: the brand-filled icon of the choice Kuzu Help
+/// leads with.
 class _ChoiceRow extends StatelessWidget {
   final IconData icon;
-  final String? tag;
   final String title;
   final String info;
   final bool filled;
@@ -509,7 +464,6 @@ class _ChoiceRow extends StatelessWidget {
     required this.title,
     required this.info,
     required this.onTap,
-    this.tag,
     this.filled = false,
   });
 
@@ -517,7 +471,6 @@ class _ChoiceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final text = Theme.of(context).textTheme;
-    final tag = this.tag;
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -538,10 +491,6 @@ class _ChoiceRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (tag != null) ...[
-                    Text(tag, style: text.labelMedium?.copyWith(color: p.onBrandTint, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 2),
-                  ],
                   Text(title, style: text.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w800)),
                   const SizedBox(height: Space.xxs),
                   Text(info, style: TextStyle(fontSize: 14, height: 1.4, color: p.inkSoft)),
@@ -556,48 +505,3 @@ class _ChoiceRow extends StatelessWidget {
     );
   }
 }
-
-/// Home services, split in two: finding a worker (signs up a customer) or
-/// being one (signs up a worker). Returns the role chosen, or null if closed.
-Future<String?> _chooseHomeService(BuildContext context) => showAppSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      builder: (context) {
-        final p = context.palette;
-        final text = Theme.of(context).textTheme;
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(AppStrings.homeServices, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-              ),
-              const SizedBox(height: Space.xxs),
-              Text(AppStrings.homeServicesQuestion, style: text.bodyLarge?.copyWith(color: p.muted)),
-              const SizedBox(height: Space.md),
-              _ChoiceCard(
-                icon: Icons.search_rounded,
-                tag: AppStrings.needServiceWho,
-                title: AppStrings.needService,
-                info: AppStrings.needServiceInfo,
-                color: p.canvas,
-                onTap: () => Navigator.pop(context, UserRole.customer),
-              ),
-              const SizedBox(height: Space.sm),
-              _ChoiceCard(
-                icon: Icons.handyman_outlined,
-                tag: AppStrings.offerServiceWho,
-                title: AppStrings.offerService,
-                info: AppStrings.offerServiceInfo,
-                color: p.canvas,
-                onTap: () => Navigator.pop(context, UserRole.worker),
-              ),
-            ],
-          ),
-        );
-      },
-    );

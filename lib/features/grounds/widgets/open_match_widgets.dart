@@ -25,7 +25,6 @@ import '../../../shared/widgets/sheet_title.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../profile/data/profile_repository.dart';
-import '../../profile/providers/profile_providers.dart';
 import '../data/opponent_repository.dart';
 import '../providers/opponent_providers.dart';
 import 'fact_row.dart';
@@ -144,8 +143,7 @@ class OpenMatchCard extends ConsumerWidget {
 }
 
 /// "We'll play": visitors log in or sign up first (and come back to
-/// [returnTo]); an account without sports grounds adds them; then the
-/// request to play.
+/// [returnTo]); then the request to play.
 Future<void> startWillPlay(BuildContext context, WidgetRef ref, OpenMatch match, {String returnTo = Routes.findMatch}) async {
   final profile = await ensurePlayer(context, ref, returnTo: returnTo);
   if (profile == null || !context.mounted) return;
@@ -158,21 +156,18 @@ Future<void> startWillPlay(BuildContext context, WidgetRef ref, OpenMatch match,
   );
 }
 
-/// What someone who isn't a player yet is asked first, for what they're
-/// about to do.
-typedef PlayerGate = ({String logInTitle, String logInNote, String createAccount, String addGrounds});
+/// What a visitor is asked first, for what they're about to do.
+typedef PlayerGate = ({String logInTitle, String logInNote, String createAccount});
 
 const willPlayGate = (
   logInTitle: AppStrings.logInToPlay,
   logInNote: AppStrings.logInToPlayNote,
   createAccount: AppStrings.createAccountToPlay,
-  addGrounds: AppStrings.addGroundsToPlay,
 );
 
-/// The player's profile, once they are one: visitors log in or sign up
-/// first (and come back to [returnTo]), and an account without sports
-/// grounds adds them. Null when they didn't (or it failed, said in a
-/// snackbar).
+/// The player's profile, once they're logged in: visitors log in or sign up
+/// first (and come back to [returnTo]). Null when they didn't (or it
+/// failed, said in a snackbar).
 Future<Profile?> ensurePlayer(BuildContext context, WidgetRef ref,
     {required String returnTo, PlayerGate gate = willPlayGate}) async {
   if (!ref.read(authRepositoryProvider).isLoggedIn) {
@@ -190,15 +185,7 @@ Future<Profile?> ensurePlayer(BuildContext context, WidgetRef ref,
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ErrorMessages.from(e))));
     return null;
   }
-  if (profile == null || !context.mounted) return null;
-  if (!profile.hasRole(UserRole.player)) {
-    final added = await showAppSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) => _AddGroundsSheet(gate: gate),
-    );
-    if (added != true || !context.mounted) return null;
-  }
+  if (!context.mounted) return null;
   return profile;
 }
 
@@ -237,63 +224,6 @@ class _LogInToPlaySheet extends ConsumerWidget {
               onPressed: () => _continue(context, ref, signUp: false),
               child: const Text(AppStrings.logInToBook),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Logged in without sports grounds (a customer, a worker): adds them, as
-/// booking a ground does. Closes with true once added.
-class _AddGroundsSheet extends ConsumerStatefulWidget {
-  final PlayerGate gate;
-
-  const _AddGroundsSheet({required this.gate});
-
-  @override
-  ConsumerState<_AddGroundsSheet> createState() => _AddGroundsSheetState();
-}
-
-class _AddGroundsSheetState extends ConsumerState<_AddGroundsSheet> {
-  bool _saving = false;
-  String? _error;
-
-  Future<void> _add() async {
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    try {
-      await ref.read(profileRepositoryProvider).addRole(UserRole.player);
-      ref.invalidate(myProfileProvider);
-      messenger.showSnackBar(SnackBar(content: Text(AppStrings.serviceAdded(UserRole.player))));
-      navigator.pop(true);
-    } catch (e) {
-      if (mounted) setState(() => _error = ErrorMessages.from(e));
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            InfoNote(icon: opponentIcon, text: widget.gate.addGrounds),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              FormError(_error!),
-            ],
-            const SizedBox(height: 16),
-            PrimaryButton(label: AppStrings.addService(UserRole.player), isLoading: _saving, onPressed: _add),
           ],
         ),
       ),

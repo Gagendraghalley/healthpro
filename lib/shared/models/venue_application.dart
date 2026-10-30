@@ -5,8 +5,8 @@ import 'venue.dart';
 /// A ground sent for approval from Register your ground (supabase/updates.sql,
 /// section 22), by someone with no account yet: its details as an admin
 /// registers a ground, photos of it, and who will run it. Only admins read
-/// them. [status] is a VerificationStatus value, as for workers: pending,
-/// approved or rejected (sent back).
+/// them. [status] is a VerificationStatus value: pending, approved or
+/// rejected (sent back).
 class VenueApplication {
   final String id;
   final String status;

@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// The website's logo: the system that runs sports grounds, tournaments and
-// everything around them (the phone app, for home services, keeps the dzong
-// logo of assets/images/logo/Kuzu Help Logo Pack 3D/). Drawn here, and every
-// file that shows it written from it: the mark (a ground seen from above, a
-// gold ball on its centre spot), the wordmark and the lockups in
-// assets/images/logo/Kuzu Help Website Logo Pack/, the images the website
-// shows (assets/images/web_logo_*.png, AppImages), and its icons (web/, and
-// those inlined in privacy.html). Change the drawing below and run it again.
+// Kuzu Help's logo, for the website and the phone apps, which run sports
+// grounds, tournaments and everything around them (the dzong logo of
+// assets/images/logo/Kuzu Help Logo Pack 3D/ was for home services, which
+// come back in a later phase). Drawn here, and every file that shows it
+// written from it: the mark (a ground seen from above, a gold ball on its
+// centre spot), the wordmark and the lockups in
+// assets/images/logo/Kuzu Help Website Logo Pack/, the images the app
+// shows (assets/images/web_logo_*.png and logo_stacked.png, AppImages), the
+// website's icons (web/, and those inlined in privacy.html), and the phone
+// apps' icons and launch screens (ios/, android/). Change the drawing below
+// and run it again.
 // It needs Google Chrome, which draws the SVGs at each size; nothing to
 // install (Node 22+).
 //
@@ -525,8 +528,8 @@ for (const dark of [false, true]) {
   }
 }
 
-// What the website shows (AppImages, and web/index.html's loader): the
-// wordmark the size of the app's own logo_wordmark.png.
+// What the app and the website show (AppImages, and web/index.html's
+// loader): the mark, and the wordmark in a 780×160 box.
 put("assets/images/web_logo_mark.png", png(markSvg(), 512, 512));
 put("assets/images/web_logo_wordmark.png", png(wordmarkBoxSvg(780, 160), 780, 160));
 
@@ -539,16 +542,52 @@ put("web/icons/Icon-maskable-192.png", png(maskableSvg(), 192, 192, { opaque: WH
 put("web/icons/Icon-maskable-512.png", png(maskableSvg(), 512, 512, { opaque: WHITE }));
 put("web/icons/apple-touch-icon.png", png(appIconSvg(), 180, 180, { opaque: WHITE }));
 
+// The phone apps: the same logo now that they're sports only too (home
+// services, with the dzong logo, come back in a later phase). The icons are
+// the full-bleed tile, which the phone rounds itself; Apple's can't be
+// transparent. Android's adaptive icon is the tile again, its pitch smaller
+// (scale .78) so that every launcher's mask, as small as a 66dp circle of
+// the 108dp layer, keeps all of it; ic_launcher_background.xml is the maroon
+// behind it. The launch screens (and the splash after them, logo_stacked.png)
+// are the stacked lockup on white, in a square 240dp/pt wide.
+const contents = JSON.parse(readFileSync(join(root, "ios/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json"), "utf8"));
+for (const { filename, size, scale } of contents.images) {
+  const px = Math.round(parseFloat(size) * parseInt(scale, 10));
+  put(`ios/Runner/Assets.xcassets/AppIcon.appiconset/${filename}`, png(appIconSvg(), px, px, { opaque: C.maroon }));
+}
+const adaptiveSvg = () => svg("0 0 120 120", tile("f", { radius: 0, rim: false, scale: 0.78 }));
+const stackedSquareSvg = () => {
+  const { body, box } = lockup(true, false);
+  const side = Math.max(box.w, box.h) + 12;
+  return svg(`${r(box.x0 - (side - box.w) / 2)} ${r(box.y0 - (side - box.h) / 2)} ${r(side)} ${r(side)}`, body);
+};
+const densities = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+for (const [name, k] of Object.entries(densities)) {
+  const res = "android/app/src/main/res";
+  put(`${res}/mipmap-${name}/ic_launcher.png`, png(markSvg(), 48 * k, 48 * k));
+  put(`${res}/drawable-${name}/ic_launcher_foreground.png`, png(adaptiveSvg(), 108 * k, 108 * k));
+  put(`${res}/drawable-${name}/launch_logo.png`, png(stackedSquareSvg(), 240 * k, 240 * k));
+}
+for (const [file, k] of [["LaunchImage.png", 1], ["LaunchImage@2x.png", 2], ["LaunchImage@3x.png", 3]]) {
+  put(`ios/Runner/Assets.xcassets/LaunchImage.imageset/${file}`, png(stackedSquareSvg(), 240 * k, 240 * k));
+}
+put("assets/images/logo_stacked.png", png(stackedSquareSvg(), 1000, 1000));
+
 // The privacy policy, published with the website (scripts/build_web.sh),
-// has its icons inlined.
+// and the plain page about the app (index.html, linking to it) have their
+// icons and the mark in their header inlined.
 const favicon64 = png(markSvg(), 64, 64).toString("base64");
 const touch180 = png(appIconSvg(), 180, 180, { opaque: WHITE }).toString("base64");
-put(
-  "privacy.html",
-  readFileSync(join(root, "privacy.html"), "utf8")
-    .replace(/(<link rel="icon" type="image\/png" sizes="64x64" href="data:image\/png;base64,)[^"]+/, `$1${favicon64}`)
-    .replace(/(<link rel="apple-touch-icon" sizes="180x180" href="data:image\/png;base64,)[^"]+/, `$1${touch180}`),
-);
+const headerMark = markSvg().trim().replace("<svg ", '<svg aria-hidden="true" ');
+for (const page of ["privacy.html", "index.html"]) {
+  put(
+    page,
+    readFileSync(join(root, page), "utf8")
+      .replace(/(<link rel="icon" type="image\/png" sizes="64x64" href="data:image\/png;base64,)[^"]+/, `$1${favicon64}`)
+      .replace(/(<link rel="apple-touch-icon" sizes="180x180" href="data:image\/png;base64,)[^"]+/, `$1${touch180}`)
+      .replace(/(<div class="top">)<svg[\s\S]*?<\/svg>/, (_, top) => `${top}${headerMark}`),
+  );
+}
 
 rmSync(work, { recursive: true, force: true });
 console.log(`Wrote ${files.length} files:\n  ${files.join("\n  ")}`);

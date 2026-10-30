@@ -25,8 +25,8 @@ import '../../../web/web_layout.dart';
 import '../../../web/web_strings.dart';
 import '../../../web/web_widgets.dart';
 import '../../auth/data/auth_repository.dart';
-import '../../customer/providers/search_providers.dart';
-import '../../customer/widgets/dzongkhag_selector.dart';
+import '../providers/area_providers.dart';
+import '../widgets/dzongkhag_selector.dart';
 import '../providers/booking_providers.dart';
 import '../providers/opponent_providers.dart';
 import '../providers/venue_providers.dart';
@@ -35,9 +35,9 @@ import '../widgets/sport_icon.dart';
 import '../widgets/venue_card.dart';
 import 'play_tonight_screen.dart' show playTonightIcon;
 
-/// Sports grounds, on their own screen (workers, whose home is their
-/// dashboard, and visitors from Welcome who haven't logged in). Customers see
-/// the same list on Customer Home, and players on theirs (PlayerHomeScreen).
+/// Sports grounds, on their own screen, for visitors from Welcome who
+/// haven't logged in. Players see the same list on their home
+/// (PlayerHomeScreen).
 class VenueListScreen extends ConsumerWidget {
   const VenueListScreen({super.key});
 

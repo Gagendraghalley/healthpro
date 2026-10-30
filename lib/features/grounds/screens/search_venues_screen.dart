@@ -12,7 +12,7 @@ import '../providers/venue_providers.dart';
 import '../widgets/sport_icon.dart';
 import '../widgets/venue_card.dart';
 
-/// Search grounds (from Customer Home): listed sports venues anywhere in
+/// Search grounds (from the player's home): listed sports venues anywhere in
 /// Bhutan whose name, town or dzongkhag contains what's typed, best rated
 /// first, with how far away each is once the phone's place is known.
 class SearchVenuesScreen extends ConsumerWidget {

@@ -29,7 +29,7 @@ class VenuePosterPdf {
       theme: await IncomePdf.preloadFonts(),
     );
     // The website's logo, whichever device makes it: the poster sends players there.
-    final logo = pw.MemoryImage((await rootBundle.load(AppImages.webMark)).buffer.asUint8List());
+    final logo = pw.MemoryImage((await rootBundle.load(AppImages.mark)).buffer.asUint8List());
 
     doc.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,

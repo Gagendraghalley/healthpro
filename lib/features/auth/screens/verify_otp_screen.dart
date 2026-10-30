@@ -103,7 +103,7 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
         children: [
           // Signing up with an email that has an account: this adds to it.
           if (request != null && request.addsToAccount) ...[
-            InfoNote(icon: Icons.person_add_alt_1_outlined, text: AppStrings.addingToAccount(request.role!)),
+            InfoNote(icon: Icons.person_add_alt_1_outlined, text: AppStrings.addingToAccount),
             const SizedBox(height: 16),
           ],
           const SizedBox(height: 8),

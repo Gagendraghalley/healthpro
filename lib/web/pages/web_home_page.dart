@@ -16,7 +16,7 @@ import '../web_strings.dart';
 import '../web_widgets.dart';
 
 /// Player's home in a wide browser window, and on the website everyone's
-/// but a venue manager's (WebLayout.sportsOnly): the greeting and search,
+/// but a venue manager's: the greeting and search,
 /// their bookings, the tournaments and the teams needing an opponent at a
 /// glance, then every ground near them.
 class WebPlayerHome extends ConsumerWidget {

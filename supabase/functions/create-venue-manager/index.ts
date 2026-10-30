@@ -3,7 +3,7 @@
 // (supabase/updates.sql, section 13). Makes a Kuzu Help account for the email,
 // already confirmed, or finds the one that uses it, and returns its ID. The
 // app then gives it the venue with set_venue_manager, which also checks the
-// account may manage one (not an admin's or a worker's, not deactivated).
+// account may manage one (not an admin's, not deactivated).
 // The manager logs in with the email and 'Forgot password?': a code arrives
 // by email, and they choose their password (A5).
 //
@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
   }
 
   // A new account, confirmed already. The database makes its profile
-  // (schema.sql, section 3) as a customer; set_venue_manager changes that.
+  // (schema.sql, section 3) as a player; set_venue_manager changes that.
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email,
     email_confirm: true,

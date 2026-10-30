@@ -1,8 +1,6 @@
 import 'package:sports_services/core/constants/app_constants.dart';
 import 'package:sports_services/core/strings/app_strings.dart';
 import 'package:sports_services/shared/models/app_notification.dart';
-import 'package:sports_services/shared/models/verification.dart';
-import 'package:sports_services/shared/models/worker_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,42 +18,28 @@ Future<void> openBell(WidgetTester tester) async {
 String title(String type, [Map<String, dynamic> data = const {}]) =>
     AppStrings.notificationTitle(type, data);
 
-WorkerProfile workerProfile(String status) => WorkerProfile(
-      id: me,
-      yearsExperience: 5,
-      whatsappNumber: '+97517123456',
-      isAvailable: true,
-      verificationStatus: status,
-    );
-
-FakeWorkerRepository sentEverything(String status) => FakeWorkerRepository(
-      workerProfile: workerProfile(status),
-      services: [offers(me, plumber)],
-      verification: Verification(workerId: me, cidPath: '$me/cid.jpg', submittedAt: DateTime(2026, 9, 1)),
-    );
-
 void main() {
   testWidgets('the bell shows how many are unread, and lists them', (tester) async {
     await pumpApp(tester, loggedIn: true, hasPassword: true, notifications: [
-      notice(NotificationTypes.welcome, data: {'role': UserRole.customer}),
+      notice(NotificationTypes.welcome, data: {'role': UserRole.player}),
       notice(NotificationTypes.accountReactivated, read: true),
     ]);
     expect(bellCount('1'), findsOneWidget);
 
     await openBell(tester);
     expect(find.text(title(NotificationTypes.welcome)), findsOneWidget);
-    expect(find.text('Choose a service to find trusted local workers near you.'), findsOneWidget);
+    expect(find.text('Find a sports ground near you, choose a free time and book it.'), findsOneWidget);
     expect(find.text(title(NotificationTypes.accountReactivated)), findsOneWidget);
     expect(find.text('5 min ago'), findsNWidgets(2));
   });
 
-  testWidgets("a new ground manager's welcome says how to start, not how to find workers", (tester) async {
+  testWidgets("a new ground manager's welcome says how to start, not how to book", (tester) async {
     await pumpApp(tester, role: UserRole.groundManager, loggedIn: true, hasPassword: true, notifications: [
       notice(NotificationTypes.welcome, data: {'role': UserRole.groundManager}),
     ]);
     await openBell(tester);
     expect(find.text('You run a ground on Kuzu Help. Set its timings, so players can book it.'), findsOneWidget);
-    expect(find.text('Choose a service to find trusted local workers near you.'), findsNothing);
+    expect(find.text('Find a sports ground near you, choose a free time and book it.'), findsNothing);
   });
 
   testWidgets('admins see a manager they added joined as a ground manager', (tester) async {
@@ -69,7 +53,7 @@ void main() {
 
   testWidgets('with none, the bell has no number and the list says so', (tester) async {
     await pumpApp(tester, loggedIn: true, hasPassword: true);
-    expect(find.byType(Badge), findsOneWidget);
+    expect(find.descendant(of: find.byTooltip(AppStrings.notifications), matching: find.byType(Badge)), findsOneWidget);
     expect(bellCount('0'), findsNothing);
 
     await openBell(tester);
@@ -80,14 +64,15 @@ void main() {
   testWidgets('a new one shows on the bell straight away', (tester) async {
     final fakes = await pumpApp(tester, loggedIn: true, hasPassword: true);
 
-    fakes.notifications.arrive(notice(NotificationTypes.reportUpdated,
-        data: {'worker_name': 'Pema Dorji', 'status': 'reviewed'}));
+    fakes.notifications.arrive(notice(NotificationTypes.bookingRejected,
+        data: {'venue_name': 'Changli Futsal', 'note': 'We are closed for repairs.'}));
     await tester.pumpAndSettle();
     expect(bellCount('1'), findsOneWidget);
 
     await openBell(tester);
-    expect(find.text('Update on your report about Pema Dorji'), findsOneWidget);
-    expect(find.text('Our team has looked into it. Thank you for telling us.'), findsOneWidget);
+    // In the list, and on the alert that came with it while the app was open.
+    expect(find.text(title(NotificationTypes.bookingRejected, {'venue_name': 'Changli Futsal'})), findsWidgets);
+    expect(find.text('We are closed for repairs.'), findsWidgets);
   });
 
   testWidgets('Mark all as read empties the bell', (tester) async {
@@ -105,103 +90,6 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(bellCount('2'), findsNothing);
-  });
-
-  testWidgets("admins are told a worker is waiting, and tapping opens the worker's Admin check",
-      (tester) async {
-    final fakes = await pumpApp(
-      tester,
-      role: UserRole.admin,
-      loggedIn: true,
-      directory: FakeDirectoryRepository(
-        workers: [listing(id: 'dechen', name: 'Dechen Wangmo', status: VerificationStatus.pending)],
-        services: {'dechen': [offers('dechen', plumber)]},
-      ),
-      notifications: [
-        notice(NotificationTypes.workerSubmitted, data: {'worker_id': 'dechen', 'name': 'Dechen Wangmo'}),
-        notice(NotificationTypes.newUser,
-            id: 'n2', data: {'name': 'Karma Wangdi', 'email': 'karma@example.com', 'role': UserRole.worker}),
-      ],
-    );
-
-    await openBell(tester);
-    expect(find.text('Karma Wangdi joined as a worker'), findsOneWidget);
-    expect(find.text('karma@example.com'), findsOneWidget);
-
-    await tapAndSettle(tester, 'Dechen Wangmo is waiting for approval');
-    expect(find.text(AppStrings.adminCheck), findsOneWidget);
-    expect(fakes.notifications.notifications.first.isRead, isTrue);
-    expect(fakes.notifications.notifications.last.isRead, isFalse);
-  });
-
-  testWidgets('a waiting worker is told they are approved, and tapping opens their dashboard',
-      (tester) async {
-    final fakes = await pumpApp(
-      tester,
-      role: UserRole.worker,
-      loggedIn: true,
-      hasPassword: true,
-      worker: sentEverything(VerificationStatus.pending),
-      directory: FakeDirectoryRepository(
-        workers: [listing(id: me, name: 'Test')],
-        services: {me: [offers(me, plumber)]},
-      ),
-    );
-    expect(find.text(AppStrings.pendingTitle), findsOneWidget);
-
-    // What set_worker_verification does in the database.
-    fakes.worker.workerProfile = workerProfile(VerificationStatus.approved);
-    fakes.notifications.arrive(notice(NotificationTypes.workerApproved));
-    await tester.pumpAndSettle();
-    expect(bellCount('1'), findsOneWidget);
-
-    await openBell(tester);
-    await tapAndSettle(tester, AppStrings.approvedTitle);
-    expect(find.text(AppStrings.greeting('Test')), findsOneWidget); // B5
-    expect(bellCount('1'), findsNothing);
-  });
-
-  testWidgets("workers are told about a new review, and tapping opens their page's reviews",
-      (tester) async {
-    await pumpApp(
-      tester,
-      role: UserRole.worker,
-      loggedIn: true,
-      hasPassword: true,
-      worker: sentEverything(VerificationStatus.approved),
-      directory: FakeDirectoryRepository(
-        workers: [listing(id: me, name: 'Test')],
-        services: {me: [offers(me, plumber)]},
-      ),
-      notifications: [
-        notice(NotificationTypes.reviewNew, data: {'worker_id': me, 'rating': 4}),
-      ],
-    );
-
-    await openBell(tester);
-    await tapAndSettle(tester, 'A customer rated you 4 stars');
-    expect(find.text(AppStrings.yourPublicProfile), findsOneWidget);
-  });
-
-  testWidgets("tapping Call or WhatsApp on a worker's page tells the worker", (tester) async {
-    final fakes = await pumpApp(
-      tester,
-      loggedIn: true,
-      hasPassword: true,
-      directory: FakeDirectoryRepository(
-        workers: [listing(id: 'pema', name: 'Pema Dorji')],
-        services: {'pema': [offers('pema', plumber)]},
-      ),
-    );
-    await tapAndSettle(tester, 'Plumber');
-    await tapAndSettle(tester, 'Pema Dorji');
-
-    await tapAndSettle(tester, AppStrings.call);
-    await tapAndSettle(tester, AppStrings.whatsapp);
-    expect(fakes.contacts.recorded, [
-      (workerId: 'pema', method: ContactMethod.call),
-      (workerId: 'pema', method: ContactMethod.whatsapp),
-    ]);
   });
 
   group('push notifications', () {
@@ -223,23 +111,22 @@ void main() {
 
       fakes.push.tap({
         'notification_id': 'n1',
-        'type': NotificationTypes.jobAccepted,
-        'payload': '{"worker_name": "Pema Dorji", "note": "I can come at 9am."}',
+        'type': NotificationTypes.bookingConfirmed,
+        'payload': '{"venue_name": "Changli Futsal"}',
       });
       await tester.pumpAndSettle();
-      expect(find.text(AppStrings.myJobRequests), findsWidgets); // the screen's title
-      expect(find.text(AppStrings.pastJobs), findsOneWidget);
+      expect(find.text(AppStrings.myBookings), findsWidgets); // the screen's title
     });
 
     testWidgets("the app icon shows the bell's number", (tester) async {
       final fakes = await pumpApp(tester, loggedIn: true, hasPassword: true, notifications: [
         notice(NotificationTypes.welcome),
         notice(NotificationTypes.accountReactivated),
-        notice(NotificationTypes.reviewNew, read: true),
+        notice(NotificationTypes.bookingConfirmed, read: true),
       ]);
       expect(fakes.push.iconNumber, 2);
 
-      fakes.notifications.arrive(notice(NotificationTypes.reportUpdated));
+      fakes.notifications.arrive(notice(NotificationTypes.bookingReminder));
       await tester.pumpAndSettle();
       expect(fakes.push.iconNumber, 3);
 
@@ -251,27 +138,26 @@ void main() {
     test("reads a push notification's data, and ignores other apps' pushes", () {
       final n = AppNotification.fromPush({
         'notification_id': 'n1',
-        'type': NotificationTypes.reviewNew,
-        'payload': '{"worker_id": "w1", "rating": 4}',
+        'type': NotificationTypes.venueReviewNew,
+        'payload': '{"venue_id": "v1", "rating": 4}',
       })!;
-      expect((n.id, n.type, n.workerId, n.data['rating']), ('n1', NotificationTypes.reviewNew, 'w1', 4));
-      expect(title(n.type, n.data), 'A customer rated you 4 stars');
+      expect((n.id, n.type, n.venueId, n.data['rating']), ('n1', NotificationTypes.venueReviewNew, 'v1', 4));
+      expect(title(n.type, n.data), 'A player rated your ground 4 stars');
       expect(AppNotification.fromPush({'from': 'someone-else'}), isNull);
     });
   });
 
   group('wording', () {
     test('uses what the database saved, with fallbacks for missing names', () {
-      expect(title(NotificationTypes.reportNew, {'worker_name': 'Pema Dorji'}), 'New report about Pema Dorji');
-      expect(title(NotificationTypes.workerResubmitted, {'name': ' '}), 'A worker asks to be checked again');
-      expect(title(NotificationTypes.reviewUpdated, {'rating': 1}), 'A customer changed their rating to 1 star');
+      expect(title(NotificationTypes.newUser, {'name': ' '}), 'Someone joined as a player');
+      expect(title(NotificationTypes.venueReviewUpdated, {'rating': 1}),
+          'A player changed their rating of your ground to 1 star');
       expect(title('something_new'), AppStrings.appName);
     });
 
-    test("a rejection or deactivation shows the admin's note when there is one", () {
-      expect(AppStrings.notificationBody(NotificationTypes.workerRejected, {'note': 'Blurry CID.'}), 'Blurry CID.');
-      expect(AppStrings.notificationBody(NotificationTypes.workerRejected, {'note': null}),
-          AppStrings.rejectedMessage);
+    test("a deactivation shows the admin's note when there is one", () {
+      expect(AppStrings.notificationBody(NotificationTypes.accountDeactivated, {'reason': 'Fake bookings.'}),
+          'Fake bookings.');
       expect(AppStrings.notificationBody(NotificationTypes.accountDeactivated, {'reason': null}),
           AppStrings.deactivatedMessage);
     });

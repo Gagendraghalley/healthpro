@@ -36,12 +36,11 @@ const PlayerGate _organizerGate = (
   logInTitle: AppStrings.logInToOrganize,
   logInNote: AppStrings.logInToOrganizeNote,
   createAccount: AppStrings.createAccountToOrganize,
-  addGrounds: AppStrings.addGroundsToOrganize,
 );
 
 /// Organize a tournament: visitors log in first (and come back to
-/// [returnTo]), an account without sports grounds adds them, then the player
-/// chooses the ground (unless it's [venueId]) and fills in the tournament.
+/// [returnTo]), then the player chooses the ground (unless it's [venueId])
+/// and fills in the tournament.
 Future<void> startOrganizing(BuildContext context, WidgetRef ref, {String? venueId, required String returnTo}) async {
   final profile = await ensurePlayer(context, ref, returnTo: returnTo, gate: _organizerGate);
   if (profile == null || !context.mounted) return;

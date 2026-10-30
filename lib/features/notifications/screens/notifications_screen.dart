@@ -76,22 +76,8 @@ class _NotificationTile extends ConsumerWidget {
   static IconData _icon(String type) => switch (type) {
         NotificationTypes.welcome => Icons.waving_hand_outlined,
         NotificationTypes.newUser => Icons.person_add_alt_1_outlined,
-        NotificationTypes.workerSubmitted ||
-        NotificationTypes.workerResubmitted =>
-          Icons.how_to_reg_outlined,
-        NotificationTypes.reportNew || NotificationTypes.reportUpdated => Icons.flag_outlined,
-        NotificationTypes.workerApproved => Icons.verified_outlined,
-        NotificationTypes.workerRejected => Icons.edit_note,
-        NotificationTypes.reviewNew || NotificationTypes.reviewUpdated => Icons.star_outline,
-        NotificationTypes.contact => Icons.call_outlined,
         NotificationTypes.accountDeactivated => Icons.block,
         NotificationTypes.accountReactivated => Icons.lock_open,
-        NotificationTypes.reviewReply => Icons.reply,
-        NotificationTypes.jobNew => Icons.assignment_outlined,
-        NotificationTypes.jobAccepted => Icons.event_available,
-        NotificationTypes.jobDeclined => Icons.event_busy,
-        NotificationTypes.jobCancelled => Icons.cancel_outlined,
-        NotificationTypes.jobCompleted => Icons.task_alt,
         NotificationTypes.bookingReminder ||
         NotificationTypes.opponentReminder ||
         NotificationTypes.tournamentMatchReminder ||

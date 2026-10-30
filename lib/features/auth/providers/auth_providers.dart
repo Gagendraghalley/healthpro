@@ -10,25 +10,18 @@ import '../../../web/web_social_sign_in.dart';
 import '../../notifications/data/push_repository.dart';
 import '../../profile/data/profile_repository.dart';
 import '../../profile/providers/profile_providers.dart';
-import '../../worker/data/worker_repository.dart';
 import '../data/auth_repository.dart';
 
 // Riverpod providers: the role chosen on the Welcome screen, the code request,
 // where the splash sends each user, and the login actions.
 // Screens watch these; these call the repositories.
 
-/// The role picked on Welcome (A2): UserRole.customer or UserRole.worker to
-/// sign up (UserRole.player from a ground), or null for "Already have an
-/// account? Log in".
+/// UserRole.player to sign up (from Welcome, or a ground), or null for
+/// "Already have an account? Log in". Everyone signs up as a player.
 final chosenRoleProvider = StateProvider<String?>((ref) => null);
 
 /// What was sent from the login screen (A3), needed again to verify or resend (A4).
 final otpRequestProvider = StateProvider<OtpRequest?>((ref) => null);
-
-/// The role picked on Welcome by someone who signed up with 'Continue with
-/// Google' or 'Continue with Apple' (A3), until the splash (A1) has given it
-/// to their account. Null when they logged in that way.
-final socialSignUpRoleProvider = StateProvider<String?>((ref) => null);
 
 /// The name Apple shared on someone's first 'Continue with Apple' (A3), until
 /// the splash (A1) has put it on their profile.
@@ -57,14 +50,6 @@ final startRouteProvider = FutureProvider.autoDispose<String>((ref) async {
   }
   // Blacklisted by an admin: nothing else, whatever else is unfinished.
   if (!profile.isActive) return Routes.deactivated;
-  // Signed up for another service with an email that has an account: now
-  // they've entered the code, that service is added to it (role delegation).
-  final request = ref.read(otpRequestProvider);
-  if (request != null && request.addsToAccount && !profile.hasRole(request.role!)) {
-    await profiles.addRole(request.role!);
-    ref.invalidate(myProfileProvider); // screens read the new roles
-    profile = (await profiles.getMyProfile())!;
-  }
   // Signed up with Apple: the database made the profile without a name.
   final appleName = ref.read(appleNameProvider);
   if (appleName != null) {
@@ -74,39 +59,10 @@ final startRouteProvider = FutureProvider.autoDispose<String>((ref) async {
     profile = (await profiles.getMyProfile())!;
   }
   // Back on the website from Apple's page, reloaded, or logged in there with
-  // Google's button (WebSocialSignIn). The website is the sports side:
-  // signing up there is as a player, below. Logging in that way doesn't
-  // check first that the account is there, so one made just now becomes a
-  // player too rather than a customer (claim_signup_role leaves any other
-  // account as it is).
+  // Google's button (WebSocialSignIn): where they were going.
   if (kIsWeb) {
     final returned = await WebSocialSignIn.take();
-    if (returned != null) {
-      if (returned.back != null) ref.read(afterLoginRouteProvider.notifier).state = returned.back;
-      if (returned.signingUp) {
-        ref.read(socialSignUpRoleProvider.notifier).state = UserRole.player;
-      } else {
-        await profiles.claimSignUpRole(UserRole.player);
-        ref.invalidate(myProfileProvider);
-        profile = (await profiles.getMyProfile())!;
-      }
-    }
-  }
-  // Signed up with Google or Apple: the database made a new account a
-  // customer, so it now takes the role they picked (claim_signup_role). An
-  // account that was there already gets home services or sports grounds
-  // added, as above.
-  final socialRole = ref.read(socialSignUpRoleProvider);
-  if (socialRole != null) {
-    if (socialRole == UserRole.worker || socialRole == UserRole.player) {
-      await profiles.claimSignUpRole(socialRole);
-    }
-    if (UserRole.addable.contains(socialRole) && !(await profiles.getMyProfile())!.hasRole(socialRole)) {
-      await profiles.addRole(socialRole);
-    }
-    ref.read(socialSignUpRoleProvider.notifier).state = null;
-    ref.invalidate(myProfileProvider);
-    profile = (await profiles.getMyProfile())!;
+    if (returned?.back case final back?) ref.read(afterLoginRouteProvider.notifier).state = back;
   }
   // A5 next: every new user, and anyone who has just used 'Forgot password?'.
   // Except admins (made in the SQL editor): they may log in with an email code
@@ -117,10 +73,7 @@ final startRouteProvider = FutureProvider.autoDispose<String>((ref) async {
   if ((needsPassword || resettingPassword) && profile.role != UserRole.admin) {
     return Routes.setPassword;
   }
-  if (profile.role != UserRole.worker) return startRouteFor(profile);
-
-  final progress = await ref.watch(workerRepositoryProvider).getMyProgress();
-  return startRouteFor(profile, worker: progress);
+  return startRouteFor(profile);
 });
 
 /// A3–A5 actions. Screens call these and show their own loading and error state.
@@ -132,18 +85,13 @@ class AuthActions {
 
   AuthRepository get _repo => _ref.read(authRepositoryProvider);
 
-  /// A3: email a code, to sign up (a role was picked on Welcome; include the
-  /// name) or, with no role, for 'Forgot password?'. A4 checks it.
-  /// Signing up for home services or sports grounds with an email that has
-  /// an account is fine: the code logs them in, and the splash adds that
-  /// service to the account (UserRole.addable). Throws
-  /// [AccountProblem.alreadyRegistered] for a worker sign-up with such an
-  /// email: they log in and offer services from Settings.
+  /// A3: email a code, to sign up (include the name) or, when not signing
+  /// up, for 'Forgot password?'. A4 checks it. Signing up with an email that
+  /// has an account is fine: the code logs them in.
   Future<void> sendCode({required String email, String? fullName}) async {
     final role = _ref.read(chosenRoleProvider);
     final address = email.trim().toLowerCase();
     final registered = role != null && await _repo.isEmailRegistered(address);
-    if (registered && !UserRole.addable.contains(role)) throw AccountProblem.alreadyRegistered;
     final request = OtpRequest(
       email: address,
       fullName: role == null || registered ? null : fullName?.trim(),
@@ -177,10 +125,10 @@ class AuthActions {
     }
   }
 
-  /// A3 'Continue with Google', to sign up (a role was picked on Welcome) or
-  /// log in. Google's account picker opens; the first time, the account is
-  /// made then and the splash (A1) gives it the role. Returns false when the
-  /// picker is closed. On success the router takes the user on.
+  /// A3 'Continue with Google', to sign up or log in. Google's account
+  /// picker opens; the first time, the account is made then, a player's.
+  /// Returns false when the picker is closed. On success the router takes
+  /// the user on.
   /// Logging in (no role picked) throws [AccountProblem.noAccount] for a
   /// Google account whose email no account uses, and makes none.
   Future<bool> continueWithGoogle() =>
@@ -189,9 +137,7 @@ class AuthActions {
   /// The website's 'Continue with Google': Google's own button there has
   /// picked [account] (AuthRepository.googleAccountsOnWeb). Then all is as
   /// on the phones, except that logging in with a Google account no account
-  /// uses signs it up, as Apple does on the website: there is only the one
-  /// way to use Kuzu Help there, as a player, so nothing to choose first. The
-  /// splash makes a just-made account a player (WebSocialSignIn).
+  /// uses signs it up, as Apple does on the website.
   Future<bool> continueWithGoogleAccount(GoogleSignInAccount account) async {
     final loggingIn = _ref.read(chosenRoleProvider) == null;
     if (loggingIn) await WebSocialSignIn.save(signingUp: false, back: _ref.read(afterLoginRouteProvider));
@@ -228,15 +174,12 @@ class AuthActions {
   Future<bool> _continueWith(Future<bool> Function(Future<void> Function(String? email)? beforeSignIn) signIn,
       {bool mustHaveAccount = true}) async {
     _forgetCodeRequest();
-    final role = _ref.read(chosenRoleProvider);
-    // Set before signing in: the splash starts as soon as they're logged in.
-    _ref.read(socialSignUpRoleProvider.notifier).state = role;
+    final signingUp = _ref.read(chosenRoleProvider) != null;
     var signedIn = false;
     try {
-      // Logging in only goes into an account that's there. Otherwise a new
-      // Google or Apple account would be made a customer without them ever
-      // choosing how they'll use Kuzu Help: they sign up from Welcome instead.
-      return signedIn = await signIn(role == null && mustHaveAccount ? _mustHaveAccount : null);
+      // Logging in only goes into an account that's there, so nobody makes
+      // one by mistake: they sign up instead.
+      return signedIn = await signIn(!signingUp && mustHaveAccount ? _mustHaveAccount : null);
     } finally {
       if (!signedIn) _forgetCodeRequest();
     }
@@ -263,11 +206,9 @@ class AuthActions {
     return _repo.signOut();
   }
 
-  /// Also forgets a Google or Apple sign-up's role and name, so they can't go
-  /// to another account.
+  /// Also forgets an Apple sign-up's name, so it can't go to another account.
   void _forgetCodeRequest() {
     _ref.read(otpRequestProvider.notifier).state = null;
-    _ref.read(socialSignUpRoleProvider.notifier).state = null;
     _ref.read(appleNameProvider.notifier).state = null;
   }
 
@@ -278,10 +219,6 @@ class AuthActions {
 
 /// Sign-up and log-in problems the login screen (A3) explains itself.
 enum AccountProblem implements Exception {
-  /// Signing up as a worker with an email that already has an account: log
-  /// in instead.
-  alreadyRegistered,
-
   /// Logging in with an email no account uses, typed or from Google or
   /// Apple: sign up instead.
   noAccount,
@@ -293,7 +230,7 @@ class OtpRequest {
   final String? fullName;
   final String? role;
 
-  /// The email has an account: the code logs them in, then [role] is added to it.
+  /// The email has an account: the code just logs them in.
   final bool addsToAccount;
 
   const OtpRequest({required this.email, this.fullName, this.role, this.addsToAccount = false});

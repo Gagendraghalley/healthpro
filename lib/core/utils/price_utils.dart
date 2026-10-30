@@ -34,7 +34,7 @@ class PriceUtils {
     caseSensitive: false,
   );
 
-  /// A worker's price note as customers see it (B2, C2, C3, B5), with its
+  /// A price note as players see it, with its
   /// amount written as the app writes amounts: 'Nu.' in front ('1000' shows
   /// as 'Nu. 1,000', 'From 300' as 'From Nu. 300', 'Nu 500' as 'Nu. 500').
   /// Other currencies and anything else show as typed, and the note is saved

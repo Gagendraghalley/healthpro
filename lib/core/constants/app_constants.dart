@@ -1,42 +1,22 @@
+/// profiles.role values (supabase/updates.sql, section 13).
 class UserRole {
-  static const customer = 'customer'; // uses the home services
-  static const worker = 'worker';
-  static const admin = 'admin';
+  static const player = 'player'; // books sports grounds: everyone who signs up
   static const groundManager = 'ground_manager'; // runs a sports venue and its grounds; an admin makes them one
-  static const player = 'player'; // books sports grounds; signs up from a ground
-
-  /// The roles an account adds for itself, one for each service: signing up
-  /// for another service with the same email adds it (add_my_role).
-  static const addable = {customer, player};
-
-  /// The roles an admin gives and takes away in Users (set_user_roles).
-  static const editable = [customer, player, worker];
+  static const admin = 'admin';
 
   /// Every role, in the order Users filters by them.
-  static const all = [customer, player, worker, groundManager, admin];
-
-  /// An account's main role, which home the app opens, from all its [roles],
-  /// as set_user_roles works it out.
-  static String mainOf(Set<String> roles) => roles.contains(groundManager)
-      ? groundManager
-      : roles.contains(worker)
-          ? worker
-          : roles.contains(customer)
-              ? customer
-              : player;
+  static const all = [player, groundManager, admin];
 }
 
+/// venue_applications.status values (supabase/updates.sql, section 22).
 class VerificationStatus {
   static const pending = 'pending';
   static const approved = 'approved';
-  static const rejected = 'rejected';
+  static const rejected = 'rejected'; // sent back, with the admin's note
 }
 
 class Buckets {
   static const avatars = 'avatars';                    // public
-  static const verificationDocs = 'verification-docs'; // private
-  static const workPhotos = 'work-photos';             // public
-  static const jobPhotos = 'job-photos';               // private: the customer, the job's worker, admins
   static const venuePhotos = 'venue-photos';           // public: venues' cover photos
   static const tournamentFiles = 'tournament-files';   // public: banners, logos, team logos, rules
   static const paymentProofs = 'payment-proofs';       // private: photos of receipts; the manager, admins
@@ -287,26 +267,6 @@ class DocumentType {
   static const link = 'link';
 }
 
-/// job_requests.status values (supabase/updates.sql, section 11).
-class JobStatus {
-  static const pending = 'pending';
-  static const accepted = 'accepted';
-  static const declined = 'declined';
-  static const cancelled = 'cancelled';
-  static const completed = 'completed';
-
-  /// Still going on: shown under 'Active'; only one per customer and worker.
-  static bool isOpen(String status) => status == pending || status == accepted;
-}
-
-/// reports.status values. Only admins change them (set_report_status in updates.sql).
-class ReportStatus {
-  static const open = 'open';
-  static const reviewed = 'reviewed';
-  static const closed = 'closed';
-  static const all = [open, reviewed, closed];
-}
-
 /// ground_leads.status values (supabase/updates.sql, section 23): where the
 /// team is with a ground it found, from not called yet ([fresh]) to joined.
 class GroundLeadStatus {
@@ -337,45 +297,20 @@ class GroundLeadConfidence {
   static const low = 'low';
 }
 
-class ReportReasons {
-  static const all = [
-    'did_not_show_up',
-    'poor_work',
-    'overcharged',
-    'rude_or_unsafe',
-    'other',
-  ];
-}
-
 /// notifications.type values (supabase/updates.sql, section 5).
 class NotificationTypes {
   static const welcome = 'welcome';
-  static const newUser = 'new_user';                     // admins
-  static const workerSubmitted = 'worker_submitted';     // admins
-  static const workerResubmitted = 'worker_resubmitted'; // admins
-  static const reportNew = 'report_new';                 // admins
-  static const workerApproved = 'worker_approved';
-  static const workerRejected = 'worker_rejected';
-  static const reviewNew = 'review_new';
-  static const reviewUpdated = 'review_updated';
-  static const contact = 'contact';
-  static const reportUpdated = 'report_updated';
+  static const newUser = 'new_user'; // admins
   static const accountDeactivated = 'account_deactivated';
   static const accountReactivated = 'account_reactivated';
-  static const reviewReply = 'review_reply';
-  static const jobNew = 'job_new';             // the worker
-  static const jobAccepted = 'job_accepted';   // the customer
-  static const jobDeclined = 'job_declined';   // the customer
-  static const jobCancelled = 'job_cancelled'; // the worker
-  static const jobCompleted = 'job_completed'; // whoever didn't mark it done
   // Sports grounds (supabase/updates.sql, section 13)
   static const venueAssigned = 'venue_assigned';             // the new manager ('approved': their application)
   static const bookingNew = 'booking_new';                   // the manager
-  static const bookingConfirmed = 'booking_confirmed';       // the customer
-  static const bookingRejected = 'booking_rejected';         // the customer
+  static const bookingConfirmed = 'booking_confirmed';       // the player
+  static const bookingRejected = 'booking_rejected';         // the player
   static const bookingCancelled = 'booking_cancelled';       // whoever didn't cancel ('by')
-  static const bookingExpired = 'booking_expired';           // the customer
-  static const bookingCompleted = 'booking_completed';       // the customer
+  static const bookingExpired = 'booking_expired';           // the player
+  static const bookingCompleted = 'booking_completed';       // the player
   static const venueReviewNew = 'venue_review_new';          // the manager
   static const venueReviewUpdated = 'venue_review_updated';  // the manager
   // Ground subscriptions (supabase/updates.sql, section 14)
@@ -422,8 +357,8 @@ class NotificationTypes {
   static const venueApplication = 'venue_application'; // admins: a ground sent for approval
 }
 
-/// C3: which contact button a customer tapped (record_contact and
-/// record_venue_contact in updates.sql); [booking]: a ground booked in the
+/// Which contact button someone tapped on a ground's page
+/// (record_venue_contact in updates.sql); [booking]: a ground booked in the
 /// app, as Contacts and bookings lists it with them (section 24).
 class ContactMethod {
   static const call = 'call';
@@ -431,17 +366,13 @@ class ContactMethod {
   static const booking = 'booking';
 }
 
-/// C2 sort orders.
-enum WorkerSort { rating, reviews, experience }
-
 class AppConstants {
   static const countryCode = '+975';
-  static const defaultDzongkhag = 'Thimphu'; // C1, until the customer picks one
+  static const defaultDzongkhag = 'Thimphu'; // until the player picks one
   static const otpLength = 6;
   static const otpResendSeconds = 60;
   static const minPasswordLength = 8; // match Supabase > Auth > Email > Minimum password length
   static const maxImageKb = 200;
-  static const maxWorkPhotos = 12; // match work_photos in supabase/updates.sql
   // Match ground_slot_price in supabase/updates.sql, section 13: from now to a week ahead.
   static const bookingDaysAhead = 7;
   // How far ahead a manager can block time (repairs, a tournament).

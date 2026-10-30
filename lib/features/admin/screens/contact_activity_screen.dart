@@ -10,16 +10,14 @@ import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/icon_tile.dart';
 import '../../../web/web_card_grid.dart';
-import '../../../web/web_layout.dart';
 import '../providers/admin_providers.dart';
 
 /// Admin (Settings -> Contacts and bookings): everyone who got in touch
 /// through Kuzu Help (supabase/updates.sql, section 24). Each tap on Call or
-/// WhatsApp on a ground's or a worker's page, and each ground booked in the
-/// app, newest first, with who (their name and phone) and where they were,
-/// roughly; on top, how many of each and from how many people. The buttons
-/// above pick how far back, and grounds or workers (the website, the sports
-/// side alone, has grounds only).
+/// WhatsApp on a ground's page, and each ground booked in the app, newest
+/// first, with who (their name and phone) and where they were, roughly; on
+/// top, how many of each and from how many people. The buttons above pick
+/// how far back.
 class ContactActivityScreen extends ConsumerWidget {
   const ContactActivityScreen({super.key});
 
@@ -28,9 +26,7 @@ class ContactActivityScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final days = ref.watch(contactActivityDaysProvider);
-    final grounds = WebLayout.sportsOnly ? true : ref.watch(contactActivityGroundsProvider);
     void showDays(int? d) => ref.read(contactActivityDaysProvider.notifier).state = d;
-    void showGrounds(bool? g) => ref.read(contactActivityGroundsProvider.notifier).state = g;
 
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.contactActivity)),
@@ -49,27 +45,11 @@ class ContactActivityScreen extends ConsumerWidget {
                 onSelectionChanged: (s) => showDays(s.first),
               ),
             ),
-            // Workers are home services, which the website leaves out.
-            if (!WebLayout.sportsOnly)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: SegmentedButton<bool?>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: null, label: Text(AppStrings.filterAll)),
-                    ButtonSegment(value: true, label: Text(AppStrings.groundsLabel)),
-                    ButtonSegment(value: false, label: Text(AppStrings.workersLabel)),
-                  ],
-                  selected: {grounds},
-                  onSelectionChanged: (s) => showGrounds(s.first),
-                ),
-              ),
             Expanded(
               child: AsyncView(
                 value: ref.watch(contactActivityProvider),
                 onRetry: () => ref.invalidate(contactActivityProvider),
-                data: (all) {
-                  final shown = all.where((a) => grounds == null || a.isGround == grounds).toList();
+                data: (shown) {
                   return RefreshIndicator(
                     onRefresh: () => ref.refresh(contactActivityProvider.future),
                     child: shown.isEmpty

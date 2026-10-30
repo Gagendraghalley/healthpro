@@ -9,8 +9,6 @@ import '../../features/admin/screens/contact_activity_screen.dart';
 import '../../features/admin/screens/ground_lead_form_screen.dart';
 import '../../features/admin/screens/ground_lead_screen.dart';
 import '../../features/admin/screens/ground_leads_screen.dart';
-import '../../features/admin/screens/pending_workers_screen.dart';
-import '../../features/admin/screens/reports_screen.dart';
 import '../../features/admin/screens/users_screen.dart';
 import '../../features/admin/screens/venue_application_screen.dart';
 import '../../features/admin/screens/venue_applications_screen.dart';
@@ -22,13 +20,6 @@ import '../../features/auth/screens/set_password_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/auth/screens/verify_otp_screen.dart';
 import '../../features/auth/screens/welcome_screen.dart';
-import '../../features/customer/screens/customer_home_screen.dart';
-import '../../features/customer/screens/report_worker_screen.dart';
-import '../../features/customer/screens/saved_workers_screen.dart';
-import '../../features/customer/screens/search_workers_screen.dart';
-import '../../features/customer/screens/worker_details_screen.dart';
-import '../../features/customer/screens/worker_list_screen.dart';
-import '../../features/customer/screens/write_review_screen.dart';
 import '../../features/grounds/screens/book_ground_screen.dart';
 import '../../features/grounds/screens/booking_records_screen.dart';
 import '../../features/grounds/screens/find_match_screen.dart';
@@ -49,8 +40,6 @@ import '../../features/grounds/screens/venue_form_screen.dart';
 import '../../features/grounds/screens/venue_list_screen.dart';
 import '../../features/grounds/screens/venue_manage_screen.dart';
 import '../../features/grounds/screens/write_venue_review_screen.dart';
-import '../../features/jobs/screens/job_request_screen.dart';
-import '../../features/jobs/screens/jobs_screen.dart';
 import '../../features/notifications/screens/notifications_screen.dart';
 import '../../features/profile/screens/edit_profile_screen.dart';
 import '../../features/profile/screens/settings_screen.dart';
@@ -69,13 +58,6 @@ import '../../features/tournaments/screens/tournament_screen.dart';
 import '../../features/tournaments/screens/tournament_seasons_screen.dart';
 import '../../features/tournaments/screens/tournament_team_screen.dart';
 import '../../features/tournaments/screens/venue_tournaments_screen.dart';
-import '../../features/worker/screens/pending_approval_screen.dart';
-import '../../features/worker/screens/profile_setup_screen.dart';
-import '../../features/worker/screens/services_prices_screen.dart';
-import '../../features/worker/screens/verification_upload_screen.dart';
-import '../../features/worker/screens/work_photos_screen.dart';
-import '../../features/worker/screens/worker_dashboard_screen.dart';
-import '../../web/web_layout.dart';
 import '../../web/web_shell.dart';
 import 'route_names.dart';
 
@@ -107,35 +89,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.verifyOtp, builder: (_, __) => const VerifyOtpScreen()),
       GoRoute(path: Routes.setPassword, builder: (_, __) => const SetPasswordScreen()),
       GoRoute(path: Routes.deactivated, builder: (_, __) => const DeactivatedScreen()),
-
-      GoRoute(path: Routes.workerSetup, builder: (_, __) => const ProfileSetupScreen()),
-      GoRoute(path: Routes.workerServices, builder: (_, __) => const ServicesPricesScreen()),
-      GoRoute(path: Routes.workerVerification, builder: (_, __) => const VerificationUploadScreen()),
-      GoRoute(path: Routes.workerPending, builder: (_, __) => const PendingApprovalScreen()),
-      GoRoute(path: Routes.workerDashboard, builder: (_, __) => const WorkerDashboardScreen()),
-      GoRoute(path: Routes.workPhotos, builder: (_, __) => const WorkPhotosScreen()),
-
-      GoRoute(path: Routes.customerHome, builder: (_, __) => const CustomerHomeScreen()),
-      GoRoute(path: Routes.workerList, builder: (_, __) => const WorkerListScreen()),
-      GoRoute(path: Routes.searchWorkers, builder: (_, __) => const SearchWorkersScreen()),
-      GoRoute(path: Routes.savedWorkers, builder: (_, __) => const SavedWorkersScreen()),
-      GoRoute(
-        path: Routes.workerDetails,
-        builder: (_, s) => WorkerDetailsScreen(workerId: s.pathParameters['id']!),
-      ),
-      GoRoute(
-        path: Routes.writeReview,
-        builder: (_, s) => WriteReviewScreen(workerId: s.pathParameters['id']!),
-      ),
-      GoRoute(
-        path: Routes.reportWorker,
-        builder: (_, s) => ReportWorkerScreen(workerId: s.pathParameters['id']!),
-      ),
-      GoRoute(
-        path: Routes.requestJob,
-        builder: (_, s) => JobRequestScreen(workerId: s.pathParameters['id']!),
-      ),
-      GoRoute(path: Routes.jobs, builder: (_, __) => const JobsScreen()),
 
       GoRoute(path: Routes.grounds, builder: (_, __) => const VenueListScreen()),
       GoRoute(path: Routes.myBookings, builder: (_, __) => const MyBookingsScreen()),
@@ -268,9 +221,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.editProfile, builder: (_, __) => const EditProfileScreen()),
       GoRoute(path: Routes.notifications, builder: (_, __) => const NotificationsScreen()),
 
-      GoRoute(path: Routes.pendingWorkers, builder: (_, __) => const PendingWorkersScreen()),
       GoRoute(path: Routes.users, builder: (_, __) => const UsersScreen()),
-      GoRoute(path: Routes.reports, builder: (_, __) => const ReportsScreen()),
       GoRoute(path: Routes.adminVenues, builder: (_, __) => const AdminVenuesScreen()),
       GoRoute(path: Routes.adminBilling, builder: (_, __) => const BillingScreen()),
       GoRoute(path: Routes.contactActivity, builder: (_, __) => const ContactActivityScreen()),
@@ -314,37 +265,10 @@ const _publicRoutes = {
   Routes.registerTeam,
 };
 
-/// Home services' pages: finding and being a worker, job requests, and the
-/// admin's checks of workers. The website leaves them to the phone apps.
-const _homeServiceRoutes = {
-  Routes.workerSetup,
-  Routes.workerServices,
-  Routes.workerVerification,
-  Routes.workerPending,
-  Routes.workerDashboard,
-  Routes.workPhotos,
-  Routes.customerHome,
-  Routes.workerList,
-  Routes.workerDetails,
-  Routes.writeReview,
-  Routes.reportWorker,
-  Routes.requestJob,
-  Routes.searchWorkers,
-  Routes.savedWorkers,
-  Routes.jobs,
-  Routes.pendingWorkers,
-  Routes.reports,
-};
-
 /// The splash screen (A1) picks each user's first screen itself (A5 set
 /// password comes first when needed). Logged-out users see Welcome, login and
-/// sports grounds; logging in goes back to the splash. On the website, which
-/// is the sports side alone (WebLayout.sportsOnly), home services' pages lead
-/// home instead.
+/// sports grounds; logging in goes back to the splash.
 String? _redirect(bool loggedIn, String location) {
-  if (WebLayout.sportsOnly && _homeServiceRoutes.contains(location)) {
-    return loggedIn ? Routes.splash : Routes.welcome;
-  }
   if (location == Routes.splash || _publicRoutes.contains(location)) return null;
   if (!loggedIn) return _loggedOutRoutes.contains(location) ? null : Routes.welcome;
   if (_loggedOutRoutes.contains(location)) return Routes.splash;

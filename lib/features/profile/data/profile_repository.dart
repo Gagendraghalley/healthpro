@@ -60,28 +60,6 @@ class ProfileRepository {
     return bucket.getPublicUrl(path);
   }
 
-  /// Uses another service with this account: [role] is UserRole.player
-  /// (sports grounds) or UserRole.customer (home services), added to the
-  /// ones it has (add_my_role). A player who adds home services has Customer
-  /// Home from then on.
-  Future<void> addRole(String role) async {
-    await _db.rpc('add_my_role', params: {'new_role': role});
-  }
-
-  /// Just signed up with Google or Apple: the new account, made a customer, becomes
-  /// [role] (UserRole.worker or UserRole.player) as picked on Welcome
-  /// (claim_signup_role). Does nothing for an account that isn't new.
-  Future<void> claimSignUpRole(String role) async {
-    await _db.rpc('claim_signup_role', params: {'new_role': role});
-  }
-
-  /// B1 'I only want to find workers', for someone who signed up as a worker
-  /// by mistake: worker -> customer only (supabase/updates.sql). The worker
-  /// profile is kept, hidden from customers. Admins can't switch either way.
-  Future<void> becomeCustomer() async {
-    await _db.rpc('become_customer');
-  }
-
   /// D1 'Delete account': the delete-account Edge Function removes the user's
   /// photos and documents, then the account; the database deletes everything
   /// linked to it. Refused for admins and deactivated users. Log out after.

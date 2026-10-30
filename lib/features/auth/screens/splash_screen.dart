@@ -35,8 +35,7 @@ class SplashScreen extends ConsumerWidget {
       final back = start == Routes.setPassword ? null : ref.read(afterLoginRouteProvider);
       if (back != null) ref.read(afterLoginRouteProvider.notifier).state = null;
       router.go(start);
-      // Over the home screen, so back leads there; not over unfinished
-      // worker set-up, which comes first.
+      // Over the home screen, so back leads there.
       if (back != null && homeRoutes.contains(start)) {
         WidgetsBinding.instance.addPostFrameCallback((_) => router.push(back));
       }

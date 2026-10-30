@@ -151,8 +151,8 @@ void main() {
         ];
         expect(IncomePdf.headers(report), [AppStrings.whenLabel, AppStrings.bookedByLabel, 'Payment', 'Price']);
         expect(IncomePdf.rows(report, bookings), [
-          ['6 pm – 8 pm', 'A customer', 'Paid', 'Nu. 1,000'],
-          ['6 pm – 8 pm', 'A customer', 'Not paid yet · By phone', 'Nu. 1,500'],
+          ['6 pm – 8 pm', 'A player', 'Paid', 'Nu. 1,000'],
+          ['6 pm – 8 pm', 'A player', 'Not paid yet · By phone', 'Nu. 1,500'],
         ]);
       });
 

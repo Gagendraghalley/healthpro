@@ -37,7 +37,6 @@ abstract final class WebPalette {
     danger: Color(0xFFC62828),
     onDanger: Color(0xFFFFFFFF),
     whatsapp: Color(0xFF0E7C6E),
-    heart: Color(0xFFD64545),
     statuses: {
       StatusTone.available: StatusColors(Color(0xFF17663A), Color(0xFFE9F6EE)),
       StatusTone.unavailable: StatusColors(Color(0xFF5E5850), Color(0xFFF3F0EC)),
@@ -82,7 +81,6 @@ abstract final class WebPalette {
     danger: Color(0xFFFF8A80),
     onDanger: Color(0xFF2A0A08),
     whatsapp: Color(0xFF0E7C6E),
-    heart: Color(0xFFFF7A7A),
     statuses: {
       StatusTone.available: StatusColors(Color(0xFF74D69E), Color(0xFF15291D)),
       StatusTone.unavailable: StatusColors(Color(0xFFB5AFA6), Color(0xFF24221F)),

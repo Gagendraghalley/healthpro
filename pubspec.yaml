@@ -1,5 +1,5 @@
 name: sports_services
-description: Bhutan Local Services Marketplace - version 1
+description: Kuzu Help - book sports grounds and play tournaments in Bhutan
 publish_to: 'none'
 version: 1.0.0+15
 
@@ -41,7 +41,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
-    - assets/icons/categories/
   # Plus Jakarta Sans (SIL Open Font License, assets/fonts/OFL.txt), bundled
   # so text looks the same on every phone without downloading anything.
   fonts:
