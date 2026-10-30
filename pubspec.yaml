@@ -1,7 +1,7 @@
 name: sports_services
 description: Kuzu Help - book sports grounds and play tournaments in Bhutan
 publish_to: 'none'
-version: 1.0.0+15
+version: 1.0.0+16
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

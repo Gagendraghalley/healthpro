@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Kuzu Help's logo, for the website and the phone apps, which run sports
-// grounds, tournaments and everything around them (the dzong logo of
-// assets/images/logo/Kuzu Help Logo Pack 3D/ was for home services, which
-// come back in a later phase). Drawn here, and every file that shows it
+// grounds, tournaments and everything around them (the old dzong logo, for
+// home services, is gone; commit fd72241 still has its packs in
+// assets/images/logo/). Drawn here, and every file that shows it
 // written from it: the mark (a ground seen from above, a gold ball on its
 // centre spot), the wordmark and the lockups in
 // assets/images/logo/Kuzu Help Website Logo Pack/, the images the app
@@ -543,7 +543,7 @@ put("web/icons/Icon-maskable-512.png", png(maskableSvg(), 512, 512, { opaque: WH
 put("web/icons/apple-touch-icon.png", png(appIconSvg(), 180, 180, { opaque: WHITE }));
 
 // The phone apps: the same logo now that they're sports only too (home
-// services, with the dzong logo, come back in a later phase). The icons are
+// services come back in a later phase). The icons are
 // the full-bleed tile, which the phone rounds itself; Apple's can't be
 // transparent. Android's adaptive icon is the tile again, its pitch smaller
 // (scale .78) so that every launcher's mask, as small as a 66dp circle of

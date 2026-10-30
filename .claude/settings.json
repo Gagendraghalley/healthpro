@@ -41,7 +41,11 @@
       "Bash(/opt/homebrew/bin/node scripts/build_logo.mjs)",
       "Bash('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --headless --disable-gpu --hide-scrollbars --window-size=420,900 --screenshot=/private/tmp/claude-501/-Users-user-Documents-Personal-Project-Kuzu-Help-Project-kuzu-help/0c29948d-7dbe-4872-9df2-72d6dd1a5d7e/scratchpad/privacy.png file://__TRACKED_VAR__/privacy.html)",
       "Bash(python3 -c \"print\\(len\\('futsal,football,basketball,badminton,ground,turf,booking,Bhutan,Thimphu,tournament,match'\\), len\\('Book sports grounds in Bhutan'\\), len\\('Book futsal, football, basketball and badminton grounds in Bhutan.'\\), len\\('Find a free time at a futsal, football, basketball or badminton ground near you and book it in a few taps. Find a team to play, and follow tournaments.'\\)\\)\")",
-      "Bash(/Users/user/flutter/bin/flutter build *)"
+      "Bash(/Users/user/flutter/bin/flutter build *)",
+      "Bash(ls -la \"/var/folders/cb/g2w_18w10lz7krb_40krb2h00000gn/T/Runner_2026-10-30_11-49-30.780.xcdistributionlogs\")",
+      "Read(//private/var/folders/cb/g2w_18w10lz7krb_40krb2h00000gn/T/Runner_2026-10-30_11-49-30.780.xcdistributionlogs/**)",
+      "Bash(cd \"/var/folders/cb/g2w_18w10lz7krb_40krb2h00000gn/T/Runner_2026-10-30_11-49-30.780.xcdistributionlogs\" && grep -iE \"PLA|agreement|account|teamID|team id|forbidden|403|isFreeProvisioning|Apple ID\" IDEDistributionProvisioning.log | head -60)",
+      "Bash(defaults read *)"
     ]
   }
 }

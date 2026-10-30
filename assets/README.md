@@ -10,5 +10,5 @@ again; it writes every file below.
 The script also writes the app icons and launch screens (`ios/Runner/Assets.xcassets/`,
 `android/app/src/main/res/`) and the website's icons (`web/`).
 
-The dzong logo (`images/logo/Kuzu Help Logo Pack 3D/`, not in the app) was the phone app's while it
-had home services; it's kept for when they come back.
+The old dzong logo, the phone app's while it had home services, has been deleted; commit `fd72241`
+still has its packs in `images/logo/`.
