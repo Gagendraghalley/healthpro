@@ -10,8 +10,8 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The channel push notifications arrive on (AndroidManifest.xml, and the
-        // send-push Edge Function). High importance, so a new job request pops up
-        // on screen. Android 8+ only; older versions have no channels.
+        // send-push Edge Function). High importance, so a new booking request pops
+        // up on screen. Android 8+ only; older versions have no channels.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 NOTIFICATION_CHANNEL_ID,
