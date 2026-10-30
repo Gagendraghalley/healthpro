@@ -40,7 +40,8 @@
       "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); [print\\(i.get\\('filename'\\), i.get\\('size'\\), i.get\\('scale'\\), i.get\\('idiom'\\)\\) for i in d['images']]\")",
       "Bash(/opt/homebrew/bin/node scripts/build_logo.mjs)",
       "Bash('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --headless --disable-gpu --hide-scrollbars --window-size=420,900 --screenshot=/private/tmp/claude-501/-Users-user-Documents-Personal-Project-Kuzu-Help-Project-kuzu-help/0c29948d-7dbe-4872-9df2-72d6dd1a5d7e/scratchpad/privacy.png file://__TRACKED_VAR__/privacy.html)",
-      "Bash(python3 -c \"print\\(len\\('futsal,football,basketball,badminton,ground,turf,booking,Bhutan,Thimphu,tournament,match'\\), len\\('Book sports grounds in Bhutan'\\), len\\('Book futsal, football, basketball and badminton grounds in Bhutan.'\\), len\\('Find a free time at a futsal, football, basketball or badminton ground near you and book it in a few taps. Find a team to play, and follow tournaments.'\\)\\)\")"
+      "Bash(python3 -c \"print\\(len\\('futsal,football,basketball,badminton,ground,turf,booking,Bhutan,Thimphu,tournament,match'\\), len\\('Book sports grounds in Bhutan'\\), len\\('Book futsal, football, basketball and badminton grounds in Bhutan.'\\), len\\('Find a free time at a futsal, football, basketball or badminton ground near you and book it in a few taps. Find a team to play, and follow tournaments.'\\)\\)\")",
+      "Bash(/Users/user/flutter/bin/flutter build *)"
     ]
   }
 }

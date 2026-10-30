@@ -1420,6 +1420,24 @@ class AppStrings {
   static const noContactActivity = 'No one got in touch through Kuzu Help in this time.';
   static const contactActivityNote = 'Taps on Call and WhatsApp on a page (the same person again within the hour '
       'counts once), and grounds booked in the app.';
+  static String contactSourceLabel(String source) => switch (source) {
+        ContactSource.web => 'Website',
+        ContactSource.ios => 'iPhone app',
+        _ => 'Android app',
+      };
+  // The website's visits (supabase/updates.sql, section 29), above them.
+  static const websiteVisits = 'Website visits';
+  static String visitTotals({required int visits, required int people}) =>
+      '${visits == 1 ? '1 visit' : '$visits visits'} · ${peopleCount(people).toLowerCase()}';
+  static const noVisits = 'No visits in this time.';
+  static String whatsappsFromWebsite(int n) => n == 1
+      ? '1 WhatsApp message to a ground from the website'
+      : '$n WhatsApp messages to grounds from the website';
+  static String cameFrom(Iterable<({String host, int visits})> sites) =>
+      'Came from: ${sites.map((s) => '${s.host} ${s.visits}').join(' · ')}';
+  static const cameStraight = "They came straight to the website, or from an app that doesn't say where.";
+  static const websiteVisitsNote = 'A visit is the website opened in a browser; the same browser again within '
+      "30 minutes counts once. Admins' visits aren't counted.";
   static const throughKuzuHelp = 'Through Kuzu Help';
   static const throughKuzuHelpHint = 'Players who called, messaged or booked you from Kuzu Help';
   static String contactsThisMonth(int total) => switch (total) {

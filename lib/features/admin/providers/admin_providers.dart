@@ -9,7 +9,7 @@ import '../../profile/providers/profile_providers.dart';
 import '../data/admin_repository.dart';
 
 // Riverpod providers: who is an admin, the Users list, grounds to invite,
-// and contacts and bookings.
+// contacts and bookings, and the website's visits.
 // Screens watch these; these call the repositories in ../data/.
 
 final isAdminProvider = Provider.autoDispose<bool>(
@@ -55,4 +55,12 @@ final contactActivityProvider = FutureProvider.autoDispose<List<ContactActivity>
   return ref
       .watch(contactRepositoryProvider)
       .getActivity(since: days == null ? null : DateTime.now().subtract(Duration(days: days)));
+});
+
+/// The website's visits in that time.
+final siteVisitsProvider = FutureProvider.autoDispose<SiteVisitSummary>((ref) {
+  final days = ref.watch(contactActivityDaysProvider);
+  return ref
+      .watch(contactRepositoryProvider)
+      .getSiteVisits(since: days == null ? null : DateTime.now().subtract(Duration(days: days)));
 });

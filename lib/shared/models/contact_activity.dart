@@ -19,6 +19,7 @@ class ContactActivity {
   final String? town;
   final String? bookingStatus; // a BookingStatus value, for a booking
   final DateTime createdAt;
+  final String? source; // a ContactSource value: where they tapped (null: a booking, or before it was kept)
 
   const ContactActivity({
     required this.id,
@@ -34,6 +35,7 @@ class ContactActivity {
     this.town,
     this.bookingStatus,
     required this.createdAt,
+    this.source,
   });
 
   factory ContactActivity.fromJson(Map<String, dynamic> json) => ContactActivity(
@@ -50,6 +52,7 @@ class ContactActivity {
         town: json['town'] as String?,
         bookingStatus: json['booking_status'] as String?,
         createdAt: DateTime.parse(json['created_at'] as String),
+        source: json['source'] as String?,
       );
 
   /// Someone who wasn't logged in.
@@ -98,4 +101,24 @@ class ContactSummary {
   }
 
   int get total => calls + whatsapps + bookings;
+}
+
+/// The website's visits over some time (site_visit_summary, supabase/updates.sql
+/// section 29), for admins: how many, from how many browsers, and the
+/// websites most came from, most first.
+class SiteVisitSummary {
+  final int visits;
+  final int visitors; // browsers: each person once, on each device they use
+  final List<({String host, int visits})> referrers;
+
+  const SiteVisitSummary({this.visits = 0, this.visitors = 0, this.referrers = const []});
+
+  factory SiteVisitSummary.fromJson(Map<String, dynamic> json) => SiteVisitSummary(
+        visits: (json['visits'] as num?)?.toInt() ?? 0,
+        visitors: (json['visitors'] as num?)?.toInt() ?? 0,
+        referrers: [
+          for (final r in (json['referrers'] as List? ?? const []).cast<Map>())
+            (host: r['host'] as String, visits: (r['visits'] as num).toInt()),
+        ],
+      );
 }

@@ -7652,8 +7652,9 @@ create policy "ground_leads: admins edit"
 -- where (venue_contact_summary), never who: tapping Call isn't agreeing to
 -- give the ground your number. Visitors who aren't logged in count too,
 -- without a name: [visitor_id] is a random ID their browser or phone keeps.
--- The same tap by the same person within the hour counts once. Admins and
--- the ground's own manager tapping aren't kept.
+-- [source] is where they tapped: 'web' (the website), 'android' or 'ios'
+-- (null: before it was kept). The same tap by the same person within the
+-- hour counts once. Admins and the ground's own manager tapping aren't kept.
 
 create table if not exists public.contact_events (
   id          uuid primary key default gen_random_uuid(),
@@ -7667,6 +7668,8 @@ create table if not exists public.contact_events (
 );
 create index if not exists contact_events_venue_idx on public.contact_events (venue_id, created_at desc);
 create index if not exists contact_events_created_idx on public.contact_events (created_at desc);
+alter table public.contact_events
+  add column if not exists source text check (source in ('web', 'android', 'ios'));
 
 -- Taps on workers' pages too, at first: they went with home services
 -- (section 0), and so does what kept them.
@@ -7682,16 +7685,21 @@ begin
   end if;
 end;
 $$;
+-- Earlier versions of the two functions below, without [source] (they
+-- can't stay beside them: calls would match both).
 drop function if exists public.add_contact_event(uuid, uuid, uuid, uuid, text, text, text);
+drop function if exists public.add_contact_event(uuid, uuid, uuid, text, text, text);
+drop function if exists public.record_venue_contact(uuid, text, uuid, text, text);
 
 -- Only the functions below write them, and contact_activity reads them.
 alter table public.contact_events enable row level security;
 revoke all on public.contact_events from anon, authenticated;
 
 -- Keeps one tap, unless the same person made the same one in the last hour.
--- The area is cut to what the table holds; empty is left out.
+-- The area is cut to what the table holds; empty is left out, and so is a
+-- [source] that isn't one of the three.
 create or replace function public.add_contact_event(
-  venue uuid, by_user uuid, visitor uuid, method text, dzongkhag text, town text)
+  venue uuid, by_user uuid, visitor uuid, method text, dzongkhag text, town text, source text)
 returns void
 language plpgsql
 security definer
@@ -7710,27 +7718,29 @@ begin
   ) then
     return;
   end if;
-  insert into public.contact_events (venue_id, user_id, visitor_id, method, dzongkhag, town)
+  insert into public.contact_events (venue_id, user_id, visitor_id, method, dzongkhag, town, source)
   values (
     add_contact_event.venue,
     by_user,
     case when by_user is null then visitor end,
     add_contact_event.method,
     nullif(left(trim(add_contact_event.dzongkhag), 40), ''),
-    nullif(left(trim(add_contact_event.town), 80), '')
+    nullif(left(trim(add_contact_event.town), 80), ''),
+    case when add_contact_event.source in ('web', 'android', 'ios') then add_contact_event.source end
   );
 end;
 $$;
 
-revoke execute on function public.add_contact_event(uuid, uuid, uuid, text, text, text)
+revoke execute on function public.add_contact_event(uuid, uuid, uuid, text, text, text, text)
   from public, anon, authenticated;
 
--- Someone tapped Call or WhatsApp on a ground's page.
--- Anyone, logged in or not ([visitor]: the random ID of one who isn't);
--- only grounds players can see. A flood of visitors' taps on one ground (a
--- script) stops counting after 100 in an hour.
+-- Someone tapped Call or WhatsApp on a ground's page, on the website or in
+-- an app ([source]). Anyone, logged in or not ([visitor]: the random ID of
+-- one who isn't); only grounds players can see. A flood of visitors' taps on
+-- one ground (a script) stops counting after 100 in an hour.
 create or replace function public.record_venue_contact(
-  venue uuid, method text, visitor uuid default null, dzongkhag text default null, town text default null)
+  venue uuid, method text, visitor uuid default null, dzongkhag text default null, town text default null,
+  source text default null)
 returns void
 language plpgsql
 security definer
@@ -7758,19 +7768,20 @@ begin
   ) >= 100 then
     return;
   end if;
-  perform public.add_contact_event(venue, me, visitor, method, dzongkhag, town);
+  perform public.add_contact_event(venue, me, visitor, method, dzongkhag, town, source);
 end;
 $$;
 
-revoke execute on function public.record_venue_contact(uuid, text, uuid, text, text) from public;
-grant execute on function public.record_venue_contact(uuid, text, uuid, text, text) to anon, authenticated;
+revoke execute on function public.record_venue_contact(uuid, text, uuid, text, text, text) from public;
+grant execute on function public.record_venue_contact(uuid, text, uuid, text, text, text) to anon, authenticated;
 
 -- Settings -> Contacts and bookings, for admins (anyone else gets no rows):
 -- every tap kept, and every booking asked for in the app (ground_bookings,
 -- kind 'customer'). [method]: 'call', 'whatsapp' or 'booking'. The person's
 -- name and phone are their profile's (a booking's: as given when booking);
 -- null for a visitor (visitor_id: theirs, to count each one once), or an
--- account since deleted. A booking's area is its player's profile's.
+-- account since deleted. A booking's area is its player's profile's, and it
+-- has no [source] (the website and the apps book alike).
 create or replace view public.contact_activity with (security_invoker = false) as
 select
   e.id,
@@ -7785,7 +7796,8 @@ select
   e.dzongkhag,
   e.town,
   null::text  as booking_status,
-  e.created_at
+  e.created_at,
+  e.source
 from public.contact_events e
 join public.venues v on v.id = e.venue_id
 left join public.profiles p on p.id = e.user_id
@@ -7804,7 +7816,8 @@ select
   p.dzongkhag,
   p.town,
   b.status,
-  b.created_at
+  b.created_at,
+  null
 from public.ground_bookings b
 join public.grounds g on g.id = b.ground_id
 join public.venues v on v.id = g.venue_id
@@ -7986,6 +7999,97 @@ where p.role = 'ground_manager'
     select 1 from public.notifications a
     where a.user_id = p.id and a.type = 'venue_assigned' and a.created_at < u.created_at + interval '10 minutes'
   );
+
+
+-- ---------------------------------------------------------------------
+-- 29. Website visits
+-- ---------------------------------------------------------------------
+-- For admins (Settings -> Contacts and bookings): how many people visit
+-- kuzuhelp.com, and where from. One row a visit: the website opened in a
+-- browser, the same browser again within 30 minutes counting once, as
+-- analytics count visits. [visitor_id] is the random ID the browser keeps
+-- (as for taps, section 24), never who it is; [path] the page first
+-- opened; [referrer] the website they came from, its name only (e.g.
+-- facebook.com; null: typed in, or a link from an app that doesn't say).
+-- Admins' visits aren't kept, and a flood of them (a script) stops counting
+-- after 3,000 in an hour. Only the two functions below read or write them.
+create table if not exists public.site_visits (
+  id          uuid primary key default gen_random_uuid(),
+  visitor_id  uuid not null,
+  path        text check (char_length(path) <= 200),
+  referrer    text check (char_length(referrer) <= 100),
+  created_at  timestamptz not null default now()
+);
+create index if not exists site_visits_created_idx on public.site_visits (created_at desc);
+create index if not exists site_visits_visitor_idx on public.site_visits (visitor_id, created_at desc);
+
+alter table public.site_visits enable row level security;
+revoke all on public.site_visits from anon, authenticated;
+
+-- The website calls it as it opens, logged in or not.
+create or replace function public.record_site_visit(visitor uuid, path text default null, referrer text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if visitor is null or public.is_admin() then
+    return;
+  end if;
+  if exists (
+    select 1 from public.site_visits v
+    where v.visitor_id = record_site_visit.visitor and v.created_at > now() - interval '30 minutes'
+  ) then
+    return;
+  end if;
+  if (select count(*) from public.site_visits v where v.created_at > now() - interval '1 hour') >= 3000 then
+    return;
+  end if;
+  insert into public.site_visits (visitor_id, path, referrer)
+  values (
+    record_site_visit.visitor,
+    nullif(left(trim(record_site_visit.path), 200), ''),
+    nullif(left(lower(trim(record_site_visit.referrer)), 100), '')
+  );
+end;
+$$;
+
+revoke execute on function public.record_site_visit(uuid, text, text) from public;
+grant execute on function public.record_site_visit(uuid, text, text) to anon, authenticated;
+
+-- Admins: the visits since [since] (null: ever): how many, from how many
+-- browsers, and the websites most came from ({host, visits}, at most 6,
+-- most first). Null for anyone else.
+create or replace function public.site_visit_summary(since timestamptz default null)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with shown as (
+    select v.visitor_id, v.referrer from public.site_visits v
+    where since is null or v.created_at >= since
+  )
+  select case when public.is_admin() then jsonb_build_object(
+    'visits', (select count(*) from shown),
+    'visitors', (select count(distinct visitor_id) from shown),
+    'referrers', coalesce((
+      select jsonb_agg(jsonb_build_object('host', r.referrer, 'visits', r.n) order by r.n desc, r.referrer)
+      from (
+        select referrer, count(*)::int as n from shown
+        where referrer is not null
+        group by referrer
+        order by n desc, referrer
+        limit 6
+      ) r
+    ), '[]'::jsonb)
+  ) end;
+$$;
+
+revoke execute on function public.site_visit_summary(timestamptz) from public, anon;
+grant execute on function public.site_visit_summary(timestamptz) to authenticated;
 
 
 -- Make the app's API see the new functions now, not in a few minutes.

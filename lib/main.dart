@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'core/config/env.dart';
 import 'core/theme/theme_mode.dart';
+import 'features/grounds/data/contact_repository.dart';
 import 'features/notifications/data/push_repository.dart';
 import 'web/web_fonts.dart';
 
@@ -20,6 +21,9 @@ Future<void> main() async {
   // The website's typeface, fetched meanwhile (the phones have theirs).
   final webFonts = kIsWeb ? WebFonts.load() : null;
   await Supabase.initialize(url: Env.supabaseUrl, publishableKey: Env.supabaseAnonKey);
+  // The website counts its visits for admins (Settings -> Contacts and
+  // bookings). Never holds up the page: a visit that fails isn't counted.
+  if (kIsWeb) ContactRepository(Supabase.instance.client).recordSiteVisit().ignore();
   await PushRepository.initialize(); // does nothing without Firebase keys in config/dev.json
   // Dark, or light if chosen in Settings, before the first frame so it doesn't flash.
   final themeMode = await ThemeModeNotifier.saved();

@@ -432,12 +432,22 @@ class FakePushRepository implements PushRepository {
 }
 
 /// [activity]: everyone who got in touch, as admins see them (newest first);
-/// managers' counts are made from it.
+/// managers' counts are made from it. [siteVisits]: the website's visits,
+/// whatever the time asked for.
 class FakeContactRepository implements ContactRepository {
-  FakeContactRepository([List<ContactActivity>? activity]) : activity = activity ?? [];
+  FakeContactRepository([List<ContactActivity>? activity, this.siteVisits = const SiteVisitSummary()])
+      : activity = activity ?? [];
 
   final List<ContactActivity> activity;
+  final SiteVisitSummary siteVisits;
   final recordedVenues = <({String venueId, String method, ContactArea? area})>[];
+  int recordedVisits = 0;
+
+  @override
+  Future<void> recordSiteVisit() async => recordedVisits++;
+
+  @override
+  Future<SiteVisitSummary> getSiteVisits({DateTime? since}) async => siteVisits;
 
   @override
   Future<void> recordVenueContact(String venueId, String method, {ContactArea? area}) async {
@@ -3017,6 +3027,7 @@ Future<Fakes> pumpApp(
   List<VenueApplication> venueApplications = const [], // grounds sent for approval
   List<GroundLead> groundLeads = const [], // grounds found on the web, to invite (admins)
   List<ContactActivity> contactActivity = const [], // who got in touch, newest first (admins; managers count them)
+  SiteVisitSummary siteVisits = const SiteVisitSummary(), // the website's visits (admins)
   Widget? app, // what to show with the fakes, if not the whole app (e.g. one web page)
 }) async {
   // A phone-sized screen (iPhone 16).
@@ -3049,7 +3060,7 @@ Future<Fakes> pumpApp(
     profile: profile,
     admin: FakeAdminRepository([...users], [...groundLeads]),
     notifications: FakeNotificationRepository([...notifications]),
-    contacts: FakeContactRepository([...contactActivity]),
+    contacts: FakeContactRepository([...contactActivity], siteVisits),
     push: FakePushRepository(),
     venues: venueFake,
     venueApplications: FakeVenueApplicationRepository(venueFake, applications: venueApplications),

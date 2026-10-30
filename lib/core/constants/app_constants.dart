@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
+
 /// profiles.role values (supabase/updates.sql, section 13).
 class UserRole {
   static const player = 'player'; // books sports grounds: everyone who signs up
@@ -364,6 +366,21 @@ class ContactMethod {
   static const call = 'call';
   static const whatsapp = 'whatsapp';
   static const booking = 'booking';
+}
+
+/// contact_events.source values (supabase/updates.sql, section 24): where
+/// someone tapped Call or WhatsApp.
+class ContactSource {
+  static const web = 'web'; // the website
+  static const android = 'android';
+  static const ios = 'ios';
+
+  /// Where this app is running.
+  static String get current => kIsWeb
+      ? web
+      : defaultTargetPlatform == TargetPlatform.iOS
+          ? ios
+          : android;
 }
 
 class AppConstants {

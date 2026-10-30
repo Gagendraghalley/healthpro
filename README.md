@@ -599,15 +599,23 @@ the ground's own manager aren't kept. A ground's WhatsApp opens with "Kuzuzangpo
 says it's about their booking on Kuzu Help).
 
 - **Admins**: Settings → **Contacts and bookings** lists each tap and each ground booked in
-  the app, newest first, with the person's name, phone and area. On top: how many calls,
+  the app, newest first, with the person's name, phone and area, and whether they tapped on
+  the website or in the Android or iPhone app. On top: the **website's visits** (how many,
+  from how many browsers, how many WhatsApp messages to grounds were sent from the website,
+  and the websites most visitors came from, such as facebook.com), then how many calls,
   WhatsApp messages and bookings, from how many people. Pick the last 7, 30 or 90 days or all
   time.
 - **Ground managers**: **Through Kuzu Help** on their ground's home shows how many called,
   messaged or booked this month and last, and from which dzongkhags, never who. Tapping Call
   isn't agreeing to give the ground your number.
 
-To set it up, run the latest `supabase/updates.sql` (section 24), then release the apps and
-the website. When an account is deleted, its taps stay as anonymous counts. The privacy policy
+**Website visits** (section 29): the website records a visit as it opens: the random ID its
+browser keeps (never who it is, nor their account), the page opened and the website they
+came from (its name only). The same browser again within 30 minutes counts once, and admins'
+visits aren't counted. Only admins see them, as counts (`site_visit_summary`).
+
+To set it up, run the latest `supabase/updates.sql` (sections 24 and 29), then release the
+apps and the website. Taps from before it say neither website nor app. When an account is deleted, its taps stay as anonymous counts. The privacy policy
 (`privacy.html`) says all this; update the stores' privacy answers to match (below).
 
 ## Showing up on Google

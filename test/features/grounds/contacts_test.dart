@@ -59,9 +59,17 @@ void main() {
   });
 
   group('Settings -> Contacts and bookings', () {
+    /// Scrolls the list (the website's visits, then each tap) until [finder] shows.
+    Future<void> showInList(WidgetTester tester, Finder finder) async {
+      await tester.dragUntilVisible(finder, find.byType(Scrollable).last, const Offset(0, -150));
+      await tester.pumpAndSettle();
+      expect(finder, findsOneWidget);
+    }
+
     final now = DateTime.now();
     ContactActivity atChangli(String id, String method, Duration ago,
-            {String? user, String? name, String? phone, String? visitor, String? dzongkhag, String? town}) =>
+            {String? user, String? name, String? phone, String? visitor, String? dzongkhag, String? town,
+            String? source}) =>
         ContactActivity(
           id: id,
           method: method,
@@ -75,11 +83,14 @@ void main() {
           town: town,
           bookingStatus: method == ContactMethod.booking ? BookingStatus.confirmed : null,
           createdAt: now.subtract(ago),
+          source: source,
         );
     final activity = [
       atChangli('c1', ContactMethod.whatsapp, const Duration(hours: 2),
-          user: 'karma', name: 'Karma Wangdi', phone: '+97517123456', dzongkhag: 'Thimphu', town: 'Babesa'),
-      atChangli('c2', ContactMethod.call, const Duration(days: 3), visitor: 'visitor-1', dzongkhag: 'Paro'),
+          user: 'karma', name: 'Karma Wangdi', phone: '+97517123456', dzongkhag: 'Thimphu', town: 'Babesa',
+          source: ContactSource.web),
+      atChangli('c2', ContactMethod.call, const Duration(days: 3), visitor: 'visitor-1', dzongkhag: 'Paro',
+          source: ContactSource.android),
       atChangli('c3', ContactMethod.booking, const Duration(days: 10),
           user: 'karma', name: 'Karma Wangdi', phone: '+97517123456'),
       atChangli('c5', ContactMethod.whatsapp, const Duration(days: 40), user: 'dorji', name: 'Dorji Wangchuk'),
@@ -94,16 +105,50 @@ void main() {
       // The last 30 days: three, from two people (Karma twice).
       expect(find.text(AppStrings.contactTotals(calls: 1, whatsapps: 1, bookings: 1)), findsOneWidget);
       expect(find.text(AppStrings.peopleCount(2)), findsOneWidget);
-      expect(find.text('Karma Wangdi'), findsNWidgets(2));
-      expect(find.text('+97517123456'), findsNWidgets(2));
-      expect(find.text('Babesa, Thimphu'), findsOneWidget);
-      expect(find.text(AppStrings.visitorNotLoggedIn), findsOneWidget);
+      expect(find.text('Babesa, Thimphu'), findsOneWidget); // Karma's WhatsApp, with his phone
+      expect(find.text('+97517123456'), findsWidgets);
+      await showInList(tester, find.text(AppStrings.visitorNotLoggedIn));
+      await showInList(tester, find.text('Booking · Changli Futsal · ${AppStrings.bookingStatusLabel(BookingStatus.confirmed)}'));
       expect(find.text('Dorji Wangchuk'), findsNothing); // 40 days ago
 
       await tapAndSettle(tester, AppStrings.allTime);
       expect(find.text(AppStrings.peopleCount(3)), findsOneWidget);
     });
+
+    testWidgets("admins see the website's visits, and the WhatsApp messages sent from it", (tester) async {
+      await pumpApp(
+        tester,
+        role: UserRole.admin,
+        loggedIn: true,
+        contactActivity: activity,
+        siteVisits: const SiteVisitSummary(
+          visits: 120,
+          visitors: 85,
+          referrers: [(host: 'facebook.com', visits: 40), (host: 'google.com', visits: 12)],
+        ),
+      );
+      await tester.tap(find.byTooltip(AppStrings.settings));
+      await tester.pumpAndSettle();
+      await scrollAndTap(tester, find.text(AppStrings.contactActivity));
+
+      expect(find.text(AppStrings.visitTotals(visits: 120, people: 85)), findsOneWidget);
+      expect(find.text(AppStrings.whatsappsFromWebsite(1)), findsOneWidget); // Karma's; the call was in an app
+      expect(find.text('Came from: facebook.com 40 · google.com 12'), findsOneWidget);
+      // Each tap says where it came from.
+      expect(find.text('WhatsApp · Changli Futsal · Website'), findsOneWidget);
+      await showInList(tester, find.text('Call · Changli Futsal · Android app'));
+    });
+
+    testWidgets('no visits yet says so', (tester) async {
+      await pumpApp(tester, role: UserRole.admin, loggedIn: true);
+      await tester.tap(find.byTooltip(AppStrings.settings));
+      await tester.pumpAndSettle();
+      await scrollAndTap(tester, find.text(AppStrings.contactActivity));
+      expect(find.text(AppStrings.noVisits), findsOneWidget);
+      expect(find.text(AppStrings.noContactActivity), findsOneWidget);
+    });
   });
+
 
   testWidgets("a ground's manager sees how many got in touch this month and last, never who", (tester) async {
     final today = BhutanTime.today();
