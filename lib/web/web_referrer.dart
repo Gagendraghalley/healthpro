@@ -9,7 +9,7 @@ abstract final class WebReferrer {
   static String? host() {
     final here = _bare(Uri.base.host);
     var host = _hostOf(page.documentReferrer());
-    // Sent on from one of the pages for Google (scripts/build_seo_pages.mjs):
+    // Came on from one of the pages for Google (scripts/build_seo_pages.mjs):
     // the website before that page.
     if (host == here) host = _hostOf(page.forwardedReferrer());
     if (host.isEmpty || host == here) return null;

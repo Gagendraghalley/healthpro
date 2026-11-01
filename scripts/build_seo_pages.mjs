@@ -9,8 +9,8 @@
 // each with a button into the app to book; /tournaments/ and one for each
 // tournament coming up or being played (/tournaments/<name>/), with its
 // teams; plus sitemap.xml and robots.txt (README, 'Showing up on Google').
-// They're for search engines: people who open one from Google (or any other
-// website) go straight on to the same page in the app. scripts/build_web.sh runs it after the
+// People who open one from Google read it as Google does, and its button
+// takes them on to the app. scripts/build_web.sh runs it after the
 // Flutter build, so a new ground gets its page on the next deploy. Nothing
 // to install (Node 18+).
 //
@@ -98,7 +98,10 @@ const sportsSentence = (sports) => {
   const words = and([...new Set(sports.map((s) => sportLabel(s).toLowerCase()))]);
   return words[0].toUpperCase() + words.slice(1);
 };
-const hour = (h) => h % 24 === 0 ? "midnight" : h === 12 ? "noon" : h < 12 ? `${h} am` : `${h - 12} pm`;
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+/** Which of the four sports the grounds in [list] have, in SPORTS' order. */
+const sportsOf = (list) => Object.keys(SPORTS).filter((s) => list.some((v) => v.sports.includes(s)));
+const hour =(h) => h % 24 === 0 ? "midnight" : h === 12 ? "noon" : h < 12 ? `${h} am` : `${h - 12} pm`;
 const stars = (v) => v.review_count > 0
   ? `★ ${Number(v.avg_rating).toFixed(1)} (${v.review_count} review${v.review_count === 1 ? "" : "s"})`
   : "";
@@ -108,6 +111,11 @@ const places = (...parts) => parts.flatMap((p) => String(p ?? "").split(","))
   .filter((p, i, a) => a.findIndex((o) => o.toLowerCase() === p.toLowerCase()) === i)
   .join(", ");
 const place = (v) => places(v.town, v.dzongkhag);
+const GOOGLE_PLAY = "https://play.google.com/store/apps/details?id=bt.kuzuhelp.app";
+const APP_STORE = "https://apps.apple.com/app/id6818068893";
+// Kuzu Help's Facebook Page: every page links to it, and /grounds/ tells
+// Google it's the website's own.
+const FACEBOOK = "https://www.facebook.com/p/Kuzu-Help-61595839058609/";
 // The app's page for a ground, where players see its free times and book.
 const appLink = (v) => `/#/grounds/venue/${v.id}`;
 // Shown before it has a manager: players message it on WhatsApp, and can't book it yet.
@@ -199,13 +207,12 @@ const shownTournaments = (test) => (tournaments ?? []).filter(test).slice(0, 6);
 // ---------------------------------------------------------------------------
 // The pages.
 
-/** A page; [app] is the same page in the app, where visitors are sent on to. */
-function page({ path, app, title, description, image, jsonLd, body }) {
+function page({ path, title, description, image, jsonLd, body }) {
   const url = site + path;
-  // Opened from Google or another website: on to the app before anything
-  // shows, keeping where they came from for counting the visit (WebReferrer
-  // in the app). Search engines open pages with no referrer, so they stay
-  // and read this one; going back returns to Google.
+  // Opened from Google or another website: keep where they came from, so a
+  // visit that goes on to the app counts as from there (WebReferrer in the
+  // app). Not a redirect: Google's rules count sending visitors somewhere
+  // other than the page it read as spam, and the app is slow to load.
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -213,7 +220,6 @@ function page({ path, app, title, description, image, jsonLd, body }) {
 <script>
 if (document.referrer && new URL(document.referrer).host !== location.host) {
   try { sessionStorage.setItem("kuzu-referrer", document.referrer); } catch (e) {}
-  location.replace(${JSON.stringify(app).replace(/</g, "\\u003c")});
 }
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -244,8 +250,8 @@ ${body}
 <footer>
   <p><a href="/grounds/">Sports grounds</a>${hasTournaments ? ` · <a href="/tournaments/">Tournaments</a>` : ""}</p>
   <p><b>Run a sports ground?</b> Players in Bhutan book on Kuzu Help. <a href="/#/register-ground">Register your ground</a></p>
-  <p>Get the app: <a href="https://play.google.com/store/apps/details?id=bt.kuzuhelp.app">Google Play</a> · <a href="https://apps.apple.com/app/id6818068893">App Store</a></p>
-  <p>© Kuzu Help · Bhutan · <a href="/privacy.html">Privacy</a></p>
+  <p>Get the app: <a href="${GOOGLE_PLAY}">Google Play</a> · <a href="${APP_STORE}">App Store</a></p>
+  <p>© Kuzu Help · Bhutan · <a href="${FACEBOOK}">Facebook</a> · <a href="/privacy.html">Privacy</a></p>
 </footer>
 </body>
 </html>
@@ -307,7 +313,6 @@ function venuePage(v) {
     : "";
   return page({
     path: v.path,
-    app: appLink(v),
     title,
     description,
     image: v.cover_url,
@@ -356,10 +361,10 @@ ${others.length ? `<h2>More grounds in ${esc(v.dzongkhag)}</h2>\n<ul class="card
 }
 
 function dzongkhagPage(dz, list) {
-  const sports = Object.keys(SPORTS).filter((s) => list.some((v) => v.sports.includes(s)));
+  const sports = sportsOf(list);
   const hasOthers = list.some((v) => v.sports.some((s) => !SPORTS[s]));
   const named = sports.map((s) => SPORTS[s].toLowerCase());
-  const heading = named.length ? `${and(named)} grounds in ${dz}` : `Sports grounds in ${dz}`;
+  const heading = cap(named.length ? `${and(named)} grounds in ${dz}` : `sports grounds in ${dz}`);
   const sections = [...sports, ...(hasOthers ? ["other"] : [])].map((s) => {
     const here = list.filter((v) => (s === "other" ? v.sports.some((x) => !SPORTS[x]) : v.sports.includes(s)));
     const name = s === "other" ? `Other sports in ${dz}` : `${SPORTS[s]} in ${dz}`;
@@ -367,8 +372,7 @@ function dzongkhagPage(dz, list) {
   });
   return page({
     path: dzongkhagPath(dz),
-    app: "/#/grounds",
-    title: `${heading[0].toUpperCase()}${heading.slice(1)} · Book online · Kuzu Help`,
+    title: `${heading} · Book online · Kuzu Help`,
     description: `${list.length} sports ground${list.length === 1 ? "" : "s"} in ${dz} to book on Kuzu Help: ` +
       `${sportsWords([...sports, ...(hasOthers ? ["other"] : [])])}. See free times, prices and reviews, and book in a minute.`,
     jsonLd: {
@@ -383,7 +387,7 @@ function dzongkhagPage(dz, list) {
       ],
     },
     body: `<nav class="crumbs"><a href="/grounds/">Grounds</a></nav>
-<h1>Sports grounds in ${esc(dz)}</h1>
+<h1>${esc(heading)}</h1>
 <p class="lead">${list.length} ground${list.length === 1 ? "" : "s"} on Kuzu Help. See their free times, prices and reviews, and book in a minute: no calls to find a free slot.</p>
 <p><a class="button" href="/#/grounds">Find a free time</a></p>
 ${sections.join("\n")}
@@ -393,10 +397,13 @@ ${tournamentSection(`Tournaments in ${dz}`, (t) => t.venue_dzongkhag === dz)}`,
 
 function indexPage() {
   const dzongkhags = [...byDzongkhag.keys()];
+  // The sports there are grounds for, which Google matches searches such as
+  // 'book futsal ground in bhutan' to; all four until the first ground joins.
+  const named = (venues.length ? sportsOf(venues) : Object.keys(SPORTS)).map((s) => SPORTS[s].toLowerCase());
+  const kinds = named.length ? and(named) : "sports";
   return page({
     path: "/grounds/",
-    app: "/#/grounds",
-    title: "Book futsal, football, basketball and badminton grounds in Bhutan · Kuzu Help",
+    title: `Book ${kinds} grounds in Bhutan · Kuzu Help`,
     // Google shows it under the link: no count until there's a ground to count.
     description: venues.length
       ? `Book sports grounds across Bhutan on Kuzu Help: ${venues.length} ground${venues.length === 1 ? "" : "s"}` +
@@ -407,11 +414,20 @@ function indexPage() {
       "@context": "https://schema.org",
       "@graph": [
         { "@type": "WebSite", name: "Kuzu Help", url: `${site}/` },
+        // Who runs the website, with their Facebook Page and apps, which
+        // Google then ties to it under the one name.
+        {
+          "@type": "Organization",
+          name: "Kuzu Help",
+          url: `${site}/`,
+          logo: `${site}/icons/Icon-512.png`,
+          sameAs: [FACEBOOK, GOOGLE_PLAY, APP_STORE],
+        },
         crumbs([["Grounds", "/grounds/"]]),
       ],
     },
-    body: `<h1>Sports grounds in Bhutan</h1>
-<p class="lead">Futsal, football, basketball and badminton grounds you can book on Kuzu Help. See their free times, prices and reviews, and book in a minute.</p>
+    body: `<h1>${esc(cap(kinds))} grounds in Bhutan</h1>
+<p class="lead">${esc(cap(kinds))} grounds you can book on Kuzu Help. See their free times, prices and reviews, and book in a minute.</p>
 <p><a class="button" href="/#/grounds">Find a free time</a></p>
 ${dzongkhags.length
   ? dzongkhags.map((dz) => `<h2><a href="${esc(dzongkhagPath(dz))}">${esc(dz)}</a></h2>\n<ul class="cards">${byDzongkhag.get(dz).map(card).join("\n")}</ul>`).join("\n")
@@ -438,7 +454,6 @@ function tournamentPage(t) {
   ].filter(Boolean);
   return page({
     path: t.path,
-    app,
     title: `${t.title}: ${sport.toLowerCase()} tournament in ${t.where || "Bhutan"} · Kuzu Help`,
     description: `${sport} tournament at ${venue}, ${when}. ${t.state.sentence} See the teams and fixtures on Kuzu Help.`,
     image: t.banner_url,
@@ -494,7 +509,6 @@ function tournamentsIndexPage() {
   const section = (name, list) => list.length ? `<h2>${esc(name)}</h2>\n<ul class="cards">${list.map(tournamentCard).join("\n")}</ul>` : "";
   return page({
     path: "/tournaments/",
-    app: "/#/tournaments",
     title: `${heading[0].toUpperCase()}${heading.slice(1)} · Kuzu Help`,
     description: `${all.length} tournament${all.length === 1 ? "" : "s"} coming up or being played on Kuzu Help. ` +
       "See the fixtures and teams, and register your team.",

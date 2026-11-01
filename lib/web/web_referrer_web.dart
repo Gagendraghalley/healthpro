@@ -10,7 +10,8 @@ external String? _sessionItem(String key);
 String? documentReferrer() => _referrer;
 
 /// The address of the page a visitor came from before one of the pages for
-/// Google sent them on to the app (scripts/build_seo_pages.mjs keeps it).
+/// Google, where they tapped on into the app (scripts/build_seo_pages.mjs
+/// keeps it).
 String? forwardedReferrer() {
   try {
     return _sessionItem('kuzu-referrer');
