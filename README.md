@@ -622,7 +622,23 @@ apps and the website. Taps from before it say neither website nor app. When an a
 
 The website is a Flutter app. It draws on a canvas, and its pages come after a `#`
 (`/#/grounds/venue/…`), which Google doesn't index, so on its own Google finds next to
-nothing to show. After each build, `scripts/build_seo_pages.mjs` writes plain pages that
+nothing to show.
+
+So `kuzuhelp.com` itself is two pages in one (`web/index.html`). With nothing after the
+address, it's a plain **home page** that Google can read and that shows at once: the
+headline, the grounds (each linking to its page, below), why to use it, how it works,
+tournaments, the phone apps, for venue owners, questions, and the footer with the Facebook
+Page. Its words are the app's landing page's (`lib/web/web_strings.dart`,
+`WebWelcomePage`), so change both together. Its buttons (**Find grounds**, **Log in**,
+**Register your ground**) go to the app's pages (`/#/grounds`, …), and the app starts in
+the same tab, with its loader; Back returns to the home page. The app starts straight away,
+with no home page, for any address with a `#` (QR posters, shared links, the grounds pages'
+buttons: these addresses never change), coming back from signing in (`?code=`), for anyone
+signed in on that browser (Supabase's session in its storage), opened from a phone's home
+screen, and on `localhost` while you work on it.
+
+After each build, `scripts/build_seo_pages.mjs` fills in the home page's grounds,
+tournaments and who runs the website (where `web/index.html` has `kh:` comments) and writes plain pages that
 Google can read: `/grounds/`, one for each dzongkhag (`/grounds/thimphu/`, "Futsal,
 football and badminton grounds in Thimphu") and one for each ground players can book, with
 its sports, prices, rating and a **See free times and book** button into the app. Then
@@ -644,8 +660,8 @@ takes a while to load on mobile data, so people would go back to Google. A visit
 on to the app still counts as from google.com (the page passes it on). `/grounds/` names
 only the sports there are grounds for ("Book futsal grounds in Bhutan"), as do the
 dzongkhags' pages, and every page links to the
-[Facebook Page](https://www.facebook.com/p/Kuzu-Help-61595839058609/), which `/grounds/`
-tells Google is the website's own.
+[Facebook Page](https://www.facebook.com/p/Kuzu-Help-61595839058609/), which the home
+page tells Google is the website's own.
 
 1. The website's address is **https://kuzuhelp.com** (bought through Cloudflare, in the
    same account as the website, the `kuzuhelp` Pages project). It's attached in Compute →

@@ -25,7 +25,8 @@ abstract final class WebStrings {
   static const playerHint = 'Find a ground, book your time and follow the tournaments.';
   static const groundsHint = 'Futsal, football, basketball and badminton across Bhutan. See the free times and book.';
 
-  // Welcome, in a wide window: the landing page.
+  // Welcome, in a wide window: the landing page. kuzuhelp.com's plain home
+  // page (web/index.html) says the same: change both together.
   static const tagline = 'Sports grounds and tournaments across Bhutan, in one place.';
   static const eyebrow = 'Sports grounds across Bhutan';
   static const heroInfo =

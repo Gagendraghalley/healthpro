@@ -10,7 +10,7 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Kuzu Help: book futsal and football grounds by the hour, find a team to play, and follow tournaments across Bhutan.">
+  <meta name="description" content="Kuzu Help: book futsal, football, basketball and badminton grounds across Bhutan. See the free times, book in a minute, and follow the tournaments.">
   <meta name="theme-color" content="#5E1A0F">
 
   <!-- Shared links (WhatsApp, Facebook) -->
@@ -27,8 +27,42 @@
 
   <link rel="icon" type="image/png" href="favicon.png">
 
-  <title>Kuzu Help · Book sports grounds &amp; follow tournaments in Bhutan</title>
+  <title>Kuzu Help · Book futsal and sports grounds in Bhutan</title>
   <link rel="manifest" href="manifest.json">
+  <!--kh:data-->
+
+  <script>
+    // Two pages at one address (README, 'Showing up on Google'). The app
+    // when the address goes to one of its pages (/#/grounds/…, as QR
+    // posters, shared links and the home page's buttons do) or comes back
+    // from signing in, and for anyone signed in on this browser, opening it
+    // from their home screen, or trying it on their own computer. Otherwise
+    // the home page (#kh-home, below): Google can read it, as it can't the
+    // app (which draws on a canvas), and it shows at once, where the app
+    // takes a while on mobile data.
+    window.khAppFirst = function () {
+      try {
+        // The session supabase_flutter keeps on the web.
+        if (Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k))) return true;
+      } catch (e) {}
+      return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true ||
+        /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+    };
+    if (location.hash.length > 1 || /[?&](code|error)=/.test(location.search) || khAppFirst()) {
+      document.documentElement.classList.add('kh-app');
+    } else {
+      const fonts = document.createElement('link');
+      fonts.rel = 'stylesheet';
+      fonts.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@400;600&display=swap';
+      document.head.append(fonts);
+    }
+    // Opened from Google or another website: keep where they came from, so a
+    // visit that goes on to the app in a new page counts as from there
+    // (WebReferrer in the app).
+    if (document.referrer && new URL(document.referrer).host !== location.host) {
+      try { sessionStorage.setItem('kuzu-referrer', document.referrer); } catch (e) {}
+    }
+  </script>
 
   <style>
     html, body { margin: 0; height: 100%; background: #FFFFFF; }
@@ -110,6 +144,85 @@
       .kh-stage, .kh-word, .kh-bar, .kh-float, .kh-shadow, .kh-sheen, .kh-bar-fill { animation: none; }
       .kh-bar-fill { transform: translateX(38px); }
     }
+
+    /* The home page: shown unless the app runs (html.kh-app), as the loader
+       is only then. It looks like the grounds' pages
+       (scripts/build_seo_pages.mjs, STYLE). */
+    html.kh-app #kh-home, html:not(.kh-app) #kh-loader { display: none; }
+    #kh-home {
+      --ink: #2B1D14; --muted: #5E4A3A; --saffron: #C95F12; --kemar: #A8391B; --roof: #6E1F12;
+      --paper: #FFFDF8; --line: #EADFCB; --band: #F5B82E; --card: #FFF7E8; --cream: #FBF6EC; --dim: #F3E3D3;
+      background: var(--paper); color: var(--ink);
+      font: 17px/1.6 Figtree, "Segoe UI", Helvetica, sans-serif;
+    }
+    #kh-home * { box-sizing: border-box; }
+    #kh-home a { color: var(--kemar); }
+    #kh-home a:hover { color: var(--roof); }
+    #kh-home a:focus-visible { outline: 3px solid var(--band); outline-offset: 2px; }
+    #kh-home h1, #kh-home h2, #kh-home h3 { font-family: "Bricolage Grotesque", Figtree, sans-serif; font-weight: 800; }
+    #kh-home h2 { font-size: 34px; line-height: 1.15; letter-spacing: -.5px; margin: 0 0 10px; color: var(--roof); }
+    #kh-home h3 { font-size: 20px; line-height: 1.3; margin: 0 0 6px; }
+    #kh-home h3 a { color: inherit; }
+    .kh-wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+
+    .kh-top { background: var(--roof); }
+    .kh-top .kh-wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; padding-bottom: 12px; }
+    #kh-home .kh-brand { display: flex; align-items: center; gap: 10px; color: var(--cream); text-decoration: none; font: 800 22px/1 "Bricolage Grotesque", Figtree, sans-serif; }
+    .kh-brand img { display: block; }
+    .kh-nav { display: flex; align-items: center; gap: 20px; }
+    #kh-home .kh-nav a { color: var(--cream); font-weight: 600; text-decoration: none; }
+    #kh-home .kh-nav a:hover { color: var(--band); }
+    #kh-home .kh-nav .kh-login { border: 2px solid rgba(251, 246, 236, .55); border-radius: 10px; padding: 5px 14px; }
+
+    .kh-hero { background: var(--roof); color: var(--cream); border-bottom: 5px solid var(--band); padding: 36px 0 56px; }
+    .kh-eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: 13px; font-weight: 600; color: var(--saffron); margin: 0 0 8px; }
+    .kh-hero .kh-eyebrow { color: var(--band); }
+    #kh-home .kh-hero h1 { font-size: 58px; line-height: 1.04; letter-spacing: -1px; margin: 0 0 18px; color: #FFFFFF; }
+    .kh-hero .kh-lead { font-size: 20px; color: var(--dim); max-width: 34em; margin: 0 0 26px; }
+    .kh-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 26px; }
+    #kh-home .kh-button { display: inline-block; background: var(--saffron); color: #FFFFFF; text-decoration: none; font-weight: 600; padding: 12px 22px; border-radius: 12px; }
+    #kh-home .kh-button:hover { background: var(--kemar); color: #FFFFFF; }
+    #kh-home .kh-ghost { display: inline-block; border: 2px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 600; padding: 10px 20px; border-radius: 12px; }
+    #kh-home .kh-ghost:hover { border-color: var(--saffron); }
+    #kh-home .kh-hero .kh-ghost, #kh-home .kh-band .kh-ghost { border-color: rgba(251, 246, 236, .6); color: var(--cream); }
+    .kh-trust { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 15px; color: var(--dim); }
+    .kh-trust li::before { content: "✓"; color: var(--band); font-weight: 700; margin-right: 6px; }
+
+    .kh-section { padding: 52px 0; }
+    .kh-alt { background: var(--card); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .kh-intro { color: var(--muted); font-size: 18px; margin: 0 0 24px; max-width: 40em; }
+    .kh-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .kh-grid > li { background: #FFFFFF; border: 2px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+    .kh-grid p { margin: 0; color: var(--muted); font-size: 16px; }
+    .kh-step { display: block; color: var(--saffron); font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+    .kh-points { margin: 0 0 24px; padding-left: 22px; }
+    .kh-points li { margin: 6px 0; }
+    .kh-points b { color: var(--ink); }
+    #kh-home .cards { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+    #kh-home .card a { display: block; height: 100%; border: 2px solid var(--line); border-radius: 14px; padding: 14px 16px; background: #FFFFFF; text-decoration: none; color: var(--ink); }
+    #kh-home .card a:hover { border-color: var(--saffron); }
+    #kh-home .card b { display: block; font-size: 18px; }
+    #kh-home .card span { color: var(--muted); font-size: 15px; }
+    .kh-badges { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 0 0 12px; }
+    .kh-badges img { display: block; height: 48px; width: auto; }
+    .kh-note { color: var(--muted); font-size: 15px; margin: 12px 0 0; }
+    .kh-faq details { max-width: 46em; border-bottom: 1px solid var(--line); padding: 14px 0; }
+    .kh-faq summary { font-weight: 600; font-size: 18px; cursor: pointer; }
+    .kh-faq details p { margin: 8px 0 0; color: var(--muted); }
+    .kh-band { background: var(--roof); color: var(--dim); text-align: center; padding: 52px 0; border-top: 5px solid var(--band); }
+    #kh-home .kh-band h2 { color: #FFFFFF; }
+    .kh-band .kh-actions { justify-content: center; margin: 22px 0 0; }
+    .kh-foot { color: var(--muted); font-size: 15px; text-align: center; padding: 24px 0 36px; }
+    .kh-foot p { margin: 6px auto; max-width: 60ch; }
+
+    @media (max-width: 640px) {
+      #kh-home { font-size: 16px; }
+      #kh-home .kh-hero h1 { font-size: 40px; }
+      #kh-home h2 { font-size: 28px; }
+      .kh-hero .kh-lead { font-size: 18px; }
+      .kh-nav .kh-wide { display: none; }
+      .kh-section { padding: 40px 0; }
+    }
   </style>
 </head>
 <body>
@@ -127,16 +240,175 @@
     <img class="kh-word" src="assets/assets/images/web_logo_wordmark.png" alt="Kuzu Help">
     <div class="kh-bar"><div class="kh-bar-fill"></div></div>
   </div>
+
+  <!--
+    The home page. Its words are the app's landing page's
+    (lib/web/web_strings.dart, WebWelcomePage): change both together. The
+    grounds and tournaments are filled in at each build
+    (scripts/build_seo_pages.mjs), in place of the kh: comments.
+  -->
+  <div id="kh-home">
+    <header class="kh-top"><div class="kh-wrap">
+      <a class="kh-brand" href="/"><img src="favicon.png" alt="" width="36" height="36">Kuzu Help</a>
+      <nav class="kh-nav" aria-label="Kuzu Help">
+        <a class="kh-wide" href="/grounds/">Grounds</a>
+        <a class="kh-wide" href="/#/tournaments">Tournaments</a>
+        <a class="kh-login" href="/#/login">Log in</a>
+      </nav>
+    </div></header>
+
+    <main>
+      <section class="kh-hero"><div class="kh-wrap">
+        <p class="kh-eyebrow">Sports grounds across Bhutan</p>
+        <h1>Book a ground in Bhutan.<br>Play your game.</h1>
+        <p class="kh-lead">Find futsal, football, basketball and badminton grounds near you, see the free times, and book in a minute.</p>
+        <p class="kh-actions">
+          <a class="kh-button" href="/#/grounds">Find grounds</a>
+          <a class="kh-ghost" href="/#/tournaments">See tournaments</a>
+        </p>
+        <ul class="kh-trust">
+          <li>No account needed to look</li>
+          <li>Verified venues</li>
+          <li>Reviews from players</li>
+        </ul>
+      </div></section>
+
+      <section class="kh-section"><div class="kh-wrap">
+        <p class="kh-eyebrow">Four sports</p>
+        <h2>Every ground, one search away</h2>
+        <p class="kh-intro">Futsal, football, basketball and badminton across the dzongkhags.</p>
+        <!--kh:grounds-->
+        <p><a class="kh-button" href="/#/grounds">Find a free time</a> &nbsp; <a href="/grounds/">View all grounds</a></p>
+      </div></section>
+
+      <section class="kh-section kh-alt"><div class="kh-wrap">
+        <p class="kh-eyebrow">Why Kuzu Help</p>
+        <h2>Everything you need to get a game on</h2>
+        <p class="kh-intro">No more calling around. See what is free, book it, and play.</p>
+        <ul class="kh-grid">
+          <li><h3>Live free times</h3><p>See each ground's open hours and the times already taken, before you call anyone.</p></li>
+          <li><h3>Book in a minute</h3><p>Pick a free hour and send your booking. Some grounds confirm at once; at others the manager confirms it.</p></li>
+          <li><h3>Tournaments</h3><p>Fixtures, tables and results as they happen. Register your team online.</p></li>
+          <li><h3>Verified venues</h3><p>Every venue is checked by Kuzu Help, and only players who have played there review it.</p></li>
+        </ul>
+      </div></section>
+
+      <section class="kh-section"><div class="kh-wrap">
+        <p class="kh-eyebrow">Three steps</p>
+        <h2>How it works</h2>
+        <p class="kh-intro">From looking to playing in three steps.</p>
+        <ol class="kh-grid">
+          <li><span class="kh-step">Step 01</span><h3>Find a ground</h3><p>Search by sport and dzongkhag. Compare prices, photos and reviews.</p></li>
+          <li><span class="kh-step">Step 02</span><h3>Choose a time</h3><p>Pick a day and a free hour, and book it. You will be told when it is confirmed.</p></li>
+          <li><span class="kh-step">Step 03</span><h3>Play</h3><p>Turn up and play. Afterwards, rate the ground for the next team.</p></li>
+        </ol>
+      </div></section>
+
+      <section class="kh-section kh-alt"><div class="kh-wrap">
+        <p class="kh-eyebrow">Tournaments</p>
+        <h2>Leagues and cups, all in one place</h2>
+        <p class="kh-intro">Follow the tournaments played on the grounds, and register your team when entries open.</p>
+        <ul class="kh-points">
+          <li>Fixtures and kick-off times</li>
+          <li>Group tables and knockout rounds</li>
+          <li>Results, top scorers and awards</li>
+          <li>Team registration online</li>
+        </ul>
+        <!--kh:tournaments-->
+        <p><a class="kh-button" href="/#/tournaments">See tournaments</a></p>
+      </div></section>
+
+      <section class="kh-section"><div class="kh-wrap">
+        <p class="kh-eyebrow">The Kuzu Help app</p>
+        <h2>Your next game, in your pocket</h2>
+        <p class="kh-intro">Everything on this website, in a free app for Android and iPhone, with the things only a phone can do.</p>
+        <ul class="kh-points">
+          <li><b>Booking news on your phone.</b> Know the moment a ground confirms, declines or cancels your booking, even with the app closed. Managers hear of each new request at once.</li>
+          <li><b>Nearest grounds first.</b> Your phone's location puts the closest grounds at the top, with directions a tap away.</li>
+          <li><b>Always a tap away.</b> Stay logged in and book a free hour from your home screen, wherever you are.</li>
+          <li><b>Find a match.</b> Your team has a ground but no one to play? Ask for an opponent, and say yes in a tap.</li>
+        </ul>
+        <p class="kh-badges">
+          <a href="https://play.google.com/store/apps/details?id=bt.kuzuhelp.app"><img src="badges/google-play.png" alt="Get it on Google Play" width="161" height="48"></a>
+          <a href="https://apps.apple.com/app/id6818068893"><img src="badges/app-store.png" alt="Download on the App Store" width="144" height="48"></a>
+        </p>
+        <p class="kh-note">One account for the app and the website: your bookings, teams and notifications go with you.</p>
+      </div></section>
+
+      <section class="kh-section kh-alt"><div class="kh-wrap">
+        <p class="kh-eyebrow">For venue owners</p>
+        <h2>Run your ground on Kuzu Help</h2>
+        <p class="kh-intro">Everything a ground needs, from the first booking to the final of its own cup.</p>
+        <ul class="kh-points">
+          <li>A bookings calendar, with requests to accept</li>
+          <li>Phone bookings and blocked times</li>
+          <li>Income and booking records</li>
+          <li>Tournaments on your grounds</li>
+        </ul>
+        <p class="kh-actions">
+          <a class="kh-button" href="/#/register-ground">Register your ground</a>
+          <a class="kh-ghost" href="/#/login">Log in to your venue</a>
+        </p>
+        <p class="kh-note">The Kuzu Help team checks every ground before players can book it. <a href="/kuzu-help-features.pdf">Download the features guide (PDF)</a></p>
+      </div></section>
+
+      <section class="kh-section"><div class="kh-wrap kh-faq">
+        <p class="kh-eyebrow">Good to know</p>
+        <h2>Questions, answered</h2>
+        <p class="kh-intro">What people ask before their first booking.</p>
+        <details><summary>Do I need an account to look around?</summary><p>No. Grounds, their free times and the tournaments are open to everyone. You only need an account to book a ground or register a team.</p></details>
+        <details><summary>How do bookings work?</summary><p>Choose a ground, a day and a free hour, and send your booking. Grounds with instant booking confirm it straight away; at the others the manager confirms it, and you are told either way.</p></details>
+        <details><summary>How do I pay?</summary><p>Each ground says how it takes payment, such as an advance by mBoB, and what its cancellation policy is. You see both before you book.</p></details>
+        <details><summary>Can I cancel a booking?</summary><p>Yes, from My bookings. Each ground says how long before your time you can cancel for free.</p></details>
+        <details><summary>I run a ground. How do I join?</summary><p>Tap Register your ground and send its details, with no account. The Kuzu Help team checks it and emails your login; then log in to manage your bookings, times, income and tournaments.</p></details>
+        <details><summary>Can I use my account in the app?</summary><p>Yes. The app and this website share one account, so there is nothing new to sign up for.</p></details>
+      </div></section>
+
+      <section class="kh-band"><div class="kh-wrap">
+        <h2>Ready to play?</h2>
+        <p>See every ground and its free times. You only need an account when you book.</p>
+        <p class="kh-actions">
+          <a class="kh-button" href="/#/grounds">Browse grounds</a>
+          <a class="kh-ghost" href="/#/login">Create an account</a>
+        </p>
+      </div></section>
+    </main>
+
+    <footer class="kh-foot">
+      <p>Book sports grounds and follow tournaments across Bhutan.</p>
+      <p><a href="/grounds/">Sports grounds</a> · <a href="/#/tournaments">Tournaments</a> · <a href="/#/register-ground">Register your ground</a> · <a href="/kuzu-help-features.pdf">Features guide (PDF)</a></p>
+      <p><a href="https://www.facebook.com/p/Kuzu-Help-61595839058609/">Facebook</a> · <a href="https://play.google.com/store/apps/details?id=bt.kuzuhelp.app">Google Play</a> · <a href="https://apps.apple.com/app/id6818068893">App Store</a> · <a href="/privacy.html">Privacy</a></p>
+      <p>© Kuzu Help · Made in Bhutan</p>
+    </footer>
+  </div>
+
   <script>
-    // When the loader's animations began, on the page's clock, for the app's
-    // splash to carry on from. They start on the first frame drawn, so ask
-    // once that has happened.
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const started = document.querySelector('.kh-float').getAnimations()[0]?.startTime;
-      if (typeof started === 'number') window.khT0 = started;
-    }));
+    // The app: its loader over the page, then Flutter (flutter_bootstrap.js).
+    function khBoot() {
+      if (window.khBooted) return;
+      window.khBooted = true;
+      document.documentElement.classList.add('kh-app');
+      scrollTo(0, 0);
+      // When the loader's animations began, on the page's clock, for the app's
+      // splash to carry on from. They start on the first frame drawn, so ask
+      // once that has happened.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const started = document.querySelector('.kh-float').getAnimations()[0]?.startTime;
+        if (typeof started === 'number') window.khT0 = started;
+      }));
+      const app = document.createElement('script');
+      app.src = 'flutter_bootstrap.js';
+      app.async = true;
+      document.body.append(app);
+    }
+    if (document.documentElement.classList.contains('kh-app')) khBoot();
+    // A button on the home page: the app, in this tab.
+    addEventListener('hashchange', () => { if (location.hash.length > 1) khBoot(); });
+    // Back from the app to the bare address: the home page again, not the
+    // app's own welcome, for those who'd see it first.
+    addEventListener('popstate', () => {
+      if (window.khBooted && !location.hash && !khAppFirst()) location.replace(location.pathname + location.search);
+    });
   </script>
-  <noscript>Kuzu Help needs JavaScript turned on in your browser. <a href="grounds/">See the sports grounds</a></noscript>
-  <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

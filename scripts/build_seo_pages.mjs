@@ -10,7 +10,9 @@
 // tournament coming up or being played (/tournaments/<name>/), with its
 // teams; plus sitemap.xml and robots.txt (README, 'Showing up on Google').
 // People who open one from Google read it as Google does, and its button
-// takes them on to the app. scripts/build_web.sh runs it after the
+// takes them on to the app. It also fills in the home page (web/index.html,
+// at the app's address): the grounds and tournaments, and who runs the
+// website. scripts/build_web.sh runs it after the
 // Flutter build, so a new ground gets its page on the next deploy. Nothing
 // to install (Node 18+).
 //
@@ -21,7 +23,7 @@
 // Without it, or if the grounds can't be read, it writes nothing and says
 // why: the website still deploys.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const out = process.argv[2] ?? "build/web";
@@ -101,6 +103,11 @@ const sportsSentence = (sports) => {
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 /** Which of the four sports the grounds in [list] have, in SPORTS' order. */
 const sportsOf = (list) => Object.keys(SPORTS).filter((s) => list.some((v) => v.sports.includes(s)));
+/** 'Futsal and football grounds in Thimphu', or 'Sports grounds in Thimphu' if none of the four. */
+function groundsHeading(dz, list) {
+  const named = sportsOf(list).map((s) => SPORTS[s].toLowerCase());
+  return cap(named.length ? `${and(named)} grounds in ${dz}` : `sports grounds in ${dz}`);
+}
 const hour =(h) => h % 24 === 0 ? "midnight" : h === 12 ? "noon" : h < 12 ? `${h} am` : `${h - 12} pm`;
 const stars = (v) => v.review_count > 0
   ? `★ ${Number(v.avg_rating).toFixed(1)} (${v.review_count} review${v.review_count === 1 ? "" : "s"})`
@@ -113,7 +120,7 @@ const places = (...parts) => parts.flatMap((p) => String(p ?? "").split(","))
 const place = (v) => places(v.town, v.dzongkhag);
 const GOOGLE_PLAY = "https://play.google.com/store/apps/details?id=bt.kuzuhelp.app";
 const APP_STORE = "https://apps.apple.com/app/id6818068893";
-// Kuzu Help's Facebook Page: every page links to it, and /grounds/ tells
+// Kuzu Help's Facebook Page: every page links to it, and the home page tells
 // Google it's the website's own.
 const FACEBOOK = "https://www.facebook.com/p/Kuzu-Help-61595839058609/";
 // The app's page for a ground, where players see its free times and book.
@@ -242,7 +249,7 @@ if (document.referrer && new URL(document.referrer).host !== location.host) {
 <body>
 <header><div class="bar">
   <a class="brand" href="/grounds/"><img src="/favicon.png" alt="" width="36" height="36">Kuzu Help</a>
-  <a class="open" href="/">Open the app</a>
+  <a class="open" href="/#/">Open the app</a>
 </div></header>
 <main>
 ${body}
@@ -363,8 +370,7 @@ ${others.length ? `<h2>More grounds in ${esc(v.dzongkhag)}</h2>\n<ul class="card
 function dzongkhagPage(dz, list) {
   const sports = sportsOf(list);
   const hasOthers = list.some((v) => v.sports.some((s) => !SPORTS[s]));
-  const named = sports.map((s) => SPORTS[s].toLowerCase());
-  const heading = cap(named.length ? `${and(named)} grounds in ${dz}` : `sports grounds in ${dz}`);
+  const heading = groundsHeading(dz, list);
   const sections = [...sports, ...(hasOthers ? ["other"] : [])].map((s) => {
     const here = list.filter((v) => (s === "other" ? v.sports.some((x) => !SPORTS[x]) : v.sports.includes(s)));
     const name = s === "other" ? `Other sports in ${dz}` : `${SPORTS[s]} in ${dz}`;
@@ -412,19 +418,7 @@ function indexPage() {
         "See free times, prices and reviews, and book in a minute.",
     jsonLd: {
       "@context": "https://schema.org",
-      "@graph": [
-        { "@type": "WebSite", name: "Kuzu Help", url: `${site}/` },
-        // Who runs the website, with their Facebook Page and apps, which
-        // Google then ties to it under the one name.
-        {
-          "@type": "Organization",
-          name: "Kuzu Help",
-          url: `${site}/`,
-          logo: `${site}/icons/Icon-512.png`,
-          sameAs: [FACEBOOK, GOOGLE_PLAY, APP_STORE],
-        },
-        crumbs([["Grounds", "/grounds/"]]),
-      ],
+      "@graph": [crumbs([["Grounds", "/grounds/"]])],
     },
     body: `<h1>${esc(cap(kinds))} grounds in Bhutan</h1>
 <p class="lead">${esc(cap(kinds))} grounds you can book on Kuzu Help. See their free times, prices and reviews, and book in a minute.</p>
@@ -531,6 +525,41 @@ ${section("Coming up", all.filter((t) => !playing.includes(t)))}`,
   });
 }
 
+// The home page's parts (web/index.html), in place of its kh: comments.
+const HOME_GROUNDS = 12; // a dzongkhag's grounds shown there; its page has the rest
+
+function homeGrounds() {
+  return [...byDzongkhag].map(([dz, list]) => {
+    const more = list.length > HOME_GROUNDS
+      ? `\n<p><a href="${esc(dzongkhagPath(dz))}">All ${list.length} grounds in ${esc(dz)}</a></p>`
+      : "";
+    return `<h3><a href="${esc(dzongkhagPath(dz))}">${esc(groundsHeading(dz, list))}</a></h3>\n` +
+      `<ul class="cards">${list.slice(0, HOME_GROUNDS).map(card).join("\n")}</ul>${more}`;
+  }).join("\n");
+}
+
+function homeTournaments() {
+  if (!hasTournaments) return "";
+  const more = tournaments.length > 6 ? `\n<p><a href="/tournaments/">All ${tournaments.length} tournaments</a></p>` : "";
+  return `<ul class="cards">${shownTournaments(() => true).map(tournamentCard).join("\n")}</ul>${more}`;
+}
+
+// Who runs the website, with their Facebook Page and apps, which Google then
+// ties to it under the one name.
+const homeData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", name: "Kuzu Help", url: `${site}/` },
+    {
+      "@type": "Organization",
+      name: "Kuzu Help",
+      url: `${site}/`,
+      logo: `${site}/icons/Icon-512.png`,
+      sameAs: [FACEBOOK, GOOGLE_PLAY, APP_STORE],
+    },
+  ],
+};
+
 const STYLE = `:root{--ink:#2B1D14;--muted:#5E4A3A;--saffron:#C95F12;--kemar:#A8391B;--roof:#6E1F12;--paper:#FFFDF8;--line:#EADFCB;--band:#F5B82E;--card:#FFF7E8}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 Figtree,"Segoe UI",Helvetica,sans-serif}
@@ -577,6 +606,16 @@ for (const v of venues) write(v.path, venuePage(v));
 const tournamentPages = tournaments ?? [];
 if (hasTournaments) write("/tournaments/", tournamentsIndexPage());
 for (const t of tournamentPages) write(t.path, tournamentPage(t));
+
+const home = join(out, "index.html");
+if (existsSync(home)) {
+  // Functions, so a '$' in a ground's name stays as it is.
+  writeFileSync(home, readFileSync(home, "utf8")
+    .replace("<!--kh:data-->", () =>
+      `<script type="application/ld+json">${JSON.stringify(homeData).replace(/</g, "\\u003c")}</script>`)
+    .replace("<!--kh:grounds-->", homeGrounds)
+    .replace("<!--kh:tournaments-->", homeTournaments));
+}
 
 const urls = [
   "/", "/grounds/", ...[...byDzongkhag.keys()].map(dzongkhagPath), ...venues.map((v) => v.path),
