@@ -102,7 +102,12 @@ and come back in a later phase: they were taken out of the app and the database
      have played there. Sports grounds are public: from Welcome ('Browse sports grounds')
      anyone can see grounds, prices, timings, reviews and which times are booked, on hold or
      free, without an account; 'Create a free account to book' or 'I have an account: log
-     in' takes them there, then back to the ground. Everyone who signs up is a **player**
+     in' takes them there, then back to the ground. The phone apps' Welcome also shows,
+     before anyone logs in, what the website's home page does: **Play tonight** and **Find
+     a match**, the three best-rated grounds anywhere in Bhutan (not only the area's, so it
+     never asks for the phone's location first), the next two tournaments, how it works and
+     the questions (the steps and questions are `WebStrings`', so change them in one place).
+     Everyone who signs up is a **player**
      (role `player`), whose home is the grounds and their bookings; ground managers and
      admins are players too (`profiles.roles`), so they can book other grounds. Signing up
      with an email that has an account just logs into it. Cover photos go in the public

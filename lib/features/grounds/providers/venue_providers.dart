@@ -20,6 +20,17 @@ final venuesProvider = FutureProvider.autoDispose<List<Venue>>((ref) async {
   return repo.getVenues(dzongkhag: area == kAllDzongkhags ? null : area);
 });
 
+/// Every listed sports ground in Bhutan, best rated first: Welcome on the
+/// phones. Not narrowed to an area, so the first screen doesn't ask for the
+/// phone's location (that comes once someone looks at the grounds).
+final topVenuesProvider = FutureProvider.autoDispose<List<Venue>>((ref) async {
+  final venues = await ref.watch(venueRepositoryProvider).getVenues();
+  return [...venues]..sort((a, b) {
+      final byRating = b.avgRating.compareTo(a.avgRating);
+      return byRating != 0 ? byRating : b.reviewCount.compareTo(a.reviewCount);
+    });
+});
+
 /// Only venues with this Sport value; null: every sport.
 final sportFilterProvider = StateProvider<String?>((ref) => null);
 

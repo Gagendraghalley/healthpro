@@ -10,6 +10,8 @@ import 'package:sports_services/core/utils/geo_utils.dart';
 import 'package:sports_services/core/utils/image_utils.dart';
 import 'package:sports_services/core/utils/price_utils.dart';
 import 'package:sports_services/features/grounds/data/income_pdf.dart';
+import 'package:sports_services/features/grounds/screens/find_match_screen.dart';
+import 'package:sports_services/features/grounds/screens/play_tonight_screen.dart';
 import 'package:sports_services/features/grounds/screens/player_home_screen.dart';
 import 'package:sports_services/features/grounds/widgets/day_strip.dart';
 import 'package:sports_services/features/grounds/widgets/venue_card.dart';
@@ -20,6 +22,7 @@ import 'package:sports_services/shared/models/ground_booking.dart';
 import 'package:sports_services/shared/models/income.dart';
 import 'package:sports_services/shared/models/regular_booking.dart';
 import 'package:sports_services/shared/models/venue.dart';
+import 'package:sports_services/web/web_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -441,25 +444,79 @@ void main() {
       expect(find.byType(PlayerHomeScreen), findsOneWidget);
     }
 
+    // The sport's tile: the first of its name on Welcome (the top-rated
+    // grounds under it name their sports too).
+    Finder sportTile(String sport) => find.text(AppStrings.sportLabel(sport)).first;
+
     testWidgets("a sport's tile on Welcome opens the grounds for that sport", (tester) async {
       await openWelcome(tester); // Changli Futsal only
-      await scrollAndTap(tester, find.text(AppStrings.sportLabel(Sport.basketball)));
+      await scrollAndTap(tester, sportTile(Sport.basketball));
       expect(find.text(AppStrings.noVenuesForSport(Sport.basketball)), findsOneWidget);
       expect(find.text('Changli Futsal'), findsNothing);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await scrollAndTap(tester, find.text(AppStrings.sportLabel(Sport.futsal)));
+      await scrollAndTap(tester, sportTile(Sport.futsal));
       expect(find.text('Changli Futsal'), findsOneWidget);
 
       // Book a sports ground shows every sport again.
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await scrollAndTap(tester, find.text(AppStrings.sportLabel(Sport.basketball)));
+      await scrollAndTap(tester, sportTile(Sport.basketball));
       await tester.pageBack();
       await tester.pumpAndSettle();
       await scrollAndTap(tester, find.text(AppStrings.browseGrounds));
       expect(find.text('Changli Futsal'), findsOneWidget);
+    });
+
+    testWidgets("Welcome shows what's on Kuzu Help, with no location prompt", (tester) async {
+      final fakes = await pumpApp(
+        tester,
+        venues: [venue(), venue(id: 'venue-paro', name: 'Paro Arena', dzongkhag: 'Paro')],
+        grounds: [ground(), ground(id: 'ground-paro', venueId: 'venue-paro')],
+        tournaments: [cup(), cup(id: 'cup-old', name: 'Old Cup', startsInDays: -30)],
+        locationAskedBefore: false, // the app's first launch
+      );
+      Future<void> scrollTo(Finder finder) async {
+        await tester.dragUntilVisible(finder, find.byType(Scrollable).first, const Offset(0, -250));
+        await tester.pumpAndSettle();
+      }
+
+      // The first screen doesn't ask for the phone's location: it's asked
+      // for once someone looks at the grounds.
+      expect(fakes.location.asked, 0);
+
+      expect(find.text(AppStrings.playTonight), findsOneWidget);
+      expect(find.text(AppStrings.findMatch), findsOneWidget);
+
+      // The best grounds anywhere in Bhutan, not only the area's.
+      await scrollTo(find.text(AppStrings.topGrounds));
+      expect(find.widgetWithText(VenueCard, 'Changli Futsal'), findsOneWidget);
+      await scrollTo(find.widgetWithText(VenueCard, 'Paro Arena'));
+
+      // Only tournaments not over yet.
+      await scrollTo(find.text(AppStrings.tournamentsNext));
+      await scrollTo(find.text('Thimphu Futsal Cup'));
+      expect(find.text('Old Cup'), findsNothing);
+
+      await scrollTo(find.text(WebStrings.step3));
+      // A question opens to its answer.
+      final (question, answer) = WebStrings.faqs.first;
+      expect(find.text(answer), findsNothing);
+      await scrollAndTap(tester, find.text(question));
+      expect(find.text(answer), findsOneWidget);
+      await scrollTo(find.text(AppStrings.websiteFaq));
+      expect(fakes.location.asked, 0);
+
+      // Back at the top, Play tonight and Find a match open, for everyone.
+      await tester.fling(find.byType(Scrollable).first, const Offset(0, 3000), 3000);
+      await tester.pumpAndSettle();
+      await scrollAndTap(tester, find.text(AppStrings.playTonight));
+      expect(find.byType(PlayTonightScreen), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await scrollAndTap(tester, find.text(AppStrings.findMatch));
+      expect(find.byType(FindMatchScreen), findsOneWidget);
     });
 
     testWidgets('a visitor searches grounds and opens one', (tester) async {

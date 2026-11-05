@@ -8,6 +8,7 @@ import '../../../core/constants/app_images.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/strings/app_strings.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/icon_tile.dart';
 import '../../../shared/widgets/section_header.dart';
 import '../../../shared/widgets/theme_toggle_button.dart';
 import '../../../web/pages/web_welcome_page.dart';
@@ -16,24 +17,37 @@ import '../../../web/web_layout.dart';
 import '../../../web/web_strings.dart';
 import '../../../web/web_theme.dart';
 import '../../grounds/providers/venue_providers.dart';
+import '../../grounds/screens/play_tonight_screen.dart' show playTonightIcon;
+import '../../grounds/widgets/opponent_manager_sheets.dart' show opponentIcon;
 import '../../grounds/widgets/sport_icon.dart';
+import '../../grounds/widgets/venue_card.dart';
+import '../../tournaments/providers/tournament_providers.dart';
+import '../../tournaments/widgets/tournament_widgets.dart' show TournamentCard;
 import '../providers/auth_providers.dart';
 import '../widgets/dzong_hero.dart';
 
 /// A2 Welcome
 /// Purpose: What people come to do comes first, explained before they
 /// choose: book a ground (browsing needs no account), straight to one sport
-/// if they like, or follow the tournaments; or, for those who run a ground,
-/// send it for approval (no account needed). Logging in, for everyone with
-/// an account, closes the page; signing up is from there, or from booking.
+/// if they like, play tonight or find a match, or follow the tournaments;
+/// or, for those who run a ground, send it for approval (no account needed).
+/// Then what's on Kuzu Help, as the website's home page shows it: the best
+/// grounds, the next tournaments, how it works and the usual questions.
+/// Logging in, for everyone with an account, closes the page; signing up is
+/// from there, or from booking.
 /// Layout: the brand's roof (as on log in, so the two read as one app) with
 /// the logo and Log in across the top, staying there while the rest scrolls,
 /// then a sports headline and why to trust it; then Book a sports ground as
-/// the featured card, with a tile for each sport, then Tournaments and
-/// Register your ground.
-/// Backend: None.
+/// the featured card, with a tile for each sport, Play tonight and Find a
+/// match side by side, Tournaments and Register your ground; then the
+/// top-rated grounds, the tournaments coming up, the three steps and the
+/// questions.
+/// Backend: the grounds anywhere in Bhutan (not the area's: no location
+/// prompt before anyone has tapped anything) and the tournaments, both
+/// public; each section is left out while it has nothing to show.
 /// Done when: Each choice opens the grounds (narrowed to a sport from its
-/// tile), the tournaments or Register your ground; Log in opens login.
+/// tile), Play tonight, Find a match, the tournaments or Register your
+/// ground; a ground or tournament opens its page; Log in opens login.
 class WelcomeScreen extends ConsumerWidget {
   const WelcomeScreen({super.key});
 
@@ -142,6 +156,8 @@ class WelcomeScreen extends ConsumerWidget {
                       // everyone; booking or registering asks them to log in.
                       const _GroundsCard(),
                       const SizedBox(height: Space.sm),
+                      const _Shortcuts(),
+                      const SizedBox(height: Space.sm),
                       _ChoiceCard(
                         icon: Icons.emoji_events_rounded,
                         title: AppStrings.tournaments,
@@ -155,6 +171,12 @@ class WelcomeScreen extends ConsumerWidget {
                         info: AppStrings.registerGroundInfo,
                         onTap: registerGround,
                       ),
+                      // What's on Kuzu Help, open to everyone. Each brings
+                      // its own space above it.
+                      const _TopGrounds(),
+                      const _NextTournaments(),
+                      const _HowItWorks(),
+                      const _Questions(),
                       // In a phone's browser: the app.
                       if (WebLayout.isWebsite) ...[
                         const SizedBox(height: Space.xl),
@@ -500,6 +522,293 @@ class _ChoiceRow extends StatelessWidget {
             const SizedBox(width: Space.xs),
             Icon(Icons.chevron_right_rounded, color: filled ? p.brand : p.muted),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Play tonight and Find a match side by side, under the grounds: the times
+/// still free today, and the teams that need an opponent. Both open to
+/// everyone; booking or asking to play asks them to log in.
+class _Shortcuts extends StatelessWidget {
+  const _Shortcuts();
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _ShortcutCard(
+              icon: playTonightIcon,
+              title: AppStrings.playTonight,
+              info: AppStrings.playTonightInfo,
+              onTap: () => context.push(Routes.playTonight),
+            ),
+          ),
+          const SizedBox(width: Space.sm),
+          Expanded(
+            child: _ShortcutCard(
+              icon: opponentIcon,
+              title: AppStrings.findMatch,
+              info: AppStrings.findMatchInfo,
+              onTap: () => context.push(Routes.findMatch),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One of [_Shortcuts]: its icon, [title] and a line of [info], on a card.
+class _ShortcutCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String info;
+  final VoidCallback onTap;
+
+  const _ShortcutCard({required this.icon, required this.title, required this.info, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Card(
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(Space.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  IconTile(icon: icon, size: 44),
+                  const SizedBox(height: Space.sm),
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: Space.xxs),
+                  Text(info, style: TextStyle(fontSize: 13.5, height: 1.35, color: p.inkSoft)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A part of Welcome under the choices: its [title], with [action] on the
+/// right, over [child]; a section's space above it.
+class _Section extends StatelessWidget {
+  final String title;
+  final Widget? action;
+  final Widget child;
+
+  const _Section({required this.title, this.action, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.section),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(title, action: action),
+          const SizedBox(height: Space.sm),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// 'See all', on the right of a [_Section]'s title.
+class _SeeAll extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _SeeAll({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => TextButton(onPressed: onTap, child: const Text(AppStrings.seeAll));
+}
+
+/// The three best-rated grounds anywhere in Bhutan, each opening its page;
+/// See all opens the grounds. Nothing until they've loaded, or if none.
+class _TopGrounds extends ConsumerWidget {
+  const _TopGrounds();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final venues = ref.watch(topVenuesProvider).valueOrNull;
+    if (venues == null || venues.isEmpty) return const SizedBox.shrink();
+
+    void all() {
+      ref.read(sportFilterProvider.notifier).state = null; // every sport, as Book a sports ground
+      context.push(Routes.grounds);
+    }
+
+    return _Section(
+      title: AppStrings.topGrounds,
+      action: _SeeAll(onTap: all),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, venue) in venues.take(3).indexed) ...[
+            if (i > 0) const SizedBox(height: Space.sm),
+            VenueCard(venue: venue, onTap: () => context.push(Routes.venueDetailsFor(venue.id))),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The next two tournaments (those taking teams first, then the soonest),
+/// each opening its page; See all opens the tournaments. Nothing while
+/// there are none.
+class _NextTournaments extends ConsumerWidget {
+  const _NextTournaments();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tournaments = ref.watch(tournamentsProvider).valueOrNull;
+    final next = [
+      for (final t in tournaments ?? const []) if (!t.isPast()) t,
+    ]..sort((a, b) {
+        final byOpen = (b.registrationOpen() ? 1 : 0) - (a.registrationOpen() ? 1 : 0);
+        return byOpen != 0 ? byOpen : a.startsOn.compareTo(b.startsOn);
+      });
+    if (next.isEmpty) return const SizedBox.shrink();
+
+    return _Section(
+      title: AppStrings.tournamentsNext,
+      action: _SeeAll(onTap: () => context.push(Routes.tournaments)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, t) in next.take(2).indexed) ...[
+            if (i > 0) const SizedBox(height: Space.sm),
+            TournamentCard(tournament: t, onTap: () => context.push(Routes.tournamentFor(t.id))),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// From looking to playing in three steps, in the website's words.
+class _HowItWorks extends StatelessWidget {
+  const _HowItWorks();
+
+  static const _steps = [
+    (WebStrings.step1, WebStrings.step1Info),
+    (WebStrings.step2, WebStrings.step2Info),
+    (WebStrings.step3, WebStrings.step3Info),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      title: WebStrings.howItWorks,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.md, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, (title, info)) in _steps.indexed) _Step(number: i + 1, title: title, info: info),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One step: its [number] on the brand's orange, its [title] and [info].
+class _Step extends StatelessWidget {
+  final int number;
+  final String title;
+  final String info;
+
+  const _Step({required this.number, required this.title, required this.info});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: Space.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: p.brand, shape: BoxShape.circle),
+              child: Text('$number', style: TextStyle(color: p.onBrand, fontWeight: FontWeight.w800, fontSize: 15)),
+            ),
+            const SizedBox(width: Space.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 5),
+                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: Space.xxs),
+                  Text(info, style: TextStyle(fontSize: 14, height: 1.4, color: p.inkSoft)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What people ask before their first booking, each opening to its answer:
+/// the website's, with the app's own about using the same account there.
+class _Questions extends StatelessWidget {
+  const _Questions();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    // As on the website, the one about the other place to log in comes
+    // before the last, the one for venues.
+    final faqs = [
+      ...WebStrings.faqs.take(WebStrings.faqs.length - 1),
+      (AppStrings.websiteFaq, AppStrings.websiteFaqAnswer),
+      WebStrings.faqs.last,
+    ];
+    return _Section(
+      title: WebStrings.faqTitle,
+      child: Card(
+        // No lines of its own when open: the dividers between are enough.
+        child: Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: Column(
+            children: [
+              for (final (i, (question, answer)) in faqs.indexed) ...[
+                if (i > 0) Divider(height: 1, indent: Space.md, endIndent: Space.md, color: p.line),
+                ExpansionTile(
+                  title: Text(question, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+                  childrenPadding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.md),
+                  expandedAlignment: Alignment.centerLeft,
+                  children: [Text(answer, style: TextStyle(fontSize: 14.5, height: 1.5, color: p.inkSoft))],
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

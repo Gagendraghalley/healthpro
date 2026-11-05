@@ -75,6 +75,7 @@ abstract final class WebStrings {
   static const feature4 = 'Verified venues';
   static const feature4Info = 'Every venue is checked by Kuzu Help, and only players who have played there review it.';
 
+  // The phone apps' Welcome shows these steps and the questions below too.
   static const howItWorks = 'How it works';
   static const howItWorksInfo = 'From looking to playing in three steps.';
   static String stepNumber(int n) => 'Step ${n.toString().padLeft(2, '0')}';

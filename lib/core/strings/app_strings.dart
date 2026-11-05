@@ -30,6 +30,16 @@ class AppStrings {
   static String sportGrounds(String sport) => '${sportLabel(sport)} grounds';
   static const tournamentsInfo = 'Football and futsal fixtures, tables and results. Register your team.';
   static const alreadyHaveAccount = 'Already have an account?';
+  // Under the choices, what's on Kuzu Help, for everyone (the website's home
+  // page shows the same; its steps and questions are WebStrings').
+  static const playTonightInfo = 'Grounds still free today';
+  static const findMatchInfo = 'Teams looking for an opponent';
+  static const topGrounds = 'Top-rated grounds in Bhutan';
+  static const tournamentsNext = 'Tournaments coming up';
+  static const seeAll = 'See all';
+  static const websiteFaq = 'Can I use my account on the website?';
+  static const websiteFaqAnswer = 'Yes. The app and the Kuzu Help website share one account: log in there the '
+      'same way you do here. Your bookings, teams and notifications go with you.';
 
   // Login (A3, A4, A5)
   static const signUpTitle = 'Create your account';
