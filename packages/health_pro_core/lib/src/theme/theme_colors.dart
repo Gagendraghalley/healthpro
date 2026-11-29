@@ -51,7 +51,21 @@ class ThemeSwatch {
 
 /// The colours on offer. The first of each list is Health Pro's own.
 abstract final class ThemePalette {
-  /// The brand's orange: what's active, the main actions.
+  /// Health Pro's own green, the logo's: what's active, the main actions.
+  /// The dark theme keeps the brand's orange.
+  static const brand = ThemeSwatch('brand', 'Logo green',
+      light: LightColors.logoGreen,
+      dark: BrandColors.orange,
+      text: LightColors.logoGreenText,
+      tint: Color(0xFFE3F5E8),
+      onTint: Color(0xFF0F5E33));
+
+  /// Health Pro's own blue, the logo's: the light theme's buttons. The dark
+  /// theme keeps the navy's soft blue.
+  static const brandBlue = ThemeSwatch('brand_blue', 'Logo blue',
+      light: LightColors.logoBlue, dark: Color(0xFF9CC2FF), tint: Color(0xFFE4EEF6), onTint: LightColors.logoBlue);
+
+  /// The brand's orange, Health Pro's own before the logo's green.
   static const orange = ThemeSwatch('orange', 'Orange',
       light: LightColors.orange,
       dark: BrandColors.orange,
@@ -65,6 +79,7 @@ abstract final class ThemePalette {
 
   /// Bright enough to stand out on white and on navy.
   static const primaries = [
+    brand,
     orange,
     ThemeSwatch('blue', 'Blue', light: Color(0xFF2563EB), dark: Color(0xFF4F8DF7), text: Color(0xFF1D4ED8)),
     ThemeSwatch('green', 'Green', light: Color(0xFF16A34A), dark: Color(0xFF34C77B), text: Color(0xFF15803D)),
@@ -81,6 +96,7 @@ abstract final class ThemePalette {
 
   /// Deep in the light (white text on a button), soft on navy.
   static const accents = [
+    brandBlue,
     navy,
     ThemeSwatch('indigo', 'Indigo', light: Color(0xFF3730A3), dark: Color(0xFFA5B4FC)),
     ThemeSwatch('forest', 'Forest', light: Color(0xFF14532D), dark: Color(0xFF8FD1A7)),
@@ -98,7 +114,8 @@ abstract final class ThemePalette {
       swatches.firstWhere((s) => s.id == id, orElse: () => swatches.first);
 }
 
-/// The app's two colours. Health Pro's orange and navy until they pick others.
+/// The app's two colours. Health Pro's own (the logo's green and blue) until
+/// they pick others.
 @immutable
 class ThemeColors {
   /// What's active, the main action, focus, switches; the dark theme's
@@ -108,7 +125,7 @@ class ThemeColors {
   /// The light theme's buttons; selected chips and segments in the dark.
   final ThemeSwatch accent;
 
-  const ThemeColors({this.primary = ThemePalette.orange, this.accent = ThemePalette.navy});
+  const ThemeColors({this.primary = ThemePalette.brand, this.accent = ThemePalette.brandBlue});
 
   /// From what was kept on the device; an id no longer offered is the default.
   factory ThemeColors.fromIds({String? primary, String? accent}) => ThemeColors(
@@ -131,7 +148,7 @@ class ThemeColors {
 
 /// The signed-in person's own colours (Account -> Appearance), kept on their
 /// account so every device they sign in on shows them. Signed out (the
-/// welcome and sign-in pages), Health Pro's orange and navy for everyone.
+/// welcome and sign-in pages), Health Pro's own for everyone.
 final themeColorsProvider = NotifierProvider<ThemeColorsController, ThemeColors>(ThemeColorsController.new);
 
 class ThemeColorsController extends Notifier<ThemeColors> {
@@ -216,7 +233,7 @@ class ThemeColorsController extends Notifier<ThemeColors> {
 
   Future<void> setAccent(ThemeSwatch swatch) => _set(ThemeColors(primary: state.primary, accent: swatch));
 
-  /// Back to Health Pro's orange and navy.
+  /// Back to Health Pro's own.
   Future<void> reset() => _set(ThemeColors.standard);
 
   Future<void> _set(ThemeColors colors) async {
@@ -230,8 +247,8 @@ class ThemeColorsController extends Notifier<ThemeColors> {
       try {
         // Health Pro's own is kept as none, so it follows if the defaults change.
         await ref.read(profileRepositoryProvider).setTheme(user,
-            primary: colors.primary == ThemePalette.orange ? null : colors.primary.id,
-            accent: colors.accent == ThemePalette.navy ? null : colors.accent.id);
+            primary: colors.primary == ThemeColors.standard.primary ? null : colors.primary.id,
+            accent: colors.accent == ThemeColors.standard.accent ? null : colors.accent.id);
       } catch (_) {
         // Offline: this device keeps them; the account has the last pick that reached it.
       }

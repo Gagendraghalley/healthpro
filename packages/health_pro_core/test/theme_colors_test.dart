@@ -36,8 +36,31 @@ void main() {
   Brand brandOf(ThemeData theme) => theme.extension<Brand>()!;
 
   group('the themes', () {
-    test('Health Pro\'s own colours leave both themes as they were', () {
+    test("Health Pro's own colours: the logo's green and blue in the light, the dark theme as it was", () {
       final light = AppTheme.light;
+      expect(light.colorScheme.primary, LightColors.logoBlue);
+      expect(light.colorScheme.primaryContainer, const Color(0xFFE4EEF6));
+      expect(light.colorScheme.secondary, LightColors.logoGreen);
+      expect(light.colorScheme.secondaryContainer, const Color(0xFFE3F5E8));
+      expect(brandOf(light).accent, LightColors.logoGreen);
+      expect(brandOf(light).accentText, LightColors.logoGreenText);
+      expect(brandOf(light).highlight, LightColors.logoGreen);
+      expect(brandOf(light).themed(BrandColors.orange), LightColors.logoGreen, reason: "a service's orange follows");
+
+      final dark = AppTheme.dark;
+      final seeded = ColorScheme.fromSeed(seedColor: BrandColors.navy, brightness: Brightness.dark);
+      expect(dark.colorScheme.primary, BrandColors.orange);
+      expect(dark.colorScheme.secondary, const Color(0xFF9CC2FF));
+      expect(dark.colorScheme.secondaryContainer, seeded.secondaryContainer);
+      expect(brandOf(dark).accent, BrandColors.orange);
+      expect(brandOf(dark).glowB, const Color(0x1FFF790F));
+      expect(brandOf(dark).themed(BrandColors.orange), BrandColors.orange);
+      expect(brandOf(dark).themedShade(const Color(0xFFFFA24D)), const Color(0xFFFFA24D));
+    });
+
+    test('orange and navy, still on offer, leave both themes as they were', () {
+      const orangeNavy = ThemeColors(primary: ThemePalette.orange, accent: ThemePalette.navy);
+      final light = AppTheme.lightWith(orangeNavy);
       expect(light.colorScheme.primary, LightColors.navy);
       expect(light.colorScheme.primaryContainer, const Color(0xFFE6ECF6));
       expect(light.colorScheme.secondary, LightColors.orange);
@@ -49,7 +72,7 @@ void main() {
       expect(brandOf(light).highlight, BrandColors.orange);
       expect(brandOf(light).glowB, const Color(0x08F97316));
 
-      final dark = AppTheme.dark;
+      final dark = AppTheme.darkWith(orangeNavy);
       final seeded = ColorScheme.fromSeed(seedColor: BrandColors.navy, brightness: Brightness.dark);
       expect(dark.colorScheme.primary, BrandColors.orange);
       expect(dark.colorScheme.secondary, const Color(0xFF9CC2FF));
@@ -164,7 +187,7 @@ void main() {
     });
   });
 
-  testWidgets('the dialog picks a colour, and Reset goes back to orange', (tester) async {
+  testWidgets('the dialog picks a colour, and Reset goes back to the logo colours', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final container = ProviderContainer(overrides: [
       currentUserIdProvider.overrideWithValue('u1'),
@@ -182,7 +205,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Orange and navy'), findsOneWidget);
+    expect(find.text('Logo green and logo blue'), findsOneWidget);
 
     await tester.tap(find.byType(ThemeColorsTile));
     await tester.pumpAndSettle();
@@ -194,9 +217,9 @@ void main() {
     expect(container.read(themeColorsProvider), ThemeColors(primary: blue, accent: plum));
     expect(brandOf(Theme.of(tester.element(find.text('Pick colour theme')))).accent, blue.light);
 
-    await tester.ensureVisible(find.text('Reset to default orange'));
+    await tester.ensureVisible(find.text('Reset to Health Pro colours'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Reset to default orange'));
+    await tester.tap(find.text('Reset to Health Pro colours'));
     await tester.pumpAndSettle();
     expect(container.read(themeColorsProvider), ThemeColors.standard);
 

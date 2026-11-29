@@ -174,14 +174,31 @@ void main() {
     expect(find.text('Blue Lane Pool'), findsOneWidget);
     expect(find.text('Alpha Gym'), findsNothing);
     expect(find.text('1 place'), findsOneWidget);
-    // Back to the kinds, then a search across all of them.
+    // Back to the kinds: a service is picked from ours, not typed.
     await tester.tap(find.byTooltip('Back to the kinds of service'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'spa');
-    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(ChoiceChip), findsNothing, reason: 'no wall of service chips');
+    await tester.tap(find.text('Choose a service'));
+    await tester.pumpAndSettle();
+    final menu = find.byKey(SearchableDropdown.menuKey);
+    Finder inMenu(String text) => find.descendant(of: menu, matching: find.text(text));
+    expect(inMenu('Gym'), findsOneWidget);
+    expect(inMenu('Cycling'), findsNothing, reason: 'none yet: only the services we have');
+    await tester.enterText(find.descendant(of: menu, matching: find.byType(TextField)), 'well');
+    await tester.pumpAndSettle();
+    expect(inMenu('Swimming Pool'), findsNothing);
+    await tester.tap(inMenu('Wellness Centre'));
     await tester.pumpAndSettle();
     expect(find.text('Lotus Spa'), findsOneWidget);
-    expect(find.text('Wellness Centre · Paro'), findsOneWidget, reason: 'every type: each says what it is');
+    expect(find.text('Alpha Gym'), findsNothing);
+
+    // Every type at once: each says what it is.
+    await tester.tap(find.byType(SearchableDropdown<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(inMenu('All services'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wellness Centre · Paro'), findsOneWidget);
+    expect(find.text('6 places'), findsOneWidget);
   });
 
   testWidgets("a gym's page: prices, contact, facilities, videos, hours and the map", (tester) async {

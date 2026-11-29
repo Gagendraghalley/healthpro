@@ -2,21 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Light or dark (the bar's switch, or Account -> Appearance); light until
-/// they choose, whatever the phone is set to. Kept on the device.
+/// Light or dark (the bar's switch, or Account -> Appearance); light (white)
+/// everywhere until they choose dark, whatever the phone is set to. Kept on
+/// the device.
 final themeModeProvider = NotifierProvider<ThemeModeController, ThemeMode>(ThemeModeController.new);
 
 class ThemeModeController extends Notifier<ThemeMode> {
-  static const _key = 'theme_mode';
+  /// Was 'theme_mode' until white became everyone's default (29 November
+  /// 2026): a key of its own, so every device started white once. Also read
+  /// by the web splash (web/index.html, as "flutter.app_theme_mode").
+  static const _key = 'app_theme_mode';
 
   /// Before they've chosen: the light theme.
   static const initial = ThemeMode.light;
 
   /// Read before the first frame (main.dart), so the app doesn't flash.
+  /// Only a dark they picked is dark; anything else is light.
   static Future<ThemeMode> saved() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return ThemeMode.values.asNameMap()[prefs.getString(_key)] ?? initial;
+      return prefs.getString(_key) == ThemeMode.dark.name ? ThemeMode.dark : initial;
     } catch (_) {
       return initial;
     }
@@ -74,8 +79,8 @@ class ReduceMotionController extends Notifier<bool> {
   }
 }
 
-/// Light or dark at a tap, for the top bars. It flips what shows now: before
-/// they've chosen, the phone's own setting.
+/// Light or dark at a tap, for the top bars. It flips what shows now: light
+/// until they've chosen.
 class ThemeModeButton extends ConsumerWidget {
   /// The icon's colour; the bar's own when null.
   final Color? color;

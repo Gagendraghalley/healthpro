@@ -4,7 +4,7 @@
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",
-    "theme_color": "#0C2152",
+    "theme_color": "#FFFFFF",
     "description": "Find a gym, join and check in with your phone, in Bhutan.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,

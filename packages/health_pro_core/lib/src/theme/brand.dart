@@ -44,6 +44,14 @@ abstract final class LightColors {
   /// Orange that reads as text on white (a focused field's label).
   static const orangeText = Color(0xFFC2410C);
 
+  /// The logo's green (its heart and "Pro") and blue (its heart and
+  /// "Health"): Health Pro's own colours in the light theme (ThemePalette).
+  static const logoGreen = Color(0xFF2BA84A);
+  static const logoBlue = Color(0xFF0B4F7E);
+
+  /// The logo's green, deep enough to read as text on white.
+  static const logoGreenText = Color(0xFF137A43);
+
   /// Card edges and rules; a field's edge, a little firmer.
   static const border = Color(0xFFE5EAF1);
   static const fieldBorder = Color(0xFFD7DEE8);

@@ -26,7 +26,7 @@
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" flt-viewport>
   <meta name="description" content="Health Pro: find a gym, join and check in with your phone, in Bhutan.">
-  <meta name="theme-color" content="#0C2152">
+  <meta name="theme-color" content="#FFFFFF">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -46,11 +46,11 @@
     (packages/health_pro_core/lib/src/widgets/splash.dart), so the handover
     doesn't jump. Change one, change the other. In the app's theme: light
     (white) until someone picks dark, which the app keeps in localStorage
-    (shared_preferences: "flutter.theme_mode").
+    (shared_preferences: "flutter.app_theme_mode", ThemeModeController).
   -->
   <script>
     try {
-      if (/dark/.test(localStorage.getItem('flutter.theme_mode') || '')) {
+      if (/dark/.test(localStorage.getItem('flutter.app_theme_mode') || '')) {
         document.documentElement.classList.add('splash-dark');
       }
     } catch (e) {}

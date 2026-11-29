@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'brand.dart';
 import 'theme_colors.dart';
 
-/// Light mode: white cards with soft edges on a cool grey page, navy for
-/// buttons and orange for the main action and what's active (LightColors).
-/// Dark mode: frosted glass on navy. The orange and navy are the colours
-/// they pick in Account -> Appearance ([ThemeColors]); Health Pro's own until
-/// then.
+/// Light mode: white cards with soft edges on a cool grey page, the logo's
+/// blue for buttons and its green for the main action and what's active
+/// (LightColors). Dark mode: frosted glass on navy, with orange. Both are the
+/// colours they pick in Account -> Appearance ([ThemeColors]); Health Pro's
+/// own until then.
 abstract final class AppTheme {
   static ThemeData get light => lightWith(ThemeColors.standard);
 
@@ -66,8 +66,9 @@ abstract final class AppTheme {
   static ThemeData darkWith(ThemeColors picked) {
     final main = picked.primary;
     final accent = picked.accent;
-    // Navy keeps the seed's own containers, as the dark theme always had.
-    final ownAccent = accent != ThemePalette.navy;
+    // Navy and Health Pro's blue keep the seed's own containers, as the dark
+    // theme always had.
+    final ownAccent = accent != ThemePalette.navy && accent != ThemePalette.brandBlue;
     return _build(
         Brand.dark.copyWith(
           accent: main.dark,

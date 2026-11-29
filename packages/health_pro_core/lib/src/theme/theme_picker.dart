@@ -84,11 +84,11 @@ class ThemeColorDialog extends ConsumerWidget {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  // In the orange it goes back to.
+                  // In the colours it goes back to: the logo's blue, or the dark theme's orange.
                   style: FilledButton.styleFrom(
-                      backgroundColor: ThemePalette.orange.shown(brightness), foregroundColor: Colors.white),
+                      backgroundColor: dark ? ThemePalette.brand.dark : ThemePalette.brandBlue.light, foregroundColor: Colors.white),
                   onPressed: colors.reset,
-                  child: const Text('Reset to default orange'),
+                  child: const Text('Reset to Health Pro colours'),
                 ),
               ),
             ],

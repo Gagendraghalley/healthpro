@@ -294,6 +294,28 @@ class _GymListScreenState extends ConsumerState<GymListScreen> {
         ),
       );
 
+  /// The services we have, picked rather than typed: every kind with places
+  /// (how many each), and all of them at once. Its list's search only
+  /// narrows these.
+  Widget _servicePicker(List<Venue> all, List<VenueType> types) {
+    String places(int n) => '$n ${n == 1 ? 'place' : 'places'}';
+    return SearchableDropdown<String>(
+      value: _type,
+      options: [
+        DropdownOption(anyServiceType, 'All services', detail: places(all.length)),
+        for (final t in types)
+          if (all.where((v) => v.type == t.key).length case final n when n > 0 || t.key == _type)
+            DropdownOption(t.key, t.name, detail: n == 0 ? 'Coming soon' : places(n)),
+      ],
+      hint: 'Choose a service',
+      searchHint: 'Search our services',
+      decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded)),
+      onChanged: (type) {
+        if (type != null && type != _type) _choose(type);
+      },
+    );
+  }
+
   Widget _label(BuildContext context, String text) => Padding(
         padding: const EdgeInsets.only(left: 2, right: 4),
         child: Text(text, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: context.brand.muted)),
@@ -325,7 +347,7 @@ class _GymListScreenState extends ConsumerState<GymListScreen> {
   @override
   Widget build(BuildContext context) {
     final query = moduleVenuesProvider(gymModuleKey);
-    final choosing = _type == null && _search.isEmpty;
+    final choosing = _type == null;
     final master = ref.watch(venueTypesProvider).valueOrNull ?? const <VenueType>[];
     final chosen = _type == null || _type == anyServiceType ? null : venueTypeOf(master, _type!);
     return AppPage(
@@ -393,7 +415,7 @@ class _GymListScreenState extends ConsumerState<GymListScreen> {
           filters: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _searchBox(hint: 'Search every service: a name, a place, yoga, sauna...'),
+              _servicePicker(all, types),
               const SizedBox(height: 12),
               _chips(context, [
                 ..._whereChips(here),
@@ -508,25 +530,19 @@ class _GymListScreenState extends ConsumerState<GymListScreen> {
           filters: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _chips(context, [
-                _label(context, 'Service'),
-                ChoiceChip(
-                  avatar: const Icon(Icons.apps_rounded, size: 18),
-                  label: const Text('All'),
-                  selected: !single,
-                  onSelected: (_) => _choose(anyServiceType),
-                ),
-                for (final t in types)
-                  if (t.key == type || all.any((v) => v.type == t.key))
-                    ChoiceChip(
-                      avatar: Icon(t.iconData, size: 18),
-                      label: Text(t.name),
-                      selected: t.key == type,
-                      onSelected: (_) => _choose(t.key),
-                    ),
-              ]),
-              _divider(context),
-              _searchBox(hint: single ? 'Search ${typeName!.toLowerCase()}: a name, a place, a class...' : 'Search a name, a place, yoga, sauna...'),
+              // The service (one of ours, picked), and a place by its name;
+              // side by side on a wider screen.
+              if (MediaQuery.sizeOf(context).width >= 700)
+                Row(children: [
+                  SizedBox(width: 300, child: _servicePicker(all, types)),
+                  const SizedBox(width: 12),
+                  Expanded(child: _searchBox(hint: 'Search by name or place')),
+                ])
+              else ...[
+                _servicePicker(all, types),
+                const SizedBox(height: 10),
+                _searchBox(hint: 'Search by name or place'),
+              ],
               const SizedBox(height: 12),
               _chips(
                 context,

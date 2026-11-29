@@ -66,7 +66,10 @@
       "WebFetch(domain:www.heavenlybhutan.com)",
       "WebFetch(domain:www.windhorsetours.com)",
       "WebFetch(domain:bhutanolympiccommittee.org)",
-      "Bash(sips -g pixelWidth -g pixelHeight packages/health_pro_core/assets/icons3d/person_running.png)"
+      "Bash(sips -g pixelWidth -g pixelHeight packages/health_pro_core/assets/icons3d/person_running.png)",
+      "Bash(python3 -I - docs/features.md)",
+      "Bash(sed -i '' 's|<meta name=\"theme-color\" content=\"#0C2152\">|<meta name=\"theme-color\" content=\"#FFFFFF\">|' web/index.html)",
+      "Bash(sed -i '' 's|\"theme_color\": \"#0C2152\",|\"theme_color\": \"#FFFFFF\",|' web/manifest.json)"
     ]
   }
 }

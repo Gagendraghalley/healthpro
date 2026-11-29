@@ -4,7 +4,6 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
-import 'package:flutter/services.dart' show HardwareKeyboard, KeyEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -13,7 +12,6 @@ import 'package:health_pro_core/health_pro_core.dart';
 import '../data/gym_repository.dart';
 import '../gym_routes.dart';
 import '../screens/public_screens.dart';
-import '../shell/gym_search.dart';
 import '../widgets/gym_art.dart';
 import '../widgets/gym_type.dart';
 
@@ -50,7 +48,6 @@ class _GymWelcomePageState extends ConsumerState<GymWelcomePage> {
   @override
   void initState() {
     super.initState();
-    HardwareKeyboard.instance.addHandler(_onKey);
     _scroll.addListener(() {
       final scrolled = _scroll.offset > 8;
       if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
@@ -60,28 +57,9 @@ class _GymWelcomePageState extends ConsumerState<GymWelcomePage> {
   @override
   void dispose() {
     _beat?.cancel();
-    HardwareKeyboard.instance.removeHandler(_onKey);
     _beats.dispose();
     _scroll.dispose();
     super.dispose();
-  }
-
-  bool _searching = false;
-
-  /// The search over the page: the kinds of service and the places; the
-  /// one chosen opens.
-  void _search() {
-    if (_searching) return;
-    _searching = true;
-    showPublicSearch(context, ref).whenComplete(() => _searching = false);
-  }
-
-  /// Ctrl K (⌘ K) opens the search, as in the app, unless something is open
-  /// over the page.
-  bool _onKey(KeyEvent event) {
-    if (!isSearchShortcut(event) || !mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
-    _search();
-    return true;
   }
 
   /// Scrolls [key]'s section up to just under the bar. A section not yet
@@ -120,18 +98,29 @@ class _GymWelcomePageState extends ConsumerState<GymWelcomePage> {
     }
   }
 
+  /// The light theme in Health Pro's own colours, as every visitor has.
+  static final _white = AppTheme.light;
+
   @override
   Widget build(BuildContext context) {
-    return GymType(
-      child: _Beat(
-        beats: _beats,
-        restart: () => _beat == null ? null : _restartBeat(),
-        child: _page(_Layout(MediaQuery.sizeOf(context).width)),
+    // Always white (the user's call): the page has no light or dark switch,
+    // so a device left on dark still opens it in the light theme.
+    return Theme(
+      data: _white,
+      child: Builder(
+        builder: (context) => GymType(
+          child: _Beat(
+            beats: _beats,
+            restart: () => _beat == null ? null : _restartBeat(),
+            child: _page(context, _Layout(MediaQuery.sizeOf(context).width)),
+          ),
+        ),
       ),
     );
   }
 
-  Widget _page(_Layout layout) {
+  /// [context] is under the light theme.
+  Widget _page(BuildContext context, _Layout layout) {
     final modules = ref.watch(enabledModulesProvider).valueOrNull ?? const <HealthProModule>[];
     final appModules = ref.watch(appModulesProvider).valueOrNull ?? const <AppModuleRow>[];
     final enabledKeys = appModules.where((module) => module.isEnabled).map((module) => module.key).toSet();
@@ -189,14 +178,7 @@ class _GymWelcomePageState extends ConsumerState<GymWelcomePage> {
             top: 0,
             left: 0,
             right: 0,
-            child: _NavBar(
-              layout: layout,
-              scrolled: _scrolled,
-              onLogo: _toTop,
-              onSearch: _search,
-              onRegister: _registerGym,
-              onLogIn: _logIn,
-            ),
+            child: _NavBar(layout: layout, scrolled: _scrolled, onLogo: _toTop, onLogIn: _logIn),
           ),
         ],
       ),
@@ -284,9 +266,9 @@ class _Frame extends StatelessWidget {
 
 // ─── The bar ───────────────────────────────────────────────────────────────
 
-/// The logo, Ask AI, light or dark, Register as a professional (a button on
-/// a computer, an icon on a tablet; the footer has it on a phone), Log in /
-/// Sign up and, last, search, on frosted glass.
+/// The logo, and Log in / Sign up at the far end, on frosted glass. Nothing
+/// else (the user's call): searching is on Find services, registering as a
+/// professional in the footer and the last call.
 class _NavBar extends StatelessWidget {
   static const height = 72.0;
 
@@ -294,25 +276,13 @@ class _NavBar extends StatelessWidget {
   final bool scrolled;
   final VoidCallback onLogo;
 
-  /// Searches the kinds of service and the places; the one chosen opens.
-  final VoidCallback onSearch;
-  final VoidCallback onRegister;
-
   /// Log in, which offers Sign up.
   final VoidCallback onLogIn;
 
-  const _NavBar({
-    required this.layout,
-    required this.scrolled,
-    required this.onLogo,
-    required this.onSearch,
-    required this.onRegister,
-    required this.onLogIn,
-  });
+  const _NavBar({required this.layout, required this.scrolled, required this.onLogo, required this.onLogIn});
 
   @override
   Widget build(BuildContext context) {
-    final ink = _Ink.of(context);
     return Stack(
       children: [
         Positioned.fill(
@@ -347,60 +317,13 @@ class _NavBar extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  // The buttons at their size; on a small phone or with large
-                  // text they shrink to fit rather than run off the edge.
+                  // At its size; with large text it shrinks to fit rather than
+                  // run off the edge.
                   Flexible(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerRight,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Ask AI (Health Pro's assistant, under this bar), then
-                          // light or dark. Their touch areas don't pad out past
-                          // the buttons (as on a computer), leaving a phone room.
-                          IconButtonTheme(
-                            data: IconButtonThemeData(
-                              style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap)
-                                  .merge(IconButtonTheme.of(context).style),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                AskAiBarButton(
-                                    onPressed: () => openAssistant(context, const HealthProAssistantPanel(), underBar: height)),
-                                if (MediaQuery.sizeOf(context).width >= 700) const SizedBox(width: 6),
-                                ThemeModeButton(color: ink.heading),
-                              ],
-                            ),
-                          ),
-                          SizedBox(width: layout.medium ? 8 : 4),
-                          if (layout.wide) ...[
-                            _PillButton(label: 'Register as a professional', outlined: true, compact: true, onPressed: onRegister),
-                            const SizedBox(width: 10),
-                          ] else if (layout.medium) ...[
-                            IconButton(
-                              tooltip: 'Register as a professional',
-                              onPressed: onRegister,
-                              color: ink.heading,
-                              icon: const Icon(Icons.add_business_outlined),
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          _PillButton(label: 'Log in / Sign up', compact: true, onPressed: onLogIn),
-                          SizedBox(width: layout.medium ? 10 : 8),
-                          // Last, the search: a field with its shortcut on a
-                          // computer, its icon on a tile of the same look on
-                          // a tablet or phone.
-                          if (GlobalSearchBox.shows(context))
-                            SizedBox(
-                              width: 230,
-                              child: GlobalSearchBox(hint: 'Search services…', onPressed: onSearch),
-                            )
-                          else
-                            _SearchTile(onPressed: onSearch),
-                        ],
-                      ),
+                      child: _PillButton(label: 'Log in / Sign up', compact: true, onPressed: onLogIn),
                     ),
                   ),
                 ],
@@ -409,31 +332,6 @@ class _NavBar extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// The search on a tablet or phone: its icon on a tile like the computer's
-/// field (a soft grey well with an edge in the light theme).
-class _SearchTile extends StatelessWidget {
-  final VoidCallback onPressed;
-
-  const _SearchTile({required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    final brand = context.brand;
-    return IconButton(
-      tooltip: 'Search services',
-      onPressed: onPressed,
-      style: IconButton.styleFrom(
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        foregroundColor: _Ink.of(context).heading,
-        backgroundColor: brand.pick(const Color(0xFFF1F4F9), brand.card),
-        side: BorderSide(color: brand.pick(LightColors.border, brand.fieldBorder)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      icon: const Icon(Icons.search_rounded, size: 21),
     );
   }
 }
@@ -3158,7 +3056,7 @@ class _ServiceMarquee extends ConsumerWidget {
                   band(
                     angle: tilt,
                     height: back,
-                    fill: LinearGradient(colors: [spark, Color.lerp(spark, LightColors.orangeText, 0.35)!]),
+                    fill: LinearGradient(colors: [spark, Color.lerp(spark, context.brand.themedShade(LightColors.orangeText), 0.35)!]),
                     child: _Marquee(height: back, speed: size * 0.9, reverse: true, items: behind),
                   ),
                   band(

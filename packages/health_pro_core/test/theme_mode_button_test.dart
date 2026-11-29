@@ -56,6 +56,13 @@ void main() {
     expect(ThemeModeController().build(), ThemeMode.light);
   });
 
+  testWidgets('white for everyone by default: a dark kept from before, or "system", opens light', (tester) async {
+    SharedPreferences.setMockInitialValues({'theme_mode': 'dark'});
+    expect(await ThemeModeController.saved(), ThemeMode.light);
+    SharedPreferences.setMockInitialValues({'app_theme_mode': 'system'});
+    expect(await ThemeModeController.saved(), ThemeMode.light);
+  });
+
   testWidgets('the choice is kept on the device', (tester) async {
     await show(tester, ThemeMode.light);
     await tester.tap(find.byType(ThemeModeButton));

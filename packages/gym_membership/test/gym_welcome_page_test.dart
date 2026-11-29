@@ -158,54 +158,6 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    for (final MapEntry(key: name, value: size) in const {'phone': Size(390, 844), 'computer': Size(1440, 900)}.entries) {
-      testWidgets('on a $name the search is last in the bar, and what is typed opens that place', (tester) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        final router = GoRouter(routes: [
-          GoRoute(path: '/', builder: (_, __) => const GymWelcomePage()),
-          GoRoute(path: '/gyms/:id', builder: (_, state) => Text('Place: ${state.pathParameters['id']}')),
-        ]);
-        addTearDown(router.dispose);
-        await tester.pumpWidget(ProviderScope(
-          overrides: [
-            ...withPlaces(),
-            gymVenueServicesProvider.overrideWith((ref) async => const {
-                  'p': ['Swimming lessons'],
-                }),
-          ],
-          child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
-        ));
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-        await tester.pump(const Duration(seconds: 1));
-
-        // After Log in / Sign up: a field on a computer, an icon on a phone.
-        final search = name == 'computer' ? find.byType(GlobalSearchBox) : find.byTooltip('Search services');
-        expect(tester.getCenter(search).dx, greaterThan(tester.getCenter(find.text('Log in / Sign up')).dx));
-        await tester.tap(search);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 500));
-
-        Finder inSearch(String text) =>
-            find.descendant(of: find.byType(GlobalSearchDialog), matching: find.text(text, findRichText: true));
-        // The kinds of service straight away.
-        expect(inSearch('Swimming Pool'), findsOneWidget);
-
-        // Found by a class it offers; Enter opens it.
-        await tester.enterText(find.descendant(of: find.byType(GlobalSearchDialog), matching: find.byType(TextField)), 'lessons');
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.pump();
-        expect(inSearch('Blue Lane Pool'), findsOneWidget);
-        await tester.testTextInput.receiveAction(TextInputAction.search);
-        for (var i = 0; i < 3; i++) {
-          await tester.pump(const Duration(milliseconds: 400));
-        }
-        expect(find.text('Place: p'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
-
     for (final MapEntry(key: name, value: size)
         in const {'phone': Size(390, 844), 'tablet': Size(820, 1180), 'computer': Size(1440, 900)}.entries) {
       testWidgets('with places it still fits a $name', (tester) async {
@@ -220,33 +172,31 @@ void main() {
 
   for (final MapEntry(key: name, value: size) in sizes.entries) {
     for (final dark in [false, true]) {
-      testWidgets('Welcome fits a $name, ${dark ? 'dark' : 'light'}', (tester) async {
+      testWidgets('Welcome fits a $name, white even when the app is ${dark ? 'dark' : 'light'}', (tester) async {
         await show(tester, size, dark: dark);
         // The whole page is laid out (it scrolls as one), so an overflow
         // anywhere on it fails here.
         expect(tester.takeException(), isNull);
+        final page = tester.widget<Scaffold>(find.byType(Scaffold).first);
+        expect(page.backgroundColor, LightColors.background);
         expect(find.text('Perfect Plan'), findsOneWidget);
         expect(find.text('Questions?'), findsOneWidget);
       });
     }
   }
 
-  testWidgets("Ask AI is in the header, before light or dark, and opens Health Pro's assistant", (tester) async {
-    await show(tester, sizes['computer']!);
-    final askAi = find.text('Ask AI');
-    expect(askAi, findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsNothing);
-    expect(tester.getCenter(askAi).dx, lessThan(tester.getCenter(find.byType(ThemeModeButton)).dx));
-    await tester.tap(askAi);
-    await tester.pumpAndSettle();
-    expect(find.text('Health Pro assistant'), findsOneWidget);
-  });
-
-  testWidgets('on a phone Ask AI is an icon in the header', (tester) async {
-    await show(tester, sizes['phone']!);
-    expect(find.byTooltip('Ask AI'), findsOneWidget);
-    expect(find.text('Ask AI'), findsNothing);
-  });
+  for (final MapEntry(key: name, value: size) in sizes.entries) {
+    testWidgets('on a $name the bar has only the logo and Log in / Sign up', (tester) async {
+      await show(tester, size);
+      expect(find.text('Log in / Sign up'), findsOneWidget);
+      for (final gone in [find.text('Ask AI'), find.byTooltip('Ask AI'), find.byType(ThemeModeButton), find.byType(GlobalSearchBox),
+        find.byTooltip('Search services'), find.byTooltip('Register as a professional')]) {
+        expect(gone, findsNothing);
+      }
+      // Registering stays in the footer, far below the bar.
+      expect(tester.getTopLeft(find.text('Register as a professional')).dy, greaterThan(1000));
+    });
+  }
 
   testWidgets('a question opens to its answer', (tester) async {
     await show(tester, sizes['computer']!);

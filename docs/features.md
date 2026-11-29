@@ -4,7 +4,7 @@ Health Pro is one platform for every kind of health and wellness business in Bhu
 
 Gym roles below show the default rights. An organisation can change what each role allows, and the Owner always has everything.
 
-Last updated: 28 November 2026 by Gagen
+Last updated: 29 November 2026 by Gagen
 
 ## Before you start testing
 - **Website:** https://myhealthpro.pages.dev (works on a computer and in a phone's browser).
@@ -27,21 +27,22 @@ Last updated: 28 November 2026 by Gagen
 
 ### Welcome page
 **Where:** open the website.
-- **Top bar:** the logo, Ask AI, light or dark, **Register as a professional** (on a tablet, an icon; on a phone, in the footer), **Log in / Sign up** and, last, search (a "Search services…" box on a computer, an icon on a tablet or phone). On a small phone or with large text the buttons shrink to fit.
-- **Search:** opens a search box over the page (also Ctrl K, or ⌘ K on a Mac). Before typing it lists every type of service with how many places it has; as you type it finds types and places by name, town, type, or what they offer (a facility, package or class, such as yoga, sauna or swimming lessons). Up and down choose, Enter or a tap goes straight to that place's page (or that type's places), Esc closes; Back returns to the Welcome page.
+- **Top bar:** only the logo and, at the far end, **Log in / Sign up**. No Ask AI, light or dark, Register as a professional or search here: finding a service is on Services, and registering as a professional is in the footer and at the bottom of the page. With large text the button shrinks to fit.
+- **Colours:** always the white (light) theme, even on a device left on dark, in the logo's green (what's active, the main buttons, highlights) and blue (other buttons).
 - **Where are you based:** each time the page opens it asks for your location (your browser or phone shows the question, unless you already answered). Once allowed, it says "Where are you based in Thimphu?" with the dzongkhag you are actually in, and chooses the area nearest you (marked with an arrow) among that dzongkhag's areas (All of Thimphu, Changzamtog, Olakha...); other areas and dzongkhags are under More places. Until then, or if you say no, it says "in Bhutan?" with the dzongkhags to choose from, and Use my location. Your location stays on your device.
 - **What are you looking for:** under it, a numbered card (01, 02...) for every type of service (Gym, Swimming Pool, Massage...), in the order set in Service types. Each shows a 3D picture that goes with the type's icon (or its cover photo, when one is set), its name and description, and how many places there are in the area chosen ("2 places in Olakha", "None in Olakha · 1 elsewhere") or all told. Tapping one opens that type's places, already in that area. Beside the title, how many places, kinds of service and dzongkhags Health Pro has, with a thin line between them, counting up as you scroll to them.
 - **Motion:** the types of service glide along two crossing ribbons under the top. Each name is a link, even while it moves: pointing at a ribbon slows it to a stop and fills the name in, and a click or tap opens that type's places, as its card does; cards rise into place one after another as you scroll; each card's 3D picture floats up and back every two seconds, in a wave along the row; pointing at a card lifts it, fills in its number and its arrow, and raises the picture; the dot in the top's badge pulses. All of it stands still with Reduce motion.
 - Then About, How it works, Plans, FAQs and the footer.
-- **Check:** searching a place's name, its town or a class it offers and pressing Enter opens that place's page; in Thimphu it says Thimphu, in Paro it says Paro; saying no to location shows "in Bhutan?"; choosing an area changes every card's count; the area carries over to Services; a type with no places says "Coming soon".
+- **Check:** the top bar shows only the logo and Log in / Sign up; in the light theme the buttons, stripes and highlights are the logo's green and blue, not orange; in Thimphu it says Thimphu, in Paro it says Paro; saying no to location shows "in Bhutan?"; choosing an area changes every card's count; the area carries over to Services; a type with no places says "Coming soon".
 
 ### Services
-**Where:** Welcome page → a type's card, All services, or search; for members, menu → Services.
+**Where:** Welcome page → a type's card or a name on the moving ribbons; for members, menu → Services.
+- **Choose a service:** at the top, a box that lists only the services that have places (with how many), and All services. Typing in its search only narrows that list; you can't type a service of your own. Picking one opens its places.
 - **First, the kind of service:** a card for each type (Gym, Fitness Centre, Swimming Pool, Cycling, Sports Facility, Wellness Centre...) with how many places there are and the nearest. A type with none yet says "Coming soon". "See all places" lists every type together.
 - **Your location:** the page asks for it when it opens (once). Once allowed, it shows only places within 25 km of you, nearest first; change that to 5, 10 or 50 km or Anywhere. If there are none that near, it says how many are further away, with "Look anywhere". Without your location, every place is shown.
-- **Then the places of that type:** each with its cover photo, price range (from its packages), Open now (Bhutan time) and how far it is. Chips at the top switch to another type.
-- **Narrow it down:** search (a name, a place, or a service such as yoga, sauna or swimming lessons), a service (from what the places offer: their facilities, packages and classes), a dzongkhag and then an area in it, a budget (only places with a package at or under it), and sort by price or name.
-- **Check:** only verified places are listed; a turned-off type isn't offered; Open now matches the place's hours; searching from the first screen finds places of every type, each saying what it is.
+- **Then the places of that type:** each with its cover photo, price range (from its packages), Open now (Bhutan time) and how far it is. Choose a service at the top switches to another type (there is no row of service chips).
+- **Narrow it down:** search by a place's name or town, a service (from what the places offer: their facilities, packages and classes), a dzongkhag and then an area in it, a budget (only places with a package at or under it), and sort by price or name.
+- **Check:** only verified places are listed; a turned-off type isn't offered; Open now matches the place's hours; Choose a service doesn't list a type with no places; All services lists every type, each saying what it is.
 
 ### A gym's page
 **Where:** tap any place in the list (a gym, a pool, a cycling club...).
@@ -55,7 +56,7 @@ Last updated: 28 November 2026 by Gagen
 - **Check:** only trainers verified by at least one gym are public.
 
 ### Health Pro assistant (Ask AI)
-**Where:** the Ask AI button, bottom right of every page.
+**Where:** the Ask AI button, bottom right of every page (not on the Welcome page).
 - Answers questions about Health Pro: finding and joining a gym, checking in, putting a gym on Health Pro, accounts.
 - "Gyms in Paro?" lists the verified gyms there.
 - The suggested questions answer straight away. Typed questions: 15 a day per account (or per network without an account).
@@ -72,7 +73,7 @@ Last updated: 28 November 2026 by Gagen
 ## Every signed-in person
 - **Notifications:** the bell at the top of every page. Health Pro asks "Turn on notifications?" once a session after sign-in ("Not now" waits two weeks). The Notifications page turns push on or off for this device. Signing out turns it off on that device. On iPhone, push needs the installed app (iOS 16.4 or later).
 - **Search** ("Search anything…" in the top bar): pages, shortcuts and records such as members and packages, as your role allows.
-- **Account menu:** My details (edit), Light or Dark theme, Delete account, Sign out.
+- **Account menu:** My details (edit), Light or Dark theme, Delete account, Sign out. Every page is white (light) by default, on every device, even a phone set to dark; dark only after you choose it here or with the light/dark button.
 - **Side menu:** folds to icons on a computer, a drawer on a phone. Each service shows your role in it; with several gyms, a switcher picks the gym.
 
 ## Member
