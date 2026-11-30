@@ -7,6 +7,13 @@ import 'package:gym_membership/src/screens/public_screens.dart';
 import 'package:gym_membership/src/welcome/gym_welcome_page.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
+/// The client's words, each phrase held on one line: the first two over the
+/// slides, the last on the green (the user's call: no band of words above them).
+/// Each phrase rises out of its own line, so each is a line of its own.
+const onSlides = 'Better\u00A0mind.';
+const onSlides2 = 'Stronger\u00A0body.';
+const onGreen = 'Right\u00A0near\u00A0you.';
+
 Venue placeAt(String id, String name, double lat, double lng,
         {String type = gymVenueType, String dzongkhag = 'Thimphu', String? town}) =>
     Venue.fromJson({
@@ -63,57 +70,103 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
 
-    testWidgets('until it knows where you are: "in Bhutan?", and the dzongkhags with places', (tester) async {
+    /// Opens the area drop-down, showing [label].
+    Future<void> openAreas(WidgetTester tester, String label) async {
+      await tester.tap(find.text(label));
+      await tester.pump();
+    }
+
+    /// Chooses [label] in the open drop-down (scrolled to, when its list is long).
+    Future<void> choose(WidgetTester tester, String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pump(); // a menu item acts after the frame that closes it
+      await tester.pump();
+    }
+
+    testWidgets('until it knows where you are: no place named; Thimphu\'s first areas and those with places, in one drop-down',
+        (tester) async {
       await open(tester, const Size(1440, 900), withPlaces());
-      expect(find.text('Bhutan?'), findsOneWidget);
-      expect(find.text('Thimphu'), findsOneWidget);
-      expect(find.text('Paro'), findsOneWidget);
-      expect(find.text('Use my location'), findsOneWidget);
+      expect(find.text(onSlides), findsOneWidget);
+      expect(find.text(onSlides2), findsOneWidget);
+      expect(find.text(onGreen), findsOneWidget);
+      expect(find.text('HEALTH & WELLNESS IN BHUTAN'), findsNothing, reason: 'the user took the label over it out');
+      expect(find.text('Where are you looking?'), findsOneWidget);
+      expect(find.text('Where in Thimphu are you looking?'), findsNothing, reason: "the user's call: no fixed place");
       // Every kind of service under it, all told.
       expect(find.text('What are you'), findsOneWidget);
       expect(find.text('3 places'), findsOneWidget);
       expect(find.text('1 place'), findsOneWidget);
       expect(find.text('Coming soon'), findsOneWidget);
+      expect(find.text('Olakha'), findsNothing, reason: 'the areas wait in the drop-down');
+      await openAreas(tester, 'Choose your area');
+      // The client's first areas, every town with a place, the other dzongkhags.
+      for (final area in ['Use my location', 'All of Thimphu', 'Babesa', 'Changzamtog', 'Motithang', 'Olakha', 'Paro']) {
+        expect(find.text(area), findsOneWidget, reason: area);
+      }
+      expect(find.text('Bondey'), findsNothing, reason: "Paro's areas wait until Paro is chosen");
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('in Olakha: "in Thimphu?", Olakha chosen, each kind counted there', (tester) async {
+    testWidgets('in Olakha: "in Thimphu", Olakha chosen, each kind counted there', (tester) async {
       await open(tester, const Size(1440, 900), withPlaces(here: const LatLng(27.4400, 89.6560)));
-      expect(find.text('Thimphu?'), findsOneWidget);
-      for (final area in ['All of Thimphu', 'Changzamtog', 'Olakha', 'More places']) {
-        expect(find.text(area), findsOneWidget, reason: area);
-      }
-      expect(find.text('Bondey'), findsNothing, reason: "Paro's areas wait under More places");
-      expect(find.text('Use my location'), findsNothing);
+      expect(find.text('Where in Thimphu are you looking?'), findsOneWidget);
       expect(find.text('1 place in Olakha'), findsOneWidget);
       expect(find.text('None in Olakha · 1 elsewhere'), findsOneWidget);
+      await openAreas(tester, 'Olakha');
+      expect(find.text('Motithang'), findsOneWidget);
+      expect(find.text('Use my location'), findsNothing);
     });
 
-    testWidgets('in Bumthang, with no places yet: "in Bumthang?", and none there', (tester) async {
+    testWidgets('in Bumthang, with no places yet: "in Bumthang", and none there', (tester) async {
       await open(tester, const Size(1440, 900), withPlaces(here: const LatLng(27.549, 90.752)));
-      expect(find.text('Bumthang?'), findsOneWidget);
+      expect(find.text('Where in Bumthang are you looking?'), findsOneWidget);
       expect(find.text('All of Bumthang'), findsOneWidget);
       expect(find.text('None in Bumthang · 3 elsewhere'), findsOneWidget);
     });
 
     testWidgets('choosing an area counts each kind there, and Find services starts in it', (tester) async {
       await open(tester, const Size(1440, 900), withPlaces());
-      await tester.tap(find.text('Thimphu'));
-      await tester.pump();
-      expect(find.text('Thimphu?'), findsOneWidget);
+      await openAreas(tester, 'Choose your area');
+      await choose(tester, 'Paro');
+      expect(find.text('Where in Paro are you looking?'), findsOneWidget);
+      await openAreas(tester, 'All of Paro');
+      await choose(tester, 'Thimphu');
       expect(find.text('2 places in Thimphu'), findsOneWidget);
-      await tester.tap(find.text('Olakha'));
-      await tester.pump();
+      // One of the client's first areas, with no place yet.
+      await openAreas(tester, 'All of Thimphu');
+      await choose(tester, 'Motithang');
+      expect(find.text('None in Motithang · 3 elsewhere'), findsOneWidget);
+      await openAreas(tester, 'Motithang');
+      await choose(tester, 'Olakha');
       expect(find.text('1 place in Olakha'), findsOneWidget);
       expect(find.text('None in Olakha · 1 elsewhere'), findsOneWidget);
       final container = ProviderScope.containerOf(tester.element(find.byType(GymWelcomePage)));
       expect(container.read(servicesAreaProvider), (dzongkhag: 'Thimphu', town: 'Olakha'));
     });
 
-    testWidgets("bhutanesports.org's motion: the kinds run along a band, and what it has counts up", (tester) async {
+    testWidgets('the slides keep going round', (tester) async {
       await open(tester, const Size(1440, 900), withPlaces());
-      expect(find.text('GYM'), findsWidgets);
-      expect(find.text('SWIMMING POOL'), findsWidgets);
+      // Three times through the five slides.
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(seconds: 6));
+      }
+      expect(find.byTooltip('Pause the slides'), findsOneWidget);
+    });
+
+    testWidgets('nothing covers the slides: no sample member card or check-in', (tester) async {
+      for (final size in const [Size(1440, 900), Size(390, 844)]) {
+        await open(tester, size, withPlaces());
+        for (final gone in ['Example member card', 'Checked in', 'Sample']) {
+          expect(find.text(gone), findsNothing, reason: gone);
+        }
+      }
+    });
+
+    testWidgets('no moving ribbons of kinds under the top (the user took them out); what it has counts up', (tester) async {
+      await open(tester, const Size(1440, 900), withPlaces());
+      expect(find.text('GYM'), findsNothing);
+      expect(find.text('SWIMMING POOL'), findsNothing);
       // The number over each label, once its section has come into view.
       String counted(String label) => tester
           .widget<Text>(find
@@ -130,7 +183,7 @@ void main() {
       expect(counted('DZONGKHAGS'), '2');
     });
 
-    testWidgets('a name on the moving ribbons opens its places, as its card does', (tester) async {
+    testWidgets("a kind's card opens its places", (tester) async {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -145,12 +198,9 @@ void main() {
       ));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump(const Duration(seconds: 1));
-      await tester.ensureVisible(find.text('SWIMMING POOL').first);
-      await tester.pump(const Duration(milliseconds: 300));
-      // Seen through the spotlight or not, a name takes the tap while it glides.
-      final pools = find.text('SWIMMING POOL').hitTestable();
-      expect(pools, findsWidgets);
-      await tester.tap(pools.first);
+      await tester.ensureVisible(find.text('Swimming Pool'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Swimming Pool'));
       for (var i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 400));
       }
@@ -163,7 +213,9 @@ void main() {
       testWidgets('with places it still fits a $name', (tester) async {
         await open(tester, size, withPlaces(here: const LatLng(27.4400, 89.6560)));
         expect(tester.takeException(), isNull);
-        expect(find.text('Where are you'), findsOneWidget);
+        expect(find.text(onSlides), findsOneWidget);
+        expect(find.text(onSlides2), findsOneWidget);
+        expect(find.text(onGreen), findsOneWidget);
       });
     }
   });

@@ -79,3 +79,31 @@ class HealthProLogo extends StatelessWidget {
     );
   }
 }
+
+/// The logo for a bar (the welcome page's): the heart and the name side by
+/// side, without the tagline, which is a smudge that small. Made by
+/// tool/brand_images.dart at exactly the pixels it covers on 1x, 2x and 3x
+/// screens and drawn as made, so it stays sharp: the whole logo shrunk six
+/// times over looked blurred there. [onDark]: 'Health' white, for the
+/// footer's dark ground.
+class HealthProBarLogo extends StatelessWidget {
+  /// Its size, in logical pixels; the tool checks [width].
+  static const height = 48.0;
+  static const width = 180;
+
+  final bool onDark;
+
+  const HealthProBarLogo({super.key, this.onDark = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      onDark ? 'assets/images/bar_logo_on_dark.webp' : 'assets/images/bar_logo.webp',
+      package: HealthProLogo.package,
+      width: width.toDouble(),
+      height: height,
+      semanticLabel: 'Health Pro',
+      errorBuilder: (context, error, stack) => HealthProLogo(height: height, onDark: onDark),
+    );
+  }
+}

@@ -174,6 +174,19 @@ void drawInto(Canvas canvas, ui.Image image, Rect to) => canvas.drawImageRect(
       Paint()..filterQuality = FilterQuality.high,
     );
 
+/// [image] made [width] x [height] cleanly: halved a step at a time, then
+/// the last step, so the letters' thin strokes stay sharp rather than smear
+/// as they do shrunk many times over at once.
+Future<ui.Image> shrink(ui.Image image, int width, int height) async {
+  var current = image;
+  while (current.width >= width * 2 && current.height >= height * 2) {
+    final from = current;
+    current = await render((from.width / 2).round(), (from.height / 2).round(), (c, s) => drawInto(c, from, Offset.zero & s));
+  }
+  final last = current;
+  return render(width, height, (c, s) => drawInto(c, last, Offset.zero & s));
+}
+
 Future<void> save(String path, ui.Image image, {bool opaque = false}) async {
   final file = File(path)..parent.createSync(recursive: true);
   final data = (await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba))!.buffer.asUint8List();
@@ -344,8 +357,10 @@ void main() {
 
       final logo = only(source, kept).crop(logoBox);
       // The tagline starts under the name (whose letters are the tall ones).
-      final name = only(source, shapesWhere(source, (box) => box.left >= w * 0.4 && box.height > h * 0.05)).bounds();
-      final logoOnDark = whiteLettering(only(source, kept), mark, name.bottom.ceil() + 2).crop(logoBox);
+      final nameMask = shapesWhere(source, (box) => box.left >= w * 0.4 && box.height > h * 0.05);
+      final name = only(source, nameMask).bounds();
+      final darkLettering = whiteLettering(only(source, kept), mark, name.bottom.ceil() + 2);
+      final logoOnDark = darkLettering.crop(logoBox);
 
       // The mark, in a square a little bigger than the heart.
       final markOnly = only(source, mark);
@@ -364,6 +379,36 @@ void main() {
       final logoOnDarkImage = await logoOnDark.toImage();
       final markImage = await markPixels.toImage();
       final markSilhouetteImage = await silhouette(markPixels).toImage();
+
+      // The bar's logo (HealthProBarLogo): the heart and the name side by
+      // side, no tagline (a smudge that small), the name 42% of the heart's
+      // height and level with its middle, as the logo has it. Laid out at
+      // the name's own size, then made at the one size it shows, 1x to 3x.
+      // Also for dark backgrounds (the welcome page's footer), 'Health' white.
+      final heartPixels = markOnly.crop(markBox.inflate(2));
+      final namePixels = only(source, nameMask).crop(name.inflate(3));
+      final heartH = namePixels.height / 0.42;
+      final heartW = heartH * heartPixels.width / heartPixels.height;
+      final gap = heartH * 0.16;
+      final heartImage = await heartPixels.toImage();
+      Future<ui.Image> barLockupOf(Pixels namePixels) async {
+        final nameImage = await namePixels.toImage();
+        return render((heartW + gap + namePixels.width).ceil(), heartH.ceil(), (c, s) {
+          drawInto(c, heartImage, Rect.fromLTWH(0, 0, heartW, heartH));
+          final nameTop = heartH * 0.46 - namePixels.height / 2;
+          drawInto(c, nameImage, Rect.fromLTWH(heartW + gap, nameTop, namePixels.width.toDouble(), namePixels.height.toDouble()));
+        });
+      }
+
+      final barLockup = await barLockupOf(namePixels);
+      final barLockupOnDark = await barLockupOf(only(darkLettering, nameMask).crop(name.inflate(3)));
+      const barH = HealthProBarLogo.height;
+      final barW = (barH * barLockup.width / barLockup.height).ceil();
+      // ignore: avoid_print
+      print('bar logo $barW x ${barH.round()}');
+      if (HealthProBarLogo.width != barW) {
+        throw Exception('Update HealthProBarLogo.width to $barW.');
+      }
 
       /// The whole logo [width] wide: as it is in the brand file, or with
       /// 'Health' and the tagline white for [dark] backgrounds.
@@ -409,6 +454,11 @@ void main() {
         await save('$preview/notification_icon_24.png', await markAt(24, scale: 0.9, image: markSilhouetteImage, background: navy));
         // The sign-in page's (96 tall) on its navy, at 2x.
         await save('$preview/sign_in_2x.png', await logoAt(192 * HealthProLogo.aspectRatio, dark: true, background: navy));
+        // The footer's (HealthProBarLogo on dark) on its navy, at 2x.
+        await save('$preview/footer_2x.png', await render(barW * 2 + 80, (barH * 2).round() + 80, (c, s) {
+          c.drawColor(navy, BlendMode.src);
+          drawInto(c, barLockupOnDark, Rect.fromLTWH(40, 40, barW * 2.0, barH * 2));
+        }));
         // Close up on dark, 3x: 'Pro' and the tagline, where the letters' holes show.
         await save('$preview/edge_zoom.png', await render(1500, 450, (c, s) {
           c.drawColor(navy, BlendMode.src);
@@ -430,6 +480,13 @@ void main() {
       await saveWebp('$images/logo.webp', logoImage);
       await saveWebp('$images/logo_on_dark.webp', logoOnDarkImage);
       await saveWebp('$images/mark.webp', await markAt(512));
+      // The bar's logo at exactly the pixels it covers on each screen
+      // (Flutter picks 1x, 2x or 3x), so nothing shrinks it as it shows.
+      for (final k in [1, 2, 3]) {
+        final folder = k == 1 ? images : '$images/$k.0x';
+        await saveWebp('$folder/bar_logo.webp', await shrink(barLockup, barW * k, (barH * k).round()));
+        await saveWebp('$folder/bar_logo_on_dark.webp', await shrink(barLockupOnDark, barW * k, (barH * k).round()));
+      }
 
       // Launch screens, 240 wide. The web's in both themes (it reads the
       // app's choice); the phones' in light, on white (they can't).

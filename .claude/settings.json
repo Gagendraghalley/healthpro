@@ -69,7 +69,21 @@
       "Bash(sips -g pixelWidth -g pixelHeight packages/health_pro_core/assets/icons3d/person_running.png)",
       "Bash(python3 -I - docs/features.md)",
       "Bash(sed -i '' 's|<meta name=\"theme-color\" content=\"#0C2152\">|<meta name=\"theme-color\" content=\"#FFFFFF\">|' web/index.html)",
-      "Bash(sed -i '' 's|\"theme_color\": \"#0C2152\",|\"theme_color\": \"#FFFFFF\",|' web/manifest.json)"
+      "Bash(sed -i '' 's|\"theme_color\": \"#0C2152\",|\"theme_color\": \"#FFFFFF\",|' web/manifest.json)",
+      "Bash(lsof -nP -iTCP:3001 -sTCP:LISTEN)",
+      "Bash(sips -g pixelWidth -g pixelHeight packages/health_pro_core/assets/images/2.0x/bar_logo.webp)",
+      "Bash(python3 -c \"import playwright; print\\('py-playwright'\\)\")",
+      "Bash(SCRATCH=__TRACKED_VAR__ node shot.mjs http://localhost:3002/ wide.png 1440 900 25000)",
+      "Bash(SCRATCH=__TRACKED_VAR__ LOGS=1 node shot.mjs http://localhost:3002/ wide.png 1440 900 20000)",
+      "Bash(SCRATCH=__TRACKED_VAR__ LOGS=1 node shot.mjs http://localhost:3002/ wide.png 1440 900 70000)",
+      "Bash(pkill -f \"web-port 3002\")",
+      "Bash(SCRATCH=__TRACKED_VAR__ LOGS=1 node shot.mjs http://127.0.0.1:3002/ wide.png 1440 900 12000)",
+      "Bash(SCRATCH=__TRACKED_VAR__ node shot.mjs http://127.0.0.1:3002/ wide.png 1440 900 10000)",
+      "Bash(SCRATCH=__TRACKED_VAR__ node shot.mjs http://127.0.0.1:3002/ phone.png 390 844 10000 2)",
+      "Bash(SCRATCH=__TRACKED_VAR__ node shot.mjs http://127.0.0.1:3002/ laptop.png 1100 760 10000)",
+      "Bash(SCRATCH=__TRACKED_VAR__ node shot.mjs http://127.0.0.1:3002/ big.png 1920 1080 10000)",
+      "Bash(sips -c 600 500 --cropOffset 270 600 wide.png --out seam.png)",
+      "Bash(sips -c 500 360 --cropOffset 300 640 wide.png --out seam.png)"
     ]
   }
 }
