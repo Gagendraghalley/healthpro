@@ -3,12 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../assistant/assistant_chat.dart';
-import '../assistant/public_assistant.dart';
 import '../theme/brand.dart';
 import '../widgets/feedback.dart';
 import '../widgets/logo.dart';
 import '../widgets/motion.dart';
+import 'auth_sheet.dart';
 
 /// What the photo says beside the form: Health Pro's perks in a bar along
 /// the foot (signing in), or a welcome with a short list of them (joining).
@@ -17,13 +16,16 @@ enum AuthSide { signIn, join }
 /// The frame of the sign-in, sign-up and code pages: a navy panel on the
 /// left with the logo, a headline and what Health Pro offers, fading into
 /// the Bhutan photo on the right, and the form on a white card over it. On a phone the photo is a
-/// banner and the form a sheet under it. Back at the top left, Ask AI at the
-/// top right.
+/// banner and the form a sheet under it. Back at the top left. Opened over another page on a computer, it is a white panel
+/// down the right instead (AuthSheetRoute).
 class AuthLayout extends StatelessWidget {
   final AuthSide side;
   final String title;
   final String? subtitle;
   final List<Widget> children;
+
+  /// The mark over the title in the panel; else one for signing in or joining.
+  final IconData? icon;
 
   /// Where the back button goes. Given, the button always shows (signing in
   /// and up go back to the Welcome page); else it shows only when there is
@@ -37,6 +39,7 @@ class AuthLayout extends StatelessWidget {
     this.subtitle,
     required this.children,
     this.onBack,
+    this.icon,
   });
 
   /// The photo behind every sign-in page (assets/PHOTO_CREDITS.md): save
@@ -52,8 +55,12 @@ class AuthLayout extends StatelessWidget {
   /// The card's width on a computer.
   static const cardWidth = 448.0;
 
+  /// The panel's width, opened over a page on a computer.
+  static const sheetWidth = 480.0;
+
   @override
   Widget build(BuildContext context) {
+    if (AuthSheetRoute.isSheet(context)) return _sheet(context);
     final wide = MediaQuery.sizeOf(context).width >= wideFrom;
     final backButton = onBack != null
         ? _BackButton(tooltip: 'Back to home', onPressed: onBack!)
@@ -131,8 +138,7 @@ class AuthLayout extends StatelessWidget {
               ),
               Center(
                 child: SingleChildScrollView(
-                  // Room at the top for Ask AI over it.
-                  padding: const EdgeInsets.fromLTRB(16, 88, 48, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 24, 48, 24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -186,14 +192,76 @@ class AuthLayout extends StatelessWidget {
             ],
           ),
         ),
-        // Ask AI in the top corner, level with Back, over the card's edge.
-        const SafeArea(
-          child: Align(
-            alignment: Alignment.topRight,
-            child: Padding(padding: EdgeInsets.fromLTRB(16, 28, 48, 0), child: FadeSlideIn(child: _AskAiButton())),
+      ],
+    );
+  }
+
+  /// The panel down the right: a bar along the top with Back (to the step
+  /// under it) and Close, then the mark, the title and the form on
+  /// white.
+  Widget _sheet(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: sheetWidth,
+      decoration: BoxDecoration(
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.5 : 0.22), blurRadius: 40)],
+      ),
+      child: Scaffold(
+        backgroundColor: context.colors.surface,
+        body: SafeArea(
+          child: _AuthInputs(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  height: 64,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
+                  child: Row(
+                    children: [
+                      if (AuthSheetRoute.hasStepBehind(context))
+                        IconButton(
+                          tooltip: 'Back',
+                          color: context.brand.ink,
+                          icon: const Icon(Icons.arrow_back_rounded),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: 'Close',
+                        color: context.brand.ink,
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => AuthSheetRoute.close(context),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(32, 44, 32, 32),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FadeSlideIn(
+                          offset: 12,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: _SheetMark(
+                              icon: icon ?? (side == AuthSide.join ? Icons.person_add_alt_1_rounded : Icons.lock_person_rounded),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        _form(context),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -264,8 +332,6 @@ class AuthLayout extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          const _AskAiButton(),
                         ],
                       ),
                       // A short strip of photo: the form comes first.
@@ -424,7 +490,7 @@ Color _navy(BuildContext context) => context.brand.pick(const Color(0xFF0C2152),
 
 /// On a computer: the photo on the right, its gym gear just clear of the
 /// card, with the navy panel on the left fading into it, and a light shade
-/// along the top for Ask AI.
+/// along the top.
 class _WidePhoto extends StatelessWidget {
   final Color navy;
 
@@ -789,6 +855,37 @@ class _Steps extends StatelessWidget {
   }
 }
 
+/// The panel's mark over its title: the step's icon in the brand's orange,
+/// a small soft bubble of it at its shoulder.
+class _SheetMark extends StatelessWidget {
+  final IconData icon;
+
+  const _SheetMark({required this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = context.brand.accent;
+    return SizedBox(
+      width: 60,
+      height: 54,
+      child: Stack(
+        children: [
+          Positioned(
+            right: 0,
+            top: 0,
+            child: Container(
+              width: 26,
+              height: 22,
+              decoration: BoxDecoration(color: accent.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(6)),
+            ),
+          ),
+          Positioned(left: 0, bottom: 0, child: Icon(icon, size: 46, color: accent)),
+        ],
+      ),
+    );
+  }
+}
+
 /// Back, in a frosted circle on the photo.
 class _BackButton extends StatelessWidget {
   final String tooltip;
@@ -798,7 +895,7 @@ class _BackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Navy like Ask AI, so it shows on the bright photo.
+    // Navy, so it shows on the bright photo.
     return Material(
       color: _navy(context).withValues(alpha: 0.88),
       shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.3))),
@@ -807,46 +904,6 @@ class _BackButton extends StatelessWidget {
         color: Colors.white,
         icon: const Icon(Icons.arrow_back_rounded),
         onPressed: onPressed,
-      ),
-    );
-  }
-}
-
-/// Ask AI (Health Pro's assistant), navy on the bright photo so it stands
-/// out: "Ask AI" beside its icon on a computer, the icon alone on a phone.
-class _AskAiButton extends StatelessWidget {
-  const _AskAiButton();
-
-  @override
-  Widget build(BuildContext context) {
-    // The panel opens under the button.
-    void open() => openAssistant(context, const HealthProAssistantPanel(), underBar: 64);
-    final icon = Icon(Icons.auto_awesome_rounded, size: 20, color: context.brand.highlight);
-    final side = BorderSide(color: Colors.white.withValues(alpha: 0.3));
-    final glass = _navy(context).withValues(alpha: 0.88);
-    if (MediaQuery.sizeOf(context).width < 700) {
-      return Material(
-        color: glass,
-        shape: CircleBorder(side: side),
-        child: IconButton(tooltip: 'Ask AI', color: Colors.white, icon: icon, onPressed: open),
-      );
-    }
-    return Tooltip(
-      message: 'Ask AI',
-      child: Pressable(
-        child: TextButton.icon(
-          onPressed: open,
-          style: TextButton.styleFrom(
-            minimumSize: const Size(0, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            foregroundColor: Colors.white,
-            backgroundColor: glass,
-            shape: StadiumBorder(side: side),
-            textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 14),
-          ),
-          icon: icon,
-          label: const Text('Ask AI'),
-        ),
       ),
     );
   }

@@ -83,7 +83,10 @@
       "Bash(SCRATCH=__TRACKED_VAR__ node shot.mjs http://127.0.0.1:3002/ laptop.png 1100 760 10000)",
       "Bash(SCRATCH=__TRACKED_VAR__ node shot.mjs http://127.0.0.1:3002/ big.png 1920 1080 10000)",
       "Bash(sips -c 600 500 --cropOffset 270 600 wide.png --out seam.png)",
-      "Bash(sips -c 500 360 --cropOffset 300 640 wide.png --out seam.png)"
+      "Bash(sips -c 500 360 --cropOffset 300 640 wide.png --out seam.png)",
+      "Bash(python3 -I tool/thimphu_roads.py \"/private/tmp/claude-501/-Users-user-Documents-Personal-Project-SportsHub---Innovates-myHealthPro/cef8705f-0865-400d-925d-083b2a81d4a6/scratchpad/osm/thimphu.json\")",
+      "Bash(sips -c 200 160 --cropOffset 500 730 top_thimphu_1440.png --out seam_zoom2.png)",
+      "Bash(sips -Z 640 seam_zoom2.png)"
     ]
   }
 }

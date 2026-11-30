@@ -73,7 +73,7 @@ class ClassWeek extends ConsumerWidget {
       return;
     }
     if (!signedIn) {
-      context.go(CoreRoutes.signInFor(GymRoutes.gymFor(venueId)));
+      context.push(CoreRoutes.signInFor(GymRoutes.gymFor(venueId)));
       return;
     }
     final ok = await runAction(context, () => ref.read(gymClassRepositoryProvider).book(s.gymClass.id, s.date));

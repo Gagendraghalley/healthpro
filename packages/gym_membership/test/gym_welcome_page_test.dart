@@ -1,10 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_membership/gym_membership.dart';
 import 'package:gym_membership/src/screens/public_screens.dart';
 import 'package:gym_membership/src/welcome/gym_welcome_page.dart';
+import 'package:gym_membership/src/welcome/town_map.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
 /// The client's words, each phrase held on one line: the first two over the
@@ -60,6 +64,9 @@ void main() {
       ),
     );
   }
+
+  /// A place's pin, by its name (its kind shows under it).
+  Finder pinOf(String name) => find.byTooltip(RegExp('^$name'));
 
   group("the user's layout", () {
     // Once the places have loaded, and asking for the location has failed
@@ -325,5 +332,114 @@ void main() {
     for (final madeUp in ['10K+', '10,000', '4.8', 'Nu ', 'Rated']) {
       expect(find.textContaining(madeUp), findsNothing, reason: madeUp);
     }
+  });
+
+  group("the visitor's town on a map, under the top (the user's call)", () {
+    test('every town has its roads and rivers from OpenStreetMap, measured from its centre', () {
+      for (final town in MapTown.all) {
+        final file = File('assets/welcome/town_${town.key}.bin');
+        expect(file.existsSync(), isTrue, reason: town.key);
+        final roads = TownRoads.parse(ByteData.sublistView(file.readAsBytesSync()));
+        expect(roads.lat, closeTo(town.lat, 1e-9), reason: town.key);
+        expect(roads.lng, closeTo(town.lng, 1e-9), reason: town.key);
+        expect(roads.roads, isNotEmpty, reason: town.key);
+        expect(roads.roads.every((road) => road.kind >= 0 && road.kind <= 4 && road.points.length >= 4), isTrue);
+      }
+      final thimphu = TownRoads.parse(ByteData.sublistView(File('assets/welcome/town_thimphu.bin').readAsBytesSync()));
+      expect(thimphu.roads.length, greaterThan(1000));
+      expect(thimphu.roads.where((road) => road.kind == 4), isNotEmpty, reason: 'the Wang Chhu');
+    });
+
+    test('a town for every dzongkhag: its main one, or the one nearest the visitor', () {
+      for (final dzongkhag in dzongkhags) {
+        expect(MapTown.pick(dzongkhag: dzongkhag).dzongkhag, dzongkhag);
+      }
+      expect(MapTown.pick().name, 'Thimphu');
+      expect(MapTown.pick(dzongkhag: 'Paro').name, 'Paro');
+      expect(MapTown.pick(dzongkhag: 'Chhukha').name, 'Phuentsholing');
+      expect(MapTown.pick(dzongkhag: 'Chhukha', here: const LatLng(26.925, 89.52)).name, 'Gedu');
+      expect(MapTown.pick(dzongkhag: 'Sarpang').name, 'Gelephu');
+      // In Thimphu, having chosen Chhukha: its main town, not the one nearest.
+      expect(MapTown.pick(dzongkhag: 'Chhukha', here: const LatLng(27.47, 89.64)).name, 'Phuentsholing');
+      expect(MapTown.thimphu.metres(27.4728 + 1 / 110.54, 89.6393).dy, closeTo(-1000, 1));
+    });
+
+    Future<GoRouter> open(WidgetTester tester, {LatLng? here, List<Venue> more = const []}) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = GoRouter(routes: [
+        GoRoute(path: '/', builder: (_, __) => const GymWelcomePage()),
+        GoRoute(path: GymRoutes.gym, builder: (_, state) => Text('Place ${state.pathParameters['id']}')),
+      ]);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          ...withPlaces(here: here),
+          if (more.isNotEmpty) moduleVenuesProvider.overrideWith((ref, module) async => [...places, ...more]),
+        ],
+        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+      ));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.ensureVisible(find.byType(TownMap));
+      // The map settles and the pins drop in, frame by frame.
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      return router;
+    }
+
+    testWidgets("until it knows where you are: Bhutan's, no town named, over Thimphu's streets; each pin opens its place",
+        (tester) async {
+      await open(tester);
+      expect(find.text('Bhutan’s most flexible fitness membership'), findsOneWidget);
+      expect(find.textContaining('Thimphu’s'), findsNothing);
+      expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
+      expect(find.byTooltip('Find services in Thimphu'), findsOneWidget);
+      // Every place in Thimphu, each with its kind; none from Paro.
+      for (final name in ['Alpha Gym', 'Olakha Fitness', 'Blue Lane Pool']) {
+        expect(pinOf(name), findsOneWidget, reason: name);
+      }
+      expect(find.byTooltip('Blue Lane Pool\nSwimming Pool'), findsOneWidget);
+      expect(pinOf('Chhu Gym'), findsNothing);
+      expect(find.textContaining('4 places on Health Pro across Bhutan'), findsOneWidget);
+      await tester.tap(pinOf('Blue Lane Pool'));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      expect(find.text('Place p'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("in Thimphu: Thimphu's", (tester) async {
+      await open(tester, here: const LatLng(27.4655, 89.6420));
+      expect(find.text('Thimphu’s most flexible fitness membership'), findsOneWidget);
+      expect(find.byTooltip('Find services in Thimphu'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('in Paro: Paro on the map, and its places pinned', (tester) async {
+      await open(tester,
+          here: const LatLng(27.4300, 89.4150),
+          more: [placeAt('d', 'Paro Wellness', 27.4310, 89.4100, dzongkhag: 'Paro', town: 'Bondey')]);
+      expect(find.text('Paro’s most flexible fitness membership'), findsOneWidget);
+      expect(find.byTooltip('Find services in Paro'), findsOneWidget);
+      // Chhu Gym stands by the town's centre, under the large pin: moved just clear of it.
+      expect(pinOf('Paro Wellness'), findsOneWidget);
+      expect(pinOf('Chhu Gym'), findsOneWidget);
+      expect(pinOf('Blue Lane Pool'), findsNothing);
+      expect(find.textContaining('2 places on Health Pro in Bondey'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a place far out of town in the area shown: the map draws back until it is on it', (tester) async {
+      await open(tester,
+          here: const LatLng(27.4300, 89.4150),
+          more: [placeAt('e', 'Drukgyel Retreat', 27.4950, 89.3300, dzongkhag: 'Paro', town: 'Bondey')]);
+      expect(pinOf('Drukgyel Retreat'), findsOneWidget);
+      expect(pinOf('Chhu Gym'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

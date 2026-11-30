@@ -12,6 +12,7 @@ import '../gym_routes.dart';
 import '../screens/public_screens.dart';
 import '../widgets/gym_art.dart';
 import '../widgets/gym_type.dart';
+import 'town_map.dart';
 
 /// The landing page for visitors, with a gym and health introduction and service
 /// links supplied by the modules enabled for this installation.
@@ -141,6 +142,7 @@ class _GymWelcomePageState extends ConsumerState<GymWelcomePage> {
                   // The user's layout: the photo and Where are you based,
                   // then every kind of service, then the rest.
                   _Hero(layout: layout, scroll: _scroll, onExplore: () => _scrollTo(_servicesKey)),
+                  _Reveal(child: _TownBand(layout: layout, onFindGym: _findGym)),
                   _Reveal(
                     child: _ServiceTypes(
                       key: _servicesKey,
@@ -453,11 +455,12 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
   /// Room at the stage's foot for the wave.
   static const _foot = 72.0;
 
-  /// Where the photos give way to white and the white starts turning green,
-  /// from the window's left (the client's line, a little past the middle).
+  /// Where the photos give way to the green, from the window's left (the
+  /// client's line, a little past the middle).
   double get _seam => layout.width * (layout.width >= 1280 ? 0.52 : 0.5);
 
-  /// How wide white takes to turn green past the seam.
+  /// The photos fade into deep green over about twice this, either side of
+  /// the seam, and the deep green lifts to the green over twice this past it.
   double get _feather => (layout.width * 0.09).clamp(100.0, 150.0);
 
   /// Where the words on the green start, from the window's left: clear of
@@ -479,7 +482,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
   /// edge, up to the seam, with Better mind. Stronger body. over them, and
   /// the area to choose on solid green beyond it, starting with Right near
   /// you. level with Stronger body., so the client's words read across. At
-  /// the seam the photos fade out through white into the green (_GreenSide).
+  /// the seam the photos fade straight into deep green (_GreenSide).
   Widget _wide(BuildContext context, Widget words, double top) {
     final screen = MediaQuery.sizeOf(context).height;
     final seam = _seam;
@@ -488,6 +491,9 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
     final stage = (screen - top).clamp(600.0, 920.0);
     // The words' first line, from the stage's top.
     final head = ((stage - _foot) * 0.1).clamp(48.0, 96.0);
+    // Where the photos end, solid deep green, in whole pixels; the stage's
+    // green starts there in the same deep green.
+    final photosEnd = (seam + feather * 0.5).roundToDouble();
     return ColoredBox(
       color: Colors.white,
       child: Padding(
@@ -496,19 +502,20 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
           constraints: BoxConstraints(minHeight: stage),
           child: _GreenStage(
             axis: Axis.horizontal,
-            at: seam,
+            at: photosEnd,
             feather: feather,
             child: Stack(
               children: [
+                // Sinking into deep green over a wide band either side of the seam.
                 Positioned(
                   left: 0,
                   top: 0,
                   bottom: 0,
-                  width: seam + 8,
+                  width: photosEnd,
                   child: _photos(
                     context,
                     Axis.horizontal,
-                    feather * 0.8,
+                    feather * 2.4,
                     // Deeper at the top, under the words.
                     shade: const LinearGradient(
                       begin: Alignment.topCenter,
@@ -528,7 +535,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
                 Positioned(
                   left: layout.gutter,
                   bottom: _foot + 28,
-                  width: math.min(seam - layout.gutter * 2, 600),
+                  width: math.min(seam - feather - layout.gutter, 420),
                   child: FadeSlideIn(delay: const Duration(milliseconds: 900), child: _SlideControls(show: _show)),
                 ),
                 // On the green, Right near you. level with the second line
@@ -546,31 +553,60 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
   }
 
   /// The slide show filling its space, swiped between, with [shade] over the
-  /// photos for words on them, fading out over its last [feather]
-  /// (rightwards, or down on a phone) into the white under it.
+  /// photos for words on them, sinking over its last [feather] (rightwards,
+  /// or down on a phone) into deep green, solid at its edge: the same green
+  /// the stage starts with there (_GreenSide), so the two meet without a line.
+  ///
+  /// Deep green laid over the photos rather than the photos faded out: they
+  /// are drawn a little larger than their space (they drift and lean in),
+  /// and a fade left the bit past it showing as a hairline crack at the edge
+  /// on the web (the user's catch).
   Widget _photos(BuildContext context, Axis axis, double feather, {required Gradient shade}) {
     final across = axis == Axis.horizontal;
     return ClipRect(
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (rect) {
-          final length = across ? rect.width : rect.height;
-          final from = length <= 0 ? 0.0 : ((length - feather) / length).clamp(0.0, 1.0);
-          // Eased, so neither end of the fade shows an edge.
-          return LinearGradient(
-            begin: across ? Alignment.centerLeft : Alignment.topCenter,
-            end: across ? Alignment.centerRight : Alignment.bottomCenter,
-            colors: const [Colors.black, Colors.black, Color(0xD9000000), Color(0x4D000000), Colors.transparent],
-            stops: [0, from, from + (1 - from) * 0.3, from + (1 - from) * 0.7, 1],
-          ).createShader(rect);
-        },
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _swipe(_lean(context, _SlideStage(show: _show))),
-            IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: shade))),
-          ],
-        ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _swipe(_lean(context, _SlideStage(show: _show))),
+          IgnorePointer(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(decoration: BoxDecoration(gradient: shade)),
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final length = across ? box.maxWidth : box.maxHeight;
+                    final from = length <= 0 ? 0.0 : ((length - feather) / length).clamp(0.0, 1.0);
+                    // Eased at both ends (smoothstep), so neither shows an edge.
+                    const deep = _GreenSide.deep;
+                    return DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: across ? Alignment.centerLeft : Alignment.topCenter,
+                          end: across ? Alignment.centerRight : Alignment.bottomCenter,
+                          colors: [
+                            deep.withValues(alpha: 0),
+                            deep.withValues(alpha: 0),
+                            deep.withValues(alpha: 0.043),
+                            deep.withValues(alpha: 0.156),
+                            deep.withValues(alpha: 0.316),
+                            deep.withValues(alpha: 0.5),
+                            deep.withValues(alpha: 0.684),
+                            deep.withValues(alpha: 0.844),
+                            deep.withValues(alpha: 0.957),
+                            deep,
+                            deep,
+                          ],
+                          stops: [0, from, for (var i = 1; i < 8; i++) from + (1 - from) * 0.97 * i / 8, from + (1 - from) * 0.97, 1],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -578,7 +614,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
   /// On a phone or tablet: under the bar the slides across the whole width
   /// (the way between them over their top, where a swipe moves between them)
   /// with Better mind. Stronger body. low on them, fading out at their foot
-  /// through white into the green, where Right near you. starts the area to
+  /// straight into deep green, where Right near you. starts the area to
   /// choose.
   Widget _narrow(BuildContext context, Widget words, double top) {
     final card = layout.medium ? 520.0 : 420.0;
@@ -589,7 +625,8 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
         padding: EdgeInsets.only(top: top),
         child: _GreenStage(
           axis: Axis.vertical,
-          at: card - 8,
+          // Where the photos end, solid deep green.
+          at: card,
           feather: feather,
           child: Padding(
             padding: const EdgeInsets.only(bottom: _foot + 64),
@@ -604,7 +641,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
                       _photos(
                         context,
                         Axis.vertical,
-                        feather * 0.8,
+                        feather * 1.7,
                         // A light shade under the way between them at the top,
                         // and a deeper one under the words low down.
                         shade: const LinearGradient(
@@ -628,7 +665,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
                     ],
                   ),
                 ),
-                // Past the white, on the deep green.
+                // Past the photos, on the green.
                 SizedBox(height: feather + 4),
                 _Frame(layout: layout, child: words),
               ],
@@ -640,12 +677,13 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
   }
 }
 
-/// The top's green side, past the seam [at] (across the window, or down it
-/// on a phone): the photos fade out into white just before it, and over
-/// [feather] after it the white melts through mint and the logo's bright
-/// green into a deeper green, darkest towards the far corner. Solid: nothing
-/// shows through it. Over the green, fine lines flow across it like contours
-/// on a map (the user's mockup).
+/// The top's green, under the whole stage: deep green up to [at] (across
+/// the window, or down it on a phone), where the photos end, sunk into the
+/// same deep green, so there's no white and no line between (the user's
+/// call, after Urban Company's photo fading into black), lifting to the
+/// green over twice [feather] past it, under the words, and deeper again
+/// towards the far corner. Solid: nothing shows through it. Over the green, fine lines flow
+/// across it like contours on a map (the user's mockup).
 class _GreenSide extends CustomPainter {
   final Axis axis;
   final double at;
@@ -664,22 +702,20 @@ class _GreenSide extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final across = axis == Axis.horizontal;
-    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
-    // White at the seam, full green [feather] past it, before the words.
-    final from = at;
-    final to = at + feather;
-    final side = across ? Rect.fromLTRB(from, 0, size.width, size.height) : Rect.fromLTRB(0, from, size.width, size.height);
-    final band = across ? Rect.fromLTRB(from, 0, to, size.height) : Rect.fromLTRB(0, from, size.width, to);
+    // Deep green under the photos and at the seam, the green twice
+    // [feather] past it, before the words.
+    final to = at + feather * 2;
+    final side = across ? Rect.fromLTRB(at, 0, size.width, size.height) : Rect.fromLTRB(0, at, size.width, size.height);
+    final band = across ? Rect.fromLTRB(at, 0, to, size.height) : Rect.fromLTRB(0, at, size.width, to);
     final (start, end) = across ? (Alignment.centerLeft, Alignment.centerRight) : (Alignment.topCenter, Alignment.bottomCenter);
-    // Through mint and the logo's bright green, so the seam has no edge.
     canvas.drawRect(
-      side,
+      Offset.zero & size,
       Paint()
         ..shader = LinearGradient(
           begin: start,
           end: end,
-          colors: const [Colors.white, Color(0xFFEFF9F2), Color(0xFFB9E8C6), Color(0xFF5CC27A), LightColors.logoGreen, green],
-          stops: const [0, 0.18, 0.38, 0.58, 0.76, 1],
+          colors: const [deep, Color(0xFF117045), green],
+          stops: const [0, 0.5, 1],
         ).createShader(band),
     );
     // Deeper towards the far corner, gone before the seam (no edge).
@@ -1845,34 +1881,36 @@ class _SlideControls extends StatelessWidget {
     );
   }
 
+  /// Small, on smoky glass over the photo, in white with the headline's lime
+  /// (the user's call: the white glass was too large and its colours jarred).
   Widget _panel(BuildContext context) {
     final panel = _Glass(
-      radius: 30,
+      radius: 22,
+      onPhoto: true,
       gleam: show.index,
       child: SizedBox(
-        height: 60,
+        height: 44,
         child: LayoutBuilder(
           builder: (context, box) {
             // The track needs room; in a narrow window the name takes it.
-            final roomy = box.maxWidth >= 420;
+            final roomy = box.maxWidth >= 330;
             return Row(
               children: [
-                const SizedBox(width: 24),
-                _SlideNumber(index: show.index),
-                const _FadedRule(height: 30),
+                const SizedBox(width: 16),
+                _SlideNumber(index: show.index, onPhoto: true),
+                const _FadedRule(height: 22, onPhoto: true, gap: 12),
                 if (roomy) ...[
-                  SizedBox(width: 112, child: _SlideName(index: show.index)),
-                  const SizedBox(width: 4),
-                  Expanded(child: _SlideTrack(show: show)),
-                  const SizedBox(width: 18),
-                ] else ...[
-                  Expanded(child: _SlideName(index: show.index)),
+                  SizedBox(width: 112, child: _SlideName(index: show.index, onPhoto: true)),
+                  Expanded(child: _SlideTrack(show: show, onPhoto: true)),
                   const SizedBox(width: 10),
+                ] else ...[
+                  Expanded(child: _SlideName(index: show.index, onPhoto: true)),
+                  const SizedBox(width: 6),
                 ],
                 _arrow(context, Icons.arrow_back_rounded, 'Previous slide', show.previous),
-                const SizedBox(width: 6),
+                const SizedBox(width: 4),
                 _arrow(context, Icons.arrow_forward_rounded, 'Next slide', show.next),
-                const SizedBox(width: 10),
+                const SizedBox(width: 6),
               ],
             );
           },
@@ -1880,11 +1918,11 @@ class _SlideControls extends StatelessWidget {
       ),
     );
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 600),
+      constraints: const BoxConstraints(maxWidth: 420),
       child: Row(
         children: [
           Expanded(child: panel),
-          if (!show.still) ...[const SizedBox(width: 12), _pause(context, size: 60, onPhoto: false)],
+          if (!show.still) ...[const SizedBox(width: 10), _pause(context, size: 44, onPhoto: true)],
         ],
       ),
     );
@@ -1908,28 +1946,25 @@ class _SlideControls extends StatelessWidget {
     );
   }
 
-  /// A faint hairline circle that warms to orange under the mouse.
+  /// A faint white hairline circle that lights up lime under the mouse.
   Widget _arrow(BuildContext context, IconData icon, String tooltip, VoidCallback onPressed) {
-    final ink = _Ink.of(context);
-    final hairline = ink.pick(LightColors.navy.withValues(alpha: 0.12), Colors.white.withValues(alpha: 0.16));
-    final rest = ink.heading.withValues(alpha: 0.78);
+    const lime = _GreenSide.lime;
     bool lit(Set<WidgetState> states) => states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
     return IconButton(
       onPressed: onPressed,
       tooltip: tooltip,
-      icon: Icon(icon, size: 18),
+      icon: Icon(icon, size: 16),
       style: ButtonStyle(
-        fixedSize: const WidgetStatePropertyAll(Size.square(40)),
-        minimumSize: const WidgetStatePropertyAll(Size.square(40)),
+        fixedSize: const WidgetStatePropertyAll(Size.square(32)),
+        minimumSize: const WidgetStatePropertyAll(Size.square(32)),
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
         shape: const WidgetStatePropertyAll(CircleBorder()),
-        side: WidgetStateProperty.resolveWith(
-            (states) => BorderSide(color: lit(states) ? context.brand.highlight.withValues(alpha: 0.7) : hairline)),
-        foregroundColor: WidgetStateProperty.resolveWith((states) => lit(states) ? context.brand.highlight : rest),
-        backgroundColor: WidgetStateProperty.resolveWith((states) => lit(states)
-            ? context.brand.highlight.withValues(alpha: 0.08)
-            : Colors.white.withValues(alpha: ink.dark ? 0.04 : 0.35)),
-        overlayColor: WidgetStatePropertyAll(context.brand.highlight.withValues(alpha: 0.1)),
+        side: WidgetStateProperty.resolveWith((states) =>
+            BorderSide(color: lit(states) ? lime.withValues(alpha: 0.8) : Colors.white.withValues(alpha: 0.22))),
+        foregroundColor: WidgetStateProperty.resolveWith((states) => lit(states) ? lime : Colors.white.withValues(alpha: 0.9)),
+        backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => lit(states) ? lime.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.06)),
+        overlayColor: WidgetStatePropertyAll(lime.withValues(alpha: 0.12)),
       ),
     );
   }
@@ -1949,8 +1984,8 @@ class _SlideControls extends StatelessWidget {
               builder: (context, _) => CustomPaint(
                 painter: _RingPainter(
                   value: show.progress.value,
-                  color: context.brand.highlight,
-                  soft: context.brand.themedShade(_peach),
+                  color: onPhoto ? _GreenSide.lime : context.brand.highlight,
+                  soft: onPhoto ? _GreenSide.lime.withValues(alpha: 0.3) : context.brand.themedShade(_peach),
                   track: onPhoto
                       ? Colors.white.withValues(alpha: 0.28)
                       : ink.pick(LightColors.navy.withValues(alpha: 0.08), Colors.white.withValues(alpha: 0.12)),
@@ -1965,7 +2000,7 @@ class _SlideControls extends StatelessWidget {
           icon: Icon(show.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: size * 0.38),
           style: IconButton.styleFrom(
             foregroundColor: onPhoto ? Colors.white : ink.heading.withValues(alpha: 0.85),
-            hoverColor: context.brand.highlight.withValues(alpha: 0.1),
+            hoverColor: (onPhoto ? _GreenSide.lime : context.brand.highlight).withValues(alpha: 0.12),
             fixedSize: Size.square(size),
             minimumSize: Size.square(size),
             padding: EdgeInsets.zero,
@@ -2016,13 +2051,14 @@ class _Glass extends StatelessWidget {
     final corners = BorderRadius.circular(radius);
     // An amount for light or dark, mixed while the theme switches.
     double mix(double light, double dark) => light + (dark - light) * ink.t;
+    // Over a photo, smoky navy: white words read on it whatever the photo.
     final (List<Color> wash, double sheen, Color rimTop, Color rimFoot, double shine) = onPhoto
         ? (
-            [Colors.white.withValues(alpha: 0.24), Colors.white.withValues(alpha: 0.06)],
-            0.32,
-            Colors.white.withValues(alpha: 0.75),
-            Colors.white.withValues(alpha: 0.08),
-            0.45,
+            const [Color(0x59081428), Color(0x85081428)],
+            0.1,
+            Colors.white.withValues(alpha: 0.4),
+            Colors.white.withValues(alpha: 0.06),
+            0.28,
           )
         : (
             [
@@ -2330,7 +2366,7 @@ class _SlideNumber extends StatelessWidget {
               child: Text(
                 two(index + 1),
                 style: TextStyle(
-                  fontSize: onPhoto ? 22 : 28,
+                  fontSize: onPhoto ? 20 : 28,
                   fontWeight: FontWeight.w800,
                   fontStyle: FontStyle.italic,
                   letterSpacing: -0.6,
@@ -2379,9 +2415,9 @@ class _SlideName extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          fontSize: onPhoto ? 12 : 12.5,
+          fontSize: onPhoto ? 11 : 12.5,
           fontWeight: FontWeight.w800,
-          letterSpacing: 1.8,
+          letterSpacing: onPhoto ? 1.4 : 1.8,
           height: 1.2,
           color: onPhoto ? Colors.white : ink.heading.withValues(alpha: 0.82),
           shadows: onPhoto ? const [Shadow(color: Color(0x80000000), blurRadius: 10)] : null,
@@ -2445,11 +2481,17 @@ class _SlideTrack extends StatelessWidget {
         ? Colors.white.withValues(alpha: 0.38)
         : ink.pick(LightColors.navy.withValues(alpha: 0.12), Colors.white.withValues(alpha: 0.16));
     final duration = Motion.of(context, const Duration(milliseconds: 520));
+    // Over a photo, the headline's lime.
+    final (lead, soft) = onPhoto
+        ? (_GreenSide.lime, _GreenSide.lime.withValues(alpha: 0.35))
+        : (context.brand.highlight, context.brand.themedShade(_peach));
     const gap = 4.0;
     return LayoutBuilder(
       builder: (context, box) {
+        // Too little room for a line each (large text): none.
+        if (box.maxWidth < 48) return const SizedBox.shrink();
         // The one showing is three shares wide, the rest one each.
-        final share = ((box.maxWidth - gap * (_slides.length - 1)) / (_slides.length + 2)).clamp(0.0, 400.0);
+        final share =((box.maxWidth - gap * (_slides.length - 1)) / (_slides.length + 2)).clamp(0.0, 400.0);
         return Row(
           children: [
             for (var i = 0; i < _slides.length; i++) ...[
@@ -2475,12 +2517,12 @@ class _SlideTrack extends StatelessWidget {
                         height: i == show.index ? 3 : 2,
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            colors: i == show.index ? [context.brand.themedShade(_peach), context.brand.highlight] : [rest, rest],
+                            colors: i == show.index ? [soft, lead] : [rest, rest],
                           ),
                           borderRadius: BorderRadius.circular(2),
                           boxShadow: [
                             BoxShadow(
-                              color: context.brand.highlight.withValues(alpha: i == show.index ? 0.35 : 0),
+                              color: lead.withValues(alpha: i == show.index ? 0.35 : 0),
                               blurRadius: 10,
                             ),
                           ],
@@ -2666,6 +2708,212 @@ class _RevealItemState extends State<_RevealItem> with SingleTickerProviderState
       builder: (context, child) => Opacity(
         opacity: _t.value,
         child: Transform.translate(offset: Offset(0, 40 * (1 - _t.value)), child: child),
+      ),
+    );
+  }
+}
+
+// ─── Your town ─────────────────────────────────────────────────────────────
+
+/// Under the words on the map: a lime light, how many places are on Health
+/// Pro there, and Explore (Find services), on frosted glass that brightens
+/// under the mouse.
+class _PlacesPill extends StatefulWidget {
+  final int count;
+  final String where;
+  final VoidCallback onTap;
+
+  const _PlacesPill({required this.count, required this.where, required this.onTap});
+
+  @override
+  State<_PlacesPill> createState() => _PlacesPillState();
+}
+
+class _PlacesPillState extends State<_PlacesPill> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    const lime = _GreenSide.lime;
+    final places = widget.count == 1 ? '1 place' : '${widget.count} places';
+    return Semantics(
+      button: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Pressable(
+            child: AnimatedContainer(
+              duration: Motion.of(context, Motion.hover),
+              curve: Motion.ease,
+              padding: const EdgeInsets.fromLTRB(14, 9, 16, 9),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: _hover ? 0.14 : 0.08),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: lime.withValues(alpha: _hover ? 0.6 : 0.3)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: lime,
+                      shape: BoxShape.circle,
+                      boxShadow: [BoxShadow(color: lime, blurRadius: 8)],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: '$places on Health Pro ${widget.where}'),
+                        TextSpan(text: '  ·  ', style: TextStyle(color: Colors.white.withValues(alpha: 0.4))),
+                        const TextSpan(text: 'Explore', style: TextStyle(color: lime, fontWeight: FontWeight.w700)),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  AnimatedSlide(
+                    offset: Offset(_hover ? 0.25 : 0, 0),
+                    duration: Motion.of(context, Motion.hover),
+                    child: const Icon(Icons.arrow_forward_rounded, size: 16, color: lime),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The middle of [places] (they have locations); null for none.
+LatLng? _middleOf(List<Venue> places) {
+  if (places.isEmpty) return null;
+  var lat = 0.0, lng = 0.0;
+  for (final v in places) {
+    lat += v.latitude!;
+    lng += v.longitude!;
+  }
+  return LatLng(lat / places.length, lng / places.length);
+}
+
+/// Under the top (the user's call, after cult.fit's map): the visitor's town
+/// at night (the user's call: the town of the area the page shows, chosen or
+/// where they are; Thimphu's streets under "Bhutan's" until that's known), its real streets tipped back
+/// into the distance in the top's greens, a pin on every place on Health Pro
+/// there (each opens its page) and Health Pro's own over the town's centre
+/// (it opens Find services), with "Paro's most flexible fitness membership"
+/// (the town's name in the top's lime) over the near end. Smaller than the
+/// top (the user's call).
+class _TownBand extends ConsumerWidget {
+  final _Layout layout;
+  final VoidCallback onFindGym;
+
+  const _TownBand({required this.layout, required this.onFindGym});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Every place registered on Health Pro (verified), each pinned where it
+    // was registered: a new one shows by itself.
+    final venues = ref.watch(moduleVenuesProvider(gymModuleKey)).valueOrNull ?? const <Venue>[];
+    final area = ref.watch(_shownAreaProvider);
+    // The places of the area chosen (or where they are); the map's town is
+    // the one in among them, and the map takes in every one of them.
+    final inArea = [for (final v in venues) if (area != null && v.hasLocation && _inArea(area, v)) v];
+    final town = MapTown.pick(dzongkhag: area?.dzongkhag, here: _middleOf(inArea) ?? ref.watch(myLocationProvider));
+    final focus = area != null ? inArea : [for (final v in venues) if (v.hasLocation && v.dzongkhag == town.dzongkhag) v];
+    // Every place there, pinned or not yet (no spot on the map given).
+    final counted = area == null ? venues : [for (final v in venues) if (_inArea(area, v)) v];
+    // No town named that may not be theirs (the user's call): Bhutan's, over
+    // the capital's streets, until their location (in Bhutan) or chosen area
+    // is known.
+    final place = area == null ? 'Bhutan' : town.name;
+    final size = layout.wide ? 40.0 : (layout.medium ? 34.0 : 26.0);
+    final corners = BorderRadius.circular(layout.wide ? 28 : 22);
+    final caption = Padding(
+      padding: EdgeInsets.fromLTRB(24, 0, 24, layout.wide ? 40 : 30),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'HEALTH PRO',
+            style: TextStyle(
+              fontSize: layout.medium ? 12.5 : 11.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 3,
+              color: Colors.white.withValues(alpha: 0.8),
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Fading over to their town once it's known.
+          AnimatedSwitcher(
+            duration: Motion.of(context, Motion.card),
+            child: Text.rich(
+              key: ValueKey(place),
+              TextSpan(children: [
+                TextSpan(text: '$place’s', style: const TextStyle(color: _GreenSide.lime)),
+                // One line on a computer; two on a tablet, the break before fitness.
+                TextSpan(text: layout.medium && !layout.wide ? ' most flexible\nfitness membership' : ' most flexible fitness membership'),
+              ]),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: size,
+                fontWeight: FontWeight.w800,
+                height: 1.08,
+                letterSpacing: -size * 0.03,
+                color: Colors.white,
+                shadows: const [Shadow(color: Color(0x99000000), blurRadius: 24)],
+              ),
+            ),
+          ),
+          // How many places are on the map: every one registered there
+          // (across Bhutan until the area is known).
+          if (counted.isNotEmpty) ...[
+            SizedBox(height: layout.medium ? 16 : 12),
+            _PlacesPill(
+              count: counted.length,
+              where: area == null ? 'across Bhutan' : 'in ${area.town ?? area.dzongkhag}',
+              onTap: onFindGym,
+            ),
+          ],
+        ],
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.only(top: layout.section * 0.5),
+      child: _Frame(
+        layout: layout,
+        child: DecoratedBox(
+          decoration: BoxDecoration(borderRadius: corners, boxShadow: _Ink.of(context).shadow(light: 0.1, blur: 32, dy: 12)),
+          child: ClipRRect(
+            borderRadius: corners,
+            child: SizedBox(
+              // Room under the pins for the words and the count.
+              height: layout.wide ? 470 : (layout.medium ? 450 : 420),
+              child: TownMap(
+                town: town,
+                places: venues,
+                focus: focus,
+                shown: _Revealed.of(context),
+                beat: _Beat.of(context),
+                // Big enough to read each place's icon in its pin.
+                pinSize: layout.wide ? 28 : 24,
+                onPlace: (place) => context.push(GymRoutes.gymFor(place.id)),
+                onCentre: onFindGym,
+                caption: caption,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

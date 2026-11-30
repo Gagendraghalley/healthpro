@@ -1399,7 +1399,7 @@ class JoinGymCard extends ConsumerWidget {
               style: TextStyle(color: brand.body, height: 1.4)),
           const SizedBox(height: 14),
           FilledButton.icon(
-            onPressed: () => context.go(CoreRoutes.signInFor(GymRoutes.gymJoinFor(gym.id))),
+            onPressed: () => context.push(CoreRoutes.signInFor(GymRoutes.gymJoinFor(gym.id))),
             icon: const Icon(Icons.login_rounded),
             label: const Text('Sign in to ask to join'),
           ),
@@ -1547,7 +1547,7 @@ class TrainHereCard extends ConsumerWidget {
       text = 'Sign in or create a free Health Pro account, then apply with your trainer profile and certificates.';
       label = 'Sign in to apply as a trainer';
       icon = Icons.login_rounded;
-      onPressed = () => context.go(CoreRoutes.signInFor(GymRoutes.gymFor(gym.id)));
+      onPressed = () => context.push(CoreRoutes.signInFor(GymRoutes.gymFor(gym.id)));
     } else if (here?.status == TrainerStatus.verified) {
       text = 'You train here. The front desk scans your QR code when you arrive.';
       label = 'My times and members';

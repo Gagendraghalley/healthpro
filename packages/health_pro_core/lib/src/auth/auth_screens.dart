@@ -263,7 +263,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _GoogleReturns
         AuthSwitchLink(
           question: "Don't have an account?",
           action: 'Register here',
-          onPressed: () => context.pushReplacement(CoreRoutes.signUpFor(widget.next)),
+          // The same page (or panel) stays; only what's on it changes.
+          onPressed: () => context.replace(CoreRoutes.signUpFor(widget.next)),
         ),
       ],
     );
@@ -436,8 +437,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _GoogleReturns
         AuthSwitchLink(
           question: 'Already have an account?',
           action: 'Sign in here',
-          onPressed: () => context.pushReplacement(
-              widget.next == null ? CoreRoutes.signIn : CoreRoutes.signInFor(widget.next!)),
+          onPressed: () =>
+              context.replace(widget.next == null ? CoreRoutes.signIn : CoreRoutes.signInFor(widget.next!)),
         ),
       ],
     );
@@ -574,6 +575,7 @@ class _VerifyCodeScreenState extends ConsumerState<VerifyCodeScreen> {
     }
     return AuthLayout(
       side: pending.purpose == CodePurpose.signUp ? AuthSide.join : AuthSide.signIn,
+      icon: Icons.mark_email_unread_rounded,
       title: 'Check your email',
       subtitle: 'We emailed a 6-digit code to',
       children: [

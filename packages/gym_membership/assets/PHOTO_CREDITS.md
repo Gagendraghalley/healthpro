@@ -15,3 +15,11 @@ permission needed): https://unsplash.com/license
 | mountains.jpg | https://images.unsplash.com/photo-1544735716-392fe2489ffa (Himalaya, Nepal) |
 
 Swap in photos of real Bhutanese gyms when there are some: same file names.
+
+# Welcome page town maps
+
+`welcome/town_<key>.bin` are the roads and rivers around Bhutan's 23 main
+towns from OpenStreetMap, © OpenStreetMap contributors, under the Open
+Database License (https://www.openstreetmap.org/copyright). The page credits
+it in the map's corner. Rebuild them with `python3 tool/town_roads.py`
+(from packages/gym_membership).

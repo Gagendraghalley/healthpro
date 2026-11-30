@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,6 +14,7 @@ import '../masters/master_screens.dart';
 import '../masters/service_type_screens.dart';
 import '../auth/auth_repository.dart';
 import '../auth/auth_screens.dart';
+import '../auth/auth_sheet.dart';
 import '../auth/sign_in_return.dart';
 import '../errors/error_reporter.dart';
 import '../legal/legal_pages.dart';
@@ -30,6 +32,11 @@ import '../venues/venue_staff_screen.dart';
 import '../widgets/open_from_link.dart';
 import 'core_routes.dart';
 import 'route_guard.dart';
+
+/// A sign-in page, as go_router's own page would be but slid in from the
+/// right over the page it was opened from (AuthSheetPage).
+Page<void> _authPage(GoRouterState s, Widget child) =>
+    AuthSheetPage<void>(key: s.pageKey, name: s.name ?? s.path, restorationId: s.pageKey.value, child: child);
 
 /// The app's router: the core's pages and every registered module's. Hash
 /// URLs on the web (/#/gyms), so links work on any static host.
@@ -90,9 +97,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: CoreRoutes.root, builder: (_, __) => const NotFoundScreen()),
       GoRoute(path: CoreRoutes.welcome, builder: (_, __) => const WelcomeScreen()),
-      GoRoute(path: CoreRoutes.signIn, builder: (_, s) => SignInScreen(next: safeNext(s.uri.queryParameters['next']))),
-      GoRoute(path: CoreRoutes.signUp, builder: (_, s) => SignUpScreen(next: safeNext(s.uri.queryParameters['next']))),
-      GoRoute(path: CoreRoutes.verify, builder: (_, __) => const VerifyCodeScreen()),
+      // A panel over the page they were opened from (AuthSheetPage).
+      GoRoute(
+        path: CoreRoutes.signIn,
+        pageBuilder: (_, s) => _authPage(s, SignInScreen(next: safeNext(s.uri.queryParameters['next']))),
+      ),
+      GoRoute(
+        path: CoreRoutes.signUp,
+        pageBuilder: (_, s) => _authPage(s, SignUpScreen(next: safeNext(s.uri.queryParameters['next']))),
+      ),
+      GoRoute(path: CoreRoutes.verify, pageBuilder: (_, s) => _authPage(s, const VerifyCodeScreen())),
       GoRoute(
         path: CoreRoutes.setCode,
         builder: (_, s) => SetCodeScreen(next: safeNext(s.uri.queryParameters['next'])),
