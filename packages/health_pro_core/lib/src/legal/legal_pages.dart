@@ -58,15 +58,15 @@ enum LegalDoc {
 const _c = LegalInfo.company;
 
 const _privacyIntro = [
-  'Health Pro connects gyms in Bhutan with their members and trainers. It is run by $_c. This page explains what '
+  'Health Pro connects services in Bhutan with their members and trainers. It is run by $_c. This page explains what '
       'Health Pro keeps about you, why, who can see it, and what you can do about it.',
-  'Each gym decides what it records about its own members; $_c runs the system for the gym and the Health Pro team '
+  'Each service decides what it records about its own members; $_c runs the system for the service and the Health Pro team '
       'looks after it.',
 ];
 
 const _privacySummary = [
   'We don\'t sell your information or use it for advertising.',
-  'A gym sees only its own members, and its staff see what their role allows.',
+  'A service sees only its own members, and its staff see what their role allows.',
   'Everything travels encrypted, and your sign-in code is stored scrambled.',
   'You can correct your details, or delete your account, at any time.',
 ];
@@ -75,36 +75,36 @@ const _privacySections = [
   LegalSection(Icons.inventory_2_outlined, 'What we keep', [
     '• Your account: your name, email, phone number (if you give it), profile photo, and preferences such as '
         'colours and light or dark. Your 6-digit sign-in code is stored scrambled, so no one can read it.',
-    '• When a gym registers you as a member: your name, phone, email, dzongkhag and village, occupation, '
+    '• When a service registers you as a member: your name, phone, email, dzongkhag and village, occupation, '
         'emergency contact, blood group, date of birth, the date you joined, your package, any medical issues you '
-        'tell the gym, and a photo taken at the desk.',
-    '• What you do at gyms: memberships and renewals, check-ins (date and time), payments (amount, how you paid, and '
+        'tell the service, and a photo taken at the desk.',
+    '• What you do at services: memberships and renewals, check-ins (date and time), payments (amount, how you paid, and '
         'the bank journal number (JRN) for online payments), requests to join, your trainer, and reviews you write.',
-    '• Trainers: your profile, certificates, timings, the gyms you work at, and your attendance at each.',
-    '• Gyms: business details, contact details, location, photos, video links, prices, and the bank details and '
+    '• Trainers: your profile, certificates, timings, the services you work at, and your attendance at each.',
+    '• Services: business details, contact details, location, photos, video links, prices, and the bank details and '
         'payment QR code members pay with.',
     '• Notifications: if you allow them, an address your browser or phone gives us to deliver them.',
     '• Errors: when the app goes wrong, what went wrong, the page, the kind of device, and your account if you are '
         'signed in, so we can fix it. Kept 90 days.',
-    '• Near me: your location is used on your device to sort gyms by distance. We don\'t store it.',
+    '• Near me: your location is used on your device to sort services by distance. We don\'t store it.',
     '• Ask AI: your question is sent to Cloudflare\'s AI service to be answered. We keep only when you asked (for '
         'the daily limit), not the question.',
   ]),
   LegalSection(Icons.lightbulb_outline_rounded, 'Why we use it', [
     '• To run your membership: check-ins with your QR code, renewals, payments and reminders.',
-    '• So your gym knows who you are and can keep you safe: your emergency contact, blood group and medical issues '
-        'are there for the gym to help you if something happens.',
+    '• So your service knows who you are and can keep you safe: your emergency contact, blood group and medical issues '
+        'are there for the service to help you if something happens.',
     '• To send you codes to sign in, and notifications about your membership, payments and trainers.',
-    '• To show gyms and trainers to people looking for one, with their reviews.',
+    '• To show services and trainers to people looking for one, with their reviews.',
     '• To keep Health Pro safe and working, and to fix errors.',
   ]),
   LegalSection(Icons.visibility_outlined, 'Who can see it', [
-    '• The gyms you are a member of: their staff, by their role (front desk, managers, owner). A gym sees only its '
+    '• The services you are a member of: their staff, by their role (front desk, managers, owner). A service sees only its '
         'own members.',
     '• Your trainer sees what they need to train you.',
     '• The Health Pro team at $_c, to support you and run the service.',
-    '• Everyone: gym profiles, trainers\' public profiles, and reviews (with the reviewer\'s name). Profile photos, '
-        'gym photos, and trainers\' photos and certificates are public pictures: anyone with their link can see '
+    '• Everyone: service profiles, trainers\' public profiles, and reviews (with the reviewer\'s name). Profile photos, '
+        'service photos, and trainers\' photos and certificates are public pictures: anyone with their link can see '
         'them. Members\' photos taken at the desk are not public.',
     '• Companies that run parts of Health Pro for us, only for that: Supabase (our database, sign-in and file '
         'storage, on servers in Singapore), Cloudflare (the website and Ask AI), Google (sends our emails), '
@@ -112,24 +112,24 @@ const _privacySections = [
     '• Anyone the law of Bhutan requires us to tell.',
   ]),
   LegalSection(Icons.schedule_rounded, 'How long we keep it', [
-    'While you have an account, or are a member of a gym. When you delete your account (Account, then Delete '
+    'While you have an account, or are a member of a service. When you delete your account (Account, then Delete '
         'account), your profile, memberships, check-ins, staff places, reviews and notifications are deleted. '
-        'Payments stay in the gyms\' records, without your name, because gyms need them for their accounts.',
-    'A gym keeps the member record it made for you at the desk until it removes it: ask the gym. Copies kept as '
+        'Payments stay in the services\' records, without your name, because services need them for their accounts.',
+    'A service keeps the member record it made for you at the desk until it removes it: ask the service. Copies kept as '
         'backups are replaced over time.',
   ]),
   LegalSection(Icons.tune_rounded, 'Your choices', [
-    '• See and correct your details in Account, then Edit profile; ask your gym to correct its record of you.',
+    '• See and correct your details in Account, then Edit profile; ask your service to correct its record of you.',
     '• Turn notifications off on the Notifications page, or in your browser or phone.',
     '• Delete your account at any time in Account.',
     '• Write to us for a copy of what we keep about you, or to have something corrected or removed. We answer '
         'within 30 days.',
   ]),
   LegalSection(Icons.family_restroom_rounded, 'Children', [
-    'If you are under 18, a parent or guardian should agree to you joining a gym and giving your details.',
+    'If you are under 18, a parent or guardian should agree to you joining a service and giving your details.',
   ]),
   LegalSection(Icons.lock_outline_rounded, 'Keeping it safe', [
-    'Everything travels encrypted (HTTPS). The database itself decides who may see what, so each person, gym and '
+    'Everything travels encrypted (HTTPS). The database itself decides who may see what, so each person, service and '
         'trainer sees only what they are allowed to. No system is perfect: if something looks wrong, tell us.',
   ]),
   LegalSection(Icons.update_rounded, 'Changes', [
@@ -138,14 +138,14 @@ const _privacySections = [
 ];
 
 const _termsIntro = [
-  'Health Pro connects gyms in Bhutan with their members and trainers. It is run by $_c. By creating an account or '
+  'Health Pro connects services in Bhutan with their members and trainers. It is run by $_c. By creating an account or '
       'using Health Pro, you agree to these terms and to the privacy policy.',
 ];
 
 const _termsSummary = [
   'Give true details, and keep your sign-in code and QR code to yourself.',
-  'Your membership, its prices and refunds are between you and your gym.',
-  'You pay the gym directly: Health Pro never holds your money.',
+  'Your membership, its prices and refunds are between you and your service.',
+  'You pay the service directly: Health Pro never holds your money.',
   'Health Pro and Ask AI give general information, not medical advice.',
 ];
 
@@ -155,26 +155,26 @@ const _termsSections = [
     '• One account is for one person. You are responsible for what is done with yours; tell us if someone else '
         'used it.',
   ]),
-  LegalSection(Icons.fitness_center_rounded, 'Your gym and your membership', [
-    'Your membership is between you and your gym. The gym sets its packages, prices, opening hours, rules, and its '
-        'cancellation and refund policy. $_c doesn\'t run the gyms and isn\'t part of that agreement.',
-    'Your Health Pro QR code is yours alone: don\'t share it. A gym may turn you away when your membership has run '
+  LegalSection(Icons.fitness_center_rounded, 'Your service and your membership', [
+    'Your membership is between you and your service. The service sets its packages, prices, opening hours, rules, and its '
+        'cancellation and refund policy. $_c doesn\'t run the services and isn\'t part of that agreement.',
+    'Your Health Pro QR code is yours alone: don\'t share it. A service may turn you away when your membership has run '
         'out, or when the person showing the code isn\'t you.',
   ]),
   LegalSection(Icons.payments_outlined, 'Payments', [
-    'You pay the gym directly: at the desk, or by bank transfer to the gym\'s account with the journal number (JRN). '
-        'Health Pro doesn\'t take or hold your money. A renewal starts once the gym confirms your payment. For a '
-        'refund, ask the gym.',
+    'You pay the service directly: at the desk, or by bank transfer to the service\'s account with the journal number (JRN). '
+        'Health Pro doesn\'t take or hold your money. A renewal starts once the service confirms your payment. For a '
+        'refund, ask the service.',
   ]),
   LegalSection(Icons.favorite_border_rounded, 'Your health', [
-    'Talk to a doctor before you start exercising if you have a health condition, tell your gym about any medical '
-        'issues, and follow your gym\'s and trainer\'s instructions. What Health Pro and Ask AI tell you is general '
+    'Talk to a doctor before you start exercising if you have a health condition, tell your service about any medical '
+        'issues, and follow your service\'s and trainer\'s instructions. What Health Pro and Ask AI tell you is general '
         'information, not medical advice.',
   ]),
-  LegalSection(Icons.storefront_outlined, 'Gyms, staff and trainers', [
-    '• Keep your details true: the gym\'s profile and prices, and trainers\' certificates.',
+  LegalSection(Icons.storefront_outlined, 'Services, staff and trainers', [
+    '• Keep your details true: the service\'s profile and prices, and trainers\' certificates.',
     '• Use members\' details only to run their memberships, keep them confidential, and follow the law.',
-    '• $_c may check a gym or trainer, and hide or remove one that is false or misused.',
+    '• $_c may check a service or trainer, and hide or remove one that is false or misused.',
   ]),
   LegalSection(Icons.rate_review_outlined, 'Reviews and what you add', [
     'Reviews must be honest and about your own experience: no abuse, hate, other people\'s personal details or '
@@ -183,12 +183,12 @@ const _termsSections = [
   ]),
   LegalSection(Icons.block_rounded, 'Don\'t misuse Health Pro', [
     'Don\'t try to get into other people\'s accounts or information, break or overload the system, copy its contents '
-        'in bulk, or set up false gyms or profiles.',
+        'in bulk, or set up false services or profiles.',
   ]),
   LegalSection(Icons.report_problem_outlined, 'When things go wrong', [
     'We work to keep Health Pro running, but it may sometimes be unavailable or have mistakes, and its features may '
-        'change. Health Pro is provided as it is. As far as the law allows, $_c isn\'t responsible for a gym\'s '
-        'services, for injuries at a gym, or for losses because Health Pro wasn\'t available. Nothing here takes away '
+        'change. Health Pro is provided as it is. As far as the law allows, $_c isn\'t responsible for a service\'s '
+        'services, for injuries at a service, or for losses because Health Pro wasn\'t available. Nothing here takes away '
         'rights you have by law.',
   ]),
   LegalSection(Icons.logout_rounded, 'Ending', [
@@ -601,7 +601,7 @@ class _Contact extends StatelessWidget {
                 Text('Contact us', style: TextStyle(color: brand.ink, fontSize: 16, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
                 if (email.isEmpty)
-                  Text('Our contact address for ${LegalInfo.company} is coming soon. Until then, ask at your gym\'s front '
+                  Text('Our contact address for ${LegalInfo.company} is coming soon. Until then, ask at your service\'s front '
                       'desk, and they will pass it on.', style: text)
                 else
                   Wrap(

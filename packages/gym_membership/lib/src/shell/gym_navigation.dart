@@ -47,11 +47,11 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
       isSetUp: false,
       homeRoute: setUp,
       sections: [
-        NavSection(items: [NavDestination(label: 'Set up your gym', icon: Icons.rocket_launch_outlined, art: Art3D.rocket, route: setUp)]),
+        NavSection(items: [NavDestination(label: 'Set up your service', icon: Icons.rocket_launch_outlined, art: Art3D.rocket, route: setUp)]),
       ],
       actions: [
         ServiceAction(
-            label: 'Set up your gym',
+            label: 'Set up your service',
             icon: Icons.add_business_rounded,
             art: Art3D.rocket,
             route: setUp,
@@ -97,7 +97,7 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
       if (a.can(GymPermission.register))
         NavDestination(label: 'Register member', icon: Icons.person_add_alt_1_outlined, art: Art3D.memo, route: register),
       if (a.can(GymPermission.register))
-        NavDestination(label: 'Gym QR code', icon: Icons.qr_code_2_rounded, art: Art3D.phoneScan, route: GymRoutes.gymQrFor(id)),
+        NavDestination(label: 'Service QR code', icon: Icons.qr_code_2_rounded, art: Art3D.phoneScan, route: GymRoutes.gymQrFor(id)),
     ]),
     NavSection(title: 'Requests', icon: Icons.inbox_rounded, art: Art3D.inbox, color: BrandColors.amber, items: [
       if (answersJoins)
@@ -153,7 +153,7 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
       if (a.can(VenuePermission.roles))
         NavDestination(label: 'Roles & permissions', icon: Icons.verified_user_outlined, art: Art3D.key, route: CoreRoutes.venueRolesFor(id)),
       if (a.can(VenuePermission.edit))
-        NavDestination(label: 'Gym settings', icon: Icons.tune_rounded, art: Art3D.tools, route: CoreRoutes.editVenueFor(id)),
+        NavDestination(label: 'Service settings', icon: Icons.tune_rounded, art: Art3D.tools, route: CoreRoutes.editVenueFor(id)),
       if (a.can(VenuePermission.edit))
         NavDestination(label: 'Membership settings', icon: Icons.card_membership_rounded, art: Art3D.knobs, route: GymRoutes.settingsFor(id)),
       if (a.can(GymPermission.activity))
@@ -176,7 +176,7 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
         ref.read(rememberedGymProvider.notifier).state = gymId;
         return GymRoutes.dashboardFor(gymId);
       },
-      addLabel: 'Register another gym',
+      addLabel: 'Register another service',
       addRoute: setUp,
     ),
     sections: [for (final s in sections) if (s.items.isNotEmpty) s],
@@ -311,7 +311,7 @@ class GymOverviewCard extends ConsumerWidget {
       icon: icon,
       color: color,
       name: name,
-      subtitle: 'Run your gym on Health Pro',
+      subtitle: 'Run your service on Health Pro',
       status: StatusChip(label: 'Not set up', color: context.colors.tertiary),
       onOpen: () => context.go(CoreRoutes.registerVenue),
       actions: [
@@ -319,16 +319,16 @@ class GymOverviewCard extends ConsumerWidget {
           onPressed: () => context.go(CoreRoutes.registerVenue),
           style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
           icon: const Icon(Icons.rocket_launch_outlined, size: 18),
-          label: const Text('Set up your gym'),
+          label: const Text('Set up your service'),
         ),
         Text(
-          'Work at a gym? Its owner adds you on its Staff page; it shows here as soon as they do.',
+          'Work at a service? Its owner adds you on its Staff page; it shows here as soon as they do.',
           style: TextStyle(color: muted, fontSize: 12.5),
         ),
       ],
       child: Column(
         children: [
-          step(1, 'Register your gym.', 'Its name, place and how members pay.'),
+          step(1, 'Register your service.', 'Its name, place and how members pay.'),
           step(2, 'Add your packages.', 'What the front desk sells, and the prices.'),
           step(3, 'Register members.', 'Photo, package and a QR card they show at the counter.'),
         ],

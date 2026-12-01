@@ -123,7 +123,7 @@ void main() {
     expect(titles(hits, 'Members'), ['Pema Dorji']);
     expect(titles(hits, 'Join requests'), ['Pema Lhamo'], reason: 'only where they register members');
     expect(titles(hits, 'Packages'), isEmpty);
-    expect(hits.where((h) => h.group != 'Gyms').every((h) => h.route.startsWith('/gyms/$gymId/manage/')), isTrue,
+    expect(hits.where((h) => h.group != 'Services').every((h) => h.route.startsWith('/gyms/$gymId/manage/')), isTrue,
         reason: 'every one opens a page of theirs');
     expect(hits.first.subtitle, contains('Druk Fitness Club'), reason: 'with two gyms, it says which');
   });
@@ -146,8 +146,8 @@ void main() {
   test('someone working at no gym finds nothing in gym management, only gyms on Health Pro', () async {
     final repo = _Repo();
     final hits = await _search(const [], repo, 'pema');
-    expect(hits.map((h) => h.group).toSet(), {'Gyms'});
-    expect(titles(hits, 'Gyms'), ['Pema Gym']);
+    expect(hits.map((h) => h.group).toSet(), {'Services'});
+    expect(titles(hits, 'Services'), ['Pema Gym']);
     expect(hits.single.route, GymRoutes.gymFor(pemaGymId));
     expect(repo.asked, isEmpty);
   });
@@ -164,7 +164,7 @@ void main() {
     expect(hits.firstWhere((h) => h.group == 'Offers').route, GymRoutes.offersFor(gymId, open: 'o-$gymId'));
     expect(hits.firstWhere((h) => h.group == 'Enquiries & trials').route, GymRoutes.enquiriesFor(gymId, open: 'e-$gymId'));
     expect(hits.firstWhere((h) => h.group == 'Join requests').route, GymRoutes.requestsFor(gymId, open: 'r-$gymId'));
-    expect(titles(hits, 'Gyms'), ['Pema Gym'], reason: 'their own gym is not found again');
+    expect(titles(hits, 'Services'), ['Pema Gym'], reason: 'their own gym is not found again');
   });
 
   test('a payment is found by its JRN', () async {
@@ -187,6 +187,6 @@ void main() {
         memberOf: const [MyGym(venueId: pemaGymId, venueName: 'Pema Gym', place: 'Thimphu', memberCode: 'HP-0042')]);
     expect(titles(hits, 'My services'), ['Pema Gym']);
     expect(hits.firstWhere((h) => h.group == 'My services').route, GymRoutes.myGymFor(pemaGymId));
-    expect(titles(hits, 'Gyms'), isEmpty, reason: 'already found as theirs');
+    expect(titles(hits, 'Services'), isEmpty, reason: 'already found as theirs');
   });
 }

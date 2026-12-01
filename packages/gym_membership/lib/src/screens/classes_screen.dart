@@ -150,9 +150,9 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
                         icon: Icons.event_note_outlined,
                         title: 'No classes yet',
                         message: canEdit
-                            ? 'Add the gym\'s classes (yoga, zumba...): the day, time, length and how many places. Members book them on My gym, '
+                            ? 'Add the service\'s classes (yoga, zumba...): the day, time, length and how many places. Members book them on My service, '
                                 'and anyone on Health Pro on your public page.'
-                            : 'The gym\'s staff add its classes here.',
+                            : 'The service\'s staff add its classes here.',
                         actionLabel: canEdit ? 'Add a class' : null,
                         onAction: canEdit ? _edit : null,
                       )
@@ -216,7 +216,7 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
                             if (!canEdit)
                               Padding(
                                 padding: const EdgeInsets.only(top: 10, left: 2),
-                                child: Text('The gym\'s staff with Classes change the timetable.',
+                                child: Text('The service\'s staff with Classes change the timetable.',
                                     style: TextStyle(color: context.brand.muted, fontSize: 12.5)),
                               ),
                           ],
@@ -445,7 +445,7 @@ class _RegisteredToDateState extends ConsumerState<_RegisteredToDate> {
           return const EmptyState(
             icon: Icons.groups_outlined,
             title: 'No bookings yet',
-            message: 'Everyone who books a class shows here: members of the gym, and anyone else on Health Pro.',
+            message: 'Everyone who books a class shows here: members of the service, and anyone else on Health Pro.',
           );
         }
         final people = r.registrants.where(_matches).toList();
@@ -1231,7 +1231,7 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
                   onChanged: (v) => setState(() => _open = v),
                   title: const Text('Open to everyone on Health Pro'),
                   subtitle: Text(_open
-                      ? 'Anyone with a Health Pro account can book it, member of the gym or not'
+                      ? 'Anyone with a Health Pro account can book it, member of the service or not'
                       : 'Only members with a package can book it. Places booked already stay'),
                 ),
                 if (_old != null)

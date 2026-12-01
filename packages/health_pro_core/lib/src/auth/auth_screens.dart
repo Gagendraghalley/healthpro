@@ -76,7 +76,7 @@ class WelcomeScreen extends ConsumerWidget {
           const Center(child: HealthProLogo(height: 150)),
           const SizedBox(height: 4),
           Text(
-            'Gyms across Bhutan, with one account.',
+            'Services across Bhutan, with one account.',
             textAlign: TextAlign.center,
             style: context.text.titleMedium?.copyWith(color: context.brand.muted, fontWeight: FontWeight.w500),
           ),
@@ -101,7 +101,7 @@ class WelcomeScreen extends ConsumerWidget {
           TextButton.icon(
             onPressed: () => context.push(CoreRoutes.registerVenue),
             icon: const Icon(Icons.storefront_rounded),
-            label: const Text('Run a gym? Register your venue'),
+            label: const Text('Run a service? Register your venue'),
           ),
         ],
       ),
@@ -405,7 +405,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _GoogleReturns
                   onFieldSubmitted: (_) => _submit(),
                   decoration: const InputDecoration(
                     labelText: 'Phone number',
-                    helperText: 'Optional: so your gym can reach you',
+                    helperText: 'Optional: so your service can reach you',
                     prefixIcon: Icon(Icons.phone_outlined),
                   ),
                   validator: Validators.phone,
@@ -419,7 +419,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _GoogleReturns
           icon: Icons.mark_email_unread_outlined,
           text: "We'll email you a 6-digit code to confirm it's you, then you choose "
               'your own 6-digit code to sign in with. The same account works on the website and in the app.'
-              '${asTrainer ? ' Then you set up your trainer profile: gyms check it before members can choose you.' : ''}',
+              '${asTrainer ? ' Then you set up your trainer profile: services check it before members can choose you.' : ''}',
         ),
         if (_error != null) ...[const SizedBox(height: 14), AuthError(_error!)],
         const SizedBox(height: 22),
@@ -916,7 +916,7 @@ class _AddPhoneScreenState extends ConsumerState<AddPhoneScreen> {
     return AuthLayout(
       side: AuthSide.join,
       title: 'Add Your Phone Number',
-      subtitle: "Google doesn't share it. It lets your gym reach you about your membership.",
+      subtitle: "Google doesn't share it. It lets your service reach you about your membership.",
       children: [
         Form(
           key: _form,

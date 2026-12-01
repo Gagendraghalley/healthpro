@@ -163,11 +163,11 @@ void main() {
 
   testWidgets('a new gym: getting it ready, step by step, from its own records', (tester) async {
     await showDashboard(tester, computer, newGym: true);
-    expect(find.text('Get your gym ready'), findsOneWidget);
+    expect(find.text('Get your service ready'), findsOneWidget);
     expect(find.text('0 of 3 done'), findsOneWidget);
     expect(find.text('Create your first membership package'), findsOneWidget);
     expect(find.text('Register your first member'), findsOneWidget);
-    expect(find.text('Add your gym staff'), findsOneWidget);
+    expect(find.text('Add your service staff'), findsOneWidget);
     // An established gym: nothing left to set up.
     await showDashboard(tester, computer);
     expect(find.text('Get your gym ready'), findsNothing);

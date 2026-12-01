@@ -162,8 +162,10 @@ Future<void> chooseFromAccountMenu(BuildContext context, WidgetRef ref, String v
     case 'account':
       context.go(CoreRoutes.account);
     case 'out':
+      // Taken first: the menu is gone once they're signed out.
+      final router = GoRouter.of(context);
       await ref.read(authRepositoryProvider).signOut();
-      if (context.mounted) context.go(CoreRoutes.welcome);
+      router.go(CoreRoutes.welcome);
   }
 }
 

@@ -548,7 +548,7 @@ class MyVenuesScreen extends ConsumerWidget {
             ? EmptyState(
                 icon: Icons.storefront_rounded,
                 title: "You don't run a venue yet",
-                message: 'Register your gym and the Health Pro team will verify it.',
+                message: 'Register your service and the Health Pro team will verify it.',
                 actionLabel: 'Register your venue',
                 onAction: () => context.push(CoreRoutes.registerVenue),
               )

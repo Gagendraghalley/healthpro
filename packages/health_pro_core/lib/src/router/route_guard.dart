@@ -12,10 +12,11 @@ import 'core_routes.dart';
 /// - Sign-in pages send signed-in users on (to ?next= when it's one of ours).
 ///   Back from Google in the apps, the page they left stays open; where
 ///   they were going waits in [nextAfterSignIn] and goes first.
+/// - Signing out ([justSignedOut]) goes to Welcome from any page, public ones
+///   too, rather than staying on a service's page or asking to sign in again;
+///   so whoever uses this device next isn't sent to the last person's page.
 /// - Everything not in [publicPatterns] needs an account: visitors sign in
-///   first and come back. Except right after signing out ([justSignedOut]):
-///   that goes to Welcome, so whoever signs in next on this device isn't
-///   sent to the last person's page (another gym's, say).
+///   first and come back.
 ///
 /// [pattern] is the matched route's pattern ('/gyms/:id'), so public pages
 /// with ids match.
@@ -38,12 +39,11 @@ String? guardRoute({
     return CoreRoutes.addPhoneFor(arriving ? onward : uri.toString());
   }
   final start = signedIn ? CoreRoutes.home : CoreRoutes.welcome;
+  if (!signedIn && justSignedOut) return uri.path == CoreRoutes.welcome ? null : CoreRoutes.welcome;
   if (uri.path == CoreRoutes.root || uri.path.isEmpty) return start;
   if (moduleKey != null && enabledModuleKeys != null && !enabledModuleKeys.contains(moduleKey)) return start;
   if (signedIn && CoreRoutes.signedOutOnly.contains(pattern)) return onward;
-  if (!signedIn && !publicPatterns.contains(pattern)) {
-    return justSignedOut ? CoreRoutes.welcome : CoreRoutes.signInFor(uri.toString());
-  }
+  if (!signedIn && !publicPatterns.contains(pattern)) return CoreRoutes.signInFor(uri.toString());
   return null;
 }
 

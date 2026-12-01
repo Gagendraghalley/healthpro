@@ -1108,7 +1108,7 @@ class _PlanDialogState extends ConsumerState<_PlanDialog> {
                     onChanged: (v) => setState(() => _keepTemplate = v ?? false),
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
-                    title: const Text('Keep as a template for the gym'),
+                    title: const Text('Keep as a template for the service'),
                     subtitle: const Text('Without the daily aim, which is worked out for each member'),
                   ),
               ],

@@ -339,7 +339,7 @@ class AuthLayout extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: _Pitch(
-                          eyebrow: 'Gyms across Bhutan',
+                          eyebrow: 'Services across Bhutan',
                           lines: join ? ('Join', 'Health Pro.') : ('All your well-being,', 'all in one place.'),
                           body: join
                               ? 'Be part of our fitness community'
@@ -685,7 +685,7 @@ class _Showcase extends StatelessWidget {
             if (room) ...[
               const Spacer(flex: 2),
               _Pitch(
-                eyebrow: 'Gyms across Bhutan',
+                eyebrow: 'Services across Bhutan',
                 lines: join ? ('Join', 'Health Pro.') : ('All your well-being,', 'all in one place.'),
                 body: join ? 'Be part of our fitness community' : 'Choose a service, join in minutes and check in with your phone.',
                 size: (box.maxWidth * 0.062).clamp(36.0, 64.0),

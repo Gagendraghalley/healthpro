@@ -111,7 +111,7 @@ class _EnquiriesScreenState extends ConsumerState<EnquiriesScreen> {
                   children: [
                     PageActions(
                       text: all.isEmpty
-                          ? 'People who asked about the gym, to follow up and sign up.'
+                          ? 'People who asked about the service, to follow up and sign up.'
                           : '${due == 0 ? 'Nobody to follow up today' : '$due to follow up today'}  ·  '
                               '${formatMonth(today)}: ${month.added} ${month.added == 1 ? 'enquiry' : 'enquiries'}, '
                               '${month.joined} joined',
@@ -466,7 +466,7 @@ class _EnquiryDialogState extends ConsumerState<_EnquiryDialog> {
                   decoration: const InputDecoration(labelText: 'Phone *', hintText: '17123456', prefixIcon: Icon(Icons.call_outlined)),
                   validator: (v) => Validators.phone(v, required: true),
                 ),
-                label('How they heard of the gym'),
+                label('How they heard of the service'),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,

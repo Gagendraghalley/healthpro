@@ -88,7 +88,7 @@ class PublicReply {
 }
 
 const publicAssistantWhatICanDo =
-    'I answer questions about Health Pro: finding a gym, joining one, putting your gym on Health Pro, and your account.';
+    'I answer questions about Health Pro: finding a service, joining one, putting your service on Health Pro, and your account.';
 
 /// The core's pages Health Pro's assistant may point to, by the guide's keys.
 /// Sign up and sign in only for visitors.
@@ -105,13 +105,13 @@ Map<String, ModuleMenuItem> corePages({required bool signedIn}) => {
 
 // Suggestions: known answers, so the AI isn't asked (and they always work).
 const _whatIsIt = PublicReply.help(
-  'Health Pro brings gyms across Bhutan into one app, on the web, Android and iOS. '
-  'Gyms run their members, packages and check-ins here, and members join, pay and check in with one QR code.',
+  'Health Pro brings services across Bhutan into one app, on the web, Android and iOS. '
+  'Services run their members, packages and check-ins here, and members join, pay and check in with one QR code.',
 );
 const _joinGym = PublicReply.help(
-  "Scan the gym's QR code (or open its page) and tap Ask to join: the front desk gets your details and lets "
+  "Scan the service's QR code (or open its page) and tap Ask to join: the front desk gets your details and lets "
   'you know. Or just go to the front desk: they register you, sell you a package for 1 to 24 months and take '
-  'your payment (cash, mBoB or bank transfer). Either way you get one Health Pro QR code for every gym.',
+  'your payment (cash, mBoB or bank transfer). Either way you get one Health Pro QR code for every service.',
   page: 'gyms',
 );
 const _checkIn = PublicReply.help(
@@ -120,7 +120,7 @@ const _checkIn = PublicReply.help(
 );
 const _ownGym = PublicReply.help(
   'Sign up, then Register your venue, choose Gym and add your packages and prices. The Health Pro team checks '
-  'the gym before visitors can see it; then add your staff and start registering members.',
+  'the service before visitors can see it; then add your staff and start registering members.',
   page: 'register_venue',
 );
 
@@ -171,10 +171,10 @@ class HealthProAssistantPanel extends ConsumerWidget {
     final suggestions = [
       suggest('What is Health Pro?', _whatIsIt),
       if (gyms) ...[
-        suggest('How do I join a gym?', _joinGym),
-        suggest('Gyms in Thimphu', const PublicReply.findVenues(dzongkhag: 'Thimphu')),
+        suggest('How do I join a service?', _joinGym),
+        suggest('Services in Thimphu', const PublicReply.findVenues(dzongkhag: 'Thimphu')),
         suggest('How do I check in?', _checkIn),
-        suggest('Put my gym on Health Pro', _ownGym),
+        suggest('Put my service on Health Pro', _ownGym),
       ],
     ];
     return AssistantPanel(
@@ -198,7 +198,7 @@ class HealthProAssistantPanel extends ConsumerWidget {
         onRetry: notifier.retryLast,
         welcome: AssistantWelcome(
           title: 'Hi! Ask me about Health Pro',
-          intro: 'Finding a gym, joining one, checking in, putting your gym on Health Pro, or your account: '
+          intro: 'Finding a service, joining one, checking in, putting your service on Health Pro, or your account: '
               'ask in your own words. English works best.',
           points: const [
             (Icons.bolt_rounded, "Suggestions answer straight away and don't count against today's questions."),

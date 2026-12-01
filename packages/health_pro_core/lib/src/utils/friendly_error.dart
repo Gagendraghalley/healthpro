@@ -26,7 +26,7 @@ String friendlyError(Object error) {
     if (m.contains('signups not allowed') || m.contains('user not found')) return 'No account uses that email.';
     // Turned off by an admin (admin-users bans the login).
     if (m.contains('banned') || error.code == 'user_banned' || error.statusCode == 'user_banned') {
-      return 'This account is turned off. Ask your gym or the Health Pro team to turn it on again.';
+      return 'This account is turned off. Ask your service or the Health Pro team to turn it on again.';
     }
     return error.message;
   }

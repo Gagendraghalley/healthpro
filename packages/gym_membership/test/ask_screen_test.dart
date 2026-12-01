@@ -166,7 +166,7 @@ void main() {
     expect(find.text('Revenue, last 12 months'), findsNothing);
     expect(find.text('Busiest hours this month'), findsOneWidget);
     await ask(tester, 'How much did we make this year?');
-    expect(find.text("Your role here doesn't include this. Ask the gym's owner if you need it."), findsOneWidget);
+    expect(find.text("Your role here doesn't include this. Ask the service's owner if you need it."), findsOneWidget);
   });
 
   testWidgets('on a phone, in the dark, every answer fits', (tester) async {

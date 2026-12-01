@@ -41,7 +41,7 @@ class AskScreen extends ConsumerWidget {
           header: chat.turns.isEmpty
               ? null
               : PageActions(
-                  text: '${access.venue.name} · your gym\'s records',
+                  text: '${access.venue.name} · your service\'s records',
                   bottom: 12,
                   children: [
                     OutlinedButton.icon(
@@ -73,7 +73,7 @@ class GymAssistantPanel extends ConsumerWidget {
     final chat = ref.watch(askChatProvider(venueId));
     return AssistantPanel(
       title: 'Ask AI',
-      subtitle: a == null ? null : '${a.venue.name} · your gym\'s records',
+      subtitle: a == null ? null : '${a.venue.name} · your service\'s records',
       actions: [
         if (chat.turns.isNotEmpty)
           IconButton(
@@ -116,7 +116,7 @@ class AskChat extends ConsumerWidget {
       compact: compact,
       header: header,
       chat: chat,
-      hint: 'Ask about your gym…',
+      hint: 'Ask about your service…',
       suggestions: suggestions,
       onAsk: notifier.ask,
       onRetry: notifier.retryLast,
@@ -128,7 +128,7 @@ class AskChat extends ConsumerWidget {
             : 'Ask in your own words how to do something in Health Pro. English works best.',
         points: [
           if (seesReports)
-            (Icons.insights_rounded, "Charts and lists come from your gym's own records, as your role allows."),
+            (Icons.insights_rounded, "Charts and lists come from your service's own records, as your role allows."),
           (Icons.lock_outline_rounded, "Only your question is sent to the AI (Cloudflare). Members' details stay in Health Pro."),
           if (suggestions.isNotEmpty)
             (Icons.bolt_rounded, "Suggestions answer straight away and don't count against today's questions."),
@@ -179,7 +179,7 @@ class _HelpAnswer extends StatelessWidget {
                 label: Text('Open ${page.label}'),
               )
             else
-              Text("Your role here doesn't include ${page.label}. Ask the gym's owner if you need it.",
+              Text("Your role here doesn't include ${page.label}. Ask the service's owner if you need it.",
                   style: TextStyle(color: muted)),
           ],
           const SizedBox(height: 10),
@@ -236,7 +236,7 @@ class _ReportAnswer extends ConsumerWidget {
       return ConsoleCard(
         icon: Icons.lock_outline_rounded,
         title: report.title,
-        child: Text("Your role here doesn't include this. Ask the gym's owner if you need it.",
+        child: Text("Your role here doesn't include this. Ask the service's owner if you need it.",
             style: TextStyle(color: context.brand.muted)),
       );
     }

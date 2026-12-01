@@ -270,7 +270,7 @@ class _MyGymDetails extends ConsumerWidget {
             if (gym.facilities.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text('This gym has not listed its facilities yet.', style: TextStyle(color: context.brand.muted)),
+                child: Text('This service has not listed its facilities yet.', style: TextStyle(color: context.brand.muted)),
               )
             else
               FacilitiesView(facilities: gym.facilities),
@@ -278,7 +278,7 @@ class _MyGymDetails extends ConsumerWidget {
             if (trainers.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text('This gym has no trainers on Health Pro yet.', style: TextStyle(color: context.brand.muted)),
+                child: Text('This service has no trainers on Health Pro yet.', style: TextStyle(color: context.brand.muted)),
               )
             else
               SectionCard(
@@ -368,7 +368,7 @@ class _MyGymsBody extends StatelessWidget {
     final rows = <(int, Widget)>[];
     for (final g in mine.gyms) {
       void open() => context.go(g.canPayOnline ? GymRoutes.payFor(g.venueId) : GymRoutes.gymFor(g.venueId));
-      final renew = g.canPayOnline ? 'Pay online' : 'View gym';
+      final renew = g.canPayOnline ? 'Pay online' : 'View service';
       final claim = g.claim;
       if (g.isPausedOn(today)) {
         rows.add((
@@ -378,7 +378,7 @@ class _MyGymsBody extends StatelessWidget {
             color: brand.warning,
             title: 'Membership paused at ${g.venueName}',
             text: 'Until ${formatDate(g.pause!.endDate)}: no check-in till then. Back sooner? The front desk can resume it.',
-            action: 'View gym',
+            action: 'View service',
             onTap: () => context.go(GymRoutes.myGymFor(g.venueId)),
           ),
         ));
@@ -403,8 +403,8 @@ class _MyGymsBody extends StatelessWidget {
             icon: Icons.hourglass_top_rounded,
             color: brand.warning,
             title: 'Payment waiting at ${g.venueName}',
-            text: '${formatNu(claim!.amount)} for ${claim.planName} (JRN ${claim.jrn}). The gym is checking it.',
-            action: 'View gym',
+            text: '${formatNu(claim!.amount)} for ${claim.planName} (JRN ${claim.jrn}). The service is checking it.',
+            action: 'View service',
             onTap: () => context.go(GymRoutes.gymFor(g.venueId)),
           ),
         ));
@@ -1222,13 +1222,13 @@ class _ClaimLine extends ConsumerWidget {
       ClaimStatus.pending => (
           Icons.hourglass_top_rounded,
           brand.warning,
-          'Payment sent: ${formatNu(claim.amount)} for ${claim.planName} (JRN ${claim.jrn}). Waiting for the gym to confirm it.'
+          'Payment sent: ${formatNu(claim.amount)} for ${claim.planName} (JRN ${claim.jrn}). Waiting for the service to confirm it.'
         ),
       ClaimStatus.confirmed => (Icons.verified_rounded, brand.success, 'Payment confirmed (JRN ${claim.jrn}).'),
       ClaimStatus.rejected => (
           Icons.error_outline_rounded,
           brand.danger,
-          "The gym couldn't find your payment (JRN ${claim.jrn})${claim.decisionNote == null ? '.' : ': ${claim.decisionNote}'}"
+          "The service couldn't find your payment (JRN ${claim.jrn})${claim.decisionNote == null ? '.' : ': ${claim.decisionNote}'}"
         ),
       ClaimStatus.cancelled => (Icons.undo_rounded, brand.muted, 'Payment taken back.'),
     };
@@ -1450,7 +1450,7 @@ class JoinGymCard extends ConsumerWidget {
             gym.isVerified
                 ? 'Ask to join here: the front desk gets your details, so you don\'t fill in a form at the counter. '
                     'Or just visit the desk and show your QR code.'
-                : 'This gym isn\'t taking requests on Health Pro yet. Visit its front desk.',
+                : 'This service isn\'t taking requests on Health Pro yet. Visit its front desk.',
             style: TextStyle(color: brand.body, height: 1.4),
           ),
           if (declined?.decisionNote != null) ...[
@@ -1559,7 +1559,7 @@ class TrainHereCard extends ConsumerWidget {
       icon = Icons.hourglass_top_rounded;
       onPressed = () => context.go(GymRoutes.trainerHome);
     } else if (here?.status == TrainerStatus.inactive) {
-      text = '${gym.name} has made your trainer role inactive here. Your times and member assignments were removed. Contact the gym if you would like to train here again.';
+      text = '${gym.name} has made your trainer role inactive here. Your times and member assignments were removed. Contact the service if you would like to train here again.';
       label = 'My trainer page';
       icon = Icons.visibility_off_outlined;
       onPressed = () => context.go(GymRoutes.trainerHome);

@@ -845,7 +845,7 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text('Statement of payments recorded by this gym. Tap a payment for its receipt.',
+                  Text('Statement of payments recorded by this service. Tap a payment for its receipt.',
                       style: TextStyle(
                           color: context.brand.muted, fontSize: 13)),
                   const SizedBox(height: 10),

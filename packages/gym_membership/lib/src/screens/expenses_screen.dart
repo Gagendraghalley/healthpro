@@ -130,7 +130,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         padding: pagePadding(context, bottom: 40),
         children: [
           PageActions(
-            text: 'What the gym spends, and what\'s left of the payments each month.',
+            text: 'What the service spends, and what\'s left of the payments each month.',
             children: [
               ExportButton(
                 compact: !wide,
@@ -189,7 +189,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 EmptyState(
                   icon: Icons.receipt_long_outlined,
                   title: 'No expenses this month',
-                  message: 'Add rent, salaries, equipment and the rest as you pay them, to see the gym\'s profit.',
+                  message: 'Add rent, salaries, equipment and the rest as you pay them, to see the service\'s profit.',
                   actionLabel: 'Add an expense',
                   onAction: _edit,
                 )

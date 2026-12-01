@@ -305,7 +305,7 @@ void main() {
 
   testWidgets('the answers follow how gyms work today: the front desk registers members', (tester) async {
     await show(tester, sizes['computer']!);
-    const question = 'How do I join a gym?';
+    const question = 'How do I join a service?';
     await tester.ensureVisible(find.text(question));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text(question));

@@ -1324,7 +1324,7 @@ class _WhereAreYouState extends ConsumerState<_WhereAreYou> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: _WordsIn(
-              'Hand-picked gyms, meditation centres, spas and active communities, right in your neighbourhood.',
+              'Hand-picked services, meditation centres, spas and active communities, right in your neighbourhood.',
               highlight: _GreenSide.lime,
               delay: const Duration(milliseconds: 650),
               style: TextStyle(
@@ -3498,12 +3498,12 @@ class _About extends StatelessWidget {
         const _Eyebrow('ABOUT HEALTH PRO', lineBefore: true),
         const SizedBox(height: 16),
         Text('The Digital Home', style: title),
-        _AccentText('for Gyms & Fitness', style: title),
+        _AccentText('for Services & Fitness', style: title),
         const SizedBox(height: 18),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Text(
-            'Health Pro brings members, trainers and gyms together on one platform built for Bhutan. '
+            'Health Pro brings members, trainers and services together on one platform built for Bhutan. '
             'Memberships, check-ins and payments live in one place, so you can focus on training and staying healthy.',
             style: TextStyle(fontSize: layout.wide ? 16.5 : 16, height: 1.65, color: ink.body),
           ),
@@ -3788,8 +3788,8 @@ class _Steps extends StatefulWidget {
 
   static const steps = [
     _Step(Icons.person_add_alt_1_rounded, 'Sign Up', 'Create your account in minutes'),
-    _Step(Icons.event_note_rounded, 'Choose a Plan', 'Pick a gym and a membership plan'),
-    _Step(Icons.payments_outlined, 'Make Payment', 'Pay the gym in cash or by mBoB'),
+    _Step(Icons.event_note_rounded, 'Choose a Plan', 'Pick a service and a membership plan'),
+    _Step(Icons.payments_outlined, 'Make Payment', 'Pay the service in cash or by mBoB'),
     _Step(Icons.qr_code_2_rounded, 'Check In', 'Show your QR code at the desk'),
     _Step(Icons.emoji_events_outlined, 'Achieve Goals', 'Train on, and renew before it ends'),
   ];
@@ -4408,7 +4408,7 @@ class _Plans extends StatelessWidget {
   const _Plans({super.key, required this.layout, required this.onFindGym});
 
   static const kinds = [
-    _PlanKind(Icons.bolt_rounded, 'Short Stay', 'Try a gym first', 'Day pass · 1 week',
+    _PlanKind(Icons.bolt_rounded, 'Short Stay', 'Try a service first', 'Day pass · 1 week',
         ['QR check-in from day one', 'No long commitment']),
     _PlanKind(
       Icons.calendar_month_rounded,
@@ -4432,7 +4432,7 @@ class _Plans extends StatelessWidget {
       letterSpacing: -layout.titleSize * 0.03,
       color: ink.heading,
     );
-    final seePlans = _PillButton(label: 'See plans at gyms', icon: Icons.arrow_forward_rounded, onPressed: onFindGym);
+    final seePlans = _PillButton(label: 'See plans at services', icon: Icons.arrow_forward_rounded, onPressed: onFindGym);
     final intro = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -4444,7 +4444,7 @@ class _Plans extends StatelessWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 470),
           child: Text(
-            'Flexible plans for every fitness goal. Each gym sets its own plans and prices in Ngultrum.',
+            'Flexible plans for every fitness goal. Each service sets its own plans and prices in Ngultrum.',
             style: TextStyle(fontSize: layout.wide ? 16.5 : 16, height: 1.65, color: ink.body),
           ),
         ),
@@ -4574,7 +4574,7 @@ class _PlanCard extends StatelessWidget {
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.4, height: 1.25, color: heading),
         ),
         const SizedBox(height: 4),
-        Text('Prices set by each gym', style: TextStyle(fontSize: 12.5, color: muted)),
+        Text('Prices set by each service', style: TextStyle(fontSize: 12.5, color: muted)),
       ],
     );
     final points = Column(
@@ -4698,15 +4698,15 @@ class _Faq extends StatefulWidget {
   // facts (supabase/functions/ask-health-pro/reply.ts): change both together.
   static const questions = [
     (
-      'How do I join a gym?',
-      "Scan the gym's QR code (or open its page) and tap Ask to join: the front desk gets your details and "
-          'lets you know. Or go to the gym: the front desk registers you, sells you a package for 1 to 24 months '
-          'and takes your payment. Either way you get one Health Pro QR code that works at every gym.',
+      'How do I join a service?',
+      "Scan the service's QR code (or open its page) and tap Ask to join: the front desk gets your details and "
+          'lets you know. Or go to the service: the front desk registers you, sells you a package for 1 to 24 months '
+          'and takes your payment. Either way you get one Health Pro QR code that works at every service.',
     ),
     (
       'What payment methods are accepted?',
-      'You pay the gym: cash at the front desk, or online. To pay online, open your dashboard, tap Pay online, scan '
-          "the gym's payment QR code in your bank app and enter the journal number (JRN). The gym checks it "
+      'You pay the service: cash at the front desk, or online. To pay online, open your dashboard, tap Pay online, scan '
+          "the service's payment QR code in your bank app and enter the journal number (JRN). The service checks it "
           'with the bank and confirms it; your package starts then.',
     ),
     (
@@ -4726,12 +4726,12 @@ class _Faq extends StatefulWidget {
     ),
     (
       'Can I cancel my membership?',
-      'Talk to your gym: changes and refunds are up to them.',
+      'Talk to your service: changes and refunds are up to them.',
     ),
     (
-      'How do I put my gym on Health Pro?',
+      'How do I put my service on Health Pro?',
       'Sign up, then Register your venue, choose Gym and add your packages and prices. Once the Health Pro '
-          'team has verified your gym, add your staff and start registering members at the front desk.',
+          'team has verified your service, add your staff and start registering members at the front desk.',
     ),
   ];
 
@@ -5072,7 +5072,7 @@ class _FaqHelp extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  _noWidow('The front desk at your gym can help with packages, payments and your card.'),
+                  _noWidow('The front desk at your service can help with packages, payments and your card.'),
                   style: TextStyle(
                     fontSize: 14,
                     height: 1.6,
@@ -5178,7 +5178,7 @@ class _LastCall extends StatelessWidget {
         minimumSize: const Size(0, 54),
         textStyle: (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).copyWith(fontSize: 15.5, fontWeight: FontWeight.w700),
       ),
-      child: const Text('Run a gym? Register it'),
+      child: const Text('Run a service? Register it'),
     );
     // Beside the words on a computer, one over the other at a size; under
     // them on a tablet; across a phone.

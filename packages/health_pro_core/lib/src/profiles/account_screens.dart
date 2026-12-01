@@ -77,8 +77,10 @@ class AccountScreen extends ConsumerWidget {
   }
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    // Taken first: this page is gone once they're signed out.
+    final router = GoRouter.of(context);
     await ref.read(authRepositoryProvider).signOut();
-    if (context.mounted) context.go(CoreRoutes.welcome);
+    router.go(CoreRoutes.welcome);
   }
 
   Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {

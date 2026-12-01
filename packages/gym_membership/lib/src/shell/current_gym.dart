@@ -13,8 +13,11 @@ final myGymsProvider = Provider<AsyncValue<List<MyVenue>>>(
 );
 
 /// The gym last opened, so the menu and Home stay on it while they visit
-/// their account or notifications.
-final rememberedGymProvider = StateProvider<String?>((ref) => null);
+/// their account or notifications. Forgotten on sign-out.
+final rememberedGymProvider = StateProvider<String?>((ref) {
+  ref.watch(currentUserIdProvider);
+  return null;
+});
 
 /// The gym being worked at: the one in [pathGymId] (the page's address),
 /// else the one last opened, else the first.

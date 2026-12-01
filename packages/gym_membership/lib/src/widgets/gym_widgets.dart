@@ -115,8 +115,8 @@ class GymStaffPage extends ConsumerWidget {
             title: title,
             body: EmptyState(
               icon: Icons.lock_outline_rounded,
-              title: works ? "Your role here doesn't include this" : "You don't work at this gym",
-              message: works ? 'Ask the gym\'s owner if you need it.' : null,
+              title: works ? "Your role here doesn't include this" : "You don't work at this service",
+              message: works ? 'Ask the service\'s owner if you need it.' : null,
             ),
           );
         }

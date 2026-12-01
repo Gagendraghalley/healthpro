@@ -893,9 +893,9 @@ class PayOnlineScreen extends ConsumerWidget {
           if (gym == null || gym.gymMemberId == null) {
             return EmptyState(
               icon: Icons.fitness_center_rounded,
-              title: "You're not a member of this gym yet",
+              title: "You're not a member of this service yet",
               message: 'Ask to join first; then you can pay here.',
-              actionLabel: 'Open the gym',
+              actionLabel: 'Open the service',
               onAction: () => context.go(GymRoutes.gymFor(venueId)),
             );
           }
@@ -1036,7 +1036,7 @@ class _PayFormState extends ConsumerState<_PayForm> {
                   ?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(
-            'Your new package starts the day your current one ends (or today, if it has), once the gym confirms your payment.',
+            'Your new package starts the day your current one ends (or today, if it has), once the service confirms your payment.',
             style: TextStyle(color: brand.muted),
           ),
           const SizedBox(height: 20),
@@ -1167,11 +1167,11 @@ class _PayFormState extends ConsumerState<_PayForm> {
                     FilledButton.icon(
                       onPressed: _sending ? null : _send,
                       icon: const Icon(Icons.send_rounded),
-                      label: const Text("I've paid: send it to the gym"),
+                      label: const Text("I've paid: send it to the service"),
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'The gym checks the journal number with the bank, then confirms it. Until then you can\'t check in on a '
+                      'The service checks the journal number with the bank, then confirms it. Until then you can\'t check in on a '
                       'package that has ended.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: brand.muted, fontSize: 12.5),

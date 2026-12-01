@@ -45,7 +45,7 @@ class GymModule extends HealthProModule {
   String get key => gymModuleKey;
 
   @override
-  String get name => 'Gym management';
+  String get name => 'Service management';
 
   @override
   String get description => 'Manage memberships, check-ins, trainers and member payments.';
@@ -166,7 +166,7 @@ class GymModule extends HealthProModule {
     return [
       const ModuleMenuItem(
         title: 'Services',
-        subtitle: 'Gyms, pools, cycling, wellness and more near you: join any with your one account',
+        subtitle: 'Services, pools, cycling, wellness and more near you: join any with your one account',
         icon: Icons.travel_explore_rounded,
         art: Art3D.magnifier,
         route: GymRoutes.gyms,
@@ -182,8 +182,8 @@ class GymModule extends HealthProModule {
         ModuleMenuItem(
           title: training!.joinedPublicly ? 'Trainer profile' : 'My training',
           subtitle: training.joinedPublicly
-              ? 'Your public profile, gyms, schedule and attendance'
-              : 'Your gyms, schedule and attendance',
+              ? 'Your public profile, services, schedule and attendance'
+              : 'Your services, schedule and attendance',
           icon: Icons.sports_rounded,
           art: Art3D.biceps,
           route: GymRoutes.trainerHome,
@@ -308,7 +308,7 @@ class GymModule extends HealthProModule {
         if (access.can(GymPermission.register))
           ModuleMenuItem(
             title: 'Join requests',
-            subtitle: 'People who scanned the gym QR code and asked to join',
+            subtitle: 'People who scanned the service QR code and asked to join',
             icon: Icons.how_to_reg_rounded,
             route: GymRoutes.requestsFor(venue.id),
           ),
@@ -336,7 +336,7 @@ class GymModule extends HealthProModule {
         if (access.can(VenuePermission.income))
           ModuleMenuItem(
             title: 'Expenses & profit',
-            subtitle: 'What the gym spends, and what\'s left each month',
+            subtitle: 'What the service spends, and what\'s left each month',
             icon: Icons.receipt_long_outlined,
             route: GymRoutes.expensesFor(venue.id),
           ),
@@ -363,7 +363,7 @@ class GymModule extends HealthProModule {
 
   @override
   Map<String, ModuleMenuItem> get assistantLinks => const {
-        'gyms': ModuleMenuItem(title: 'Gyms on Health Pro', icon: Icons.fitness_center_rounded, route: GymRoutes.gyms),
+        'gyms': ModuleMenuItem(title: 'Services on Health Pro', icon: Icons.fitness_center_rounded, route: GymRoutes.gyms),
       };
 
   @override

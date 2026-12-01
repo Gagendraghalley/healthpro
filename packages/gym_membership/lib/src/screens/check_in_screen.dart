@@ -810,8 +810,8 @@ class _NotMemberCard extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             onAdd != null
-                ? "They're on Health Pro already. Add them to this gym: their details fill in from their last "
-                    'gym, and the same QR code works here from then on.'
+                ? "They're on Health Pro already. Add them to this service: their details fill in from their last "
+                    'service, and the same QR code works here from then on.'
                 : notHere.personToken == null
                     ? 'Ask them to show their Health Pro QR code, so they can be added without typing their details.'
                     : 'Ask a colleague who registers members to add them.',
@@ -822,7 +822,7 @@ class _NotMemberCard extends StatelessWidget {
             FilledButton.icon(
               onPressed: onAdd,
               icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: const Text('Add to this gym'),
+              label: const Text('Add to this service'),
             ),
           ],
         ],

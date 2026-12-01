@@ -32,7 +32,7 @@ const gymSearchGroups = [
   'Members you train',
   'My services',
   'My classes',
-  'Gyms',
+  'Services',
 ];
 
 /// What the search in the bar finds in gyms for [query]. Staff find, at the
@@ -296,7 +296,7 @@ Future<List<SearchHit>> searchGyms(Ref ref, String query, {required Color color}
     for (final group in gymSearchGroups)
       ...bestFirst([
         for (final h in all)
-          if (h.group == group && !(group == 'Gyms' && theirs.contains(h.route))) h,
+          if (h.group == group && !(group == 'Services' && theirs.contains(h.route))) h,
       ], query)
           .take(searchGroupLimit),
   ];

@@ -82,7 +82,7 @@ class _OffersScreenState extends ConsumerState<OffersScreen> {
                       EmptyState(
                         icon: Icons.local_offer_outlined,
                         title: 'No offers yet',
-                        message: 'Add the gym\'s usual deals (Student 10% off, Couple Nu. 500 off) so the desk picks one '
+                        message: 'Add the service\'s usual deals (Student 10% off, Couple Nu. 500 off) so the desk picks one '
                             'instead of typing a lower amount.',
                         actionLabel: 'Add an offer',
                         onAction: _edit,

@@ -24,7 +24,7 @@ class TrainerMembersScreen extends ConsumerWidget {
             return const EmptyState(
               icon: Icons.groups_outlined,
               title: 'No members yet',
-              message: 'Members choose you as their trainer on My gym, or the front desk gives you to them. '
+              message: 'Members choose you as their trainer on My service, or the front desk gives you to them. '
                   'They show here, with their progress and plans.',
             );
           }

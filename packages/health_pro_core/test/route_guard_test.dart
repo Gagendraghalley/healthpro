@@ -79,11 +79,14 @@ void main() {
         CoreRoutes.signInFor('/gyms/abc/manage/plans'));
   });
 
-  test('signing out on a private page goes to Welcome, not back to it after the next sign-in', () {
+  test('signing out goes to Welcome from any page, not to sign-in or a public page', () {
     String? out(String location, String pattern) => guardRoute(
         uri: Uri.parse(location), pattern: pattern, signedIn: false, publicPatterns: public, justSignedOut: true);
     expect(out('/gyms/abc/manage/reports', '/gyms/:id/manage/reports'), CoreRoutes.welcome);
-    expect(out('/gyms/abc', '/gyms/:id'), isNull, reason: 'public pages stay open');
+    expect(out('/gyms/abc', '/gyms/:id'), CoreRoutes.welcome, reason: "a service's public page doesn't stay open");
+    expect(out('/gyms', '/gyms'), CoreRoutes.welcome);
+    expect(out(CoreRoutes.signIn, CoreRoutes.signIn), CoreRoutes.welcome);
+    expect(out(CoreRoutes.welcome, CoreRoutes.welcome), isNull);
   });
 
   test('signed-in users skip the sign-in pages, to ?next= when it is ours', () {

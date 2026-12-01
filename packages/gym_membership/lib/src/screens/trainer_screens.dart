@@ -35,7 +35,7 @@ class TrainerHomeScreen extends ConsumerWidget {
             return EmptyState(
               icon: Icons.sports_rounded,
               title: 'No trainer profile yet',
-              message: 'Open a gym\'s public page and apply as a trainer to set up your profile.',
+              message: "Open a service's public page and apply as a trainer to set up your profile.",
             );
           }
           final brand = context.brand;
@@ -91,7 +91,7 @@ class TrainerHomeScreen extends ConsumerWidget {
                       const SizedBox(width: 14),
                       Expanded(
                         child: Text(
-                          'Your trainer profile becomes public when a gym verifies you. It is not listed while you only have pending requests.',
+                          'Your trainer profile becomes public when a service verifies you. It is not listed while you only have pending requests.',
                           style: TextStyle(fontSize: 14, height: 1.5, color: brand.body),
                         ),
                       ),
@@ -104,7 +104,7 @@ class TrainerHomeScreen extends ConsumerWidget {
                 icon: Icons.fitness_center_rounded,
                 color: BrandColors.orange,
                 value: active.length,
-                label: 'Active gyms',
+                label: 'Active services',
                 note: switch (pending) {
                   0 => 'No requests waiting',
                   1 => '1 request waiting',
@@ -138,7 +138,7 @@ class TrainerHomeScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Your gyms', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: brand.ink)),
+                  Text('Your services', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: brand.ink)),
                   const SizedBox(height: 6),
                   // An orange rule growing under the heading.
                   GymRevealItem(
@@ -155,7 +155,7 @@ class TrainerHomeScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Schedules, attendance and member assignments for each gym.',
+                    'Schedules, attendance and member assignments for each service.',
                     style: TextStyle(fontSize: 14, color: brand.muted),
                   ),
                 ],
@@ -164,7 +164,7 @@ class TrainerHomeScreen extends ConsumerWidget {
                 child: FilledButton.tonalIcon(
                   onPressed: () => _askGym(context, ref, mine),
                   icon: const Icon(Icons.add_business_rounded, size: 18),
-                  label: const Text('Train at a gym'),
+                  label: const Text('Train at a service'),
                 ),
               ),
             ],
@@ -196,9 +196,9 @@ class TrainerHomeScreen extends ConsumerWidget {
                   GymReveal(
                     child: GymSection(
                       icon: Icons.add_business_rounded,
-                      title: 'No gyms yet',
+                      title: 'No services yet',
                       child: Text(
-                        'Ask the gyms you work at to verify you. Each gym checks your certificates itself.',
+                        'Ask the services you work at to verify you. Each service checks your certificates itself.',
                         style: TextStyle(fontSize: 14.5, height: 1.6, color: brand.body),
                       ),
                     ),
@@ -254,18 +254,18 @@ class TrainerHomeScreen extends ConsumerWidget {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          title: const Text('Train at a gym'),
+          title: const Text('Train at a service'),
           content: SizedBox(
             width: 440,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('The gym checks your profile and certificates, then verifies you; you\'re told either way.'),
+                const Text('The service checks your profile and certificates, then verifies you; you\'re told either way.'),
                 const SizedBox(height: 14),
                 SearchableDropdown<String>(
                   value: chosen,
-                  decoration: const InputDecoration(labelText: 'Gym *'),
+                  decoration: const InputDecoration(labelText: 'Service *'),
                   options: [for (final g in choices) DropdownOption(g.id, '${g.name} · ${g.place}')],
                   onChanged: (v) => setState(() => chosen = v),
                 ),
@@ -291,7 +291,7 @@ class TrainerHomeScreen extends ConsumerWidget {
     message.dispose();
     if (ok != true || chosen == null || !context.mounted) return;
     final sent = await runAction(context, () => ref.read(gymRepositoryProvider).requestGym(chosen!, message: note),
-        success: 'Asked. The gym will let you know.');
+        success: 'Asked. The service will let you know.');
     if (sent) ref.invalidate(myTrainingProvider);
   }
 }
@@ -338,7 +338,7 @@ class _Certificates extends ConsumerWidget {
                     if (photo != null) setState(() => file = (bytes: photo.bytes, contentType: photo.contentType));
                   },
                   icon: Icon(file == null ? Icons.upload_file_rounded : Icons.check_circle_rounded, size: 18),
-                  label: Text(file == null ? 'A photo of it (for the gyms to check)' : 'Photo added'),
+                  label: Text(file == null ? 'A photo of it (for the services to check)' : 'Photo added'),
                 ),
               ],
             ),
@@ -377,8 +377,8 @@ class _Certificates extends ConsumerWidget {
       child: TrainerCertificatesList(
         certificates: certificates,
         empty: canEdit
-            ? 'Add your certificates: gyms check them before they verify you, and members see them.'
-            : 'Your gym has not added any certificates yet.',
+            ? 'Add your certificates: services check them before they verify you, and members see them.'
+            : 'Your service has not added any certificates yet.',
         onRemove: canEdit
             ? (c) async {
                 final ok = await runAction(context, () => ref.read(gymRepositoryProvider).removeCertificate(c.id));
@@ -412,8 +412,8 @@ class _MyGymCard extends ConsumerWidget {
                 context,
                 title: pending ? 'Take your request back?' : 'Stop training at ${gym.venueName}?',
                 message: pending
-                    ? 'Your request will be withdrawn and the gym will be notified.'
-                    : 'You will be made inactive at this gym. Your public listing, schedule, and member assignments here will be removed. The gym and your assigned members will be notified.',
+                    ? 'Your request will be withdrawn and the service will be notified.'
+                    : 'You will be made inactive at this service. Your public listing, schedule, and member assignments here will be removed. The service and your assigned members will be notified.',
                 confirmLabel: pending ? 'Take it back' : 'Stop training there',
                 destructive: true,
               );
@@ -431,7 +431,7 @@ Future<List<TrainerSlot>?> pickTrainerSlots(
   BuildContext context, {
   required String title,
   required List<TrainerSlot> initial,
-  String note = "Add one row for each day and time. They can't overlap your times at other gyms.",
+  String note = "Add one row for each day and time. They can't overlap your times at other services.",
   String saveLabel = 'Save times',
 }) {
   var slots = [...initial];
@@ -534,8 +534,8 @@ class TrainerProfileScreen extends ConsumerWidget {
         if (thenAskGymId == null && !mine.joinedPublicly) {
           return const EmptyState(
             icon: Icons.sports_rounded,
-            title: 'Apply from a gym’s public page',
-            message: 'Trainer profiles are for people who apply to a gym as a trainer.',
+            title: 'Apply from a service’s public page',
+            message: 'Trainer profiles are for people who apply to a service as a trainer.',
           );
         }
         return _ProfileForm(
@@ -623,7 +623,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
       success: gym != null
           ? 'Sent to ${gym.name}. Add your certificates and times: they check them before they verify you.'
           : widget.isNew
-              ? 'You\'re a trainer on Health Pro. Now ask your gyms to verify you.'
+              ? "You're a trainer on Health Pro. Now ask your services to verify you."
               : 'Saved',
     );
     if (!mounted) return;
@@ -784,7 +784,7 @@ class TrainerPublicScreen extends ConsumerWidget {
       leading: canGoBack || menu
           ? null
           : IconButton(
-              tooltip: venueId == null ? 'All gyms' : 'Back to the gym',
+              tooltip: venueId == null ? 'All services' : 'Back to the service',
               icon: const Icon(Icons.arrow_back_rounded),
               onPressed: () => context.go(venueId == null ? GymRoutes.gyms : GymRoutes.gymFor(venueId!)),
             ),

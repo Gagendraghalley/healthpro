@@ -122,7 +122,7 @@ class ClassWeek extends ConsumerWidget {
     final note = !explain
         ? null
         : [
-            if (open) 'Anyone with a Health Pro account can book a place, member of the gym or not.',
+            if (open) 'Anyone with a Health Pro account can book a place, member of the service or not.',
             if (!signedIn) 'Sign in or create a free account to book.',
           ].join(' ');
     return Column(

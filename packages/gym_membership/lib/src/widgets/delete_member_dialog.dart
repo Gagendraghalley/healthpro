@@ -98,7 +98,7 @@ class _DeleteMemberDialogState extends ConsumerState<DeleteMemberDialog> {
               ],
               Text(
                 'They lose access to ${widget.gymName}: no check-in, and their packages, visits, progress and plans '
-                'here are deleted. Their Health Pro account stays, so they can still sign in and join a gym again. '
+                'here are deleted. Their Health Pro account stays, so they can still sign in and join a service again. '
                 'If they have an account, they\'re told.',
                 style: TextStyle(color: brand.muted, height: 1.4),
               ),

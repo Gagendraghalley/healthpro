@@ -1136,7 +1136,7 @@ class _QrTips extends ConsumerWidget {
     final sure = await confirmAction(
       context,
       title: 'Get a new QR code?',
-      message: 'Your current QR code, and any card printed with it, stops working at every gym. '
+      message: 'Your current QR code, and any card printed with it, stops working at every service. '
           'Do this if someone else has a copy of it.',
       confirmLabel: 'New QR code',
       destructive: true,
@@ -1156,8 +1156,8 @@ class _QrTips extends ConsumerWidget {
         children: [
           const _Tip(
             icon: Icons.storefront_outlined,
-            text: 'Show it at the front desk of any Health Pro gym. It checks you in where you\'re a member, '
-                'and a new gym can add you without filling in your details again.',
+            text: 'Show it at the front desk of any Health Pro service. It checks you in where you\'re a member, '
+                'and a new service can add you without filling in your details again.',
           ),
           const SizedBox(height: 12),
           const _Tip(icon: Icons.brightness_high_rounded, text: "If it doesn't scan, turn your screen's brightness up."),

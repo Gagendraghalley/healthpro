@@ -135,7 +135,7 @@ class _PackageFieldsState extends ConsumerState<PackageFields> {
           const Padding(
             padding: EdgeInsets.only(bottom: 12),
             child: FormHint(
-                'This gym has no packages on sale yet. Add them under Plans & prices.'),
+                'This service has no packages on sale yet. Add them under Plans & prices.'),
           ),
         SearchableDropdown<String>(
           value: plan?.id,
@@ -307,7 +307,7 @@ class _DeskPaymentQr extends ConsumerWidget {
       padding: const EdgeInsets.only(top: 12),
       child: account == null || qrUrl == null
           ? const FormHint(
-              'Set up the gym\'s bank account and upload its bank-issued QR in Membership settings.')
+              'Set up the service\'s bank account and upload its bank-issued QR in Membership settings.')
           : Center(
               child: PaymentQrCard(
                   account: account,

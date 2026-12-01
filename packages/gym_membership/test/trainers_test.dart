@@ -146,7 +146,7 @@ void main() {
     expect(find.text('+97517100004'), findsOneWidget, reason: 'their phone in the table');
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    expect(inDialog(find.text('Added by the gym')), findsOneWidget);
+    expect(inDialog(find.text('Added by the service')), findsOneWidget);
     expect(inDialog(find.text('+97517100004')), findsOneWidget);
     expect(inDialog(find.text('tandin@x.bt')), findsOneWidget);
     expect(inDialog(find.text('Change times')), findsOneWidget);

@@ -54,13 +54,13 @@ class JoinRequestsScreen extends ConsumerWidget {
                   padding: pagePadding(context),
                   children: [
                     PageActions(
-                      text: 'People who scanned the gym\'s QR code and asked to join.',
+                      text: 'People who scanned the service\'s QR code and asked to join.',
                       children: [
                         OutlinedButton.icon(
                           onPressed: () => context.go(GymRoutes.gymQrFor(venueId)),
                           style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
                           icon: const Icon(Icons.qr_code_2_rounded, size: 20),
-                          label: const Text('Gym QR code'),
+                          label: const Text('Service QR code'),
                         ),
                       ],
                     ),
@@ -68,9 +68,9 @@ class JoinRequestsScreen extends ConsumerWidget {
                       EmptyState(
                         icon: Icons.mark_email_read_outlined,
                         title: 'No one is waiting',
-                        message: 'People with Health Pro scan your gym\'s QR code to ask to join. '
+                        message: 'People with Health Pro scan your service\'s QR code to ask to join. '
                             'Put it up at the desk or the entrance.',
-                        actionLabel: 'Show the gym QR code',
+                        actionLabel: 'Show the service QR code',
                         onAction: () => context.go(GymRoutes.gymQrFor(venueId)),
                       )
                     else ...[
@@ -306,7 +306,7 @@ class _RequestDetails extends ConsumerWidget {
                     router.go(GymRoutes.addPersonFor(venueId, requestId: request.id));
                   },
                   icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                  label: const Text('Add to gym'),
+                  label: const Text('Add to service'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -386,14 +386,14 @@ class _GymQrScreenState extends ConsumerState<GymQrScreen> {
   Widget build(BuildContext context) {
     return GymStaffPage(
       venueId: widget.venueId,
-      title: 'Gym QR code',
+      title: 'Service QR code',
       builder: (context, access) {
         final gym = access.venue;
         final link = gymJoinLink(gym.id);
         final brand = context.brand;
         final ink = ConsoleInk.of(context);
         return AppPage(
-          title: 'Gym QR code',
+title: 'Service QR code',
           body: ListView(
             padding: pagePadding(context),
             children: [
@@ -625,7 +625,7 @@ class _GymPoster extends StatelessWidget {
                       for (final (i, (icon, label)) in const [
                         (Icons.photo_camera_outlined, 'Open your\ncamera'),
                         (Icons.center_focus_strong_outlined, 'Point it at\nthis code'),
-                        (Icons.how_to_reg_outlined, 'Ask to join\nthe gym'),
+                        (Icons.how_to_reg_outlined, 'Ask to join\nthe service'),
                       ].indexed)
                         Expanded(
                           child: Column(
@@ -719,7 +719,7 @@ class _JoinCode extends StatelessWidget {
     // An odd count, so the patch sits exactly on the grid around the middle module.
     final patch = (modules * 0.2).round() | 1;
     return Semantics(
-      label: 'QR code to join the gym',
+      label: 'QR code to join the service',
       image: true,
       child: CustomPaint(
         painter: _JoinCodePainter(code, ink: ink, patch: patch),

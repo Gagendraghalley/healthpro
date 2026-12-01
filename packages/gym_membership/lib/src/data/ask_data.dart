@@ -142,7 +142,7 @@ enum AskKind { report, help, other }
 
 /// What Ask AI says when a question isn't one it can answer.
 const askWhatICanDo =
-    'I answer questions about your gym (members, visits, packages and payments) and how to use Health Pro. '
+    'I answer questions about your service (members, visits, packages and payments) and how to use Health Pro. '
     'Try one of the suggestions.';
 
 /// What answers a question: one of the app's reports, a how-to (with the

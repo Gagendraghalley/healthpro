@@ -130,7 +130,7 @@ class _Overview extends ConsumerWidget {
                   icon: Icons.add_business_rounded,
                   color: context.brand.highlight,
                   title: 'Run another business on Health Pro',
-                  message: 'Register a gym or another venue: each gets its own dashboard, staff and roles.',
+                  message: 'Register a service or another venue: each gets its own dashboard, staff and roles.',
                   action: 'Register a venue',
                   onTap: () => context.go(CoreRoutes.registerVenue),
                 ),

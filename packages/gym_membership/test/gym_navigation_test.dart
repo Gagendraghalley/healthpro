@@ -104,7 +104,7 @@ Finder inMenu(String label) => find.descendant(of: find.byType(PlatformSidebar),
 
 /// The gym's section starts closed: open it from its line.
 Future<void> openGym(WidgetTester tester) async {
-  await tester.tap(inMenu('Gym management'));
+  await tester.tap(inMenu('Service management'));
   await tester.pumpAndSettle();
 }
 
@@ -131,7 +131,7 @@ void main() {
   testWidgets("an owner's menu: Gym management with their gym and its pages, grouped", (tester) async {
     final router = await showApp(tester, computer, person(gyms: owner));
     await openGym(tester);
-    for (final label in ['Gym management', 'Druk Fitness Club']) {
+    for (final label in ['Service management', 'Druk Fitness Club']) {
       expect(inMenu(label), findsOneWidget, reason: label);
     }
     for (final label in ['Overview', 'Modules']) {
@@ -147,7 +147,7 @@ void main() {
       expect(inMenu(label), findsOneWidget, reason: label);
     }
     final groups = {
-      'Front desk': ['Check-in', 'Members', 'Register member', 'Gym QR code'],
+      'Front desk': ['Check-in', 'Members', 'Register member', 'Service QR code'],
       'Requests': ['Join requests', 'Payments to confirm'],
       'Training': ['Classes', 'Trainers'],
       'Sales & money': ['Memberships & packages', 'Payments & income'],
@@ -235,9 +235,9 @@ void main() {
 
   testWidgets('no gym yet: the service offers setting one up; the team get Administration', (tester) async {
     await showApp(tester, computer, person(team: true), at: CoreRoutes.home);
-    expect(inMenu('Set up your gym'), findsNothing, reason: 'closed until opened');
+    expect(inMenu('Set up your service'), findsNothing, reason: 'closed until opened');
     await openGym(tester);
-    expect(inMenu('Set up your gym'), findsOneWidget);
+    expect(inMenu('Set up your service'), findsOneWidget);
     expect(inMenu('Not set up yet'), findsOneWidget);
     expect(inMenu('Dashboard'), findsNothing);
     expect(inMenu('ADMINISTRATION'), findsOneWidget);
@@ -245,7 +245,7 @@ void main() {
 
   testWidgets("no gym, and not the super admin: nothing they haven't been given", (tester) async {
     await showApp(tester, computer, person(), at: CoreRoutes.account);
-    for (final label in ['Overview', 'Modules', 'Service management', 'Set up your gym', 'ADMINISTRATION']) {
+    for (final label in ['Overview', 'Modules', 'Service management', 'Set up your service', 'ADMINISTRATION']) {
       expect(inMenu(label), findsNothing, reason: label);
     }
     expect(inMenu('My dashboard'), findsOneWidget, reason: "a member's own");
@@ -260,7 +260,7 @@ void main() {
     await openGym(tester);
     await tester.tap(inMenu('Druk Fitness Club'));
     await tester.pumpAndSettle();
-    expect(find.text('Register another gym'), findsOneWidget);
+    expect(find.text('Register another service'), findsOneWidget);
     await tester.tap(find.text('Paro Power Gym').last);
     await tester.pumpAndSettle();
     expect(router.routerDelegate.currentConfiguration.uri.path, GymRoutes.dashboardFor(otherId));

@@ -128,7 +128,7 @@ class _ConsoleState extends ConsumerState<_Console> {
       if (staff != null)
         _Step(
           done: staff.length > 1,
-          title: 'Add your gym staff',
+          title: 'Add your service staff',
           text: 'The front desk and trainers, each with their own role.',
           action: 'Add staff',
           route: CoreRoutes.venueStaffFor(_id),
@@ -147,7 +147,7 @@ class _ConsoleState extends ConsumerState<_Console> {
           icon: Icons.hourglass_top_rounded,
           color: context.brand.warning,
           text: 'Health Pro is still checking ${venue.name}. You can set it up meanwhile; '
-              'it shows on the public gym list once verified.',
+              'it shows on the public service list once verified.',
         ),
       if (soon.isNotEmpty)
         _Alert(
@@ -417,7 +417,7 @@ class _SetupCard extends StatelessWidget {
               Icon(Icons.rocket_launch_rounded, color: context.brand.accent),
               const SizedBox(width: 10),
               Expanded(
-                child: Text('Get your gym ready',
+                child: Text('Get your service ready',
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink.heading)),
               ),
               Text('$done of ${steps.length} done', style: TextStyle(color: context.brand.muted, fontWeight: FontWeight.w600)),

@@ -220,7 +220,7 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       expect(find.text('Nu. 1,500 – 2,200'), findsOneWidget, reason: 'from its packages on sale');
-      expect(find.byTooltip('All gyms'), findsOneWidget, reason: 'opened straight, back leads to the list of gyms');
+      expect(find.byTooltip('All services'), findsOneWidget, reason: 'opened straight, back leads to the list of services');
       expect(find.text('Ask for Sonam Tobgay'), findsOneWidget);
       expect(find.text('hello@peak.bt'), findsOneWidget);
       for (final heading in ['Facilities', 'Videos', 'Opening hours', 'Where it is']) {

@@ -96,7 +96,7 @@ void main() {
 
     await openAssistant(tester);
     expect(find.text('Ask about Druk Fitness Club'), findsOneWidget);
-    expect(find.text("Druk Fitness Club · your gym's records"), findsOneWidget);
+    expect(find.text("Druk Fitness Club · your service's records"), findsOneWidget);
     expect(find.text('Busiest hours this month'), findsOneWidget);
 
     // Open full size: the panel closes and the page opens.
@@ -130,7 +130,7 @@ void main() {
 
     await tester.tap(find.text('What is Health Pro?'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('brings gyms across Bhutan'), findsOneWidget);
+    expect(find.textContaining('brings services across Bhutan'), findsOneWidget);
     expect(ai.asked, isEmpty, reason: 'a suggestion is answered here');
 
     await tester.enterText(find.byType(TextField), 'How do I become a member?');
@@ -148,10 +148,10 @@ void main() {
             of: find.byWidgetPredicate((w) => w is ListView && w.scrollDirection == Axis.horizontal),
             matching: find.byType(Scrollable))
         .first;
-    await tester.scrollUntilVisible(find.text('Gyms in Thimphu'), 120, scrollable: chips);
-    await tester.ensureVisible(find.text('Gyms in Thimphu'));
+    await tester.scrollUntilVisible(find.text('Services in Thimphu'), 120, scrollable: chips);
+    await tester.ensureVisible(find.text('Services in Thimphu'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Gyms in Thimphu'));
+    await tester.tap(find.text('Services in Thimphu'));
     await tester.pumpAndSettle();
     expect(find.text('1 gym in Thimphu.'), findsOneWidget);
     await tester.tap(find.text('Peak Fitness'));

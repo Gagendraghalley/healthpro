@@ -77,14 +77,14 @@ class _GymTrainersScreenState extends ConsumerState<GymTrainersScreen> {
                     icon: Icons.qr_code_scanner_rounded,
                     color: context.brand.accent,
                     text: 'Attendance: scan a trainer\'s Health Pro QR code at Check-in when they arrive, as for members. '
-                        'Each gym keeps its own record.',
+                        'Each service keeps its own record.',
                   ),
                   if (list.isEmpty)
                     EmptyState(
                       icon: Icons.sports_rounded,
                       title: 'No trainers yet',
-                      message: 'Add your trainers here with their details and certificates. Trainers can also apply from '
-                          'your gym\'s page on Health Pro; you check their certificates and verify them here.',
+message: 'Add your trainers here with their details and certificates. Trainers can also apply from '
+                        'your service\'s page on Health Pro; you check their certificates and verify them here.',
                       actionLabel: 'Add trainer',
                       onAction: () => context.go(GymRoutes.addTrainerFor(venueId)),
                     ),
@@ -336,8 +336,8 @@ class _TrainerDetails extends ConsumerWidget {
     final p = trainer.profile;
     final sure = await confirmAction(
       context,
-      title: 'Make ${p.name} inactive at this gym?',
-      message: 'They will be removed from this gym\'s public trainer list. Their weekly times will be cleared, members assigned to them will be unassigned, and the trainer and affected members will be notified.',
+      title: 'Make ${p.name} inactive at this service?',
+      message: 'They will be removed from this service\'s public trainer list. Their weekly times will be cleared, members assigned to them will be unassigned, and the trainer and affected members will be notified.',
       confirmLabel: 'Make inactive',
       destructive: true,
     );
@@ -345,7 +345,7 @@ class _TrainerDetails extends ConsumerWidget {
     final ok = await runAction(
       context,
       () => ref.read(gymRepositoryProvider).deactivateTrainer(venueId, p.userId),
-      success: '${p.name} is inactive at this gym; affected members and the trainer were notified',
+      success: '${p.name} is inactive at this service; affected members and the trainer were notified',
     );
     if (ok && context.mounted) refreshGym(ref, venueId);
   }
@@ -354,15 +354,15 @@ class _TrainerDetails extends ConsumerWidget {
     final p = trainer.profile;
     final sure = await confirmAction(
       context,
-      title: 'Reactivate ${p.name} at this gym?',
-      message: 'They will appear in this gym\'s trainer list again. Their old schedule and member assignments stay cleared; set new times and assign members again as needed.',
+      title: 'Reactivate ${p.name} at this service?',
+      message: 'They will appear in this service\'s trainer list again. Their old schedule and member assignments stay cleared; set new times and assign members again as needed.',
       confirmLabel: 'Reactivate',
     );
     if (!sure || !context.mounted) return;
     final ok = await runAction(
       context,
       () => ref.read(gymRepositoryProvider).reactivateTrainer(venueId, p.userId),
-      success: '${p.name} is active at this gym again',
+      success: '${p.name} is active at this service again',
     );
     if (ok && context.mounted) refreshGym(ref, venueId);
   }
@@ -434,7 +434,7 @@ class _TrainerDetails extends ConsumerWidget {
                                 ),
                               if (p.experienceYears != null)
                                 _Meta(icon: Icons.workspace_premium_outlined, text: '${p.experienceYears} years experience'),
-                              if (trainer.addedByGym) const _Meta(icon: Icons.badge_outlined, text: 'Added by the gym'),
+                              if (trainer.addedByGym) const _Meta(icon: Icons.badge_outlined, text: 'Added by the service'),
                               if (trainer.phone != null) _Meta(icon: Icons.call_outlined, text: trainer.phone!),
                               if (trainer.email != null) _Meta(icon: Icons.mail_outline_rounded, text: trainer.email!),
                             ],
@@ -489,7 +489,7 @@ class _TrainerDetails extends ConsumerWidget {
                       _Notice(
                         icon: Icons.info_outline_rounded,
                         color: brand.muted,
-                        text: 'Inactive at this gym. Their schedule and member assignments have been cleared.',
+                        text: 'Inactive at this service. Their schedule and member assignments have been cleared.',
                       ),
                       const SizedBox(height: 16),
                     ],
@@ -576,7 +576,7 @@ class _TrainerDetails extends ConsumerWidget {
                           child: _Label(
                             icon: Icons.calendar_month_outlined,
                             text: inactive
-                                ? 'Schedule at this gym'
+                                ? 'Schedule at this service'
                                 : pending
                                     ? 'Requested weekly times'
                                     : 'Weekly availability',
@@ -596,7 +596,7 @@ class _TrainerDetails extends ConsumerWidget {
                     ),
                     const SizedBox(height: 6),
                     if (inactive)
-                      Text('No active times at this gym.', style: TextStyle(color: brand.muted))
+                      Text('No active times at this service.', style: TextStyle(color: brand.muted))
                     else
                       WeekSlotsView(slots: trainer.slots),
                   ],
@@ -847,8 +847,8 @@ class ChooseTrainerScreen extends ConsumerWidget {
           if (gym?.gymMemberId == null) {
             return EmptyState(
               icon: Icons.fitness_center_rounded,
-              title: "You're not a member of this gym yet",
-              actionLabel: 'Open the gym',
+              title: "You're not a member of this service yet",
+              actionLabel: 'Open the service',
               onAction: () => context.go(GymRoutes.gymFor(venueId)),
             );
           }

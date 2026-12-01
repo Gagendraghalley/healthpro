@@ -87,7 +87,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Not a member here yet'), findsOneWidget);
     expect(find.text('Sonam Choden'), findsOneWidget);
-    expect(find.text('Add to this gym'), findsOneWidget);
+    expect(find.text('Add to this service'), findsOneWidget);
   });
 
   testWidgets('...the front desk without registering can only say who to ask', (tester) async {
@@ -157,7 +157,7 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       expect(inDialog(find.text('Would like Gym (Nu. 1,500)')), findsOneWidget);
-      expect(inDialog(find.text('Add to gym')), findsOneWidget);
+      expect(inDialog(find.text('Add to service')), findsOneWidget);
       expect(inDialog(find.text('Decline')), findsOneWidget);
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
@@ -175,7 +175,7 @@ void main() {
     expect(find.text('Download to print'), findsOneWidget);
     expect(gymJoinLink('g1'), endsWith('#/gyms/g1?join=1'));
     // A clean code: M (not crowded) and whole-pixel modules (crisp, no seams).
-    final size = tester.getSize(find.bySemanticsLabel('QR code to join the gym')).width;
+    final size = tester.getSize(find.bySemanticsLabel('QR code to join the service')).width;
     final modules = QrImage(QrCode.fromData(data: gymJoinLink('g1'), errorCorrectLevel: QrErrorCorrectLevel.M)).moduleCount;
     expect(size % modules, 0);
     expect(size, inInclusiveRange(190, 228));

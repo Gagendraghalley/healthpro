@@ -72,7 +72,7 @@ class AdminScreen extends ConsumerWidget {
             MenuTile(
               icon: Icons.extension_outlined,
               title: 'Modules',
-              subtitle: 'Turn gym membership and others on or off',
+              subtitle: 'Turn service membership and others on or off',
               onTap: () => context.push(CoreRoutes.adminModules),
             ),
           if (access.can(PlatformPermission.errors))

@@ -658,9 +658,9 @@ class _GymListScreenState extends ConsumerState<GymListScreen> {
                 ),
               _ => EmptyState(
                   icon: single ? venueTypeOf(types, type)?.iconData ?? Icons.storefront_rounded : Icons.storefront_rounded,
-                  title: gymsOnly ? 'No gyms here yet' : 'None here yet',
-                  message: gymsOnly ? 'Run a gym? Register it on Health Pro.' : 'Run one? Register it on Health Pro.',
-                  actionLabel: gymsOnly ? 'Register your gym' : 'Register your organisation',
+                  title: gymsOnly ? 'No services here yet' : 'None here yet',
+                  message: gymsOnly ? 'Run a service? Register it on Health Pro.' : 'Run one? Register it on Health Pro.',
+                  actionLabel: gymsOnly ? 'Register your service' : 'Register your organisation',
                   onAction: () => context.push(CoreRoutes.registerVenue),
                 ),
             },
@@ -903,11 +903,11 @@ class GymDetailsScreen extends ConsumerWidget {
     final canGoBack = ModalRoute.of(context)?.canPop ?? false;
     final menu = AppShellScope.maybeOf(context)?.openMenu != null;
     return AppPage(
-      title: venue.valueOrNull?.name ?? 'Gym',
+      title: venue.valueOrNull?.name ?? 'Service',
       leading: canGoBack || menu
           ? null
           : IconButton(
-              tooltip: 'All gyms',
+              tooltip: 'All services',
               icon: const Icon(Icons.arrow_back_rounded),
               onPressed: () => context.go(GymRoutes.gyms),
             ),
@@ -916,7 +916,7 @@ class GymDetailsScreen extends ConsumerWidget {
         onRetry: () => ref.invalidate(venueProvider(venueId)),
         data: (gym) {
           if (gym == null || !gymModuleRuns(gym)) {
-            return const EmptyState(icon: Icons.search_off_rounded, title: 'This gym is not on Health Pro');
+            return const EmptyState(icon: Icons.search_off_rounded, title: 'This service is not on Health Pro');
           }
           final plans = ref.watch(gymPlansProvider((venueId: venueId, all: false)));
           final joinCard = JoinGymCard(gym: gym, plans: plans.valueOrNull ?? const [], highlight: join);
@@ -961,7 +961,7 @@ class GymDetailsScreen extends ConsumerWidget {
               value: plans,
               onRetry: () => ref.invalidate(gymPlansProvider((venueId: venueId, all: false))),
               data: (list) => list.isEmpty
-                  ? Text('This gym has not added its packages yet.', style: TextStyle(color: brand.muted))
+                  ? Text('This service has not added its packages yet.', style: TextStyle(color: brand.muted))
                   : GymPackagesList(plans: list),
             ),
           );
@@ -1027,7 +1027,7 @@ class GymDetailsScreen extends ConsumerWidget {
                 // For its staff: the way to their dashboard, under the bar.
                 if (access != null)
                   PageActions(
-                    text: 'You work at this gym. This is its page as members see it.',
+                    text: 'You work at this service. This is its page as members see it.',
                     children: [
                       OutlinedButton.icon(
                         onPressed: () => context.go(GymRoutes.dashboardFor(venueId)),

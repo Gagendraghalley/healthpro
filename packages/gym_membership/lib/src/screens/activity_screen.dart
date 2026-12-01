@@ -77,7 +77,7 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
                       child: WelcomeBand(
                         eyebrow: access.venue.name,
                         title: 'Activity log',
-                        subtitle: 'Who did what at the gym, newest first. Nobody can change or delete it, the owner included.',
+                        subtitle: 'Who did what at the service, newest first. Nobody can change or delete it, the owner included.',
                       ),
                     ),
                     const SizedBox(height: 20),

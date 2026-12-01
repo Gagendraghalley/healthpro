@@ -692,10 +692,10 @@ class GymListHeader extends StatelessWidget {
     required this.places,
     required this.openNow,
     required this.filters,
-    this.badge = 'VERIFIED GYMS',
-    this.accent = 'gym',
+    this.badge = 'VERIFIED SERVICES',
+    this.accent = 'service',
     this.blurb = 'Compare packages, prices and opening hours, then join in the app or at the front desk.',
-    this.noun = ('gym', 'gyms'),
+    this.noun = ('service', 'services'),
   });
 
   @override
@@ -1192,7 +1192,7 @@ class _GymProfileHeroState extends State<GymProfileHero> {
                             FadeSlideIn(
                               delay: Motion.stagger * 2,
                               offset: 14,
-                              child: const _Badge(icon: Icons.verified_rounded, text: 'VERIFIED GYM'),
+                              child: const _Badge(icon: Icons.verified_rounded, text: 'VERIFIED SERVICE'),
                             ),
                             const SizedBox(height: 14),
                           ],
@@ -2190,7 +2190,7 @@ class TrainerProfileHero extends StatelessWidget {
               label: t.experienceYears == 1 ? "year's experience" : "years' experience",
               star: false,
             ),
-          if (gyms > 0) (value: gyms, format: AnimatedCount.whole, label: gyms == 1 ? 'gym' : 'gyms', star: false),
+              if (gyms > 0) (value: gyms, format: AnimatedCount.whole, label: gyms == 1 ? 'service' : 'services', star: false),
         ];
         final statRow = Wrap(
           alignment: wide ? WrapAlignment.start : WrapAlignment.center,
@@ -2450,7 +2450,7 @@ class TrainerGymsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    if (gyms.isEmpty) return Text('No gyms yet.', style: TextStyle(color: brand.muted));
+    if (gyms.isEmpty) return Text('No services yet.', style: TextStyle(color: brand.muted));
     return Column(
       children: [
         for (final (i, g) in gyms.indexed) ...[
@@ -2620,7 +2620,7 @@ class TrainerWeek extends StatelessWidget {
             spacing: 16,
             runSpacing: 6,
             children: [
-              for (final (on, text) in [(true, showGym ? 'Their times' : 'At this gym'), (false, 'Elsewhere: not available')])
+              for (final (on, text) in [(true, showGym ? 'Their times' : 'At this service'), (false, 'Elsewhere: not available')])
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -3179,7 +3179,7 @@ class TrainerGymCard extends StatelessWidget {
                 ],
                 Row(
                   children: [
-                    Expanded(child: _Caption(inactive ? 'Schedule at this gym' : 'Your times')),
+                    Expanded(child: _Caption(inactive ? 'Schedule at this service' : 'Your times')),
                     if (onChangeTimes != null)
                       TextButton.icon(
                         onPressed: onChangeTimes,
@@ -3191,7 +3191,7 @@ class TrainerGymCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 if (inactive)
                   Text(
-                    'This gym made your trainer role inactive. Contact them if you would like to return.',
+                      'This service made your trainer role inactive. Contact them if you would like to return.',
                     style: TextStyle(color: brand.muted, height: 1.5),
                   )
                 else

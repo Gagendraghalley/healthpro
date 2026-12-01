@@ -97,7 +97,10 @@ final navGroupsProvider = NotifierProvider<NavGroups, Map<String, ({String? grou
 
 class NavGroups extends Notifier<Map<String, ({String? group, String at})>> {
   @override
-  Map<String, ({String? group, String at})> build() => const {};
+  Map<String, ({String? group, String at})> build() {
+    ref.watch(currentUserIdProvider);
+    return const {};
+  }
 
   /// The key ([NavSection.keyIn]) of [nav]'s open group at [location]; null
   /// for none.

@@ -182,10 +182,10 @@ void main() {
       expect(find.text('Pay Nu. 1,500 in your bank app'), findsOneWidget, reason: 'their usual package');
       await tester.scrollUntilVisible(find.text('2001 2345 6789'), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text('Bank of Bhutan'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text("I've paid: send it to the gym"), 200, scrollable: find.byType(Scrollable).first);
-      await tester.ensureVisible(find.text("I've paid: send it to the gym"));
+      await tester.scrollUntilVisible(find.text("I've paid: send it to the service"), 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text("I've paid: send it to the service"));
       await tester.pumpAndSettle();
-      await tester.tap(find.text("I've paid: send it to the gym"));
+      await tester.tap(find.text("I've paid: send it to the service"));
       await tester.pumpAndSettle();
       expect(find.text('Enter the journal number from the receipt'), findsOneWidget, reason: 'nothing sent without it');
       expect(tester.takeException(), isNull);
@@ -214,7 +214,7 @@ void main() {
     testWidgets('not a member there: ask to join first', (tester) async {
       await showPay(tester, MyMemberships.none);
       await tester.pumpAndSettle();
-      expect(find.text("You're not a member of this gym yet"), findsOneWidget);
+      expect(find.text("You're not a member of this service yet"), findsOneWidget);
     });
   });
 
