@@ -52,7 +52,7 @@ export const OTHER_ANSWER =
   'I answer questions about your gym (members, visits, packages and payments) and how to use Health Pro. Try one of the suggestions.';
 const WHO_ANSWER = 'Who should I look for? Type their name, phone number or member code.';
 
-export const SYSTEM_PROMPT = `You read questions from the staff of a gym that uses Health Pro (a gym management app in Bhutan) and reply with JSON only. You never see the gym's records: the app looks the answer up itself, so never write numbers or names about the gym.
+export const SYSTEM_PROMPT = `You read questions from the staff of a gym that uses Health Pro (a  app in Bhutan) and reply with JSON only. You never see the gym's records: the app looks the answer up itself, so never write numbers or names about the gym.
 
 Set "kind":
 - "report" when the question is about the gym's members, visits, packages or money. Set "report" to one of:

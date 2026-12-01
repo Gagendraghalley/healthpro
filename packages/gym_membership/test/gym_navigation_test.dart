@@ -245,7 +245,7 @@ void main() {
 
   testWidgets("no gym, and not the super admin: nothing they haven't been given", (tester) async {
     await showApp(tester, computer, person(), at: CoreRoutes.account);
-    for (final label in ['Overview', 'Modules', 'Gym management', 'Set up your gym', 'ADMINISTRATION']) {
+    for (final label in ['Overview', 'Modules', 'Service management', 'Set up your gym', 'ADMINISTRATION']) {
       expect(inMenu(label), findsNothing, reason: label);
     }
     expect(inMenu('My dashboard'), findsOneWidget, reason: "a member's own");

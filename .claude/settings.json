@@ -86,7 +86,11 @@
       "Bash(sips -c 500 360 --cropOffset 300 640 wide.png --out seam.png)",
       "Bash(python3 -I tool/thimphu_roads.py \"/private/tmp/claude-501/-Users-user-Documents-Personal-Project-SportsHub---Innovates-myHealthPro/cef8705f-0865-400d-925d-083b2a81d4a6/scratchpad/osm/thimphu.json\")",
       "Bash(sips -c 200 160 --cropOffset 500 730 top_thimphu_1440.png --out seam_zoom2.png)",
-      "Bash(sips -Z 640 seam_zoom2.png)"
+      "Bash(sips -Z 640 seam_zoom2.png)",
+      "Bash(node shot.js https://myhealthpro.pages.dev/ live 1440 900 9)",
+      "Bash(node shot.js http://localhost:8787/ v2 1440 900 9)",
+      "Bash(node shot.js http://localhost:8787/ v2phone 390 844 14)",
+      "Bash(node shot.js http://localhost:8787/ p3 390 844 34)"
     ]
   }
 }

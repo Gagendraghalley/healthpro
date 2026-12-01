@@ -11,12 +11,12 @@ import 'package:gym_membership/src/welcome/gym_welcome_page.dart';
 import 'package:gym_membership/src/welcome/town_map.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
-/// The client's words, each phrase held on one line: the first two over the
-/// slides, the last on the green (the user's call: no band of words above them).
-/// Each phrase rises out of its own line, so each is a line of its own.
-const onSlides = 'Better\u00A0mind.';
-const onSlides2 = 'Stronger\u00A0body.';
-const onGreen = 'Right\u00A0near\u00A0you.';
+/// The client's words, each phrase held on one line, at the top of the green
+/// (the user's call: none on the photos, and no Right near you.). Each phrase
+/// rises out of its own line, so each is a line of its own.
+const words1 = 'Better\u00A0mind.';
+const words2 = 'Stronger\u00A0body.';
+const gone = 'Right\u00A0near\u00A0you.';
 
 Venue placeAt(String id, String name, double lat, double lng,
         {String type = gymVenueType, String dzongkhag = 'Thimphu', String? town}) =>
@@ -94,9 +94,13 @@ void main() {
     testWidgets('until it knows where you are: no place named; Thimphu\'s first areas and those with places, in one drop-down',
         (tester) async {
       await open(tester, const Size(1440, 900), withPlaces());
-      expect(find.text(onSlides), findsOneWidget);
-      expect(find.text(onSlides2), findsOneWidget);
-      expect(find.text(onGreen), findsOneWidget);
+      expect(find.text(words1), findsOneWidget);
+      expect(find.text(words2), findsOneWidget);
+      expect(find.text(gone), findsNothing, reason: 'the user took Right near you. out');
+      // On the green, right of the photos; nothing written on the photos.
+      for (final line in [words1, words2]) {
+        expect(tester.getTopLeft(find.text(line)).dx, greaterThan(720), reason: line);
+      }
       expect(find.text('HEALTH & WELLNESS IN BHUTAN'), findsNothing, reason: 'the user took the label over it out');
       expect(find.text('Where are you looking?'), findsOneWidget);
       expect(find.text('Where in Thimphu are you looking?'), findsNothing, reason: "the user's call: no fixed place");
@@ -190,6 +194,33 @@ void main() {
       expect(counted('DZONGKHAGS'), '2');
     });
 
+    testWidgets('under Explore services, what it has (real counts); back to top once the top is out of sight', (tester) async {
+      await open(tester, const Size(1440, 900), withPlaces());
+      await tester.pump(const Duration(seconds: 3)); // counted up
+      expect(find.text('4 places on Health Pro'), findsOneWidget);
+      expect(find.text('2 kinds of service in 2 dzongkhags'), findsOneWidget);
+      // One picture for each kind with places, and none for the kind with none yet.
+      expect(find.byTooltip('Gym'), findsOneWidget);
+      expect(find.byTooltip('Swimming Pool'), findsOneWidget);
+      expect(find.byTooltip('Massage'), findsNothing);
+
+      double backToTop() => tester
+          .widget<AnimatedOpacity>(find.ancestor(of: find.byTooltip('Back to top'), matching: find.byType(AnimatedOpacity)).first)
+          .opacity;
+      final page = tester.widget<SingleChildScrollView>(find.byType(SingleChildScrollView).first).controller!;
+      expect(backToTop(), 0);
+      page.jumpTo(2000);
+      await tester.pump(const Duration(seconds: 1));
+      expect(backToTop(), 1);
+      await tester.tap(find.byTooltip('Back to top'));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(page.offset, 0);
+      await tester.pump(const Duration(seconds: 1));
+      expect(backToTop(), 0);
+    });
+
     testWidgets("a kind's card opens its places", (tester) async {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1;
@@ -220,9 +251,9 @@ void main() {
       testWidgets('with places it still fits a $name', (tester) async {
         await open(tester, size, withPlaces(here: const LatLng(27.4400, 89.6560)));
         expect(tester.takeException(), isNull);
-        expect(find.text(onSlides), findsOneWidget);
-        expect(find.text(onSlides2), findsOneWidget);
-        expect(find.text(onGreen), findsOneWidget);
+        expect(find.text(words1), findsOneWidget);
+        expect(find.text(words2), findsOneWidget);
+        expect(find.text(gone), findsNothing);
       });
     }
   });

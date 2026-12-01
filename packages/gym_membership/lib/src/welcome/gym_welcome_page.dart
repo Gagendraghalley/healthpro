@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +14,7 @@ import '../screens/public_screens.dart';
 import '../widgets/gym_art.dart';
 import '../widgets/gym_type.dart';
 import 'town_map.dart';
+import 'welcome_flair.dart';
 
 /// The landing page for visitors, with a gym and health introduction and service
 /// links supplied by the modules enabled for this installation.
@@ -178,6 +180,12 @@ class _GymWelcomePageState extends ConsumerState<GymWelcomePage> {
             left: 0,
             right: 0,
             child: _NavBar(layout: layout, scrolled: _scrolled, onLogo: _toTop, onLogIn: _logIn),
+          ),
+          // Back to the top, once the top is out of sight; its ring shows how far down the page is.
+          Positioned(
+            right: layout.gutter,
+            bottom: MediaQuery.paddingOf(context).bottom + (layout.medium ? 28 : 20),
+            child: BackToTopButton(scroll: _scroll, showAfter: MediaQuery.sizeOf(context).height * 0.8, onPressed: _toTop),
           ),
         ],
       ),
@@ -377,6 +385,9 @@ class _Hero extends StatefulWidget {
 class _HeroState extends State<_Hero> with TickerProviderStateMixin {
   late final _SlideShow _show = _SlideShow(this);
 
+  /// Whether the top is on screen: the lights on the green rest once it isn't.
+  final _onScreen = ValueNotifier<bool>(true);
+
   _Layout get layout => widget.layout;
 
   @override
@@ -406,15 +417,19 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
   void dispose() {
     widget.scroll.removeListener(_onScroll);
     _show.dispose();
+    _onScreen.dispose();
     super.dispose();
   }
 
-  /// The slides rest while the top is scrolled out of sight.
+  /// The slides and the lights on the green rest while the top is scrolled
+  /// out of sight.
   void _onScroll() {
     if (!widget.scroll.hasClients) return;
     final box = context.findRenderObject();
     final height = box is RenderBox && box.hasSize ? box.size.height : 800.0;
-    _show.setVisible(widget.scroll.offset < height - 40);
+    final visible = widget.scroll.offset < height - 40;
+    _show.setVisible(visible);
+    _onScreen.value = visible;
   }
 
   /// [child] leaning in a little as the page scrolls, while the top is on
@@ -467,7 +482,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
   /// the seam, where the green is deep enough for white words.
   double get _greenLeft => _seam + _feather + 32;
 
-  /// The client's words' size; on a computer no larger than Right near you.
+  /// The client's words' size; on a computer no larger than Stronger body.
   /// fits on one line on the green.
   double get _headSize {
     if (!layout.wide) return layout.medium ? 46.0 : 34.0;
@@ -478,19 +493,18 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
   /// The client's words' line height, as a share of their size.
   static const _headLine = 1.1;
 
-  /// Under the bar, the whole window: the slides filling its left edge to
-  /// edge, up to the seam, with Better mind. Stronger body. over them, and
-  /// the area to choose on solid green beyond it, starting with Right near
-  /// you. level with Stronger body., so the client's words read across. At
-  /// the seam the photos fade straight into deep green (_GreenSide).
+  /// Under the bar, about three quarters of the window tall (the user's
+  /// call: the map under it shows sooner): the slides filling its left edge
+  /// to edge, up to the seam, clear of words (the user's call), and the area
+  /// to choose on solid green beyond it, starting with Better mind. Stronger
+  /// body. At the seam the photos fade straight into deep green (_GreenSide).
   Widget _wide(BuildContext context, Widget words, double top) {
     final screen = MediaQuery.sizeOf(context).height;
     final seam = _seam;
     final feather = _feather;
-    final size = _headSize;
-    final stage = (screen - top).clamp(600.0, 920.0);
+    final stage = ((screen - top) * 0.76).clamp(540.0, 720.0);
     // The words' first line, from the stage's top.
-    final head = ((stage - _foot) * 0.1).clamp(48.0, 96.0);
+    final head = ((stage - _foot) * 0.09).clamp(36.0, 64.0);
     // Where the photos end, solid deep green, in whole pixels; the stage's
     // green starts there in the same deep green.
     final photosEnd = (seam + feather * 0.5).roundToDouble();
@@ -504,6 +518,7 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
             axis: Axis.horizontal,
             at: photosEnd,
             feather: feather,
+            onScreen: _onScreen,
             child: Stack(
               children: [
                 // Sinking into deep green over a wide band either side of the seam.
@@ -516,21 +531,14 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
                     context,
                     Axis.horizontal,
                     feather * 2.4,
-                    // Deeper at the top, under the words.
+                    // Just a touch at the top, under the bar; no words on them.
                     shade: const LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0x99081428), Color(0x59081428), Color(0x00081428)],
-                      stops: [0, 0.25, 0.5],
+                      colors: [Color(0x33081428), Color(0x00081428)],
+                      stops: [0, 0.3],
                     ),
                   ),
-                ),
-                Positioned(
-                  left: layout.gutter + 8,
-                  top: head,
-                  right: layout.width - seam + feather * 0.6,
-                  child: _Headline(_Headline.onSlides,
-                      size: size, color: Colors.white, accent: _GreenSide.lime, delay: const Duration(milliseconds: 150)),
                 ),
                 Positioned(
                   left: layout.gutter,
@@ -538,10 +546,10 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
                   width: math.min(seam - feather - layout.gutter, 420),
                   child: FadeSlideIn(delay: const Duration(milliseconds: 900), child: _SlideControls(show: _show)),
                 ),
-                // On the green, Right near you. level with the second line
-                // over the slides; the stage grows if the words need more room.
+                // On the green, from the top; the stage grows if the words
+                // need more room.
                 Padding(
-                  padding: EdgeInsets.fromLTRB(_greenLeft, head + size * _headLine, layout.gutter, _foot + 40),
+                  padding: EdgeInsets.fromLTRB(_greenLeft, head, layout.gutter, _foot + 24),
                   child: Align(alignment: Alignment.topLeft, child: words),
                 ),
               ],
@@ -612,12 +620,12 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
   }
 
   /// On a phone or tablet: under the bar the slides across the whole width
-  /// (the way between them over their top, where a swipe moves between them)
-  /// with Better mind. Stronger body. low on them, fading out at their foot
-  /// straight into deep green, where Right near you. starts the area to
-  /// choose.
+  /// (the way between them over their top, where a swipe moves between them),
+  /// clear of words and shorter than before (the user's calls), fading out at
+  /// their foot straight into deep green, where Better mind. Stronger body.
+  /// starts the area to choose.
   Widget _narrow(BuildContext context, Widget words, double top) {
-    final card = layout.medium ? 520.0 : 420.0;
+    final card = layout.medium ? 420.0 : 320.0;
     final feather = card * 0.18;
     return ColoredBox(
       color: Colors.white,
@@ -628,8 +636,9 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
           // Where the photos end, solid deep green.
           at: card,
           feather: feather,
+          onScreen: _onScreen,
           child: Padding(
-            padding: const EdgeInsets.only(bottom: _foot + 64),
+            padding: const EdgeInsets.only(bottom: _foot + 40),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -642,31 +651,20 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
                         context,
                         Axis.vertical,
                         feather * 1.7,
-                        // A light shade under the way between them at the top,
-                        // and a deeper one under the words low down.
+                        // A light shade under the way between them at the top.
                         shade: const LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0x66081428), Color(0x00081428), Color(0x00081428), Color(0xA6081428)],
-                          stops: [0, 0.25, 0.4, 0.82],
+                          colors: [Color(0x66081428), Color(0x00081428)],
+                          stops: [0, 0.3],
                         ),
                       ),
                       Positioned(top: 8, left: 14, right: 12, child: _SlideControls(show: _show, compact: true)),
-                      Positioned(
-                        left: layout.gutter,
-                        right: layout.gutter,
-                        bottom: feather * 0.8 + 18,
-                        child: _Headline(_Headline.onSlides,
-                            size: _headSize,
-                            color: Colors.white,
-                            accent: _GreenSide.lime,
-                            delay: const Duration(milliseconds: 150)),
-                      ),
                     ],
                   ),
                 ),
-                // Past the photos, on the green.
-                SizedBox(height: feather + 4),
+                // Just past the photos, on the green.
+                SizedBox(height: feather * 0.4 + 8),
                 _Frame(layout: layout, child: words),
               ],
             ),
@@ -682,8 +680,8 @@ class _HeroState extends State<_Hero> with TickerProviderStateMixin {
 /// same deep green, so there's no white and no line between (the user's
 /// call, after Urban Company's photo fading into black), lifting to the
 /// green over twice [feather] past it, under the words, and deeper again
-/// towards the far corner. Solid: nothing shows through it. Over the green, fine lines flow
-/// across it like contours on a map (the user's mockup).
+/// towards the far corner. Solid: nothing shows through it. Plain: no lines
+/// over it (the user's call).
 class _GreenSide extends CustomPainter {
   final Axis axis;
   final double at;
@@ -727,65 +725,6 @@ class _GreenSide extends CustomPainter {
         ..shader = RadialGradient(colors: [deep.withValues(alpha: 0.8), deep.withValues(alpha: 0)])
             .createShader(Rect.fromCircle(center: corner, radius: math.max(depth, 1))),
     );
-    _contours(canvas, side, corner);
-  }
-
-  /// The contour lines on the green: each low on the left, rising to a crest
-  /// past the middle and easing down to the right, neighbours drifting a
-  /// little apart and together. Clearest towards the far [corner], faint
-  /// behind the words, and gone before the seam (none over the white or the
-  /// mint).
-  void _contours(Canvas canvas, Rect side, Offset corner) {
-    if (side.isEmpty) return;
-    final spacing = (side.height / 18).clamp(30.0, 46.0);
-    final amp = spacing * 0.95;
-    final rise = spacing * 0.8;
-    const step = 6.0;
-    final lines = Path();
-    for (var i = -4; i <= (side.height / spacing).ceil() + 4; i++) {
-      final a = amp * (1 + 0.25 * math.sin(i * 0.45));
-      final crest = 0.72 + 0.05 * math.sin(i * 0.6);
-      final base = side.top + i * spacing;
-      for (var x = 0.0; x <= side.width + step; x += step) {
-        final u = x / side.width;
-        final y = base - a * math.cos(2 * math.pi * 0.9 * (u - crest)) - rise * u;
-        x == 0 ? lines.moveTo(side.left + x, y) : lines.lineTo(side.left + x, y);
-      }
-    }
-    canvas.saveLayer(side, Paint());
-    canvas.drawPath(
-      lines,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2
-        ..color = lime.withValues(alpha: 0.42),
-    );
-    // Fading out from the far corner towards the words.
-    canvas.drawRect(
-      side,
-      Paint()
-        ..blendMode = BlendMode.dstIn
-        ..shader = const RadialGradient(
-          colors: [Colors.black, Color(0x8C000000), Color(0x00000000)],
-          stops: [0, 0.45, 1],
-        ).createShader(Rect.fromCircle(center: corner, radius: (corner - side.topLeft).distance)),
-    );
-    // And in from past the seam.
-    final across = axis == Axis.horizontal;
-    final fade = across
-        ? Rect.fromLTRB(at + feather * 0.5, side.top, at + feather * 1.4, side.bottom)
-        : Rect.fromLTRB(side.left, at + feather * 0.5, side.right, at + feather * 1.4);
-    canvas.drawRect(
-      side,
-      Paint()
-        ..blendMode = BlendMode.dstIn
-        ..shader = LinearGradient(
-          begin: across ? Alignment.centerLeft : Alignment.topCenter,
-          end: across ? Alignment.centerRight : Alignment.bottomCenter,
-          colors: const [Color(0x00000000), Colors.black],
-        ).createShader(fade),
-    );
-    canvas.restore();
   }
 
   @override
@@ -800,12 +739,16 @@ class _GreenStage extends StatelessWidget {
   final Axis axis;
   final double at;
   final double feather;
+
+  /// Whether the top is on screen, for the lights drifting over the green.
+  final ValueListenable<bool> onScreen;
   final Widget child;
 
-  const _GreenStage({required this.axis, required this.at, required this.feather, required this.child});
+  const _GreenStage({required this.axis, required this.at, required this.feather, required this.onScreen, required this.child});
 
   @override
   Widget build(BuildContext context) {
+    final across = axis == Axis.horizontal;
     return Stack(
       fit: StackFit.passthrough,
       children: [
@@ -814,37 +757,51 @@ class _GreenStage extends StatelessWidget {
             child: RepaintBoundary(child: CustomPaint(painter: _GreenSide(axis: axis, at: at, feather: feather))),
           ),
         ),
+        // Soft lights drifting over the green, behind the words.
+        Positioned(
+          left: across ? at : 0,
+          top: across ? 0 : at,
+          right: 0,
+          bottom: 0,
+          child: HeroAurora(running: onScreen, lead: axis, fade: feather * 2),
+        ),
         child,
       ],
     );
   }
 }
 
-/// Part of the client's words, Better mind. Stronger body. Right near you.:
-/// the first two phrases in white over the slides, the last in lime on the
-/// green (the user's call: inside the slides and the green, not on a band
-/// above them). Upright and evenly spaced (the brand font has no italic, and
-/// slanted, tightly set words ran into each other); each phrase held on one
-/// line (non-breaking spaces).
+/// The client's words, Better mind. Stronger body., at the top of the green
+/// where Right near you. was (the user's call: no words on the photos, and no
+/// Right near you.): the first phrase in [color], the last in [lastColor].
+/// Upright and evenly spaced (the brand font has no italic, and slanted,
+/// tightly set words ran into each other); each phrase held on one line
+/// (non-breaking spaces).
 ///
 /// On arrival, [delay] after they first show, each phrase rises out of its
 /// own line, tilting upright as it lands, one after another; its full stop
-/// lights up in [accent] with a brief glow. With [flourish] (the green's
-/// words) a stroke is drawn in under them, and a glint crosses them every so
-/// often while they're on screen. Still with Reduce motion.
+/// lights up with a brief glow, in [accent] (the last phrase's in [color]).
+/// With [flourish] a stroke is drawn in under the last phrase, and a glint
+/// crosses them every so often while they're on screen. Still with Reduce
+/// motion.
 class _Headline extends StatefulWidget {
-  static const onSlides = 'Better mind.\nStronger body.';
-  static const onGreen = 'Right near you.';
+  static const words = 'Better mind.\nStronger body.';
 
   final String text;
   final double size;
   final Color color;
+  final Color? lastColor;
   final Color accent;
   final Duration delay;
   final bool flourish;
 
   const _Headline(this.text,
-      {required this.size, required this.color, required this.accent, this.delay = Duration.zero, this.flourish = false});
+      {required this.size,
+      required this.color,
+      this.lastColor,
+      required this.accent,
+      this.delay = Duration.zero,
+      this.flourish = false});
 
   @override
   State<_Headline> createState() => _HeadlineState();
@@ -930,10 +887,6 @@ class _HeadlineState extends State<_Headline> with TickerProviderStateMixin {
       letterSpacing: -size * 0.01,
       wordSpacing: size * 0.04,
       color: widget.color,
-      // A soft lift off any photo; none on the green.
-      shadows: widget.text == _Headline.onSlides
-          ? const [Shadow(color: Color(0x40000000), blurRadius: 18, offset: Offset(0, 2))]
-          : null,
     );
     return AnimatedBuilder(
       animation: Listenable.merge([_in, _glint]),
@@ -946,9 +899,14 @@ class _HeadlineState extends State<_Headline> with TickerProviderStateMixin {
   }
 
   /// Phrase [i]: rising out of its line, its full stop lit as it lands.
-  Widget _line(int i, TextStyle style) {
+  Widget _line(int i, TextStyle base) {
     final line = _lines[i];
     final size = widget.size;
+    // The last phrase in its own colour, its stop in the first's.
+    final last = i == _lines.length - 1 && widget.lastColor != null;
+    final ink = last ? widget.lastColor! : widget.color;
+    final accent = last ? widget.color : widget.accent;
+    final style = base.copyWith(color: ink);
     final from = widget.delay + _step * i;
     final rise = Motion.ease.transform(_at(from, _rise));
     // The stop takes [accent] over the last half of the rise, glowing on the way.
@@ -963,10 +921,9 @@ class _HeadlineState extends State<_Headline> with TickerProviderStateMixin {
             TextSpan(
               text: '.',
               style: TextStyle(
-                color: Color.lerp(widget.color, widget.accent, lit),
+                color: Color.lerp(ink, accent, lit),
                 shadows: [
-                  ...?style.shadows,
-                  if (glow > 0.01) Shadow(color: widget.accent.withValues(alpha: 0.8 * glow), blurRadius: size * 0.35 * glow),
+                  if (glow > 0.01) Shadow(color: accent.withValues(alpha: 0.8 * glow), blurRadius: size * 0.35 * glow),
                 ],
               ),
             ),
@@ -1000,7 +957,8 @@ class _HeadlineState extends State<_Headline> with TickerProviderStateMixin {
         ),
       );
     }
-    if (!widget.flourish) return text;
+    // The stroke under the last phrase only.
+    if (!widget.flourish || i != _lines.length - 1) return text;
     final drawn = Motion.ease.transform(_at(from + _rise * 0.75, _draw));
     return Stack(
       clipBehavior: Clip.none,
@@ -1013,7 +971,7 @@ class _HeadlineState extends State<_Headline> with TickerProviderStateMixin {
             right: size * 0.3,
             bottom: -size * 0.3,
             height: size * 0.26,
-            child: CustomPaint(painter: _Stroke(drawn, color: widget.color.withValues(alpha: 0.75), width: size * 0.075)),
+            child: CustomPaint(painter: _Stroke(drawn, color: ink.withValues(alpha: 0.75), width: size * 0.075)),
           ),
       ],
     );
@@ -1335,24 +1293,34 @@ class _WhereAreYouState extends ConsumerState<_WhereAreYou> {
       onPressed: widget.onExplore,
     );
 
-    // White on the green, after the words over the slides: Right near you.
-    // rising, the line under it written on word by word, then the rest in a
-    // short cascade; then still (but for the glint now and then).
+    // What Health Pro has, under Explore services: the kinds with places (in
+    // the team's order), and real counts only.
+    final master = ref.watch(venueTypesProvider).valueOrNull ?? const <VenueType>[];
+    final withPlaces = {for (final v in venues) v.type};
+    final kinds = [
+      for (final t in findableTypes(master, venues))
+        if (withPlaces.contains(t.key)) t,
+    ];
+
+    // On the green: Better mind. (white) Stronger body. (lime) rising, the
+    // line under it written on word by word, then the rest in a short
+    // cascade; then still (but for the glint now and then).
     const rest = Duration(milliseconds: 800);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.only(bottom: layout.wide ? 30 : 24),
-          child: _Headline(_Headline.onGreen,
+          padding: EdgeInsets.only(bottom: layout.wide ? 26 : 22),
+          child: _Headline(_Headline.words,
               size: widget.headSize,
-              color: _GreenSide.lime,
-              accent: Colors.white,
-              delay: const Duration(milliseconds: 450),
+              color: Colors.white,
+              lastColor: _GreenSide.lime,
+              accent: _GreenSide.lime,
+              delay: const Duration(milliseconds: 250),
               flourish: true),
         ),
         Padding(
-          padding: EdgeInsets.only(bottom: layout.wide ? 30 : 24),
+          padding: EdgeInsets.only(bottom: layout.wide ? 26 : 22),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: _WordsIn(
@@ -1391,11 +1359,22 @@ class _WhereAreYouState extends ConsumerState<_WhereAreYou> {
               ],
             ),
           ),
-          Padding(padding: EdgeInsets.only(bottom: layout.wide ? 28 : 24), child: picker),
+          Padding(padding: EdgeInsets.only(bottom: layout.wide ? 22 : 20), child: picker),
           // The width of a phone, across it.
           if (layout.medium) explore else SizedBox(width: double.infinity, child: explore),
         ].indexed)
           FadeSlideIn(delay: rest + const Duration(milliseconds: 90) * i, offset: 18, child: part),
+        if (venues.isNotEmpty && kinds.isNotEmpty) ...[
+          SizedBox(height: layout.wide ? 28 : 26),
+          HeroProof(
+            kinds: kinds,
+            places: venues.length,
+            dzongkhags: {for (final v in venues) v.dzongkhag}.length,
+            lime: _GreenSide.lime,
+            rim: _GreenSide.green,
+            delay: rest + const Duration(milliseconds: 450),
+          ),
+        ],
       ],
     );
   }
@@ -3096,6 +3075,9 @@ class _ServiceCardState extends State<_ServiceCard> with SingleTickerProviderSta
   int? _beat;
   bool _hover = false;
 
+  /// Where the mouse is over the card, for the light that follows it.
+  final _pointer = ValueNotifier<Offset?>(null);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -3111,6 +3093,7 @@ class _ServiceCardState extends State<_ServiceCard> with SingleTickerProviderSta
   @override
   void dispose() {
     _float.dispose();
+    _pointer.dispose();
     super.dispose();
   }
 
@@ -3133,7 +3116,7 @@ class _ServiceCardState extends State<_ServiceCard> with SingleTickerProviderSta
         border: Border.all(color: hover ? accent.withValues(alpha: 0.45) : line),
         boxShadow: hover ? ink.shadow(light: 0.14, blur: 36, dy: 18) : ink.shadow(light: 0.06, blur: 20, dy: 8),
       ),
-      child: Material(
+      child: _lit(accent, Material(
         type: MaterialType.transparency,
         child: InkWell(
           borderRadius: BorderRadius.circular(24),
@@ -3216,9 +3199,21 @@ class _ServiceCardState extends State<_ServiceCard> with SingleTickerProviderSta
             ],
           ),
         ),
-      ),
+      )),
     );
   }
+
+  /// [child] with a soft light of [accent] following the mouse over it, and
+  /// the card's edge lit up nearest the mouse.
+  Widget _lit(Color accent, Widget child) => MouseRegion(
+        onHover: (event) => _pointer.value = event.localPosition,
+        onExit: (_) => _pointer.value = null,
+        child: CustomPaint(
+          painter: PointerGlowPainter(pointer: _pointer, color: accent, radius: 24),
+          foregroundPainter: PointerGlowPainter(pointer: _pointer, color: accent, radius: 24, edge: true),
+          child: child,
+        ),
+      );
 
   /// The tinted panel at the top: the number, and the floating picture (or the photo).
   Widget _panel(_Ink ink, Color accent, String? photo, bool hover, Duration duration) {
@@ -5097,7 +5092,10 @@ class _FaqHelp extends StatelessWidget {
 
 // ─── The last call ─────────────────────────────────────────────────────────
 
-/// Join Now on navy, and registering a gym.
+/// The last call, on navy over Bhutan's snow peaks: a GET STARTED tag, Ready
+/// to transform your fitness journey? (its promise in lime), and Join Now
+/// beside registering a gym, as two buttons of a size. As it comes into view
+/// the peaks settle slowly into place; still with Reduce motion.
 class _LastCall extends StatelessWidget {
   final _Layout layout;
   final VoidCallback onJoin;
@@ -5105,87 +5103,168 @@ class _LastCall extends StatelessWidget {
 
   const _LastCall({required this.layout, required this.onJoin, required this.onRegisterGym});
 
+  static const _corner = 32.0;
+
   @override
   Widget build(BuildContext context) {
+    final size = layout.wide ? 46.0 : (layout.medium ? 38.0 : 30.0);
+    final tag = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: _GreenSide.lime,
+              boxShadow: [BoxShadow(color: _GreenSide.lime.withValues(alpha: 0.6), blurRadius: 8)],
+            ),
+          ),
+          const SizedBox(width: 8),
+          const Text(
+            'GET STARTED',
+            style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.6),
+          ),
+        ],
+      ),
+    );
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Ready to transform your fitness journey?',
+        tag,
+        SizedBox(height: layout.wide ? 22 : 18),
+        // Upright: the brand font has no italic.
+        Text.rich(
+          const TextSpan(children: [
+            TextSpan(text: 'Ready to transform your '),
+            TextSpan(text: 'fitness journey?', style: TextStyle(color: _GreenSide.lime)),
+          ]),
           style: TextStyle(
             color: Colors.white,
-            fontSize: layout.wide ? 32 : 25,
+            fontSize: size,
             fontWeight: FontWeight.w800,
-            fontStyle: FontStyle.italic,
-            height: 1.2,
+            height: 1.1,
+            letterSpacing: -size * 0.03,
           ),
         ),
-        const SizedBox(height: 10),
-        Text(
-          'Join Health Pro today and take the first step towards a healthier you.',
-          style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 17, height: 1.5),
+        const SizedBox(height: 14),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Text(
+            _noWidow('Join Health Pro today and take the first step towards a healthier you.'),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.82), fontSize: layout.wide ? 18 : 16.5, height: 1.55),
+          ),
         ),
       ],
     );
-    final actions = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: layout.medium ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-      children: [
-        _PillButton(label: 'Join Now', icon: Icons.arrow_forward_rounded, onPressed: onJoin),
-        const SizedBox(height: 6),
-        TextButton(
-          onPressed: onRegisterGym,
-          style: TextButton.styleFrom(foregroundColor: Colors.white.withValues(alpha: 0.85)),
-          child: const Text('Run a gym? Register it'),
-        ),
-      ],
+    final join = _PillButton(label: 'Join Now', icon: Icons.arrow_forward_rounded, onPressed: onJoin);
+    final register = OutlinedButton(
+      onPressed: onRegisterGym,
+      style: OutlinedButton.styleFrom(
+        // See-through on the navy (the theme's own outlined buttons are white).
+        backgroundColor: Colors.white.withValues(alpha: 0.06),
+        foregroundColor: Colors.white,
+        overlayColor: Colors.white,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.45), width: 1.4),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+        minimumSize: const Size(0, 54),
+        textStyle: (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).copyWith(fontSize: 15.5, fontWeight: FontWeight.w700),
+      ),
+      child: const Text('Run a gym? Register it'),
     );
+    // Beside the words on a computer, one over the other at a size; under
+    // them on a tablet; across a phone.
+    final Widget body;
+    if (layout.wide) {
+      body = Row(
+        children: [
+          Expanded(child: words),
+          const SizedBox(width: 48),
+          IntrinsicWidth(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [join, const SizedBox(height: 12), register],
+            ),
+          ),
+        ],
+      );
+    } else {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          words,
+          const SizedBox(height: 28),
+          if (layout.medium)
+            Wrap(spacing: 12, runSpacing: 12, children: [join, register])
+          else ...[join, const SizedBox(height: 12), register],
+        ],
+      );
+    }
     return Padding(
       padding: EdgeInsets.only(bottom: layout.section * 0.75),
       child: _Frame(
         layout: layout,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(26),
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [BrandColors.navy, BrandColors.slateNavy],
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-              ),
+        // Its shadow outside, everything in it clipped to its corners.
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(_corner),
+            gradient: const LinearGradient(
+              colors: [BrandColors.navy, BrandColors.slateNavy],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
             ),
-            child: Stack(
-              children: [
-                // Snow peaks on the right, the navy deepening to the left
-                // under the words.
-                const Positioned.fill(child: GymPhoto('mountains', alignment: Alignment(0, -0.2))),
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          const Color(0xFA0A1C45),
-                          const Color(0xE00A1C45),
-                          BrandColors.navy.withValues(alpha: layout.medium ? 0.35 : 0.75),
-                        ],
-                        stops: const [0, 0.45, 1],
-                      ),
+            boxShadow: [
+              BoxShadow(color: BrandColors.navy.withValues(alpha: 0.28), blurRadius: 48, spreadRadius: -8, offset: const Offset(0, 24)),
+            ],
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(_corner),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+          ),
+          child: Stack(
+            children: [
+              // Snow peaks on the right, the navy deepening to the left
+              // under the words; settling slowly as it comes into view.
+              Positioned.fill(
+                child: AnimatedScale(
+                  scale: _Revealed.of(context) ? 1 : 1.14,
+                  duration: Motion.of(context, const Duration(seconds: 7)),
+                  curve: Curves.easeOutCubic,
+                  child: const GymPhoto('mountains', alignment: Alignment(0, -0.2)),
+                ),
+              ),
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        const Color(0xFA0A1C45),
+                        const Color(0xE00A1C45),
+                        BrandColors.navy.withValues(alpha: layout.medium ? 0.35 : 0.75),
+                      ],
+                      stops: const [0, 0.45, 1],
                     ),
                   ),
                 ),
-                Positioned(
-                    right: -60, top: -120, child: GymGlow(color: context.brand.highlight.withValues(alpha: 0.3), size: 320)),
-                Padding(
-                  padding: EdgeInsets.all(layout.wide ? 48 : 28),
-                  child: layout.medium
-                      ? Row(children: [Expanded(child: words), const SizedBox(width: 28), actions])
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [words, const SizedBox(height: 22), actions],
-                        ),
-                ),
-              ],
-            ),
+              ),
+              // A lime light low on the left, the green's high on the right.
+              Positioned(left: -140, bottom: -200, child: GymGlow(color: _GreenSide.lime.withValues(alpha: 0.14), size: 460)),
+              Positioned(right: -60, top: -120, child: GymGlow(color: context.brand.highlight.withValues(alpha: 0.3), size: 320)),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: layout.wide ? 64 : 28, vertical: layout.wide ? 72 : 40),
+                child: body,
+              ),
+            ],
           ),
         ),
       ),
