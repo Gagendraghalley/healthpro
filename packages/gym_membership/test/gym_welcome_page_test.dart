@@ -510,7 +510,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('FAQs'));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(find.text('Have\u00A0questions?')).dy, inInclusiveRange(0, 400 * 1920 / 1440));
+    expect(tester.getTopLeft(find.text('Have questions?')).dy, inInclusiveRange(0, 400 * 1920 / 1440));
   });
 
   for (final MapEntry(key: name, value: size) in sizes.entries) {
@@ -522,9 +522,10 @@ void main() {
         expect(tester.takeException(), isNull);
         final page = tester.widget<Scaffold>(find.byType(Scaffold).first);
         expect(page.backgroundColor, LightColors.cream, reason: "the design's cream, the logo's paper");
-        // Each heading in sentence case (the user's call), its last two words held together.
+        // Each heading in sentence case (the user's call), its last two words held together; not a
+        // two-word one, which would then break inside a word in a narrow column ("Have questions" / "?").
         expect(find.text('Choose your perfect\u00A0plan'), findsOneWidget);
-        expect(find.text('Have\u00A0questions?'), findsOneWidget);
+        expect(find.text('Have questions?'), findsOneWidget);
         expect(find.text('Get started in 5 simple\u00A0steps'), findsOneWidget);
         expect(find.text('Ready to start your wellness\u00A0journey?'), findsOneWidget);
       });
@@ -555,7 +556,7 @@ void main() {
     await tester.tap(find.text('FAQs'));
     await tester.pumpAndSettle();
     expect(page.offset, greaterThan(1500));
-    expect(tester.getTopLeft(find.text('Have\u00A0questions?')).dy, inInclusiveRange(0, 400));
+    expect(tester.getTopLeft(find.text('Have questions?')).dy, inInclusiveRange(0, 400));
   });
 
   testWidgets("beside the questions, members' reviews of Health Pro once the team shows some", (tester) async {

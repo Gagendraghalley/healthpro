@@ -282,13 +282,13 @@ abstract final class _C {
 }
 
 /// A section's heading, in the app's own sans (the user's call: a standard
-/// type, no serif).
+/// type, no serif): extra bold and set a little tight, as display type is.
 TextStyle _titleStyle(double size, {Color color = _C.ink}) => TextStyle(
       fontFamily: brandFont,
       fontSize: size,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w800,
       height: 1.2,
-      letterSpacing: -size * 0.01,
+      letterSpacing: -size * 0.02,
       color: color,
     );
 
@@ -418,9 +418,12 @@ Widget _heading(String title, {String? accent, required double size, Color color
   final style = _titleStyle(size, color: color);
   final line = size * style.height!;
   // Its last two words held together: no heading ends on one word alone
-  // ("5 Simple / Steps", "your town's / map.").
-  final words = _noWidow(title);
-  final tail = accent == null ? null : _noWidow(accent);
+  // ("5 Simple / Steps", "your town's / map."). Not a two-word heading: held
+  // together it could not wrap, and a narrow column would break it inside a
+  // word ("Have questions" / "?").
+  final join = ' '.allMatches(title).length > 1;
+  final words = join ? _noWidow(title) : title;
+  final tail = accent == null ? null : (join ? _noWidow(accent) : accent);
   if (tail == null || !words.endsWith(tail)) return _Sheen(line: line, child: Text(words, textAlign: align, style: style));
   return _Sheen(
     line: line,
@@ -1685,7 +1688,16 @@ class _StatState extends State<_Stat> {
   @override
   Widget build(BuildContext context) {
     final w = widget;
-    final strong = TextStyle(fontSize: w.count == null ? 15 : 19, fontWeight: FontWeight.w800, height: 1.25, color: _C.ink);
+    // The counts big, in even-width figures that don't jiggle as they count
+    // up; the fact (Verified) a step smaller.
+    final strong = TextStyle(
+      fontSize: w.count == null ? 17 : 26,
+      fontWeight: FontWeight.w800,
+      height: 1.15,
+      letterSpacing: w.count == null ? 0 : -0.5,
+      fontFeatures: const [FontFeature.tabularFigures()],
+      color: _C.ink,
+    );
     Widget fit(Widget child) => FittedBox(fit: BoxFit.scaleDown, child: child);
     final first = w.count == null
         ? Text(w.top!, style: strong)
@@ -2587,14 +2599,16 @@ class _TypeCardState extends State<_TypeCard> {
                 fit: StackFit.expand,
                 children: [
                   AnimatedScale(scale: hover ? 1.07 : 1, duration: duration, curve: Motion.ease, child: background),
-                  // Deep navy along the foot for the name.
+                  // Deep navy along the foot for the name, and a light navy
+                  // veil over the rest, so photos taken in any light look
+                  // like one set in the logo's colours.
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.bottomCenter,
                         end: Alignment.topCenter,
-                        colors: [Color(0xD90C1B31), Color(0x660C1B31), Color(0x000C1B31)],
-                        stops: [0, 0.4, 0.75],
+                        colors: [Color(0xE00C1B31), Color(0x730C1B31), Color(0x240C1B31)],
+                        stops: [0, 0.42, 1],
                       ),
                     ),
                   ),
@@ -2983,11 +2997,13 @@ class _WhyUs extends StatelessWidget {
 
   const _WhyUs({super.key, required this.layout, required this.onLearnMore});
 
+  /// Each point's 3D picture (as the app's menu has), the flat icon if it
+  /// can't be shown, its words and a line on what it means.
   static const points = [
-    (Icons.verified_user_rounded, 'Find trusted organisations', 'Every place is checked by our team first.'),
-    (Icons.event_available_rounded, 'Join services easily', 'Ask to join online; check in with your QR code.'),
-    (Icons.groups_rounded, 'Be part of a healthy community', 'Book classes and choose your trainer.'),
-    (Icons.emoji_events_rounded, 'Track your wellness journey', 'Your package, visits and progress in one place.'),
+    (Art3D.checkMark, Icons.verified_user_rounded, 'Find trusted organisations', 'Every place is checked by our team first.'),
+    (Art3D.phoneScan, Icons.event_available_rounded, 'Join services easily', 'Ask to join online; check in with your QR code.'),
+    (Art3D.handshake, Icons.groups_rounded, 'Be part of a healthy community', 'Book classes and choose your trainer.'),
+    (Art3D.chartIncreasing, Icons.emoji_events_rounded, 'Track your wellness journey', 'Your package, visits and progress in one place.'),
   ];
 
   @override
@@ -3004,8 +3020,11 @@ class _WhyUs extends StatelessWidget {
       action: _Button(label: 'Learn more', onPressed: onLearnMore),
     );
     final cards = [
-      for (final (i, (icon, label, about)) in points.indexed)
-        _RevealItem(order: i, child: HoverLift(child: _WhyCard(icon: icon, label: label, about: about))),
+      for (final (i, (art, icon, label, about)) in points.indexed)
+        _RevealItem(
+          order: i,
+          child: HoverLift(child: _WhyCard(art: art, icon: icon, label: label, about: about, compact: !layout.medium)),
+        ),
     ];
     Widget grid() => Column(
           children: [
@@ -3100,50 +3119,54 @@ class _SandSwell extends CustomPainter {
   bool shouldRepaint(_SandSwell old) => old.corner != corner;
 }
 
-/// One of Why choose us' cards, in pale cream: a white disc with its icon in
-/// the logo's blue, over its words and a line on what it means.
+/// One of Why choose us' cards, white so it stands off the sand: its 3D
+/// picture on a pale gold disc, over its words and a line on what it means;
+/// a little smaller type on a phone ([compact]), so long words never break.
 class _WhyCard extends StatelessWidget {
+  final Art3D art;
   final IconData icon;
   final String label;
   final String about;
+  final bool compact;
 
-  const _WhyCard({required this.icon, required this.label, required this.about});
+  const _WhyCard({required this.art, required this.icon, required this.label, required this.about, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 24, 14, 22),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFCF9F1), _C.pale]),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.9)),
-        boxShadow: _C.shadow(alpha: 0.08, blur: 18, dy: 8),
+        border: Border.all(color: Colors.white),
+        boxShadow: _C.shadow(alpha: 0.1, blur: 22, dy: 10),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.start,
         children: [
           Container(
-            width: 58,
-            height: 58,
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: _C.paper,
               shape: BoxShape.circle,
-              border: Border.all(color: _C.blueSoft, width: 2),
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_C.paper, _C.goldSoft]),
+              border: Border.all(color: Colors.white, width: 2),
               boxShadow: _C.shadow(alpha: 0.12, blur: 14, dy: 5),
             ),
-            child: Icon(icon, size: 26, color: _C.blueText),
+            child: Art3DIcon(art, size: 36, fallback: icon, fallbackColor: _C.blueText),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.3, color: _C.navy),
+            style: TextStyle(fontSize: compact ? 14.5 : 15.5, fontWeight: FontWeight.w800, height: 1.3, color: _C.ink),
           ),
           const SizedBox(height: 6),
           Text(
             _noWidow(about),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12.5, height: 1.45, color: _C.body),
+            style: TextStyle(fontSize: compact ? 13 : 13.5, height: 1.5, color: _C.body),
           ),
         ],
       ),
@@ -3239,7 +3262,8 @@ class _StepsState extends State<_Steps> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Color.lerp(_C.navy, _C.gold, t),
-                    border: Border.all(color: _focused == i ? _C.blue : _C.cream, width: 3),
+                    // White as the band behind, so the line runs into it.
+                    border: Border.all(color: _focused == i ? _C.blue : Colors.white, width: 3),
                     boxShadow: [BoxShadow(color: _C.gold.withValues(alpha: 0.5 * t), blurRadius: 14)],
                   ),
                   child: Text(
@@ -3252,13 +3276,17 @@ class _StepsState extends State<_Steps> {
           ),
         );
 
-    // White with a navy icon; lit, navy running into the logo's blue, glowing.
-    final unlit = BoxDecoration(
-      shape: BoxShape.circle,
-      color: Colors.white,
-      border: Border.all(color: _C.line),
-      boxShadow: _C.shadow(alpha: 0.06, blur: 14, dy: 6),
-    );
+    // White with a navy icon, edged in gold once the light has passed it;
+    // lit, navy running into the logo's blue, glowing, a little bigger. The
+    // lit look fades in over the white rather than blending into it, which
+    // passed through a dull grey on the way.
+    final motion = !reduceMotion(context);
+    BoxDecoration resting(bool passed) => BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white,
+          border: Border.all(color: passed ? _C.gold : _C.line, width: passed ? 1.6 : 1),
+          boxShadow: _C.shadow(alpha: 0.08, blur: 14, dy: 6),
+        );
     final glowing = BoxDecoration(
       shape: BoxShape.circle,
       gradient: _C.brandLit,
@@ -3267,11 +3295,25 @@ class _StepsState extends State<_Steps> {
     );
     Widget icon(int i, double size) => lighting(
           i,
-          (t) => Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration.lerp(unlit, glowing, t),
-            child: Icon(steps[i].icon, size: size * 0.44, color: Color.lerp(_C.navy, Colors.white, t)),
+          (t) => Transform.scale(
+            scale: motion ? 1 + 0.08 * t : 1,
+            child: SizedBox.square(
+              dimension: size,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  DecoratedBox(
+                    decoration: resting(i < lit),
+                    child: Icon(steps[i].icon, size: size * 0.44, color: _C.navy),
+                  ),
+                  if (t > 0)
+                    Opacity(
+                      opacity: t,
+                      child: DecoratedBox(decoration: glowing, child: Icon(steps[i].icon, size: size * 0.44, color: Colors.white)),
+                    ),
+                ],
+              ),
+            ),
           ),
         );
 
@@ -3388,9 +3430,21 @@ class _StepsState extends State<_Steps> {
         ),
       );
     }
+    // On a band of white across the whole page, edged in fine sand rules: a
+    // change of light between the sand of Why choose us and the cream of the
+    // plans, so the page reads as sections.
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: layout.section * 0.5),
-      child: _Frame(layout: layout, child: Column(children: [heading, SizedBox(height: layout.wide ? 40 : 30), body])),
+      padding: EdgeInsets.symmetric(vertical: layout.section * 0.2),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, _C.paper]),
+          border: Border.symmetric(horizontal: BorderSide(color: _C.line)),
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: layout.section * 0.65),
+          child: _Frame(layout: layout, child: Column(children: [heading, SizedBox(height: layout.wide ? 40 : 30), body])),
+        ),
+      ),
     );
   }
 }
@@ -3977,7 +4031,7 @@ class _QuotesState extends State<_Quotes> {
           '“${review.comment}”',
           maxLines: 7,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 14.5, height: 1.6, fontWeight: FontWeight.w500, color: _C.ink),
+          style: const TextStyle(fontSize: 16, height: 1.6, fontWeight: FontWeight.w500, color: _C.ink),
         ),
         const SizedBox(height: 18),
         Row(
@@ -4024,52 +4078,53 @@ class _QuotesState extends State<_Quotes> {
       ),
       child: CustomPaint(
         painter: _RingsPainter(_C.gold.withValues(alpha: 0.22)),
-        // As tall as the questions beside it: the arrows at its foot.
+        // As tall as the questions beside it: its label at the top, the
+        // arrows at its foot and the quote in the middle, not an empty
+        // half under it.
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: _C.metal,
-                        boxShadow: [BoxShadow(color: _C.gold.withValues(alpha: 0.4), blurRadius: 16, offset: const Offset(0, 6))],
-                      ),
-                      child: const Icon(Icons.format_quote_rounded, size: 30, color: _C.navy),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Text(
-                        'WHAT MEMBERS SAY',
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: _C.goldText),
-                      ),
-                    ),
-                  ],
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: _C.metal,
+                    boxShadow: [BoxShadow(color: _C.gold.withValues(alpha: 0.4), blurRadius: 16, offset: const Offset(0, 6))],
+                  ),
+                  child: const Icon(Icons.format_quote_rounded, size: 30, color: _C.navy),
                 ),
-                const SizedBox(height: 18),
-                AnimatedSize(
-                  duration: duration,
-                  curve: Motion.ease,
-                  alignment: Alignment.topCenter,
-                  child: AnimatedSwitcher(
-                    duration: duration,
-                    layoutBuilder: (current, previous) => Stack(
-                      alignment: Alignment.topLeft,
-                      children: [...previous, if (current != null) current],
-                    ),
-                    child: quote,
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'WHAT MEMBERS SAY',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: _C.goldText),
                   ),
                 ),
               ],
             ),
-            if (reviews.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: AnimatedSize(
+                duration: duration,
+                curve: Motion.ease,
+                alignment: Alignment.topCenter,
+                child: AnimatedSwitcher(
+                  duration: duration,
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.topLeft,
+                    children: [...previous, if (current != null) current],
+                  ),
+                  child: quote,
+                ),
+              ),
+            ),
+            if (reviews.length <= 1)
+              const SizedBox.shrink()
+            else
               Padding(
                 padding: const EdgeInsets.only(top: 18),
                 child: Row(

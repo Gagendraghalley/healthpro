@@ -108,7 +108,15 @@
       "Bash(node shoot.mjs tall:390:844:4:1:phone:14000)",
       "Bash(node shoot.mjs tall:820:1180:3:0.62:tablet:10000)",
       "Bash(pkill -f 'http.server 8765')",
-      "Bash(node loading.mjs)"
+      "Bash(node loading.mjs)",
+      "Bash(python3 -c \"import playwright; print\\('py-playwright ok'\\)\")",
+      "Bash(SERVE_ONLY=1 ./scripts/run_web.sh 3005)",
+      "Bash(curl -sf -o /dev/null http://localhost:3005/)",
+      "Bash(curl -sf -o /dev/null http://localhost:3005/main.dart.js)",
+      "Bash(exit 0)",
+      "Bash(CLIPS=0,1150,2300,3450 CLIP_H=1150 node shot.mjs http://localhost:3005/welcome __TRACKED_VAR__/n.png 1440 5600 60000)",
+      "Bash(CLIPS=0,2350,3550 CLIP_H=1200 SCALE=1 node shot.mjs http://localhost:3005/welcome __TRACKED_VAR__/p.png 390 9000 60000)",
+      "Bash(CLIPS=2350,3550 CLIP_H=1200 SCALE=1 node shot.mjs http://localhost:3005/welcome __TRACKED_VAR__/p.png 390 4800 60000)"
     ],
     "deny": [
       "Read(**/*.docx)",

@@ -422,10 +422,11 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   (`docs/reference/system_design.png`; its layout is final, change colours and finish only): all the new logo's
   colours on cream (`LightColors.cream`): navy for the frame, the cross's blue (`logoCrossBlue`) for what can be pressed
   (main buttons run navy into blue, the search arrow, the lit step, the open question), gold for highlights (each
-  heading's last words, ticks, rings, the plan picked). Always the light theme. Headings in the app's own sans, bold
-  (the user's call: a standard type, no serif), in sentence case with no full stop (the user's call, 3 Dec 2026; the
+  heading's last words, ticks, rings, the plan picked). Always the light theme. Headings in the app's own sans, extra
+  bold and set a little tight (the user's call: a standard type, no serif), in sentence case with no full stop (the user's call, 3 Dec 2026; the
   slogan "Better mind. Stronger body." keeps its full stops), polished with a sheen (`_Sheen`: each line lit at the
-  top, deeper at its foot), their last two words kept together (no word alone on a line). No gym-only words: the page
+  top, deeper at its foot), their last two words kept together (no word alone on a line; not a two-word heading,
+  which wraps freely, so "Have questions?" never leaves its "?" alone). No gym-only words: the page
   is for every kind of service. Any screen size: phone, tablet and computer layouts; wider than 1440 the page grows a
   little (40% of the extra width, at most 1.5 times; `_FitWide`) and its content runs wider (up to 1680), without big
   type (the user's calls). Everything that reacts to the mouse reacts the same to the keyboard's focus (buttons,
@@ -440,14 +441,15 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   you; Thimphu always lists Babesa, Changzamtog, Motithang; new areas appear as places register), **Use my location**
   ("Near me" beside it from a tablet's width; pale blue once found, never solid; press again to look again) and the
   round arrow, the bar's one strong button, which scrolls to the services. Under it, as wide as the search, a frosted
-  row of real counts (Verified places only, organisations, dzongkhags, kinds of service; "Across Bhutan" before any
+  row of real counts, big even-width figures counting up (Verified places only, organisations, dzongkhags, kinds of service; "Across Bhutan" before any
   place exists; two by two on a phone), each with a tooltip: Organisations opens every place, Dzongkhags the area
   picker, Kinds of service scrolls to the services. And one photo (`assets/welcome/calm.jpg`) in a circle with a
   blue-and-gold ring, a gold orbit with two beads and blue dots (the user's call: no gold waves or grey arcs), on a
   soft blue and gold glow.
   **Explore our services**: six leaning photo cards (kinds with places first, then Coming soon ones, each in the team's
   order; three across, the first is the featured card, much wider and standing taller; the type's photo, fading in
-  over its colour and 3D picture, the gym photo for gyms, else its 3D picture), each saying how many places are in the
+  over its colour and 3D picture, the gym photo for gyms, else its 3D picture; deep navy along the foot and a light navy
+  veil over the rest, so photos from anywhere look like one set), each saying how many places are in the
   chosen area, else in its dzongkhag, else in Bhutan (never "none"; shrinking a little rather than cut off), a long
   name a little smaller rather than broken inside a word; soft shapes stand in until the kinds and the places have both
   loaded; **View all services** opens Find services, which has every kind.
@@ -458,12 +460,14 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   tablet (400) and phone (420) the words sit under the map. It moves on the page's 2 s beat: the view sways, light
   traffic runs down the main roads, street lights twinkle, the town centre's glow breathes and the frame's gold travels
   round; the words rise in. Still with Reduce motion.
-  Then **Why choose us** (sand band, four alike pale cream cards, each with a line on what it means), **How it works**
-  (five numbered steps on a curving line, down the middle on a tablet; the light walks one every 2 s, tap a number to
-  move it), **Membership plans** (three cards, Monthly navy into blue with a gold button, no prices; each button "Find
+  Then **Why choose us** (sand band, four alike white cards, each with its 3D picture (`Art3D`) on a pale gold disc and
+  a line on what it means), **How it works** (on a white band across the page, edged in fine sand rules; five numbered
+  steps on a curving line, down the middle on a tablet; the light walks one every 2 s, tap a number to move it; steps
+  it has passed are edged in gold, the lit one fades to navy into blue and grows a little), **Membership plans** (three cards, Monthly navy into blue with a gold button, no prices; each button "Find
   a service"), **FAQs** (numbered, one open at a time, the first open to begin with) with **What members say** beside
   them, as tall as the questions: the design's quote card of members' reviews of Health Pro that the team has shown
-  (newest first, up to six, ‹ › through them; first name and initial, initials for a photo, stars), or the "Still have
+  (newest first, up to six, ‹ › through them; first name and initial, initials for a photo, stars; the quote midway
+  between its label and the arrows), or the "Still have
   a question?" card until there are some; the navy-to-blue "Ready to start your wellness journey?" band (Join now /
   Run a service? Register it), the navy footer (Quick links, Support, Get started) and a back-to-top button.
   Motion: as the page opens the bar slides down, the headline rises line by line, and the photo swells in while its
