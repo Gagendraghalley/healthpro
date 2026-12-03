@@ -232,7 +232,8 @@ class _ServiceTypeDialogState extends ConsumerState<ServiceTypeDialog> {
       );
 
   Future<void> _choosePhoto() async {
-    final picked = await pickPhoto(context);
+    // A cover: a small JPEG, as the Welcome page and Find services show it.
+    final picked = await pickPhoto(context, cover: true);
     if (picked == null || !mounted) return;
     setState(() => _uploading = true);
     String? url;

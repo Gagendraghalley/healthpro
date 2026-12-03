@@ -62,6 +62,9 @@ abstract final class CoreRoutes {
   /// Errors the app hit on people's phones and browsers.
   static const adminErrors = '/admin/errors';
 
+  /// Members' reviews of Health Pro, to show on the welcome page or hide.
+  static const adminReviews = '/admin/reviews';
+
   static String adminUserFor(String id) => '/admin/users/$id';
 
   /// Users: everyone, or the people who work at [organisation]'s venues.

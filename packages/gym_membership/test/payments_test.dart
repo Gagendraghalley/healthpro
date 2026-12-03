@@ -4,7 +4,6 @@ import 'package:gym_membership/gym_membership.dart';
 import 'package:gym_membership/src/data/joining.dart';
 import 'package:gym_membership/src/data/online_payments.dart';
 import 'package:gym_membership/src/screens/payment_screens.dart';
-import 'package:health_pro_core/health_pro_core.dart';
 
 import 'gym_navigation_test.dart' as nav
     show frontDesk, groupBadge, gymId, inMenu, openGroup, openGym, owner, person, showApp;
@@ -167,7 +166,7 @@ void main() {
           tester,
           const PayOnlineScreen(venueId: 'g1'),
           size: const Size(390, 844),
-          with_: [...overrides(), currentUserIdProvider.overrideWithValue('u1'), myMembershipsProvider.overrideWith((ref) async => mine)],
+          with_: [...overrides(), myMembershipsProvider.overrideWith((ref) async => mine)],
         );
 
     testWidgets('the package, the amount, how to pay, and the journal number', (tester) async {

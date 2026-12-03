@@ -21,20 +21,21 @@ abstract final class BrandColors {
   static const night = Color(0xFF080F20);
 }
 
-/// The light theme's own palette: white cards on a cool grey page, navy and
-/// orange from the logo. The dark theme keeps [BrandColors].
+/// The light theme's own palette, the Welcome page's look across the whole
+/// app (WelcomeColors): white cards on the new logo's cream, its ink, warm
+/// sand edges. The dark theme keeps [BrandColors].
 abstract final class LightColors {
   /// Behind every page, and a step deeper for bands and wells.
-  static const background = Color(0xFFF5F7FB);
-  static const backgroundAlt = Color(0xFFEEF2F7);
+  static const background = cream;
+  static const backgroundAlt = Color(0xFFEBE5D3);
 
-  /// Cards, the side menu, fields, dialogs.
+  /// Cards, fields, dialogs.
   static const card = Color(0xFFFFFFFF);
 
   /// Headings and most text; quieter text.
-  static const ink = Color(0xFF17243B);
-  static const body = Color(0xFF3A4860);
-  static const muted = Color(0xFF64748B);
+  static const ink = WelcomeColors.ink;
+  static const body = WelcomeColors.body;
+  static const muted = WelcomeColors.muted;
 
   /// The brand's navy (filled buttons) and orange (main actions, what's
   /// active).
@@ -44,21 +45,101 @@ abstract final class LightColors {
   /// Orange that reads as text on white (a focused field's label).
   static const orangeText = Color(0xFFC2410C);
 
-  /// The logo's green (its heart and "Pro") and blue (its heart and
-  /// "Health"): Health Pro's own colours in the light theme (ThemePalette).
+  /// The old logo's green (its heart and "Pro") and blue (its heart and
+  /// "Health"): Health Pro's own colours before the new logo's (ThemePalette).
   static const logoGreen = Color(0xFF2BA84A);
   static const logoBlue = Color(0xFF0B4F7E);
 
   /// The logo's green, deep enough to read as text on white.
   static const logoGreenText = Color(0xFF137A43);
 
-  /// Card edges and rules; a field's edge, a little firmer.
-  static const border = Color(0xFFE5EAF1);
-  static const fieldBorder = Color(0xFFD7DEE8);
+  /// The new logo's own colours (its navy heart and 'Health', its gold 'Pro',
+  /// its blue cross) and its cream paper: the welcome page's look.
+  static const logoNavy = Color(0xFF142640);
+  static const logoNavyDeep = Color(0xFF0C1B31);
+  static const logoGold = Color(0xFFB99D63);
+  static const logoCrossBlue = Color(0xFF2F7FD0);
+  static const cream = Color(0xFFF3F0E3);
+
+  /// The logo's gold, deep enough to read as text on cream.
+  static const logoGoldText = Color(0xFF7D6228);
+
+  /// Card edges and rules; a field's edge, a little firmer (warm sand, as the
+  /// Welcome page's lines).
+  static const border = Color(0xFFE5DFCF);
+  static const fieldBorder = WelcomeColors.fieldLine;
 
   static const success = Color(0xFF159B72);
   static const warning = Color(0xFFD99019);
   static const danger = Color(0xFFDC4545);
+}
+
+/// The welcome page's look, from the new logo: navy is the frame, the
+/// cross's blue what can be pressed (main buttons, arrows, focus), gold the
+/// highlights (a heading's last words, ticks, rings), all on cream. The
+/// Welcome page, sign in and sign up, and Find services (WelcomeTheme).
+abstract final class WelcomeColors {
+  static const cream = LightColors.cream;
+  static const navy = LightColors.logoNavy;
+  static const navyDeep = LightColors.logoNavyDeep;
+  static const gold = LightColors.logoGold;
+  static const goldText = LightColors.logoGoldText;
+
+  /// The logo's blue cross.
+  static const blue = LightColors.logoCrossBlue;
+
+  /// The cross's blue deep enough to read as text on cream.
+  static const blueText = Color(0xFF1D5CA6);
+
+  /// Behind blue icons.
+  static const blueSoft = Color(0xFFDCE8F6);
+
+  /// Between the logo's navy and its cross: where the main buttons and the
+  /// navy cards run to.
+  static const navyBlue = Color(0xFF1C4A86);
+
+  /// The logo's gold deep enough for a heading's last words on cream.
+  static const goldDeep = Color(0xFF94763A);
+
+  /// Navy running into blue, as the logo's heart into its cross.
+  static const brand = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [navy, navyBlue]);
+
+  /// The same, lighter: under the mouse.
+  static const brandLit = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1B3762), Color(0xFF2763AE)]);
+
+  /// Polished gold, as the logo's "Pro".
+  static const metal = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFDCC48F), gold, Color(0xFFA0844A)],
+  );
+
+  /// Gold that reads on navy (the footer's headings, the map's town).
+  static const goldLight = Color(0xFFE3C886);
+
+  /// Behind icons and number chips.
+  static const goldSoft = Color(0xFFF0E5C9);
+
+  /// The Why choose us band, and its darker cards.
+  static const sand = Color(0xFFE4D6B8);
+  static const tan = Color(0xFFCDB37F);
+
+  /// Cards on the cream.
+  static const paper = Color(0xFFFBF9F2);
+  static const pale = Color(0xFFF5F0E1);
+
+  static const ink = Color(0xFF0F1F35);
+  static const body = Color(0xFF424B5B);
+  static const muted = Color(0xFF6B7180);
+  static const line = Color(0xFFDCD5C2);
+
+  /// A field's edge on white: the line, a little firmer.
+  static const fieldLine = Color(0xFFD2C9B2);
+
+  /// A soft navy shadow under a card.
+  static List<BoxShadow> shadow({double alpha = 0.08, double blur = 26, double dy = 12}) => [
+        BoxShadow(color: navy.withValues(alpha: alpha), blurRadius: blur, spreadRadius: -4, offset: Offset(0, dy)),
+      ];
 }
 
 /// The frosted-glass look: translucent bars and cards over a soft
@@ -136,23 +217,25 @@ class Brand extends ThemeExtension<Brand> {
   static const light = Brand(
     background: LightColors.background,
     surfaceAlt: LightColors.backgroundAlt,
-    subtle: Color(0xFFF8FAFC),
-    // Barely there: the page reads as one calm grey.
-    glowA: Color(0x0A1F6FD6),
-    glowB: Color(0x08F97316),
-    glass: Color(0xEBFFFFFF),
+    subtle: WelcomeColors.paper,
+    // The Welcome page's soft light: the logo's blue at the top, its gold at the foot.
+    glowA: Color(0x172F7FD0),
+    glowB: Color(0x26B99D63),
+    // Solid cream once a page scrolls under the bar, as the Welcome page's.
+    glass: Color(0xF0F3F0E3),
     glassBorder: LightColors.border,
     fieldBorder: LightColors.fieldBorder,
     card: LightColors.card,
+    // The Welcome page's soft navy shadow.
     cardShadow: [
-      BoxShadow(color: Color(0x0A142B52), blurRadius: 2, offset: Offset(0, 1)),
-      BoxShadow(color: Color(0x0D142B52), blurRadius: 16, spreadRadius: -4, offset: Offset(0, 6)),
+      BoxShadow(color: Color(0x0A142640), blurRadius: 2, offset: Offset(0, 1)),
+      BoxShadow(color: Color(0x12142640), blurRadius: 20, spreadRadius: -4, offset: Offset(0, 8)),
     ],
     ink: LightColors.ink,
     body: LightColors.body,
-    accent: LightColors.orange,
-    accentText: LightColors.orangeText,
-    highlight: BrandColors.orange,
+    accent: WelcomeColors.blue,
+    accentText: WelcomeColors.blueText,
+    highlight: WelcomeColors.gold,
     success: LightColors.success,
     warning: LightColors.warning,
     danger: LightColors.danger,
@@ -181,10 +264,11 @@ class Brand extends ThemeExtension<Brand> {
     muted: BrandColors.mutedSlate,
   );
 
-  /// How far toward dark: 0 in the light theme, 1 in the dark, in between
-  /// while the theme switches (the page's colour is lerped, so this is too).
+  /// How far toward dark: 0 in the light theme (its grey page or the welcome
+  /// look's cream, a shade deeper), 1 in the dark, in between while the theme
+  /// switches (the page's colour is lerped, so this is too).
   double get darkness {
-    const from = LightColors.background;
+    const from = WelcomeColors.cream;
     const to = BrandColors.navy;
     return ((from.r - background.r) / (from.r - to.r)).clamp(0.0, 1.0);
   }

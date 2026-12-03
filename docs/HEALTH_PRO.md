@@ -1,0 +1,1075 @@
+# Health Pro: the whole project in one file
+
+One file that describes the whole of Health Pro: what it does, how it is built, its rules, its database, its
+server functions, and how to run, test and ship it. Every fact here was checked against the code on 2 December 2026
+(routes, menu, permissions, tables, cron jobs, buckets, Edge Functions, secrets, tests and scripts).
+
+- **Read only the section you need.** Use the table of contents; each section stands on its own.
+- **The code wins.** If this file and the code disagree, the code is right: fix this file in the same change.
+- **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
+  "Last updated" line below.
+
+Last updated: 3 December 2026
+
+## Contents
+
+1. [What Health Pro is](#1-what-health-pro-is)
+2. [Tech stack and repository layout](#2-tech-stack-and-repository-layout)
+3. [Architecture](#3-architecture)
+4. [Organisations, venues and service types](#4-organisations-venues-and-service-types)
+5. [Accounts, people, roles and permissions](#5-accounts-people-roles-and-permissions)
+6. [Every route](#6-every-route)
+7. [Features by role](#7-features-by-role)
+8. [Business rules](#8-business-rules)
+9. [Database](#9-database)
+10. [Edge Functions and secrets](#10-edge-functions-and-secrets)
+11. [Integrations](#11-integrations)
+12. [Design system and UI rules](#12-design-system-and-ui-rules)
+13. [Development: setup, commands, tests](#13-development-setup-commands-tests)
+14. [Deploying and releasing](#14-deploying-and-releasing)
+15. [Rules for every change](#15-rules-for-every-change)
+16. [Adding a new module](#16-adding-a-new-module)
+17. [Migration index](#17-migration-index)
+18. [Known gaps and stale documents](#18-known-gaps-and-stale-documents)
+
+---
+
+## 1. What Health Pro is
+
+Health Pro is one platform for every kind of health and wellness business in Bhutan: gyms, swimming pools, cycling
+clubs, fitness centres, sports facilities, wellness centres, yoga, martial arts, physiotherapy and more. It runs on the
+website (installable on a phone as a web app) and as Android and iOS apps. People sign up once and join any number of
+places with the same account and the same personal QR code.
+
+- **One module runs everything.** Gym membership (`gym_membership`) is the only module, and it runs every
+  organisation type the same way: packages, members, check-in, classes, trainers, coaching, money. Wherever this file
+  says "gym", it also means a pool, a cycling club or any other type.
+- **Types are data, not code.** The kinds of service come from the `venue_types` master (Admin → Service types).
+  Adding a type needs no app update.
+- **Supabase is the only backend.** Database, security rules, server functions, daily jobs and Edge Functions.
+  There is no other server.
+- **Renamed from SportsHub.** The user-facing name is "Health Pro". The repo folder is still `sporthubs`, and a few
+  technical names stay "sportshub" on purpose (see [Rules](#15-rules-for-every-change)).
+- **Ground booking was removed.** Its two old migrations stay in history only. Never mention grounds or tournaments.
+- **Website:** https://myhealthpro.pages.dev (Cloudflare Pages project `myhealthpro`).
+- **Supabase project:** "SportsHub", ref `iagqntjaywpdxvoxgfhl` (Singapore).
+- **App id (Android and iOS):** `bt.healthpro.app`.
+
+Who uses it:
+
+| Who | What they do |
+|---|---|
+| Visitor (no account) | Welcome page, find services, a place's page, trainer profiles, sign up |
+| Member | Personal QR code, join places, pay online, book classes, choose a trainer, log progress, read plans |
+| Trainer | Trainer profile, get verified by gyms, weekly times, attendance, coach their members |
+| Front desk | Check-in, register members, requests, classes, trainers |
+| Manager | Everything the desk does, plus packages, offers, money, suppliers, staff, settings |
+| Owner | Everything at their organisation, always; register new places; roles & permissions |
+| Health Pro admin | Users, roles, organisations, venue verification, master data, service types, modules, app errors |
+
+---
+
+## 2. Tech stack and repository layout
+
+| Part | Technology |
+|---|---|
+| App | Flutter (Dart), one app for web, Android and iOS |
+| State | Riverpod (`Ref`, `WidgetRef`, providers) |
+| Routing | GoRouter, URLs with `/#/` (no server rewrites needed) |
+| Backend | Supabase: PostgreSQL with Row Level Security, Auth, Storage, Edge Functions (Deno), pg_cron, pg_net |
+| AI | Cloudflare Workers AI, `@cf/meta/llama-3.3-70b-instruct-fp8-fast` in JSON mode |
+| Push | Web Push (VAPID, WebCrypto only) for the website; Firebase Cloud Messaging HTTP v1 for the phone apps |
+| Email | SMTP from the `send-email` Edge Function (TLS, port 465) |
+| Maps | OpenStreetMap tiles (no key), Google Maps for Directions |
+| Website hosting | Cloudflare Pages, built on every push to `main` |
+
+Dart pub workspace: run `flutter pub get` once, at the root.
+
+```
+pubspec.yaml                      workspace root
+apps/health_pro_app/              thin shell; lib/main.dart lists the modules (today: GymModule())
+  web/                            index.html (PWA install), push_sw.js (own service worker), flutter_bootstrap.js
+packages/health_pro_core/lib/src/ the platform
+  shell/          platform_shell (side menu), service_nav, start_page (assignedStart), home and services screens
+  module/         health_pro_module.dart: the module contract
+  router/         app_router, core_routes, route_guard
+  auth/           sign-in (email + own 6-digit code), install_app_button
+  access/         roles, permissions (access.can), users, organisations
+  venues/         venue model, repository and screens, venue_type (Service types master), profile fields,
+                  OSM map, opening hours
+  masters/        locations (Master data), service_type_screens (each type's colour, photo, Coming soon)
+  people/         my_qr_screen (My dashboard, /my-qr), person_qr
+  theme/          brand.dart (BrandColors, LightColors, Brand.pick), app_theme, theme_mode, phone_size
+  widgets/        dashboard_kit, motion, common (AsyncValueView), feedback (runAction), data_grid, app_page,
+                  page_actions, form_fields, searchable_dropdown, art3d (the menu's 3D icons)
+  assistant/ push/ pwa/ notifications/ payments/ admin/ profiles/ legal/ utils/
+packages/health_pro_core/tool/brand/   brand sources (logo); images regenerated by tool/brand_images.dart
+packages/gym_membership/lib/src/  the gym module (imports only health_pro_core)
+  gym_routes.dart, gym_module.dart, gym_permissions.dart
+  data/           gym_repository (all Supabase calls), gym_models, member_qr, registered_member, joining,
+                  online_payments, trainers, suppliers, reports/dashboard/ask data, coaching, nutrition
+  screens/        members, check_in, staff (Plans, Income), payment, join (JoinRequests, GymQr), my_gyms,
+                  trainer, gym_trainer, public (GymList = Find services, GymDetails), reports, ask, supplier
+  shell/          gym_navigation (the gym's menu section), current_gym
+  dashboard/ welcome/ (public landing page) widgets/
+supabase/
+  migrations/     YYYYMMDDNNNNNN_name.sql, one per change (68 today; see section 17)
+  functions/      admin-users, ask-ai, ask-health-pro, delete-account, draft-plan, send-email, send-push,
+                  supplier-catalog, _shared/ (fcm.ts, smtp.ts, web_push.ts, workers_ai.ts)
+  config.toml     auth settings (email codes, redirect URLs) and function settings
+  templates/code.html             the sign-in email with the 6-digit code
+  test_users.sql / test_users_remove.sql   test accounts, one per role
+  default_code_for_old_users.sql  run once: old accounts start on code 123456
+  remove_test_services.sql        removes the 39 "(Test)" places, by hand
+  remove_sample_reviews.sql       removes the 3 "(Test)" Health Pro reviews, by hand
+tests/database/   *_test.sql, run by scripts/test_database.sh
+tests/functions/  Deno tests for the Edge Functions
+scripts/          run_web.sh, build_web.sh, deploy_web.sh, deploy_supabase.sh, backup_supabase.sh,
+                  check_email.sh, make_push_keys.ts, test_database.sh
+```
+
+**Large files: never read them whole** (grep, then read only the lines you need): `gym_welcome_page.dart` (3.5k lines),
+`members_screens.dart` (1.6k), and the ~1k-line `dashboard_kit.dart`, `platform_shell.dart`, `auth_layout.dart`,
+`role_screens.dart`, `user_screens.dart`, `my_gyms_screen.dart`, `staff_screens.dart`, `trainer_screens.dart`,
+`payment_screens.dart`, `gym_repository.dart`.
+
+**Never open:** `supabase/migrations/20261108000002_master_locations_data.sql` (village data), `pubspec.lock`, `*.docx`,
+`build/`, `.dart_tool/`, `.wrangler/`, `.github/`. **Never read or print:** `deploy.local.sh`, `env.json` (secrets).
+
+---
+
+## 3. Architecture
+
+### 3.1 The platform owns the frame; a module describes itself
+
+`health_pro_core` owns sign-in, the shell and side menu, roles, venues, theme, widgets and the router. A module
+(today only `gym_membership`) plugs in by implementing `HealthProModule` and being listed in `main.dart`. Modules
+import only `health_pro_core`, never each other.
+
+### 3.2 Module contract (`HealthProModule`, `module/health_pro_module.dart`)
+
+| Member | Purpose |
+|---|---|
+| `key` | matches `app_modules.key` (`gym_membership`) |
+| `name`, `description`, `icon`, `color` | how the service appears: menu section, cards, accents |
+| `basePaths` | its pages, e.g. `['/gyms']`; closed while the module is off |
+| `routes`, `fullScreenRoutes` | its GoRoutes, inside the platform's frame or full screen |
+| `publicPaths` | pages visitors can open without an account |
+| `venueKinds` | the venue types it serves (offered on Register your venue) |
+| `navigation(ref, location)` | its section of the side menu (`ServiceNav`): scope (the gym), `NavSection`s of `NavDestination`s gated by `access.can(...)`, shortcuts (`ServiceAction`), a set-up entry when there is nothing yet |
+| `buildOverviewCard()` | its card on Overview and My services (`ServiceCard`, `ServiceStats`) |
+| `buildMemberDashboard()` | what it shows on a member's My dashboard |
+| `playerMenuItems()`, `accountRoles()` | menu items for members; the person's roles in it |
+| `managerMenuItems(venue, access)`, `buildManagerSection()`, `managerHomeRoute()` | a venue's Manage page |
+| `search(ref, query)` | records for the top bar's "Search anything…" |
+| `buildWelcome()` | the visitors' Welcome page |
+| `buildAssistant`, `hidesAssistantButton`, `assistantLinks`, `publicVenueRoute` | which Ask AI opens where, and where the button hides |
+| `trainerSignUpRoute` | where "Join as Trainer" goes |
+| `ownsPath`, `servesVenueType`, `servesVenue` | helpers: a venue is served when `venue.moduleKey == key` or its type is in `venueKinds` |
+
+### 3.3 Side menu: service-driven, not feature-driven (`PlatformShell`)
+
+1. Platform pages: **Overview** (`/home`) and **My services** (`/services`, every service in use or not yet set up).
+   Notifications are the bell in the top bar, not a menu entry.
+2. **Services:** one collapsible section per service: its icon and colour, the person's role in it, the gym it is
+   working on (a switcher for people at several gyms) and its pages under small headings, as their roles allow. The
+   section in use opens, others fold to one line (from 7 services, a box to find one).
+3. **Administration** for the Health Pro team.
+4. The signed-in person: account, light/dark, sign out.
+
+Folded on a computer, the menu is icons; on a phone it is a drawer. Every service page shows the service and its gym
+over the title. The service's **New** menu shows only on Members and Check-in (`ServiceNav.actionsInBar`).
+
+**The gym's menu section** (`shell/gym_navigation.dart`), in order, with the permission each entry needs:
+
+| Heading | Entry | Needs |
+|---|---|---|
+| (top) | Dashboard | any staff role |
+| (top) | Reports & analytics | `gym.members` |
+| Front desk | Check-in | `gym.check_in` |
+| Front desk | Members | `gym.members` |
+| Front desk | Register member | `gym.register` |
+| Front desk | Service QR code | `gym.register` |
+| Requests | Join requests (count) | answers join requests (see 8.5) |
+| Requests | Payments to confirm (count) | `gym.payments` |
+| Requests | Enquiries & trials (count) | `gym.register` |
+| Training | Classes | `gym.classes` |
+| Training | Trainers (count) | `gym.trainers` |
+| Sales & money | Memberships & packages | `gym.plans` |
+| Sales & money | Offers & discounts | `gym.plans` |
+| Sales & money | Payments & income | `venue.income` |
+| Sales & money | Expenses & profit | `venue.income` |
+| Stock | Suppliers | `gym.inventory` |
+| Team & settings | Staff | `venue.staff` |
+| Team & settings | Roles & permissions | `venue.roles` |
+| Team & settings | Service settings | `venue.edit` |
+| Team & settings | Membership settings | `venue.edit` |
+| Team & settings | Activity log | `gym.activity` |
+
+Shortcuts (New menu): Check in a member, Register a member, New package, Add staff.
+
+### 3.4 Data access
+
+- **Reads:** the app queries tables directly; Row Level Security decides what each person sees.
+- **Writes that matter** (money, membership status, roles, master data) go only through `security definer`
+  functions that check the caller's permissions (`has_permission`, `has_venue_permission`). About 220 functions exist.
+- **Edge Functions** do what the database can't: AI calls, push, email, account admin, supplier catalogues. The
+  service-role key lives only there.
+- **Triggers + pg_net** call `send-push` and `send-email` after a commit; **pg_cron** runs the daily jobs.
+- All gym data calls go through `gym_repository.dart`.
+
+### 3.5 Routing and start pages
+
+GoRouter in `router/app_router.dart`, guarded by `route_guard`. Public paths: `/welcome`, `/sign-in`, `/sign-up`,
+`/verify`, `/register-venue`, `/privacy`, `/terms`, plus each module's `publicPaths`. Signed-in people are sent away
+from `/welcome`, `/sign-in`, `/sign-up`. Each person lands on their assigned start page (`start_page.dart`,
+`assignedStart`): members start on My dashboard (`/my-qr`).
+
+### 3.6 Ask AI (two assistants)
+
+Signed-in people have an Ask AI button in the top bar of every page except the full Ask AI page. Visitors don't: no
+Ask AI on the public pages (Welcome, find services, a place's page, sign in/up).
+
+| Where | Assistant | Who | Edge Function |
+|---|---|---|---|
+| A gym's staff pages | Ask AI for that gym (members, visits, packages, money, how-tos); full page `/gyms/:id/manage/ask` | that gym's staff | `ask-ai` |
+| Everywhere else | Health Pro assistant (finding and joining, checking in, putting a place on Health Pro, accounts) | signed in | `ask-health-pro` |
+
+The AI never sees records. It only picks **which report** answers a question (and the period, or a name to look
+for), or writes a short how-to from a guide in `supabase/functions/*/reply.ts`. The app then computes the answer
+itself, so numbers are always Health Pro's own and follow the person's role (no money answers for the front desk).
+Suggested questions are answered by the app without the AI and don't count.
+
+---
+
+## 4. Organisations, venues and service types
+
+- **Organisation** (`organisations`): the business behind one or more venues (its branches). Every venue belongs to
+  one (`venues.organisation_id`); a new venue gets its own, named after it. Each organisation has a **service type**
+  (required). The team (`organisations.manage`) renames, creates and moves venues between organisations.
+- **Venue** (`venues`): one place. Has a type (`venues.type`) and a module (`venues.module_key = 'gym_membership'`).
+  Unverified venues are hidden from everyone but their staff, admins and venue verifiers. A newly registered one shows
+  "Being verified" until Admin → Venues to verify approves it or sends it back.
+- **Venue profile** (Service settings; `register_venue`, `update_venue`): name, place (dzongkhag/gewog/village),
+  phone, WhatsApp, email, contact person, map location (must be in Bhutan; tap the map or "Use where I'm standing"),
+  opening hours per day (closed, or one or two time ranges), facilities (the type's suggested ones plus its own),
+  video links (YouTube/Facebook, up to 10), one promotional video (MP4/MOV/WebM, up to 20 MB), up to 30 photos, bank
+  payment details. Changing photos, videos, facilities or hours doesn't send a sent-back venue for checking again.
+- **Price range** is computed from packages on sale (`gym_price_ranges()`), never typed.
+- **Service types** (`venue_types`, Admin → Service types): key, module, name, description, icon, colour, cover
+  photo (`service-type-photos` bucket; picked as a cover: at most 1200 across, and on the website a PNG is made a JPEG,
+  `PhotoJpeg`, since the browser keeps a PNG as PNG: one came to 2.6 MB), suggested facilities, order on Services, "Show before there are any"
+  (`show_when_empty`: card says Coming soon, or stays hidden until one place is verified), on/off. A type in use
+  can't be deleted; a turned-off type is not offered for new venues or organisations (existing ones keep it).
+  Changes show at once.
+- **The 18 seeded types** (all run by `gym_membership`): Gym, Fitness Centre, Swimming Pool, Cycling, Sports
+  Facility, Wellness Centre, Yoga & Meditation, Archery, Martial Arts, Trekking & Hiking, Climbing, Racquet Sports,
+  Golf, Sports Academy, Running Club, Physiotherapy & Rehab, Hot Stone Bath, Nutrition & Diet.
+- **Never tie gym code to the 'gym' type.** Dart: `gymModuleRuns(venue)` (`gym_repository.dart`). SQL:
+  `venues.module_key = 'gym_membership'`.
+- **Test data live for now:** 39 verified "(Test)" places in 13 dzongkhags (migration 20261128000002; remove with
+  `supabase/remove_test_services.sql`), and four real biking businesses waiting in Venues to verify (20261128000003).
+  Verify one only after it agrees to join. Three shown "(Test)" Health Pro reviews, with no member behind them, for the
+  Welcome page's quote card (migration 20261202000002; remove with `supabase/remove_sample_reviews.sql`).
+
+**Location master** (`dzongkhags` → `gewogs` (incl. thromdes) → `villages`: 20, 216, 4,499 rows from BRECSA).
+Everyone reads rows that are on; `masters.manage` adds, renames and turns rows off. Rows are never deleted. Forms use
+`LocationFields` (dzongkhag, then gewog, then village).
+
+---
+
+## 5. Accounts, people, roles and permissions
+
+### 5.1 Accounts and people
+
+- **Account** (`auth.users` + `profiles`): email plus a 6-digit code the person chooses (no passwords), or Google.
+  `profiles.role = 'admin'` is a **super admin** (can do everything).
+- **Person** (`people`): everyone Health Pro knows, with an account or not. Each has **one personal QR code**
+  (`healthpro:member:<random token>`) that works at every gym. A gym's member (`gym_members`) is a person at that gym
+  (`person_id`); one person can be at many gyms, each package running to its own end.
+- **Accounts join their person by confirmed email only** (`my_person`), never by phone: nobody has proved a phone
+  number is theirs.
+
+### 5.2 Permissions (fixed keys, in migrations)
+
+| Scope | Key | Allows |
+|---|---|---|
+| Team | `users.manage` | make accounts, give team roles, turn accounts off |
+| Team | `roles.manage` | Health Pro-wide roles and any organisation's |
+| Team | `masters.manage` | dzongkhags, gewogs, villages, service types |
+| Team | `venues.verify` | approve or send back new venues |
+| Team | `modules.manage` | turn modules on/off; see modules while off |
+| Team | `organisations.manage` | create, rename, move venues between organisations |
+| Team | `errors.view` | Admin → App errors |
+| Team | `reviews.manage` | Admin → Health Pro reviews: show members' reviews of Health Pro on the Welcome page, or hide |
+| Venue | `venue.edit` | Service settings, Membership settings |
+| Venue | `venue.staff` | Staff |
+| Venue | `venue.roles` | Roles & permissions |
+| Venue | `venue.income` | Payments & income, Expenses & profit, money answers in Ask AI |
+| Venue (gym) | `gym.register` | Register member, Service QR code, Enquiries & trials, Delete member |
+| Venue (gym) | `gym.members` | Members, member pages, Reports & analytics, WhatsApp reminders |
+| Venue (gym) | `gym.payments` | take payments at the desk, renew, pause, confirm online payments |
+| Venue (gym) | `gym.check_in` | Check-in |
+| Venue (gym) | `gym.plans` | packages and prices, offers, class timetable |
+| Venue (gym) | `gym.classes` | Classes (bookings) |
+| Venue (gym) | `gym.trainers` | verify trainers, mark arrived |
+| Venue (gym) | `gym.inventory` | Suppliers (the right is labelled Suppliers) |
+| Venue (gym) | `gym.activity` | Activity log |
+
+Gym keys live in `gym_permissions.dart` (`GymPermission`); core venue keys in `VenuePermission`.
+
+### 5.3 Roles that come with Health Pro (defaults; an organisation can change them)
+
+| Role | Default rights |
+|---|---|
+| Administrator (team) | all seven team permissions |
+| Owner (`owner`) | everything, always, everywhere; can't be reduced |
+| Manager (`manager`) | everything the desk has, plus `gym.plans`, `venue.income`, `venue.edit`, `gym.inventory`, `gym.activity` (no staff/roles by default) |
+| Front desk (`staff`) | `gym.check_in`, `gym.members`, `gym.register`, `gym.payments`, `gym.classes`, `gym.trainers` |
+| Trainer (`trainer`) | `gym.check_in`, `gym.members` (so Reports too), `gym.classes`; a trainer verified at the gym also gets My members |
+
+### 5.4 How roles work
+
+- A **role** is a named set of permissions (`roles`, `role_permissions`). Team roles go in `user_roles`; venue roles
+  in `venue_staff.role`.
+- **Health Pro-wide** venue roles (`roles.organisation_id` null) apply to every organisation. An organisation can
+  **change** one for its venues or turn it off there (`organisation_role_settings`, `organisation_role_permissions`);
+  "Use Health Pro's" goes back. An organisation can also have **its own** roles (`organisation_id` set).
+- The team manages roles under Admin → Roles and permissions ("Whose roles"). An organisation's people manage its
+  roles from a venue's Roles & permissions page if they have `venue.roles` at **every** one of its venues.
+- The database works out what a role allows (`has_venue_permission`, `role_permission_keys`); the app reads it
+  through `my_venues()` and `organisation_roles()`, and checks with `access.can(...)`.
+
+**Hard rules:**
+- Owner always has everything. A venue always keeps an Owner. Only super admins and user managers make someone Owner.
+- Nobody can give, change or take away a permission (or a role containing one) they don't have themselves.
+- Only a super admin makes or unmakes another super admin; nobody unmakes themselves. Users can't change their own role.
+- A turned-off role gives nothing. A turned-off account loses every role and can't sign in (`admin-users` blocks it)
+  until turned on; memberships and history stay.
+- One person can own a gym and be a member at another.
+
+---
+
+## 6. Every route
+
+All URLs are under `/#/`.
+
+**Core (`core_routes.dart`)**
+
+| Path | Page |
+|---|---|
+| `/welcome` | Welcome page (public; the module's `buildWelcome`) |
+| `/sign-in`, `/sign-up`, `/verify`, `/set-code`, `/add-phone` | sign-in flow (side panel on a computer) |
+| `/privacy`, `/terms` | legal pages (public) |
+| `/home` | Overview |
+| `/services` | My services (platform: every service) |
+| `/account`, `/account/edit` | account, My details |
+| `/notifications` | notifications and push on/off for this device |
+| `/my-qr` | My dashboard (member start page) |
+| `/register-venue`, `/register-venue/:type` | choose a type, then register a place |
+| `/manage`, `/manage/:id`, `/manage/:id/edit`, `/manage/:id/staff`, `/manage/:id/roles`, `/manage/:id/roles/new`, `/manage/:id/roles/:roleId` | a venue's Manage, settings, staff, roles |
+| `/admin` | Admin home |
+| `/admin/venues` | Venues to verify |
+| `/admin/modules` | Modules (services on/off) |
+| `/admin/users`, `/admin/users/:id` | users |
+| `/admin/roles`, `/admin/roles/new`, `/admin/roles/:id` | roles and permissions |
+| `/admin/masters` | master data (locations) |
+| `/admin/service-types` | service types |
+| `/admin/organisations`, `/admin/organisations/:id` | organisations |
+| `/admin/errors` | app errors |
+| `/admin/reviews` | Health Pro reviews (members' reviews of Health Pro: show or hide) |
+
+**Gym module (`gym_routes.dart`)**
+
+| Path | Page |
+|---|---|
+| `/gyms` | Find services (type first, then places); `/gyms?near=1` near me |
+| `/gyms/:id` | a place's public page (`?join=1` opens Ask to join) |
+| `/trainers`, `/trainers/:id` | public trainer profiles |
+| `/gyms/my` | member's My services (`?gym=<id>` opens one) |
+| `/gyms/my/:id/pay` | Pay online |
+| `/gyms/my/:id/trainer` | Choose / change trainer |
+| `/gyms/trainer`, `/gyms/trainer/profile` | trainer home and profile |
+| `/gyms/trainer/members`, `/gyms/trainer/members/:memberId` | My members (trainer) |
+| `/gyms/:id/manage` | gym Dashboard |
+| `/gyms/:id/manage/check-in` | Check-in |
+| `/gyms/:id/manage/members` (`/new`, `/:memberId`, `/:memberId/edit`, `/:memberId/registered`) | members, register, member page, edit, after-register card |
+| `/gyms/:id/manage/plans` | Memberships & packages |
+| `/gyms/:id/manage/offers` | Offers & discounts |
+| `/gyms/:id/manage/income` | Payments & income |
+| `/gyms/:id/manage/expenses` | Expenses & profit |
+| `/gyms/:id/manage/reports` | Reports & analytics |
+| `/gyms/:id/manage/ask` | Ask AI, full page |
+| `/gyms/:id/manage/requests` | Join requests |
+| `/gyms/:id/manage/payments` | Payments to confirm |
+| `/gyms/:id/manage/enquiries` | Enquiries & trials |
+| `/gyms/:id/manage/qr` | Service QR code |
+| `/gyms/:id/manage/classes` | Classes |
+| `/gyms/:id/manage/trainers`, `/gyms/:id/manage/trainers/new` | Trainers, add a trainer |
+| `/gyms/:id/manage/inventory/suppliers` | Suppliers (the inventory page itself was removed; the path kept) |
+| `/gyms/:id/manage/settings` | Membership settings |
+| `/gyms/:id/manage/activity` | Activity log |
+
+---
+
+## 7. Features by role
+
+Short and plain. Each "Check" line is what a tester should confirm. Gym roles show default rights.
+
+### 7.1 Everyone (no account)
+
+- **Welcome page** (`/welcome`, `welcome/gym_welcome_page.dart`), in the user's design
+  (`docs/reference/system_design.png`; its layout is final, change colours and finish only): all the new logo's
+  colours on cream (`LightColors.cream`): navy for the frame, the cross's blue (`logoCrossBlue`) for what can be pressed
+  (main buttons run navy into blue, the search arrow, the lit step, the open question), gold for highlights (each
+  heading's last words, ticks, rings, the plan picked). Always the light theme. Headings in the app's own sans, bold
+  (the user's call: a standard type, no serif), in sentence case with no full stop (the user's call, 3 Dec 2026; the
+  slogan "Better mind. Stronger body." keeps its full stops), polished with a sheen (`_Sheen`: each line lit at the
+  top, deeper at its foot), their last two words kept together (no word alone on a line). No gym-only words: the page
+  is for every kind of service. Any screen size: phone, tablet and computer layouts; wider than 1440 the page grows a
+  little (40% of the extra width, at most 1.5 times; `_FitWide`) and its content runs wider (up to 1680), without big
+  type (the user's calls). Everything that reacts to the mouse reacts the same to the keyboard's focus (buttons,
+  counts, cards, the area, questions, step numbers, footer links).
+  Top bar: just the logo (the whole logo, a little smaller on a phone) and Log in / Sign up (the user's call: no
+  section links up there, they are in the footer); clear at the top, solid cream once scrolled (never see-through).
+  Hero (words and photo side by side from 768 wide, `_Layout.heroBeside`; on a phone the photo under them, smaller):
+  "Your wellness, our priority" badge, "Better mind. Stronger body." (the second line running navy into blue),
+  "Where are you looking?" (their dzongkhag once known) over the search pill (no search by service: the user's call):
+  **Area** (a quiet outline pin, the chevron on a pale blue disc at its end; as the page opens, the browser's or
+  phone's own location question, each visit until answered; nothing after a no; picks the nearest area, marked Near
+  you; Thimphu always lists Babesa, Changzamtog, Motithang; new areas appear as places register), **Use my location**
+  ("Near me" beside it from a tablet's width; pale blue once found, never solid; press again to look again) and the
+  round arrow, the bar's one strong button, which scrolls to the services. Under it, as wide as the search, a frosted
+  row of real counts (Verified places only, organisations, dzongkhags, kinds of service; "Across Bhutan" before any
+  place exists; two by two on a phone), each with a tooltip: Organisations opens every place, Dzongkhags the area
+  picker, Kinds of service scrolls to the services. And one photo (`assets/welcome/calm.jpg`) in a circle with a
+  blue-and-gold ring, a gold orbit with two beads and blue dots (the user's call: no gold waves or grey arcs), on a
+  soft blue and gold glow.
+  **Explore our services**: six leaning photo cards (kinds with places first, then Coming soon ones, each in the team's
+  order; three across, the first is the featured card, much wider and standing taller; the type's photo, fading in
+  over its colour and 3D picture, the gym photo for gyms, else its 3D picture), each saying how many places are in the
+  chosen area, else in its dzongkhag, else in Bhutan (never "none"; shrinking a little rather than cut off), a long
+  name a little smaller rather than broken inside a word; soft shapes stand in until the kinds and the places have both
+  loaded; **View all services** opens Find services, which has every kind.
+  **Organisations near you**: the night-time OpenStreetMap card in navy and gold, in a fine gold-to-blue frame, a pin
+  for every verified place in the area; its title the town's name in gold (Bhutan until known) and a pill with the
+  counts ("1 place in Chang Lam · 10 in Thimphu", "41 places across Bhutan"; Explore from a tablet's width; never cut
+  off). On a computer it is a low band (360 high): the words at the left, the town and its pins to their right; on a
+  tablet (400) and phone (420) the words sit under the map. It moves on the page's 2 s beat: the view sways, light
+  traffic runs down the main roads, street lights twinkle, the town centre's glow breathes and the frame's gold travels
+  round; the words rise in. Still with Reduce motion.
+  Then **Why choose us** (sand band, four alike pale cream cards, each with a line on what it means), **How it works**
+  (five numbered steps on a curving line, down the middle on a tablet; the light walks one every 2 s, tap a number to
+  move it), **Membership plans** (three cards, Monthly navy into blue with a gold button, no prices; each button "Find
+  a service"), **FAQs** (numbered, one open at a time, the first open to begin with) with **What members say** beside
+  them, as tall as the questions: the design's quote card of members' reviews of Health Pro that the team has shown
+  (newest first, up to six, ‹ › through them; first name and initial, initials for a photo, stars), or the "Still have
+  a question?" card until there are some; the navy-to-blue "Ready to start your wellness journey?" band (Join now /
+  Run a service? Register it), the navy footer (Quick links, Support, Get started) and a back-to-top button.
+  Motion: as the page opens the bar slides down, the headline rises line by line, and the photo swells in while its
+  orbit, ring and dots draw in. Then, on the page's 2 s beat (resting a moment between beats and while scrolled away),
+  the glow drifts, the touches float round the still photo (it never moves), the beads glide round the orbit, a gold
+  gleam crosses "Stronger body." every 8 s and the search arrow ripples every 4 s. Sections rise into view as their
+  gold rules draw out, Why choose us and plan cards lift under the mouse, and the last band's clouds sway.
+  - Check: real numbers only (no ratings or member counts); quotes only from real members' reviews the team has shown
+    (plus the "(Test)" samples until removed); at most six kinds of service; a type with no places says Coming soon,
+    and no card or pill says "none"; the area carries over to Services; the browser asks for location as the page
+    opens, never after a no; nothing moves with Reduce motion; the keyboard reaches everything the mouse does. Only the
+    logo and Log in / Sign up in its bar: no section links, theme switch, search or Ask AI.
+- **Find services** (`/gyms`), in the Welcome page's look (`WelcomeTheme`; light only): its top is the Welcome hero
+  (eyebrow, "Find your service" ending in gold, counts on frosted white, the gym photo in a blue-and-gold ring on a
+  computer, the filters on a white card). Choose a service (only types with places), then its places. Location: places within
+  25 km (5, 10, 50 km or Anywhere), nearest first; without location, all. Each place: cover photo, price range, Open
+  now (Bhutan time), distance. Filter by name/town, service offered, dzongkhag and area, budget; sort by price or name.
+  - Check: only verified places; a turned-off type isn't offered; Open now matches the hours.
+- **A place's page** (`/gyms/:id`): photos, videos, facilities, week's hours, contact, packages and prices, trainers,
+  classes with places left, reviews, map with Directions (Google Maps).
+- **Trainer profile** (`/trainers/:id`): about, specialties, experience, certificates, gyms and weekly times,
+  reviews. Check: only trainers verified by at least one gym are public.
+- No Ask AI on the public pages (the user's call): the Health Pro assistant is for signed-in people only.
+- **Sign up / sign in**: Join as Member or Join as Trainer → email → 6-digit code emailed to confirm → choose your own
+  6-digit code (or keep using emailed codes). Sign in with email + code; "Email me a code instead"; "Forgot code?".
+  Continue with Google when switched on (asks for a phone once, skippable). On a computer it opens as a side panel.
+  In the light, the Welcome page's look (`WelcomeTheme`): cream fading into the photo, the logo in its own colours,
+  the headline as its hero (eyebrow, last line in gold), gold step numbers, a white card with a gold top line, navy
+  into blue pill buttons with an arrow, blue focus. The dark theme is as before.
+- **Install app**: Android/Chrome/Edge open the install window; iPhone shows Share → Add to Home Screen. Hidden once
+  installed.
+
+### 7.2 Every signed-in person
+
+- **Notifications**: bell in the top bar. "Turn on notifications?" once a session after sign-in ("Not now" waits two
+  weeks). Signing out turns push off on that device. iPhone needs the installed app (iOS 16.4+).
+- **Search anything…** in the top bar: pages, shortcuts and records, as the role allows.
+- **Account menu**: My details, Light/Dark, Delete account, Sign out. Light by default on every device.
+- **Side menu**: icons when folded, a drawer on a phone; each service shows your role; a gym switcher.
+
+### 7.3 Member
+
+- **My dashboard** (`/my-qr`, where members start): personal QR code (Enlarge, Copy, Share, Save picture), My details,
+  Latest updates, My services (each place, package, days left, visits in last 7 days, requests), what needs attention
+  (package ended or ending within a week, payment waiting or not found). **Get a new QR code** stops the old one at
+  every gym. **Review Health Pro** (members only: a package at a place now or before): stars and 10 to 500
+  characters; it waits for the Health Pro team, then shows on the Welcome page as their first name and initial, or is
+  hidden; change it (it waits again) or delete it.
+- **Join a place**: scan its QR code or open its page → Ask to join, with a package and a note. Told when added or
+  declined. Requests close by themselves after 30 days. If the desk registered you with the same email, your account
+  picks up that membership once the email is confirmed.
+- **My services** (`/gyms/my`): a card for every place joined (type icon and colour, package standing); tap one for
+  the full place beside your membership (package, days left, member code, trainer). Paused: "Paused until …".
+- **Pay online**: package and months → scan the gym's bank QR → pay → enter the journal number (JRN). The gym confirms
+  (package starts) or marks Not found. Check: one payment waits at a time; a JRN is refused a second time at a gym.
+- **Receipts**: last 10, to print or share.
+- **Classes**: book up to two weeks ahead, before it starts; cancel your own before it starts. Members-only classes
+  need a package covering that day and no pause. Email + notification on booking, changes and cancellation by the gym.
+  Check: full class can't be booked; a cancelled date shows Cancelled.
+- **My trainer**: choose one per gym (old and new trainer told); review a trainer once they have trained you.
+- **Progress, goals, plans**: log weight and measurements; My progress (weight, change, BMI band, chart); goal
+  (target weight and date, activity level → daily calories and protein); My plans from the trainer or gym; a reminder
+  after 30 days without logging.
+- **Notifications received**: join answered, payment confirmed/not found, package ending, pause/resume, removed from a
+  gym, class bookings and changes, plans, trainer changes, birthday wish.
+
+### 7.4 Trainer (account)
+
+- **Trainer profile** (Me → Trainer profile): display name, what you do, about, specialties, years, photo,
+  certificates (a photo each).
+- **Train at a gym**: ask a gym to verify you; it verifies or declines with a note. One gym declining doesn't affect
+  others. You or the gym can make you inactive there; the gym can reactivate.
+- **My week**: days and times at each gym, no overlaps across gyms. Check: a gym sees your other times only as
+  "Not available", never the other gym's name.
+- **Attendance**: the desk scans your QR or taps Mark arrived; one record per gym per day ("Already marked today").
+  You see all gyms; each gym sees only its own.
+- **My members**: each member you train (package, latest weight, plans); record measurements, set goals, give workout
+  or diet plans (shared food list), start from or save gym templates, **Draft with AI** (10 a day). Told about new
+  members, trainer changes, and a member's weight not moving toward the goal for 3 weeks.
+
+### 7.5 Front desk (`staff`)
+
+- **Dashboard**: today's numbers, what needs attention, packages ending soon (WhatsApp reminder), birthdays in the
+  next 7 days (WhatsApp wish on the day).
+- **Check-in**: camera, USB scanner or the 6-character member code. Checked in: photo, days left, medical notes. Not
+  checked in: the reason and a Renew button. Paused members refused. Not a member here yet: **Add to this gym**. A
+  verified trainer's QR records **Trainer arrived**. Check: an ended package is refused; one ending today is let in;
+  a waiting online payment shows here.
+- **Register member**: name, phone, email, dzongkhag/gewog/village, occupation, emergency contact, blood group, date
+  of birth, date of joining, medical issues; photo (webcam/camera, Retake, Upload); package, months (1–24), amount
+  paid, offer or lower price with a reason. Expiry computed. After saving: QR card (Download, Share, WhatsApp) and
+  receipt. Check: joining 8 Nov 2026 for 3 months expires 8 Feb 2027.
+- **Members**: search, status filters with counts, sort, table or cards, Export to Excel; "Ending in 7 days" and
+  "Ended" lists with WhatsApp reminders ("Reminded yesterday" for a week).
+- **A member's page**: edit, New card, receipts, history, progress and plans, assign trainer, birthday wish, Renew,
+  Pause / Resume / Take back, Delete member.
+- **Requests**: Join requests (Add = filled form, saving approves; Decline with a note), Payments to confirm (Confirm or
+  Not found), Enquiries & trials.
+- **Classes**: who's booked each day; book members in, take them out (not after the class), register a newcomer.
+- **Trainers**: verify or don't (with a note); times here, days here in the last 30, recent arrivals, Mark arrived,
+  make inactive.
+- **Service QR code**: print it; scanning opens the place's page to Ask to join.
+- **Reports & analytics**: new members, visits by day and hour, renewal rate, package mix, most regular members, a
+  summary; Export to Excel.
+- **Ask AI**: charts, lists or a link to the page; no money answers for the desk; 25 questions a day.
+
+### 7.6 Manager
+
+Everything the desk does, plus: **Memberships & packages** (make and price packages; members on each, times sold),
+**Offers & discounts**, **Class timetable** (weekly classes and one-date changes), **Payments & income** (12 months, by
+method, every receipt, Excel), **Expenses & profit** (Excel), **Suppliers** (view only), **Service settings**,
+**Membership settings** (bank payment QR, reminder days, who answers join requests), **Activity log**, and money
+answers in Ask AI.
+
+**Staff** (add staff, make their account) needs `venue.staff` and **Roles & permissions** needs `venue.roles`. The
+seeded Manager role has neither (only the Owner does), although the old features doc listed Staff for managers. An
+organisation can give them to its managers under Roles & permissions.
+
+### 7.7 Owner
+
+Everything, always, plus: **Set up your service / Register another** (choose the type first, then the form, which
+suggests that type's facilities; "Being verified" until approved; a getting-started checklist on the new dashboard)
+and **Roles & permissions** for the organisation. Check: nobody can give a permission they don't have; a gym always
+keeps an owner.
+
+### 7.8 Health Pro admin (menu → Administration)
+
+Admin home, Overview and Modules (each module and its numbers); **Users** (new user, team roles, turn off);
+**Roles & permissions** (Health Pro-wide and "Whose roles"); **Organisations** (service type required; move venues);
+**Venues to verify**; **Master data**; **Service types**; **Services on/off**; **App errors** (page, count, last seen);
+**Health Pro reviews** (members' reviews of Health Pro, waiting first, with who wrote them: Show on welcome page or
+Hide; the "(Test)" samples say "sample, no member").
+Check: only a super admin makes another super admin; nobody removes their own super admin.
+
+### 7.9 Turning the gym module on
+
+It starts off (`app_modules.is_enabled = false`). While off, only super admins and `modules.manage` holders see its
+pages (others are sent home), so it can be tested in production. Register a place, add packages, verify it, pilot,
+then Admin → Modules → on.
+
+---
+
+## 8. Business rules
+
+All dates are Bhutan dates (Asia/Thimphu), both ends included.
+
+### 8.1 Packages and expiry
+- **Expiry is the same date N months later** (8 Nov + 3 months = 8 Feb). The member can still come in on the last
+  day. Months: 1 to 24. Never typed by staff.
+- Keep the Dart `packageEnd` / `renewalStart` (`registered_member.dart`) **in step** with SQL `gym_add_membership` /
+  `gym_renew_member`.
+- **Renew** starts on the day the current package ends (dates don't drift: 8 Feb, 8 May, 8 Aug), or today if it has
+  already ended. The receipt opens straight after.
+- The daily job ends packages past their date.
+- Old account-based memberships (`gym_subscriptions.member_id`) still work underneath; migration 20261118000015 moved
+  them into the desk register (`gym_register_account_members()`).
+
+### 8.2 Pause
+- 1 to 180 days, from today or later, with a reason (travel, illness, injury). Needs `gym.payments`.
+- The running package (and any renewal after it) ends that many days later; nothing paid for is lost.
+- One pause at a time. Check-in refuses a paused member ("…'s membership is paused until …").
+- **Resume** early gives unused days back; **Take back** undoes a pause that hasn't started. Members with an account
+  are told both times.
+
+### 8.3 Delete member
+- Needs `gym.register`; if a membership is still running, paused or to come, also `gym.payments`, a red warning
+  ("still active until …, N days left") and a tick before **Delete anyway** (the database refuses it unconfirmed).
+- An online payment waiting must be confirmed or rejected first.
+- Removes them from that gym with everything there (packages, visits, pause, trainer, progress, plans, goals, class
+  bookings, follow-ups). Their account and other gyms stay; payments stay in income and receipts; the activity log
+  keeps the name. A person with no account and no other gym is forgotten, and their photo file removed.
+
+### 8.4 Check-in and QR codes
+- Recorded only if a package at that gym covers today and the member isn't paused.
+- Any QR works at the desk: the personal one (`healthpro:member:<token>`), an old gym card
+  (`sportshub:gym-member:<token>`) or an old account code (`sportshub:member:<account id>`). **Never rename the
+  `sportshub:` prefixes**: cards are printed.
+- Or type the 6-character member code (USB scanners type into the same box).
+- Cards hold only the token: no phone, birthday or medical notes. New card / Get a new QR code stops the old one.
+- At a gym where the person isn't a member: Not a member here yet → Add to this gym (form filled from their last gym
+  or account, `gym_person_details`); the photo is taken again (each gym's photos are private).
+- Trainers: one attendance record per gym per Bhutan day.
+
+### 8.5 Join requests
+- From the place's page (or its QR with `?join=1`): package and a note (`gym_request_to_join`).
+- Who answers is a Membership setting: the front desk (anyone with `gym.register`) or **owner and managers only**
+  (then the desk isn't told, doesn't see the menu entry, and a trigger on `gym_join_requests` refuses its answers).
+- Add (filled form; saving approves) or Decline with a note. The member is told either way. Unanswered requests close
+  after 30 days.
+
+### 8.6 Payments
+- **At the desk:** cash, card or bank, recorded with the sale (`gym.payments`).
+- **Online (member):** package + months → bank QR → JRN (`gym_claim_payment`). One claim waits at a time; a JRN pays
+  once per gym (nor one the desk already recorded). Staff with `gym.payments` are told; **Confirm** starts the
+  package like a desk renewal and records a bank payment with the JRN; **Not found** needs a note. An ended package
+  can't check in until a payment is confirmed. Online payments get no discounts.
+- **Receipts:** every payment gets the gym's next number (1, 2, 3… per gym, `payments.receipt_no`,
+  `venue_receipt_counters`). Print, Save picture, Share, WhatsApp (`gym_payment_receipt`).
+- **Offers & discounts** (`gym.plans`): percentage or amount off (e.g. Student 10%, Couple Nu. 500). The desk picks an
+  offer or takes less **with a reason**. Every sale keeps its full price (`gym_subscriptions.list_price`, from
+  `gym_package_price`) and the discount; receipts show both; the month's discounts are listed and those without a
+  reason flagged.
+- **Expenses & profit** (`venue.income`): rent, salaries, equipment, repairs, utilities, supplies, marketing, other;
+  money in, out and profit by month, last 12 months.
+
+### 8.7 Enquiries and trials
+- Walk-ins and calls (`gym_enquiries`, `gym_save_enquiry`, `gym.register`): how they heard, what they want, an
+  optional **free trial (first day, 1 to 30 days)**, a follow-up day and notes. A trial is part of the enquiry, not a
+  package.
+- The menu counts follow-ups due today or missed, and trials that have ended.
+- Register fills in name and phone; registering anyone with that phone marks the enquiry joined.
+
+### 8.8 Classes
+- Weekly timetable (`gym_classes`, `gym_save_class`, set by `gym.plans`): day, time, length, trainer, places, open
+  to everyone or members only. Public to read.
+- Booking (`gym_book_class`): up to two weeks ahead, before it starts, never over the places (counted under a lock).
+  Members-only needs a package covering that day and no pause.
+- Desk books people in and takes them out (`gym_cancel_class_booking`), not once a class is over. Members cancel their
+  own before it starts (no notice sent).
+- Removing a class or moving its day cancels bookings to come and tells those booked.
+- **One date only** (`gym_class_days`, read through `gym_class_on`): change time, length, trainer or places (never
+  below those booked) or cancel that date, with a note; Back to the timetable undoes it. Editing the class changes
+  every week but not a date changed on its own. Booking a cancelled date is refused.
+- Everyone booked on a day to come is emailed and notified of any change, and when the gym cancels their place.
+
+### 8.9 Trainers
+- Profile is public once any gym verifies them. Each gym verifies separately (`gym_trainers`, `gym_decide_trainer`).
+- Inactive at a gym: public listing, schedule and active member links there are removed; gym, trainer and members
+  told.
+- Weekly slots (`trainer_slots`) never overlap across gyms; other gyms see only "Not available".
+- Member ↔ trainer links (`trainer_links`, with history): chosen by the member or assigned by the desk; old and new
+  trainer told.
+- Reviews (`trainer_reviews`) only by members who have had them as trainer; no replies.
+
+### 8.10 Coaching and nutrition (built, inside the gym module)
+- Measurements (`gym_body_measurements`): weight, height, body fat, chest, waist, hips, arm, thigh. Recorded by staff
+  who see members, the member's trainer, or the member (only their own). BMI from latest height (WHO bands).
+- Goals (`gym_member_goals`): target weight and date, activity level → daily calories and protein.
+- Plans (`gym_member_plans`): workout or diet, written for one member; old ones are put away, not lost. Gym templates
+  (`gym_plan_templates`). Diet plans use the shared food list (`diet_foods`).
+- **Draft with AI** (`draft-plan`): uses only numbers and goal (never name, phone, medical notes), fills the form for
+  the coach to check; 10 drafts a day per person.
+
+### 8.11 Reminders, wishes and nudges (pg_cron, Bhutan time)
+
+| Time | Function | Does |
+|---|---|---|
+| 00:05 (`5 18 * * *` UTC) | `gym_daily_maintenance()` | ends packages past their date; package-ending reminders on the gym's reminder days (1, 3, 7, 14, 30; default 3) and on the last day; closes requests left 30 days |
+| 08:05 (`5 2 * * *` UTC) | `gym_birthday_wishes()` | birthday wish to members with the app and a running package, once a year (29 Feb → 28 Feb) |
+| 08:15 (`15 2 * * *` UTC) | `gym_coaching_nudges()` | remind to log weight after 30 days (once per 30); tell the trainer when weight hasn't moved toward the goal for 3 weeks (once per 21) |
+
+Members are told only if they have an account. WhatsApp reminders and wishes from the desk are free, open WhatsApp on
+the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
+
+### 8.12 Activity log
+- `gym_audit_log`, written by triggers: register, edit, new card, sell, renew, payments (JRN, receipt), online payment
+  answers, pause/resume/cancel, price changes, discounts (with reason or "no reason given"), staff added, expenses.
+- One action = one line. Nobody can change or delete it, the owner included. The daily job's changes aren't in it.
+- Filter by kind, person or name; a member's page shows their own history.
+
+### 8.13 Suppliers (inventory removed)
+- The gym's own inventory pages were **removed**; their tables (`gym_inventory_items`, `gym_inventory_moves`) are kept.
+- **Suppliers** shows items, stock and prices from connected supplier systems (`inventory_suppliers`, via
+  `supplier-catalog`). View in the supplier's system; nothing is bought here. Today the one supplier is a test
+  (DummyJSON sports accessories, USD).
+
+---
+
+## 9. Database
+
+PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on for every table.
+
+### 9.1 Tables by area
+
+| Area | Tables |
+|---|---|
+| Accounts and people | `profiles`, `people`, `push_devices`, `push_subscriptions`, `notifications` |
+| Access | `permissions`, `roles`, `role_permissions`, `user_roles`, `organisation_role_settings`, `organisation_role_permissions` |
+| Organisations and venues | `organisations`, `venues`, `venue_staff`, `venue_types`, `venue_receipt_counters`, `reviews` |
+| Master data | `dzongkhags`, `gewogs`, `villages` |
+| Platform | `app_modules`, `app_errors`, `app_reviews`, `payments` |
+| AI | `ai_questions`, `ai_public_questions`, `ai_plan_drafts` |
+| Gym: members | `gym_members`, `gym_plans`, `gym_subscriptions`, `gym_membership_pauses`, `gym_check_ins`, `gym_settings`, `gym_member_messages`, `gym_reminders_sent`, `gym_birthday_wishes_sent` |
+| Gym: requests and money | `gym_join_requests`, `gym_payment_claims`, `gym_offers`, `gym_expenses`, `gym_enquiries` |
+| Gym: classes | `gym_classes`, `gym_class_bookings`, `gym_class_days` |
+| Gym: coaching | `gym_body_measurements`, `gym_member_goals`, `gym_member_plans`, `gym_plan_templates`, `gym_coaching_nudges`, `diet_foods` |
+| Gym: audit | `gym_audit_log` |
+| Trainers | `trainer_profiles`, `trainer_certificates`, `gym_trainers`, `trainer_slots`, `trainer_check_ins`, `trainer_links`, `trainer_reviews` |
+| Suppliers | `inventory_suppliers` (plus the kept `gym_inventory_items`, `gym_inventory_moves`) |
+| Private | `private.email_outbox`, `private.settings` |
+
+### 9.2 Key relationships
+- `organisations 1–n venues`; `venues.type → venue_types.key`; `venues.module_key → app_modules.key`.
+- `venues 1–n venue_staff (user, role)`; `roles n–n permissions` via `role_permissions`.
+- `people 1–n gym_members` (one per gym); `gym_members 1–n gym_subscriptions`, `gym_check_ins`,
+  `gym_membership_pauses`, `gym_class_bookings`, measurements, goals, plans.
+- `payments.receipt_no` unique per venue (from `venue_receipt_counters`).
+- `trainer_profiles 1–n gym_trainers (per gym)`, `trainer_slots`, `trainer_check_ins`; `trainer_links` member ↔ trainer.
+
+### 9.3 Main functions (`security definer`, permission-checked)
+
+| Area | Functions |
+|---|---|
+| Members | `gym_register_member`, `gym_add_membership`, `gym_renew_member`, `gym_pause_member`, `gym_resume_member`, `gym_delete_member`, `gym_person_details`, `gym_register_account_members`, `gym_activate_subscription`, `gym_package_price` |
+| Check-in | `gym_check_in_member`, `gym_check_in_by_code`, `gym_check_in_account` |
+| Joining | `gym_request_to_join`, `gym_decline_join_request`, `my_gyms`, `my_person` |
+| Payments | `gym_claim_payment`, `gym_confirm_payment_claim`, `gym_reject_payment_claim`, `gym_payment_receipt` |
+| Settings and money | `gym_save_settings`, `gym_save_offer`, `gym_save_expense`, `gym_price_ranges` |
+| Enquiries and messages | `gym_save_enquiry`, `gym_note_message` |
+| Classes | `gym_save_class`, `gym_book_class`, `gym_cancel_class_booking`, `gym_class_on` |
+| Trainers | `gym_decide_trainer`, `trainer_timings`, `gym_trainers_overview`, `trainer_my_members` |
+| Coaching | `gym_save_measurement`, `gym_save_member_plan` |
+| Venues | `register_venue`, `update_venue` |
+| Access | `has_permission`, `has_venue_permission`, `role_permission_keys`, `can_give_role`, `my_venues`, `organisation_roles` |
+| AI and errors | `ai_take_question`, `ai_take_public_question`, `report_app_error` |
+| Health Pro reviews | `can_review_app`, `save_app_review`, `delete_my_app_review`, `set_app_review_status`, `shown_app_reviews` (for visitors: what the page quotes, not who wrote it) |
+| Push | `push_claim_notification` |
+| Daily | `gym_daily_maintenance`, `gym_birthday_wishes`, `gym_coaching_nudges` |
+
+### 9.4 Security patterns
+- Members see only their own memberships, check-ins and payments. Staff see what their role allows at that gym.
+- Owners pass every venue check; super admins and team permission holders pass platform checks.
+- Unverified venues are hidden from all but their staff, admins and verifiers.
+- Money, status, roles and master data change only through the functions above.
+- The service-role key is only in Edge Functions.
+
+### 9.5 Storage buckets
+
+`gym-member-photos` (private to the gym), `profile-photos`, `venue-photos`, `venue-videos`, `trainer-media`
+(public: certificates and photos), `gym-payment-qr` (public: bank QR), `service-type-photos`.
+
+### 9.6 Retention
+- AI staff questions: who/where/when (not the text) kept 90 days. Public AI: address only as a keyed hash, 30 days.
+- App errors not seen for 90 days are cleared. Emails over a month old are cleared from the outbox.
+
+---
+
+## 10. Edge Functions and secrets
+
+| Function | Who calls it | What it does |
+|---|---|---|
+| `ask-ai` | gym staff | counts the question (`ai_take_question`, 25/day/person, must work there), asks Workers AI which report or how-to answers it, checks the reply against its lists |
+| `ask-health-pro` | anyone | public assistant; `ai_take_public_question`: 15/day per account or address, 150/day all anonymous visitors together (signed-in members don't count toward the 150) |
+| `draft-plan` | member's trainer or staff who see members | drafts a workout or diet plan from numbers and goal; 10/day |
+| `send-push` | database trigger (pg_net) | sends one notification (made in the last 15 min) to its own person's devices; Web Push + FCM; forgets dead devices |
+| `send-email` | database trigger (pg_net) | sends waiting class emails from `private.email_outbox` over one SMTP connection; 3 tries over 2 days |
+| `admin-users` | admins and owners | makes accounts (start code 123456), turns accounts off/on and blocks their sign-in; role changes run as the caller |
+| `delete-account` | the signed-in person | deletes their own account |
+| `supplier-catalog` | staff with `gym.inventory` | reads connected supplier APIs (adapters in `catalog.ts`) into one item shape |
+
+Shared code in `_shared/`: `fcm.ts`, `smtp.ts`, `web_push.ts`, `workers_ai.ts`.
+
+**Secrets** (set by `scripts/deploy_supabase.sh` from environment variables; never in the app):
+
+| Secret | Used by |
+|---|---|
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN`, optional `CLOUDFLARE_AI_MODEL` | ask-ai, ask-health-pro, draft-plan |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | send-push (web) |
+| `FCM_SERVICE_ACCOUNT` (from `FCM_SERVICE_ACCOUNT_FILE` at deploy) | send-push (phones) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SITE_URL` | send-email |
+| `SUPPLIER_<KEY>_TOKEN` (today `SUPPLIER_TEST_STORE_TOKEN`) | supplier-catalog |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | provided by Supabase |
+
+Without a feature's secrets, that feature stays off quietly (no Google button, push stays in-app, no emails, "Ask AI
+isn't set up yet"). That isn't a bug.
+
+---
+
+## 11. Integrations
+
+### 11.1 Sign-in
+- Email + a 6-digit code the person chooses. Sign-up and "Forgot code?" use an emailed 6-digit code
+  (`supabase/templates/code.html`). Accounts made by an admin or owner start on `123456` and must choose their own
+  at first sign-in.
+- Supabase's built-in email is for testing only (a few an hour, team addresses). Before launch set SMTP under
+  Authentication → Emails. Check with `scripts/check_email.sh [email]`.
+- **Google:** shown once Google is on for the project. Same account as email (matched by Gmail). Asks for a phone once
+  (`/add-phone`, remembered as `phone_asked`). Returns to `/#/sign-in?next=...`; apps return via
+  `bt.healthpro.app://login-callback`. Needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on every deploy. iOS will
+  need **Sign in with Apple** for App Store approval.
+
+### 11.2 Notifications and push
+- Every notification is kept in the app (bell) and also pushed to devices where push is on. Tapping opens its page.
+- **Website:** Web Push with VAPID; Health Pro's own service worker (`web/push_sw.js`), **no offline cache** on
+  purpose so every visit gets the newest app. Keys from `deno run scripts/make_push_keys.ts`; never change them.
+- **Phone apps:** FCM HTTP v1 to each phone's Firebase Installation ID (`push_devices`). `env.json` needs
+  `FIREBASE_PROJECT_ID`, `FIREBASE_SENDER_ID`, `FIREBASE_ANDROID_API_KEY`, `FIREBASE_ANDROID_APP_ID`,
+  `FIREBASE_IOS_API_KEY`, `FIREBASE_IOS_APP_ID` (no google-services files). Android channel `health_pro`; iOS 15+,
+  APNs key uploaded to Firebase.
+- Status: native push code is built; the Firebase/APNs setup and a device test are still to do.
+
+### 11.3 Email (class emails)
+- Triggers queue emails in `private.email_outbox`; `send-email` sends over SMTP (TLS 465; 587/25 become 465). Sent to
+  the account's email, else the email the desk keeps. Gmail with an app password works for ~500/day; use a provider
+  beyond that.
+
+### 11.4 AI (Cloudflare Workers AI)
+- Free tier: 10,000 neurons/day shared by everyone, reset 00:00 UTC (06:00 Bhutan). A question uses a few dozen
+  neurons. Over the limit: "Today's free AI questions are used up". Workers Paid is $0.011 per 1,000 neurons above.
+- Only question text leaves Health Pro; never members' details, medical notes or photos.
+
+### 11.5 Maps
+- OpenStreetMap free tiles (`MapTiles` in `venue_map.dart`). For heavy traffic move to MapTiler or Stadia. Directions
+  open Google Maps. Location permission: `AndroidManifest.xml`, `Info.plist`, browser prompt. `currentLocation()`
+  says which problem it hit: blocked (allow it beside the web address / in phone settings), not found (on a Mac,
+  Location Services off for the browser), too slow, or location off. On the web the browser asks as it looks
+  (geolocator_web's `requestPermission` takes any failure for a no, so it isn't used there).
+
+### 11.6 Suppliers
+To connect a real supplier: add an adapter in `supabase/functions/supplier-catalog/catalog.ts` (`catalogUrl`, `read`)
+with tests in `tests/functions/supplier_catalog_test.ts`; a migration that allows its `api_kind`, adds its
+`inventory_suppliers` row and turns the test one off; store any key as `SUPPLIER_<KEY>_TOKEN`; deploy. The app
+doesn't change.
+
+### 11.7 Install app (PWA)
+`web/index.html` keeps the browser's `beforeinstallprompt`. PWA install only works on a release build
+(`scripts/build_web.sh`) or the live site, not `flutter run`.
+
+---
+
+## 12. Design system and UI rules
+
+- **Font:** Plus Jakarta Sans everywhere (`brandFont`), the Welcome page too (its old serif was removed).
+- **Colours** (`theme/brand.dart`): `BrandColors` (navy, orange, blue, green, amber, red; the dark theme) and
+  `WelcomeColors`, the new logo's look (cream, navy, the cross's blue, gold, paper, sand, line). **The whole light
+  theme is the Welcome page's look** (the user's call, 3 Dec 2026): `LightColors` is cream pages, white cards, warm
+  sand edges, the Welcome page's ink; Health Pro's own colours (Account → Appearance, ids kept) are "Logo blue" (the
+  cross: what's active, main actions, focus) and "Logo navy" (buttons), with gold highlights (`Brand.highlight`,
+  so a service's orange shows gold) and soft blue and gold glows; buttons and chips are pills. Picked colours still
+  replace the blue and navy. The side menu is the Welcome page's paper. The old green `logoGreen` and blue `logoBlue`
+  are no longer used by default. Choose light/dark with `Brand.pick(light, dark)` or `context.brand`.
+- **Welcome look** (`theme/welcome_theme.dart`): `WelcomeTheme` shows Health Pro's own light theme
+  (`AppTheme.welcome`) whatever colours they picked, on the sign-in pages (`AuthSheetRoute`, Set code, Add phone) and
+  Find services (`GymListScreen`), as on the Welcome page; the dark theme is untouched. Its parts: `WelcomeEyebrow`
+  (capitals between gold rules), `WelcomeHeading` (last words in gold, polished), `WelcomeGlow`.
+  `WelcomeTheme.on(context)` says whether a page is in the cream look (`GymListHeader` turns into the Welcome hero).
+- **Light theme is the default** on every device. Light-only colours go through `LightColors` / `Brand.pick`.
+  **Never change dark-mode values.**
+- **Motion** (`widgets/motion.dart`): `Motion` timings, `AnimatedCount`, `HoverLift`, `FadeSlideIn` / `staggered`,
+  `LoadingSkeleton` (via `AsyncValueView`), page transitions. Everything stands still when `reduceMotion(context)`.
+- **Phone sizing is global** (`PhoneSized`); don't shrink sizes per screen.
+- **Top bar stays clear:** a page's own buttons go in `PageActions` at the top of its content, never
+  `AppPage(actions:)`.
+- **Dashboard kit** (`dashboard_kit.dart`): `ConsoleCard`, `ConsoleKpi`, `ConsoleLineChart`, `ConsoleBarChart`,
+  `ConsoleRing`, `ConsoleShareRow`, `ConsoleRangePicker`.
+- **Feedback:** `runAction` / `showFeedback` (tick or warning bar); `EmptyState` says what to do next.
+- **3D icons:** every menu entry, `ServiceAction` and `SearchHit` gets an `art:` (`Art3D`, Fluent Emoji 3D, MIT,
+  `assets/icons3d/`).
+- **Logo, splash, loader:** `HealthProLogo` (`onDark: true` on navy), `HealthProSplash`, `HealthProLoader`. The logo
+  (`tool/brand/health-pro-logo.png`, from `docs/reference/logo.png`) is the navy heart with the blue cross, navy
+  "Health" and gold "Pro", in 3D on cream, no tagline; the tool lifts it off the cream, and on dark turns the navy white
+  (the bar logo is the whole lockup). The splash streak is gold. Images are WebP made from
+  `packages/health_pro_core/tool/brand/` by `cd packages/health_pro_core && flutter test tool/brand_images.dart`
+  (needs `cwebp`). If the logo changes, update the web, Android and iOS launch screens too, and
+  delete replaced files. The same tool makes `web/share.png` (the logo on cream, 1200 x 630): the picture a shared link
+  shows, from the Open Graph tags in `web/index.html`.
+- **Browser bar:** once the app runs, `HealthProApp`'s `color` sets the page's theme-color: cream in the light theme
+  (white during the splash, as the splash is; the dark theme as before).
+- **Mockups from the user are style only:** copy the look, keep the existing fields and flow.
+
+---
+
+## 13. Development: setup, commands, tests
+
+**Setup:** `flutter pub get` at the root. `apps/health_pro_app/env.json` (gitignored; written by the Supabase deploy,
+or copy `env.example.json` and fill in the Project URL and anon key).
+
+| Task | Command (from the repo root) |
+|---|---|
+| Run the website | `./scripts/run_web.sh` (localhost:3000; `3001` as an argument; `SERVE_ONLY=1` to just serve; opens your own Chrome, since on a Mac Flutter's Chrome window (`FLUTTER_CHROME=1`) can never get a location) |
+| Run on a phone | `cd apps/health_pro_app && flutter run --dart-define-from-file=env.json` |
+| Analyze (0 issues today) | `flutter analyze` |
+| Dart tests, one package | `(cd packages/gym_membership && flutter test -r failures-only)`; same for `packages/health_pro_core`, `apps/health_pro_app` |
+| One test file | `flutter test -r failures-only test/<name>_test.dart` inside the package |
+| Database rules | `scripts/test_database.sh 2>&1 \| grep -E 'FAIL\|ERROR\|PASSED'` (throwaway local Postgres; applies every migration twice) |
+| Edge Functions | `deno test tests/functions/` |
+| Release web build | `bash scripts/build_web.sh` |
+
+VS Code launch configs: "Health Pro (website)", "Health Pro (website, port 3001)", "Health Pro (phone)".
+
+**Database tests** (`tests/database/`): access, ai, app_errors, class_days, class_emails, coaching, delete_member,
+follow_ups, inventory, money, organisation_types, organisations, pauses_receipts, payments, people, profile_photo,
+profile, push, registration, scenario (memberships end to end), theme, trainers (+ `supabase_stub.sql`). A new test
+file must be added to `scripts/test_database.sh`.
+
+**Function tests** (`tests/functions/`): ask_ai, ask_health_pro, class_emails, draft_plan, fcm, smtp,
+supplier_catalog, web_push (checked against RFC 8291's example), workers_ai.
+
+Test only what you changed while working; run the full suites before calling a feature done.
+
+---
+
+## 14. Deploying and releasing
+
+Deploys need the user's tokens, so **the user runs them**.
+
+- **Supabase:** `SUPABASE_ACCESS_TOKEN=sbp_... SUPABASE_DB_PASSWORD=... scripts/deploy_supabase.sh`. Applies new
+  migrations, deploys Edge Functions, pushes `config.toml` auth settings, writes `env.json`. Add the feature env vars
+  (Google, VAPID, FCM, SMTP, Cloudflare AI) to turn those on. Uses the Session pooler (works without IPv6). The auth
+  step fails on the free tier until SMTP is set up; migrations and functions go first anyway.
+- **Website:** Cloudflare Pages project `myhealthpro`. Every push to `main` builds and publishes it (build command
+  `bash scripts/build_web.sh`, output `apps/health_pro_app/build/web`, env `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+  optional `VAPID_PUBLIC_KEY`). From a computer: `CLOUDFLARE_API_TOKEN=... scripts/deploy_web.sh`. Other branches get
+  preview URLs. A new domain must also go into `site_url` and `additional_redirect_urls` in `supabase/config.toml`.
+- **Backups:** `scripts/backup_supabase.sh [folder]` (read-only; `database.dump`, `accounts.sql`, `files/`; needs
+  `postgresql@17`). Weekly and before every migration. Restore: accounts, then `pg_restore`, then redeploy, then
+  upload files, then point `env.json` at the new project.
+- **First admin:** sign up, then in the SQL editor `update public.profiles set role = 'admin' where email = '...';`.
+- **Test accounts:** run `supabase/test_users.sql` (all code `123456`): `test.superadmin@`, `test.admin@`,
+  `test.owner@`, `test.manager@`, `test.frontdesk@`, `test.trainer@`, `test.member@example.com`, plus
+  `test.<role key>@example.com` per custom role; "Health Pro Test Gym". Remove before launch with
+  `supabase/test_users_remove.sql`.
+- **Old accounts without a code:** run `supabase/default_code_for_old_users.sql` once.
+- **Daily jobs missing?** `select * from cron.job;` and re-schedule with the cron lines in 8.11.
+- **Android/iOS:** id `bt.healthpro.app`; add a release signing key (Android) and set the team in Xcode (iOS).
+- **Legal:** `/#/privacy` and `/#/terms`. Set `LegalInfo.contactEmail` in `legal/legal_pages.dart` before
+  publishing; update them and `LegalInfo.updated` when data collection changes.
+- **App errors:** release builds report unhandled errors (`report_app_error` → `app_errors`); once per kind per run,
+  ten at most; lost connections aren't sent.
+
+---
+
+## 15. Rules for every change
+
+- **Token use:** don't explore to get oriented; use the map in section 2, `grep -rn` for the symbol, then read only
+  those lines. Trim command output. Don't re-read a file you just edited. No subagents for what a grep answers.
+- **Formatting:** never run `dart format` on folders or files you didn't create. Hand-formatted, long lines (~120–150
+  columns). Lints: single quotes, declared return types, no `print`.
+- **Migrations:** never edit an applied one; add a new file with the next timestamp; safe to re-run. Cover DB changes
+  in `tests/database/*_test.sql`.
+- **Membership expiry:** same date N months later; keep Dart and SQL in step (8.1).
+- **Never rename:** the `sportshub:` QR prefixes, the Supabase `project_id`, the `@sportshub.bt` test emails.
+- **Naming:** user-facing name is "Health Pro". No grounds, no tournaments.
+- **Generic types:** `gymModuleRuns(venue)` / `venues.module_key = 'gym_membership'`, never the 'gym' type. New types
+  come from the master, not code.
+- **Menu:** gym pages go in `gym_navigation.dart`, never straight into the core sidebar. Gate pages and actions with
+  `access.can(...)`.
+- **No mock data** in the app. Don't change routes, permissions, API or database unless asked.
+- **Assets:** when new logos or assets replace old ones, delete the old files.
+- **Secrets:** never read or print `deploy.local.sh` or `env.json`.
+- **Git:** commit or push only when asked. A push to `main` publishes the website.
+- **Docs:** update this file whenever a feature, route, table, permission or rule changes.
+
+---
+
+## 16. Adding a new module
+
+1. `packages/<module>` depending only on `health_pro_core`; add it to the root workspace list and the app's
+   `pubspec.yaml`.
+2. `class XModule extends HealthProModule` with `key`, `name`, `icon`, `color`, `navigation`, routes, and optionally
+   `buildOverviewCard`; add one line to `apps/health_pro_app/lib/main.dart`. Menu, Overview and My services pick it up.
+3. A migration: its tables (linked to `venues`), RLS, functions, permissions, and
+   `insert into public.app_modules (key, name, is_enabled, sort_order) values ('<key>', '<Name>', false, 30);`
+4. Point service types at it (`venue_types.module_key`), test as an admin, then turn it on.
+
+Note: coaching (measurements, goals, plans, nutrition) is already built **inside** the gym module. A separate
+coaching module does not exist.
+
+---
+
+## 17. Migration index
+
+All in `supabase/migrations/`, applied in order.
+
+| Date | Migrations |
+|---|---|
+| 7 Nov | `core`, `ground_booking` (removed later), `gym_membership` |
+| 8 Nov | `masters_and_access`, `master_locations_data` (never open), `gym_permissions`, `gym_registration`, `gym_package_expiry` |
+| 9 Nov | `gym_check_in_by_phone`, `gym_unique_active_phone` |
+| 11 Nov | `organisations_and_roles` |
+| 14 Nov | `ai_assistant`, `ai_public_assistant`, `ai_public_cap` |
+| 15 Nov | `people_and_join_requests`, `gym_payments_and_settings`, `venue_profile`, `trainers`, `push_notifications`, `health_pro_names_and_desk_payments` |
+| 16 Nov | `remove_ground_booking`, `bank_account_and_gym_trainers`, `gym_payment_qr`, `public_trainer_profiles`, `trainer_schedule_conflicts`, `once_daily_trainer_attendance`, `gym_trainer_inactive`, `trainer_leave_gym_notifies`, `public_gym_added_trainers`, `venue_promo_video` |
+| 17 Nov | `profile_theme_colours` |
+| 18 Nov | `profile_photos`, `app_errors`, `gym_membership_pauses`, `payment_receipts`, `my_gyms_pauses_receipts`, `gym_audit_log`, `gym_enquiries`, `gym_follow_ups`, `gym_inventory`, `gym_discounts`, `gym_expenses`, `gym_progress_and_plans`, `gym_classes`, `gym_class_account_members`, `gym_account_members_to_register`, `gym_open_classes`, `my_class_bookings`, `gym_classes_permission`, `ai_public_per_account`, `gym_sample_suppliers` |
+| 19 Nov | `class_emails`, `class_change_notices` |
+| 21 Nov | `profile_photos_in_lists`, `gym_classes_right_keeps_timetable`, `gym_classes_book_and_register` |
+| 22 Nov | `native_push`, `class_booking_tells_desk`, `gym_goals_and_diet`, `coaching_nudges_and_plan_drafts`, `gym_delete_member` |
+| 23 Nov | `gym_class_days` |
+| 27 Nov | `organisation_types`, `service_type_display`, `organisation_service_type` |
+| 28 Nov | `more_service_types`, `test_services`, `biking_organisations_to_verify` |
+
+68 files. The next one takes the next timestamp after `20261128000003`.
+
+---
+
+## 18. Known gaps and stale documents
+
+**Open items**
+- Native push: Firebase project, APNs key upload and a real-device test are still to do.
+- Sign in with Apple is needed before the iOS app can be approved.
+- SMTP, Google sign-in, VAPID keys and Cloudflare AI must be switched on for the live project (see 10 and 14).
+- Real supplier API: waiting on the supplier (steps in 11.6).
+- Before launch: remove test accounts and the 39 "(Test)" places; set `LegalInfo.contactEmail`; add signing keys.
+- UI is English only; the AI understands little Dzongkha.
+
+**Answered questions** (left open in the older split docs)
+- Free trials are part of an enquiry (`gym_enquiries`, 1–30 days), not a package or a separate table.
+- No offline PWA cache: intentional, so every visit gets the newest app.
+- Web Push encryption is tested against RFC 8291's own example in `tests/functions/web_push_test.ts`.
+- Coaching and nutrition are built inside the gym module.
+
+**Other documents**
+- `README.md` keeps the step-by-step setup and deploy guides; its stale parts (Cloudflare project name, inventory,
+  colours, menu names) were fixed on 2 December 2026.
+- `docs/archive/` holds the older split docs generated before this file. They are out of date (they list inventory as
+  a gym feature and call coaching "planned but not built"): don't use them.
+- `docs/features.md`, `docs/Health_Pro_Features.docx` and the script that built it were removed; section 7 here
+  replaces them.

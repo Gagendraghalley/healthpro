@@ -6,8 +6,8 @@ import 'package:gym_membership/gym_membership.dart';
 import 'package:gym_membership/src/data/ask_data.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
-// The floating Ask AI button: a gym's own Ask AI on its staff pages,
-// Health Pro's assistant everywhere else, for visitors too.
+// The Ask AI button, signed in: a gym's own Ask AI on its staff pages,
+// Health Pro's assistant everywhere else. Visitors have none.
 
 const gymId = '0f8e3a1c-2b4d-4e5f-8a9b-0c1d2e3f4a5b';
 
@@ -121,9 +121,17 @@ void main() {
     expect(find.text('Ask about Druk Fitness Club'), findsOneWidget);
   });
 
-  testWidgets('visitors get Health Pro\'s assistant: suggestions, gyms near them, and questions', (tester) async {
+  testWidgets('visitors have no Ask AI on the public pages', (tester) async {
+    for (final (at, size) in [(GymRoutes.gyms, const Size(1440, 1000)), (GymRoutes.gymFor('g-a'), const Size(390, 844))]) {
+      await showApp(tester, at: at, size: size);
+      expect(find.text('Ask AI'), findsNothing, reason: at);
+      expect(find.byTooltip('Ask AI'), findsNothing, reason: at);
+    }
+  });
+
+  testWidgets('off a gym\'s pages it is Health Pro\'s assistant: suggestions, gyms near them, and questions', (tester) async {
     final ai = FakePublic();
-    final router = await showApp(tester, at: GymRoutes.gyms, ai: ai);
+    final router = await showApp(tester, userId: 'u1', at: GymRoutes.gyms, ai: ai);
     await openAssistant(tester);
     expect(find.text('Health Pro assistant'), findsOneWidget);
     expect(find.text('Hi! Ask me about Health Pro'), findsOneWidget);
@@ -161,7 +169,7 @@ void main() {
   });
 
   testWidgets('it remembers the conversation, and fills the screen on a phone', (tester) async {
-    await showApp(tester, at: GymRoutes.gyms, size: const Size(390, 844));
+    await showApp(tester, userId: 'u1', at: GymRoutes.gyms, size: const Size(390, 844));
     expect(find.text('Ask AI'), findsNothing, reason: 'just its icon on a phone');
     await openAssistant(tester);
     await tester.tap(find.text('How do I check in?'));

@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   group('An unfinished sign-in says why', () {
-    const off = 'This account is turned off. Ask your gym or the Health Pro team to turn it on again.';
+    const off = 'This account is turned off. Ask your service or the Health Pro team to turn it on again.';
 
     test('an account that is turned off, by email + code', () {
       expect(friendlyError(const AuthException('User is banned', statusCode: '400', code: 'user_banned')), off);

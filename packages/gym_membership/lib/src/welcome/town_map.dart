@@ -147,8 +147,11 @@ final townRoadsProvider = FutureProvider.family<TownRoads, String>((ref, key) as
 /// the area the page shows gets its pin).
 /// [caption] over the near end, where the map fades to deep green. The map
 /// settles into place and the pins drop in, one after another, once [shown]
-/// (again when the town changes); on each [beat] a ring spreads out under
-/// the large pin. Still with Reduce motion.
+/// (again when the town changes), the caption rising in under them; on each
+/// [beat] a ring spreads out under the large pin, and the town lives a step
+/// on: the view sways a little, light traffic runs down the main roads, the
+/// street lights twinkle and the glow over the centre breathes. Still with
+/// Reduce motion.
 class TownMap extends ConsumerStatefulWidget {
   final MapTown town;
   final List<Venue> places;
@@ -167,6 +170,10 @@ class TownMap extends ConsumerStatefulWidget {
   final VoidCallback onCentre;
   final Widget caption;
 
+  /// The [caption] at the left, over the map fading into the night there,
+  /// and the town to its right (a low band, on a computer); else under it.
+  final bool aside;
+
   const TownMap({
     super.key,
     required this.town,
@@ -178,13 +185,14 @@ class TownMap extends ConsumerStatefulWidget {
     required this.onPlace,
     required this.onCentre,
     required this.caption,
+    this.aside = false,
   });
 
   @override
   ConsumerState<TownMap> createState() => _TownMapState();
 }
 
-class _TownMapState extends ConsumerState<TownMap> with SingleTickerProviderStateMixin {
+class _TownMapState extends ConsumerState<TownMap> with TickerProviderStateMixin {
   _Streets? _streets;
 
   /// The town's heartbeat, on each of the page's beats once shown: light
@@ -193,18 +201,27 @@ class _TownMapState extends ConsumerState<TownMap> with SingleTickerProviderStat
   /// between them.
   late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
 
+  /// The town's slow life, a glide on each beat (shorter than the beat, so
+  /// the page rests between): the view's sway, the traffic, the street lights.
+  late final _glide = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700), value: 1);
+  late final _drift = _BeatDrift(_glide, () => widget.beat);
+
   /// Where the mouse is over the map, for the soft light that follows it.
   final _mouse = ValueNotifier<Offset?>(null);
 
   @override
   void didUpdateWidget(TownMap old) {
     super.didUpdateWidget(old);
-    if (old.beat != widget.beat && widget.shown && !reduceMotion(context)) _pulse.forward(from: 0);
+    if (old.beat != widget.beat && widget.shown && !reduceMotion(context)) {
+      _pulse.forward(from: 0);
+      _glide.forward(from: 0);
+    }
   }
 
   @override
   void dispose() {
     _pulse.dispose();
+    _glide.dispose();
     _mouse.dispose();
     super.dispose();
   }
@@ -221,13 +238,26 @@ class _TownMapState extends ConsumerState<TownMap> with SingleTickerProviderStat
     return _streets = _Streets.draw(view, roads);
   }
 
-  /// How far down the map pins may stand: the words are under it.
+  /// How far down the map pins may stand, the words under it: so far down
+  /// it, and this far clear of the bottom at least.
   static const _clearOfWords = 0.62;
+  static const _wordsRoom = 190.0;
+
+  /// How much of the map's width the words take, standing aside.
+  static const _wordsAside = 0.5;
 
   /// Whether a pin of [size] standing at [x], [y] is on the map: clear of
-  /// its edges, and above the caption.
-  static bool _onMap(_View view, double x, double y, double size) =>
-      x >= size && x <= view.size.width - size && y >= size * 2 && y <= view.size.height * _clearOfWords;
+  /// its edges, and of the caption (above it, or right of it [TownMap.aside]).
+  bool _onMap(_View view, double x, double y, double size) {
+    final box = view.size;
+    if (widget.aside) {
+      return x >= box.width * _wordsAside + size && x <= box.width - size && y >= size * 2 && y <= box.height - 30;
+    }
+    return x >= size &&
+        x <= box.width - size &&
+        y >= size * 2 &&
+        y <= math.min(box.height * _clearOfWords, box.height - _wordsRoom);
+  }
 
   /// How the map is seen: the town's own span over its centre while every
   /// one of [TownMap.focus] is on it; else centred among them and the town's
@@ -240,7 +270,7 @@ class _TownMapState extends ConsumerState<TownMap> with SingleTickerProviderStat
           final (x, y, w) = view.project(m.dx, m.dy);
           return w >= 0.3 && _onMap(view, x, y, widget.pinSize * 1.3);
         });
-    var view = _View.of(size, town.span);
+    var view = _View.of(size, town.span, aside: widget.aside);
     if (fits(view)) return view;
     var box = Rect.fromPoints(Offset.zero, Offset.zero);
     for (final m in spots) {
@@ -248,7 +278,7 @@ class _TownMapState extends ConsumerState<TownMap> with SingleTickerProviderStat
     }
     var span = town.span;
     for (var i = 0; i < 40; i++) {
-      view = _View.of(size, span, origin: box.center, fitted: true);
+      view = _View.of(size, span, origin: box.center, fitted: true, aside: widget.aside);
       if (fits(view)) break;
       span *= 1.12;
     }
@@ -333,54 +363,63 @@ class _TownMapState extends ConsumerState<TownMap> with SingleTickerProviderStat
                       curve: Motion.ease,
                       // A new town (or the same drawn back to take in more places)
                       // fades in over the last, its pins dropping in again.
-                      child: AnimatedSwitcher(
-                        duration: Motion.of(context, Motion.card),
-                        child: Stack(
-                          key: ValueKey((town.key, view.scale, view.origin)),
-                          fit: StackFit.expand,
-                          children: [
-                            RepaintBoundary(child: CustomPaint(painter: _MapPainter(streets))),
-                            IgnorePointer(
-                              child: RepaintBoundary(child: CustomPaint(painter: _PulsePainter(streets, _pulse))),
-                            ),
-                            // The near end fades into deep green under the words.
-                            const IgnorePointer(child: _NearFade()),
-                            Positioned(
-                              left: centre.dx - big * 2,
-                              top: centre.dy - big * 0.4,
-                              width: big * 4,
-                              height: big * 0.8,
-                              child: _Ripple(beat: widget.beat, shown: widget.shown),
-                            ),
-                            for (final (i, p) in pins.indexed)
+                      child: _Sway(
+                        drift: _drift,
+                        child: AnimatedSwitcher(
+                          duration: Motion.of(context, Motion.card),
+                          child: Stack(
+                            key: ValueKey((town.key, view.scale, view.origin)),
+                            fit: StackFit.expand,
+                            children: [
+                              RepaintBoundary(child: CustomPaint(painter: _MapPainter(streets))),
+                              // The town's life: its traffic, street lights and the glow over its centre.
+                              IgnorePointer(
+                                child: RepaintBoundary(
+                                  child: CustomPaint(painter: _LifePainter(streets, _drift, centre: centre, glow: big * 1.8)),
+                                ),
+                              ),
+                              IgnorePointer(
+                                child: RepaintBoundary(child: CustomPaint(painter: _PulsePainter(streets, _pulse))),
+                              ),
+                              // The near end fades into deep green under the words.
+                              IgnorePointer(child: _NearFade(aside: widget.aside)),
+                              Positioned(
+                                left: centre.dx - big * 2,
+                                top: centre.dy - big * 0.4,
+                                width: big * 4,
+                                height: big * 0.8,
+                                child: _Ripple(beat: widget.beat, shown: widget.shown),
+                              ),
+                              for (final (i, p) in pins.indexed)
+                                pin(
+                                  p.at,
+                                  p.size,
+                                  _Drop(
+                                    shown: widget.shown,
+                                    delay: const Duration(milliseconds: 500) + step * i,
+                                    child: _Pin(
+                                      label: p.place.name,
+                                      kind: types[p.place.type]?.name,
+                                      icon: VenueTypeIcons.of(types[p.place.type]?.icon ?? VenueTypeIcons.fallback),
+                                      tint: types[p.place.type]?.colorOr(_Night.ink) ?? _Night.ink,
+                                      onTap: () => widget.onPlace(p.place),
+                                    ),
+                                  ),
+                                ),
                               pin(
-                                p.at,
-                                p.size,
+                                centre,
+                                big,
                                 _Drop(
                                   shown: widget.shown,
-                                  delay: const Duration(milliseconds: 500) + step * i,
-                                  child: _Pin(
-                                    label: p.place.name,
-                                    kind: types[p.place.type]?.name,
-                                    icon: VenueTypeIcons.of(types[p.place.type]?.icon ?? VenueTypeIcons.fallback),
-                                    tint: types[p.place.type]?.colorOr(_Night.ink) ?? _Night.ink,
-                                    onTap: () => widget.onPlace(p.place),
+                                  delay: const Duration(milliseconds: 250),
+                                  child: _Heartbeat(
+                                    pulse: _pulse,
+                                    child: _Pin(label: 'Find services in ${town.name}', centre: true, onTap: widget.onCentre),
                                   ),
                                 ),
                               ),
-                            pin(
-                              centre,
-                              big,
-                              _Drop(
-                                shown: widget.shown,
-                                delay: const Duration(milliseconds: 250),
-                                child: _Heartbeat(
-                                  pulse: _pulse,
-                                  child: _Pin(label: 'Find services in ${town.name}', centre: true, onTap: widget.onCentre),
-                                ),
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -388,7 +427,24 @@ class _TownMapState extends ConsumerState<TownMap> with SingleTickerProviderStat
                 ),
                 // The light that follows the mouse.
                 IgnorePointer(child: CustomPaint(painter: _SpotPainter(_mouse))),
-                Align(alignment: Alignment.bottomCenter, child: widget.caption),
+                // The words rise in as the map settles: at its left, or under it.
+                Align(
+                  alignment: widget.aside ? Alignment.centerLeft : Alignment.bottomCenter,
+                  child: FractionallySizedBox(
+                    widthFactor: widget.aside ? _wordsAside : null,
+                    child: AnimatedSlide(
+                      offset: widget.shown || still ? Offset.zero : Offset(0, widget.aside ? 0.12 : 0.25),
+                      duration: Motion.of(context, const Duration(milliseconds: 1100)),
+                      curve: Motion.ease,
+                      child: AnimatedOpacity(
+                        opacity: widget.shown || still ? 1 : 0,
+                        duration: Motion.of(context, const Duration(milliseconds: 900)),
+                        curve: Motion.ease,
+                        child: widget.caption,
+                      ),
+                    ),
+                  ),
+                ),
                 Positioned(
                   right: 14,
                   bottom: 8,
@@ -406,12 +462,30 @@ class _TownMapState extends ConsumerState<TownMap> with SingleTickerProviderStat
   }
 }
 
-/// The map's near end fading into deep green, under the words.
+/// The map fading into the night under the words: its near end, or its
+/// left side when they stand [aside].
 class _NearFade extends StatelessWidget {
-  const _NearFade();
+  final bool aside;
+
+  const _NearFade({required this.aside});
 
   @override
   Widget build(BuildContext context) {
+    if (aside) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              _Night.ground.withValues(alpha: 0.97),
+              _Night.ground.withValues(alpha: 0.86),
+              _Night.ground.withValues(alpha: 0.4),
+              _Night.ground.withValues(alpha: 0),
+            ],
+            stops: const [0, 0.3, 0.46, 0.62],
+          ),
+        ),
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -454,22 +528,25 @@ class _Parallax extends FlowDelegate {
   bool shouldRepaint(_Parallax old) => old.scrollable != scrollable || old.item != item || old.shift != shift;
 }
 
-/// The map's colours: the top's greens, darker, with its lime.
+/// The map's colours: the logo's navy at night, its gold for the lights.
 abstract final class _Night {
-  static const ground = Color(0xFF05271A);
+  static const ground = Color(0xFF0A1830);
 
-  /// By kind (TownRoad.kind): main road, road, street, track; the river teal.
-  static const roads = [Color(0xFF3C9C69), Color(0xFF2B7A53), Color(0xFF1F5E41), Color(0xFF184C35), Color(0xFF125A62)];
+  /// By kind (TownRoad.kind): main road, road, street, track; the river the cross's blue.
+  static const roads = [Color(0xFF8C7A55), Color(0xFF5C6A86), Color(0xFF3E4C68), Color(0xFF2C3953), Color(0xFF2A5F96)];
 
   /// Down the middle of the main roads.
-  static const light = Color(0xFFD9F99D);
+  static const light = Color(0xFFF1DFAE);
 
-  /// The pins: pale lime at the top, through lime and mint, to green at the tip.
-  static const pin = [Color(0xFFF7FEE7), Color(0xFFD9F99D), Color(0xFF86EFAC), Color(0xFF22C55E)];
-  static const glow = Color(0xFFBEF264);
+  /// The traffic coming the other way: cool headlights.
+  static const headlight = Color(0xFFD6E4FF);
+
+  /// The pins: cream at the top, through the logo's gold, to deep gold at the tip.
+  static const pin = [Color(0xFFFBF6E8), Color(0xFFEBD7A4), Color(0xFFCDB177), Color(0xFFA88A4C)];
+  static const glow = Color(0xFFE3C886);
 
   /// A place's icon in its pin when its kind has no colour.
-  static const ink = Color(0xFF0B4A2F);
+  static const ink = Color(0xFF142640);
 }
 
 /// How a town is seen in a box of [size]: flat, turned by [turn], [scale]
@@ -484,6 +561,9 @@ class _View {
   final double depth;
   final double anchor;
 
+  /// How far across the centre stands: the middle, or right of the words.
+  final double across;
+
   /// The spot (metres east and south of the town's centre) the map is
   /// centred on: the centre itself, unless the places need room.
   final Offset origin;
@@ -494,6 +574,7 @@ class _View {
       required this.tilt,
       required this.depth,
       required this.anchor,
+      this.across = 0.5,
       this.origin = Offset.zero})
       : _ct = math.cos(turn),
         _st = math.sin(turn),
@@ -508,8 +589,22 @@ class _View {
   /// of the caption's lines.
   /// Centred on [origin] instead, it stands in the middle of where pins may
   /// go, higher up ([fitted]).
-  factory _View.of(Size size, double span, {Offset origin = Offset.zero, bool fitted = false}) {
+  /// Beside the words ([aside]): the town in the right of the box, a little
+  /// smaller, seen from as far as on a taller map.
+  factory _View.of(Size size, double span, {Offset origin = Offset.zero, bool fitted = false, bool aside = false}) {
     final wide = size.width >= size.height * 1.3;
+    if (aside) {
+      return _View(
+        size,
+        origin: origin,
+        scale: size.width * 0.62 / span,
+        turn: 1.32,
+        tilt: 0.95,
+        depth: math.max(size.height * 1.6, 760),
+        anchor: 0.54,
+        across: 0.74,
+      );
+    }
     return _View(
       size,
       origin: origin,
@@ -529,7 +624,7 @@ class _View {
     final px = (x * _ct - y * _st) * scale;
     final py = (x * _st + y * _ct) * scale;
     final w = 1 - py * _sl / depth;
-    return (size.width / 2 + px / w, size.height * anchor + py * _cl / w, w);
+    return (size.width * across + px / w, size.height * anchor + py * _cl / w, w);
   }
 }
 
@@ -558,7 +653,10 @@ class _Streets {
   final List<_Flow> flows;
   final Offset origin;
 
-  const _Streets(this.size, this.roads, this.scale, this.paths, this.flows, this.origin);
+  /// The street lights along [flows], each with when it twinkles (0 to 1).
+  final List<(Offset, double)> lamps;
+
+  const _Streets(this.size, this.roads, this.scale, this.paths, this.flows, this.origin, this.lamps);
 
   static int _band(double w) {
     for (var i = 0; i < _bands.length; i++) {
@@ -594,7 +692,20 @@ class _Streets {
         (ax, ay, aw) = (bx, by, bw);
       }
     }
-    return _Streets(size, roads, view.scale, paths, _flows(view, paths), view.origin);
+    final flows = _flows(view, paths);
+    return _Streets(size, roads, view.scale, paths, flows, view.origin, _lamps(flows));
+  }
+
+  /// A street light every so far along the main roads, up to 140 of them.
+  static List<(Offset, double)> _lamps(List<_Flow> flows) {
+    final lamps = <(Offset, double)>[];
+    for (final (i, flow) in flows.indexed) {
+      for (var at = 24.0, j = 0; at < flow.metric.length && lamps.length < 140; at += 72, j++) {
+        final spot = flow.metric.getTangentForOffset(at)?.position;
+        if (spot != null) lamps.add((spot, _hash(i + 31, j)));
+      }
+    }
+    return lamps;
   }
 
   /// The stretches of the main roads (and the nearer roads) long enough to
@@ -673,6 +784,127 @@ class _PulsePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PulsePainter oldDelegate) => !identical(oldDelegate.streets, streets) || oldDelegate.pulse != pulse;
+}
+
+/// The page's beats as smooth motion: the beats so far, each one glided in
+/// by [parent] (from 0 to 1 on the beat), so the town moves on a step each
+/// beat and rests between.
+class _BeatDrift extends Animation<double> with AnimationWithParentMixin<double> {
+  @override
+  final Animation<double> parent;
+  final int Function() beat;
+
+  _BeatDrift(this.parent, this.beat);
+
+  @override
+  double get value => beat() - 1 + Curves.easeInOutSine.transform(parent.value);
+}
+
+/// The view swaying a little with [drift], as if seen from a slow drone:
+/// drifting across, turning and leaning in by turns, never repeating.
+class _Sway extends StatelessWidget {
+  final Animation<double> drift;
+  final Widget child;
+
+  const _Sway({required this.drift, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: drift,
+      child: child,
+      builder: (context, child) {
+        final d = drift.value;
+        return Transform.translate(
+          offset: Offset(math.sin(d * 0.31) * 18, math.sin(d * 0.23) * 7),
+          child: Transform.rotate(
+            angle: math.sin(d * 0.17) * 0.014,
+            child: Transform.scale(scale: 1 + 0.025 * (0.5 + 0.5 * math.sin(d * 0.27)), child: child),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A steady number in [0, 1) for [a], [b]: where each car and street light
+/// starts, the same every time.
+double _hash(int a, int b) => (math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1.0;
+
+/// The town alive at night, moving on with [drift]: a pool of warm light
+/// breathing over its [centre], street lights twinkling along the main
+/// roads, and traffic running down them both ways (gold tail lights going,
+/// cool headlights coming), fading in and out at each stretch's ends.
+class _LifePainter extends CustomPainter {
+  final _Streets streets;
+  final Animation<double> drift;
+  final Offset centre;
+
+  /// How far the centre's light reaches.
+  final double glow;
+
+  _LifePainter(this.streets, this.drift, {required this.centre, required this.glow}) : super(repaint: drift);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final d = drift.value;
+    final dot = Paint();
+    // The centre's light, breathing.
+    final breath = 0.5 + 0.5 * math.sin(d * 0.9);
+    final reach = glow * (0.85 + 0.3 * breath);
+    canvas.drawCircle(
+      centre,
+      reach,
+      dot
+        ..shader = RadialGradient(colors: [
+          _Night.glow.withValues(alpha: 0.10 + 0.10 * breath),
+          _Night.glow.withValues(alpha: 0),
+        ]).createShader(Rect.fromCircle(center: centre, radius: reach)),
+    );
+    dot.shader = null;
+    // Street lights, each on its own time.
+    for (final (at, phase) in streets.lamps) {
+      final s = 0.5 + 0.5 * math.sin(d * 1.9 + phase * 2 * math.pi);
+      final a = 0.18 + 0.7 * s * s * s;
+      canvas.drawCircle(at, 3.4, dot..color = _Night.glow.withValues(alpha: a * 0.22));
+      canvas.drawCircle(at, 1.1, dot..color = _Night.light.withValues(alpha: a));
+    }
+    // The traffic: a car or two on each stretch, each at its own speed.
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    for (final (i, flow) in streets.flows.indexed) {
+      final m = flow.metric;
+      final length = m.length;
+      final cars = 1 + (length ~/ 260).clamp(0, 2);
+      for (var j = 0; j < cars; j++) {
+        final going = (i + j).isEven;
+        final speed = 70 + 60 * _hash(j + 7, i);
+        final f = (_hash(i, j) + d * speed / length) % 1.0;
+        final fade = math.min(1.0, math.min(f, 1 - f) * 8);
+        if (fade <= 0) continue;
+        final at = going ? f * length : (1 - f) * length;
+        final tail = math.min(26.0, length * 0.14);
+        final colour = going ? _Night.light : _Night.headlight;
+        // The tail, fainter the farther behind.
+        for (var k = 0; k < 2; k++) {
+          final near = tail * k / 2, far = tail * (k + 1) / 2;
+          final from = going ? at - far : at + near, to = going ? at - near : at + far;
+          canvas.drawPath(m.extractPath(from.clamp(0.0, length), to.clamp(0.0, length)), line
+            ..strokeWidth = 1.8 - k * 0.5
+            ..color = colour.withValues(alpha: (0.45 - k * 0.25) * fade));
+        }
+        final head = m.getTangentForOffset(at.clamp(0.0, length))?.position;
+        if (head == null) continue;
+        canvas.drawCircle(head, 4.2, dot..color = colour.withValues(alpha: 0.2 * fade));
+        canvas.drawCircle(head, 1.7, dot..color = colour.withValues(alpha: 0.95 * fade));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LifePainter old) =>
+      !identical(old.streets, streets) || old.drift != drift || old.centre != centre || old.glow != glow;
 }
 
 /// A soft lime light on the map under the mouse.
@@ -763,8 +995,8 @@ class _MapPainter extends CustomPainter {
             ..shader = RadialGradient(colors: [colour, colour.withValues(alpha: 0)])
                 .createShader(Rect.fromCircle(center: at, radius: radius)),
         );
-    glow(Offset(size.width * 0.1, size.height * 0.7), size.shortestSide * 0.8, const Color(0x2914B8A6));
-    glow(Offset(size.width * 0.92, size.height * 0.18), size.shortestSide * 0.7, const Color(0x2222C55E));
+    glow(Offset(size.width * 0.1, size.height * 0.7), size.shortestSide * 0.8, const Color(0x292F7FD0));
+    glow(Offset(size.width * 0.92, size.height * 0.18), size.shortestSide * 0.7, const Color(0x22B99D63));
     // A haze over the distance, and the sides falling away into the night.
     canvas.drawRect(
       box,
@@ -907,7 +1139,7 @@ class _PinState extends State<_Pin> {
         waitDuration: Duration.zero,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xF2041C12),
+          color: const Color(0xF20A1830),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: _Night.glow.withValues(alpha: 0.35)),
           boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 6))],

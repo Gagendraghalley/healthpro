@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,20 +30,38 @@ String distanceText(double km) =>
     km < 1 ? '${(km * 1000 / 50).round() * 50} m' : km < 10 ? '${km.toStringAsFixed(1)} km' : '${km.round()} km';
 
 /// Where the phone is, after asking to see it. Throws a [StateError] with
-/// what to do when it can't (location off, or not allowed).
+/// what to do when it can't: location off, not allowed (blocked), not found
+/// (on a Mac, Location Services off for the browser) or too slow.
 Future<LatLng> currentLocation() async {
   if (!await Geolocator.isLocationServiceEnabled()) {
     throw StateError('Turn on location on your phone, then try again.');
   }
+  const blocked = kIsWeb
+      ? 'Location is blocked for Health Pro in this browser. Press the icon beside the web address, set Location to '
+          'Allow, then try again.'
+      : 'Allow Health Pro to see your location in your phone\'s settings, then try again.';
   var permission = await Geolocator.checkPermission();
-  if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
-  if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
-    throw StateError('Allow Health Pro to see your location (in your browser or phone settings), then try again.');
+  // On the web the browser asks as it looks for them (below): the plugin's
+  // own request takes any failure, even location not found, for a no.
+  if (permission == LocationPermission.denied && !kIsWeb) permission = await Geolocator.requestPermission();
+  if (permission == LocationPermission.deniedForever || (permission == LocationPermission.denied && !kIsWeb)) {
+    throw StateError(blocked);
   }
-  final p = await Geolocator.getCurrentPosition(
-    locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 20)),
-  );
-  return LatLng(p.latitude, p.longitude);
+  try {
+    final p = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 20)),
+    );
+    return LatLng(p.latitude, p.longitude);
+  } on PermissionDeniedException {
+    throw StateError(blocked);
+  } on PositionUpdateException {
+    throw StateError(kIsWeb
+        ? 'Your device couldn\'t tell where you are. Turn on location for this browser (on a Mac: System Settings › '
+            'Privacy & Security › Location Services), then try again.'
+        : 'Your phone couldn\'t tell where you are. Try again in a moment, or choose your area.');
+  } on TimeoutException {
+    throw StateError('Finding you took too long. Try again, or choose your area.');
+  }
 }
 
 /// Where the person said they are this session (Near me), kept so the list

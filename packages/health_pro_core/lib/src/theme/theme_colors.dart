@@ -51,19 +51,20 @@ class ThemeSwatch {
 
 /// The colours on offer. The first of each list is Health Pro's own.
 abstract final class ThemePalette {
-  /// Health Pro's own green, the logo's: what's active, the main actions.
-  /// The dark theme keeps the brand's orange.
-  static const brand = ThemeSwatch('brand', 'Logo green',
-      light: LightColors.logoGreen,
+  /// Health Pro's own blue, the new logo's cross, as on the Welcome page:
+  /// what's active, the main actions, focus. The dark theme keeps the brand's
+  /// orange. (The id is the old green's: kept on devices.)
+  static const brand = ThemeSwatch('brand', 'Logo blue',
+      light: WelcomeColors.blue,
       dark: BrandColors.orange,
-      text: LightColors.logoGreenText,
-      tint: Color(0xFFE3F5E8),
-      onTint: Color(0xFF0F5E33));
+      text: WelcomeColors.blueText,
+      tint: WelcomeColors.blueSoft,
+      onTint: WelcomeColors.blueText);
 
-  /// Health Pro's own blue, the logo's: the light theme's buttons. The dark
-  /// theme keeps the navy's soft blue.
-  static const brandBlue = ThemeSwatch('brand_blue', 'Logo blue',
-      light: LightColors.logoBlue, dark: Color(0xFF9CC2FF), tint: Color(0xFFE4EEF6), onTint: LightColors.logoBlue);
+  /// Health Pro's own navy, the new logo's heart: the light theme's buttons.
+  /// The dark theme keeps the navy's soft blue.
+  static const brandBlue = ThemeSwatch('brand_blue', 'Logo navy',
+      light: WelcomeColors.navy, dark: Color(0xFF9CC2FF), tint: Color(0xFFE2E7EF), onTint: WelcomeColors.navy);
 
   /// The brand's orange, Health Pro's own before the logo's green.
   static const orange = ThemeSwatch('orange', 'Orange',
@@ -114,8 +115,8 @@ abstract final class ThemePalette {
       swatches.firstWhere((s) => s.id == id, orElse: () => swatches.first);
 }
 
-/// The app's two colours. Health Pro's own (the logo's green and blue) until
-/// they pick others.
+/// The app's two colours. Health Pro's own (the new logo's blue cross and
+/// navy, as on the Welcome page) until they pick others.
 @immutable
 class ThemeColors {
   /// What's active, the main action, focus, switches; the dark theme's

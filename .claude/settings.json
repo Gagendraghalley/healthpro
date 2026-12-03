@@ -90,7 +90,36 @@
       "Bash(node shot.js https://myhealthpro.pages.dev/ live 1440 900 9)",
       "Bash(node shot.js http://localhost:8787/ v2 1440 900 9)",
       "Bash(node shot.js http://localhost:8787/ v2phone 390 844 14)",
-      "Bash(node shot.js http://localhost:8787/ p3 390 844 34)"
+      "Bash(node shot.js http://localhost:8787/ p3 390 844 34)",
+      "Bash(awk '/^## /{if\\(h\\)printf \"%5d  %s\\\\n\",n,h; h=$0; n=0} {n+=length\\($0\\)+1} END{printf \"%5d  %s\\\\n\",n,h}' docs/HEALTH_PRO.md)",
+      "Skill(update-config)",
+      "Bash(PREVIEW=/private/tmp/claude-501/-Users-user-Documents-Personal-Project-SportsHub---Innovates-myHealthPro/1bcad4d9-9cc6-491c-b470-148a993ddc28/scratchpad/brand flutter test tool/brand_images.dart)",
+      "Bash(sips -c 1700 1440 --cropOffset -1650 0 desktop.png --out __TRACKED_VAR__/top.png)",
+      "Bash(sips -Z 1100 __TRACKED_VAR__/top.png)",
+      "Bash(sips -c 1700 1440 --cropOffset 1650 0 desktop.png --out __TRACKED_VAR__/bottom.png)",
+      "Bash(sips -Z 1100 __TRACKED_VAR__/bottom.png)",
+      "Bash(sips -Z 900 desktop_2.png --out __TRACKED_VAR__/w2.png)",
+      "Bash(sips -Z 900 desktop_4.png --out __TRACKED_VAR__/w4.png)",
+      "Bash(awk -F': ' '{print $1}')",
+      "Bash(python3 -c \"import playwright; print\\('py playwright ok'\\)\")",
+      "Bash(awk 'NR>1470 && NR<1560 && /^}/ {print NR\": \"$0} NR>1470 && NR<1560 && /^\\(class|\\\\/\\\\/\\\\/\\)/ {print NR\": \"$0}' gym_welcome_page.dart)",
+      "Bash(node shoot.mjs tall:1440:1000:1:1:desktop)",
+      "Bash(node netlog.mjs)",
+      "Bash(node shoot.mjs tall:390:844:4:1:phone:14000)",
+      "Bash(node shoot.mjs tall:820:1180:3:0.62:tablet:10000)",
+      "Bash(pkill -f 'http.server 8765')",
+      "Bash(node loading.mjs)"
+    ],
+    "deny": [
+      "Read(**/*.docx)",
+      "Read(**/.dart_tool/**)",
+      "Read(**/.github/**)",
+      "Read(**/.wrangler/**)",
+      "Read(**/20261108000002_master_locations_data.sql)",
+      "Read(**/build/**)",
+      "Read(**/deploy.local.sh)",
+      "Read(**/env.json)",
+      "Read(**/pubspec.lock)"
     ]
   }
 }

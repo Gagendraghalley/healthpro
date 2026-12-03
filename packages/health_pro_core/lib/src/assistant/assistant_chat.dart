@@ -721,7 +721,7 @@ class AskAiScope extends InheritedWidget {
 }
 
 /// Gives the pages in [child] the Ask AI button in their top bar ([AppPage]),
-/// signed in or not: on a module's pages with an assistant of its own, it
+/// signed in only (visitors' public pages have none): on a module's pages with an assistant of its own, it
 /// opens that one; elsewhere Health Pro's. Not on pages its chat fills.
 class AssistantFrame extends ConsumerWidget {
   /// The page's path.

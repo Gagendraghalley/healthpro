@@ -344,8 +344,11 @@ class _GymListScreenState extends ConsumerState<GymListScreen> {
           ),
       ];
 
+  /// In the Welcome page's look (light only), as the page they came from.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => WelcomeTheme(child: Builder(builder: _page));
+
+  Widget _page(BuildContext context) {
     final query = moduleVenuesProvider(gymModuleKey);
     final choosing = _type == null;
     final master = ref.watch(venueTypesProvider).valueOrNull ?? const <VenueType>[];
@@ -426,11 +429,14 @@ class _GymListScreenState extends ConsumerState<GymListScreen> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 26, 4, 14),
-          child: Text(
-            'What are you looking for?',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: context.brand.ink),
-          ),
+          padding: EdgeInsets.fromLTRB(4, WelcomeTheme.on(context) ? 34 : 26, 4, 14),
+          // The Welcome page's heading, its last words in gold, in its look.
+          child: WelcomeTheme.on(context)
+              ? const WelcomeHeading('What are you looking for?', accent: 'looking for?', size: 24)
+              : Text(
+                  'What are you looking for?',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: context.brand.ink),
+                ),
         ),
         if (shown.isEmpty)
           const EmptyState(icon: Icons.storefront_rounded, title: 'Services open soon')

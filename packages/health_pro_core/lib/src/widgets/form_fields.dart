@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../theme/brand.dart';
 import '../utils/dzongkhags.dart';
+import '../utils/photo_jpeg_stub.dart' if (dart.library.js_interop) '../utils/photo_jpeg_web.dart';
 import 'searchable_dropdown.dart';
 
 /// Choose a dzongkhag.
@@ -83,17 +84,23 @@ class RatingPicker extends StatelessWidget {
 }
 
 /// A photo from the gallery (or camera), made small enough to upload
-/// quickly; null when they cancel.
+/// quickly; null when they cancel. A [cover] (a photo shown big on the public
+/// pages, as a service type's) is at most 1200 across and, on the website,
+/// never a PNG: the browser keeps a PNG as PNG, many times the JPEG's size.
 Future<({Uint8List bytes, String contentType})?> pickPhoto(BuildContext context,
-    {bool camera = false, int imageQuality = 80}) async {
+    {bool camera = false, int imageQuality = 80, bool cover = false}) async {
+  final most = cover ? 1200 : 1600;
   final file = await ImagePicker().pickImage(
     source: camera ? ImageSource.camera : ImageSource.gallery,
-    maxWidth: 1600,
-    maxHeight: 1600,
+    maxWidth: most.toDouble(),
+    maxHeight: most.toDouble(),
     imageQuality: imageQuality,
   );
   if (file == null) return null;
-  final bytes = await file.readAsBytes();
+  var bytes = await file.readAsBytes();
+  if (cover && imageContentType(bytes) == 'image/png') {
+    bytes = await PhotoJpeg.from(bytes, maxSide: most, quality: imageQuality / 100) ?? bytes;
+  }
   return (bytes: bytes, contentType: imageContentType(bytes));
 }
 

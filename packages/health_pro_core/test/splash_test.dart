@@ -70,7 +70,7 @@ void main() {
       final logo = tester.getRect(find.byType(HealthProLogo));
       expect(logo.center, const Offset(195, 422));
       expect(logo.width, 240);
-      expect(logo.height, closeTo(240 * 388 / 1141, 0.01));
+      expect(logo.height, closeTo(240 * 237 / 920, 0.01));
     });
 
     testWidgets('320 wide on a computer', (tester) async {

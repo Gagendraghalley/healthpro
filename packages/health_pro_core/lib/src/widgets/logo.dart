@@ -24,7 +24,7 @@ class HealthProLogo extends StatelessWidget {
   const HealthProLogo({super.key, this.height = 56, this.markOnly = false, this.onDark});
 
   /// Width over height of the whole logo, and of the mark alone.
-  static const aspectRatio = 1141 / 388;
+  static const aspectRatio = 920 / 237;
   static const markAspectRatio = 1.0;
 
   /// The package the pictures are in, and each picture: 'mark', and 'logo'
@@ -89,7 +89,7 @@ class HealthProLogo extends StatelessWidget {
 class HealthProBarLogo extends StatelessWidget {
   /// Its size, in logical pixels; the tool checks [width].
   static const height = 48.0;
-  static const width = 180;
+  static const width = 187;
 
   final bool onDark;
 

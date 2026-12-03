@@ -5,8 +5,15 @@
 #   ./scripts/run_web.sh            # port 3000, or 3001 when 3000 is taken
 #   ./scripts/run_web.sh 3001       # that port, exactly
 #   SERVE_ONLY=1 ./scripts/run_web.sh
-#                                   # serve without opening Chrome; open the
-#                                   # address in any browser yourself
+#                                   # serve without opening a browser; open
+#                                   # the address in any browser yourself
+#   FLUTTER_CHROME=1 ./scripts/run_web.sh
+#                                   # Flutter's own Chrome window (debugger),
+#                                   # where on a Mac location never works
+#
+# It opens the site in your own Chrome, not Flutter's window: on a Mac a
+# browser started from the terminal asks for location as the terminal (VS
+# Code), which isn't allowed it, so "Use my location" always failed there.
 #
 # In the terminal: r hot-reloads, R restarts, q quits.
 set -euo pipefail
@@ -37,8 +44,22 @@ if [ ! -f env.json ]; then
   exit 1
 fi
 
-DEVICE=chrome
-[ "${SERVE_ONLY:-0}" = 1 ] && DEVICE=web-server
+URL="http://localhost:$PORT"
+DEVICE=web-server
+if [ "${FLUTTER_CHROME:-0}" = 1 ]; then
+  DEVICE=chrome
+elif [ "${SERVE_ONLY:-0}" != 1 ] && command -v open >/dev/null; then
+  # Once the site is served, open it in your own browser (Chrome if there).
+  (
+    for _ in $(seq 1 600); do
+      if in_use "$PORT"; then
+        open -a 'Google Chrome' "$URL" 2>/dev/null || open "$URL"
+        exit 0
+      fi
+      sleep 1
+    done
+  ) &
+fi
 
-echo "Health Pro: http://localhost:$PORT"
+echo "Health Pro: $URL"
 exec flutter run -d "$DEVICE" --web-hostname localhost --web-port "$PORT" --dart-define-from-file=env.json

@@ -5,14 +5,8 @@ permission needed): https://unsplash.com/license
 
 | File | Unsplash image |
 |---|---|
-| hero.jpg | https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e |
 | gym.jpg | https://images.unsplash.com/photo-1534438327276-14e5300c3a48 |
-| cardio.jpg | https://images.unsplash.com/photo-1571902943202-507ec2618e8f |
-| training.jpg | https://images.unsplash.com/photo-1534258936925-c58bed479fcb |
-| classes.jpg | https://images.unsplash.com/photo-1518611012118-696072aa579a |
-| active.jpg | https://images.unsplash.com/photo-1476480862126-209bfaa8edc8 |
-| about.jpg | https://images.unsplash.com/photo-1540497077202-7c8a3999166f |
-| mountains.jpg | https://images.unsplash.com/photo-1544735716-392fe2489ffa (Himalaya, Nepal) |
+| calm.jpg | https://images.unsplash.com/photo-1506126613408-eca07ce68773 (the top's circle) |
 
 Swap in photos of real Bhutanese gyms when there are some: same file names.
 

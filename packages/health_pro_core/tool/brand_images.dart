@@ -4,10 +4,11 @@
 //
 //   cd packages/health_pro_core && flutter test tool/brand_images.dart
 //
-// The logo is health-pro-logo.jpeg: the heart with the cross (the mark),
-// the name and the tagline, on white. It lifts it off the white (dropping
-// the shadow under the heart). For dark backgrounds the same, with 'Health'
-// and the tagline white. The mark and the app icons are the heart alone. If the
+// The logo is health-pro-logo.png: the navy heart with the blue cross (the
+// mark) and the name, navy 'Health' and gold 'Pro', in 3D on cream paper. It
+// lifts it off the paper (dropping the soft shadows). For dark backgrounds the
+// same, with the navy (the heart's outline, 'Health') white. The mark and the
+// app icons are the heart alone. If the
 // logo's shape changes, update HealthProLogo.aspectRatio, web/index.html
 // and LaunchScreen.storyboard to the size it prints (it fails if the
 // widget's no longer matches). With PREVIEW=<folder> set, it writes samples
@@ -22,7 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
-const logoSource = 'tool/brand/health-pro-logo.jpeg';
+const logoSource = 'tool/brand/health-pro-logo.png';
 const navy = Color(0xFF0A1A3E);
 
 Future<Pixels> load(String path) async {
@@ -77,46 +78,50 @@ class Pixels {
   }
 }
 
-/// The logo off its white. Everything light joined to the edges (the white,
-/// the soft glow under the cross) and a thin band round every shape takes
-/// the least opacity that, over white, gives the colour it has, and the
-/// colour without the white in it ("colour to alpha"); so edges and the
-/// glow keep no pale fringe on dark. The rest stays as it is, solid, white
-/// the outside can't reach (the heart's cross) included; except right of
-/// [liftAllFrom] (the lettering), where the white inside the letters (the
-/// 'o', the 'e', the 'B') goes too, so they aren't filled in on dark.
-Pixels liftOffWhite(Pixels src, {int? liftAllFrom}) {
-  final w = src.width, h = src.height, px = src.rgba;
-  double needed(int i) => (255 - math.min(px[i], math.min(px[i + 1], px[i + 2]))) / 255;
-
-  final light = Uint8List(w * h);
-  final queue = <int>[];
-  void visit(int x, int y) {
-    if (x < 0 || y < 0 || x >= w || y >= h) return;
-    final p = y * w + x;
-    if (light[p] == 1 || needed(p * 4) >= 0.5) return;
-    light[p] = 1;
-    queue.add(p);
-  }
-
-  for (var x = 0; x < w; x++) {
-    visit(x, 0);
-    visit(x, h - 1);
-  }
-  for (var y = 0; y < h; y++) {
-    visit(0, y);
-    visit(w - 1, y);
-    for (var x = liftAllFrom ?? w; x < w; x++) {
-      visit(x, y);
+/// The paper's colour: the middle value of each channel along the picture's
+/// edge (the cream isn't quite even).
+List<int> paperOf(Pixels p) {
+  final channels = [<int>[], <int>[], <int>[]];
+  void take(int x, int y) {
+    for (var c = 0; c < 3; c++) {
+      channels[c].add(p.rgba[p.at(x, y) + c]);
     }
   }
-  while (queue.isNotEmpty) {
-    final p = queue.removeLast();
-    final x = p % w, y = p ~/ w;
-    visit(x + 1, y);
-    visit(x - 1, y);
-    visit(x, y + 1);
-    visit(x, y - 1);
+
+  for (var x = 0; x < p.width; x += 4) {
+    take(x, 0);
+    take(x, p.height - 1);
+  }
+  for (var y = 0; y < p.height; y += 4) {
+    take(0, y);
+    take(p.width - 1, y);
+  }
+  return [for (final values in channels) (values..sort())[values.length ~/ 2]];
+}
+
+/// The logo off its [paper]. Everything close to the paper (the paper, the
+/// soft shadows, the paper inside the heart and the letters' holes) and a
+/// thin band round every shape takes the least opacity that, over the paper,
+/// gives the colour it has, and the colour without the paper in it ("colour
+/// to alpha"); so edges keep no cream fringe on dark. The faintest part (the
+/// shadows' haze) goes entirely. The rest stays as it is, solid: the glossy
+/// highlights on the cross and the gold too.
+Pixels liftOffPaper(Pixels src, List<int> paper) {
+  final w = src.width, h = src.height, px = src.rgba;
+  // By how much darker than the paper it is: the paper is lighter in the
+  // middle, which must still count as paper (nothing in the logo is lighter
+  // than it in every channel).
+  double needed(int i) {
+    var a = 0.0;
+    for (var c = 0; c < 3; c++) {
+      a = math.max(a, (paper[c] - px[i + c]) / paper[c]);
+    }
+    return a;
+  }
+
+  final light = Uint8List(w * h);
+  for (var p = 0; p < w * h; p++) {
+    if (needed(p * 4) < 0.25) light[p] = 1;
   }
   final edge = _grow(light, w, h, 2);
 
@@ -128,31 +133,35 @@ Pixels liftOffWhite(Pixels src, {int? liftAllFrom}) {
       out.rgba[i + 3] = 255;
       continue;
     }
-    // The paper isn't quite white: the faintest few percent go entirely.
-    final a = ((needed(i) - 0.04) / 0.96).clamp(0.0, 1.0);
+    final a = ((needed(i) - 0.12) / 0.88).clamp(0.0, 1.0);
     if (a == 0) continue;
     for (var c = 0; c < 3; c++) {
-      out.rgba[i + c] = ((px[i + c] - (1 - a) * 255) / a).round().clamp(0, 255);
+      out.rgba[i + c] = ((px[i + c] - (1 - a) * paper[c]) / a).round().clamp(0, 255);
     }
     out.rgba[i + 3] = (a * 255).round();
   }
   return out;
 }
 
-/// For dark backgrounds: [logo] with the blue 'Health' and the grey tagline
-/// (from [taglineY] down) white, each pixel keeping its opacity. The heart
-/// ([mark]) and the green 'Pro' stay just as they are. By place, not colour,
-/// for the tagline: the JPEG tints some of its grey.
-Pixels whiteLettering(Pixels logo, Uint8List mark, int taglineY) {
+/// For dark backgrounds: [logo] with its navy (the heart's outline,
+/// 'Health') white, each pixel keeping its opacity; the letters' darker
+/// sides a light grey, so they keep their depth. The blue cross and the gold
+/// 'Pro' stay as they are. The warm grey shadows (pale on navy) go, all but
+/// the near-black creases.
+Pixels whiteNavy(Pixels logo) {
   final out = Pixels(logo.width, logo.height, Uint8List.fromList(logo.rgba));
-  for (var q = 0; q < mark.length; q++) {
-    final i = q * 4;
-    if (out.rgba[i + 3] == 0 || mark[q] == 1) continue;
-    if (q ~/ logo.width < taglineY) {
-      final hsv = HSVColor.fromColor(Color.fromARGB(255, out.rgba[i], out.rgba[i + 1], out.rgba[i + 2]));
-      if (hsv.saturation > 0.25 && hsv.hue >= 65 && hsv.hue <= 165) continue;
+  for (var i = 0; i < out.rgba.length; i += 4) {
+    if (out.rgba[i + 3] == 0) continue;
+    final hsv = HSVColor.fromColor(Color.fromARGB(255, out.rgba[i], out.rgba[i + 1], out.rgba[i + 2]));
+    final blueFamily = hsv.hue >= 180 && hsv.hue <= 260 && hsv.saturation >= 0.12;
+    final gold = hsv.hue >= 15 && hsv.hue <= 75 && hsv.saturation > 0.3;
+    if (blueFamily) {
+      if (hsv.value >= 0.45 && hsv.saturation >= 0.35) continue; // the cross
+      final grey = (190 + 65 * ((hsv.value - 0.1) / 0.25).clamp(0.0, 1.0)).round();
+      out.rgba.fillRange(i, i + 3, grey);
+    } else if (!gold && hsv.value >= 0.15) {
+      out.rgba[i + 3] = 0;
     }
-    out.rgba.fillRange(i, i + 3, 255);
   }
   return out;
 }
@@ -339,28 +348,31 @@ Pixels silhouette(Pixels p) {
 void main() {
   testWidgets('brand images', (tester) async {
     await tester.runAsync(() async {
-      // The logo off its white. The heart (the mark) is the tall shape left
-      // of 40% across; the flat grey shadow under it goes. The name and the
-      // tagline are everything right of it.
+      // The logo off its paper, specks dropped. The heart (the mark) is left
+      // of the emptiest column between 28% and 40% across (the gap before
+      // the 'H'); the name is right of it.
       final raw = await load(logoSource);
-      final source = liftOffWhite(raw, liftAllFrom: (raw.width * 0.4).round());
+      final source = liftOffPaper(raw, paperOf(raw));
       final w = source.width, h = source.height;
-      final mark = shapesWhere(source, (box) => box.center.dx < w * 0.4 && box.height > h * 0.2);
-      final lettering = shapesWhere(source, (box) => box.left >= w * 0.4 && box.width * box.height >= 6);
-      final kept = Uint8List(w * h);
+      final kept = shapesWhere(source, (box) => box.width * box.height >= 6);
+      var split = (w * 0.28).round(), least = 1 << 30;
+      for (var x = split; x < w * 0.4; x++) {
+        var sum = 0;
+        for (var y = 0; y < h; y++) {
+          if (kept[y * w + x] == 1) sum += source.rgba[source.at(x, y) + 3];
+        }
+        if (sum < least) (least, split) = (sum, x);
+      }
+      final mark = Uint8List(w * h);
       for (var q = 0; q < kept.length; q++) {
-        kept[q] = mark[q] | lettering[q];
+        mark[q] = q % w < split ? kept[q] : 0;
       }
       final all = only(source, kept).bounds();
-      final pad = (all.height * 0.04).roundToDouble();
+      final pad = (all.height * 0.06).roundToDouble();
       final logoBox = Rect.fromLTRB(all.left - pad, all.top - pad, all.right + pad, all.bottom + pad);
 
       final logo = only(source, kept).crop(logoBox);
-      // The tagline starts under the name (whose letters are the tall ones).
-      final nameMask = shapesWhere(source, (box) => box.left >= w * 0.4 && box.height > h * 0.05);
-      final name = only(source, nameMask).bounds();
-      final darkLettering = whiteLettering(only(source, kept), mark, name.bottom.ceil() + 2);
-      final logoOnDark = darkLettering.crop(logoBox);
+      final logoOnDark = whiteNavy(only(source, kept)).crop(logoBox);
 
       // The mark, in a square a little bigger than the heart.
       final markOnly = only(source, mark);
@@ -380,28 +392,11 @@ void main() {
       final markImage = await markPixels.toImage();
       final markSilhouetteImage = await silhouette(markPixels).toImage();
 
-      // The bar's logo (HealthProBarLogo): the heart and the name side by
-      // side, no tagline (a smudge that small), the name 42% of the heart's
-      // height and level with its middle, as the logo has it. Laid out at
-      // the name's own size, then made at the one size it shows, 1x to 3x.
-      // Also for dark backgrounds (the welcome page's footer), 'Health' white.
-      final heartPixels = markOnly.crop(markBox.inflate(2));
-      final namePixels = only(source, nameMask).crop(name.inflate(3));
-      final heartH = namePixels.height / 0.42;
-      final heartW = heartH * heartPixels.width / heartPixels.height;
-      final gap = heartH * 0.16;
-      final heartImage = await heartPixels.toImage();
-      Future<ui.Image> barLockupOf(Pixels namePixels) async {
-        final nameImage = await namePixels.toImage();
-        return render((heartW + gap + namePixels.width).ceil(), heartH.ceil(), (c, s) {
-          drawInto(c, heartImage, Rect.fromLTWH(0, 0, heartW, heartH));
-          final nameTop = heartH * 0.46 - namePixels.height / 2;
-          drawInto(c, nameImage, Rect.fromLTWH(heartW + gap, nameTop, namePixels.width.toDouble(), namePixels.height.toDouble()));
-        });
-      }
-
-      final barLockup = await barLockupOf(namePixels);
-      final barLockupOnDark = await barLockupOf(only(darkLettering, nameMask).crop(name.inflate(3)));
+      // The bar's logo (HealthProBarLogo): the whole logo (the heart and the
+      // name side by side, no tagline), made at the one size it shows, 1x to
+      // 3x. Also for dark backgrounds (the welcome page's footer).
+      final barLockup = logoImage;
+      final barLockupOnDark = logoOnDarkImage;
       const barH = HealthProBarLogo.height;
       final barW = (barH * barLockup.width / barLockup.height).ceil();
       // ignore: avoid_print
@@ -426,8 +421,26 @@ void main() {
             drawInto(c, image ?? markImage, Rect.fromCenter(center: s.center(Offset.zero), width: d, height: d));
           }, background: background);
 
+      /// How a link to the website shows when shared (index.html's og:image):
+      /// the whole logo on the Welcome page's cream, in its soft blue and gold
+      /// glows, 1200 x 630 as WhatsApp and Facebook show it.
+      Future<ui.Image> sharePicture() => render(1200, 630, (c, s) {
+            void glow(Offset centre, double radius, Color colour) => c.drawCircle(
+                centre,
+                radius,
+                Paint()
+                  ..shader = RadialGradient(colors: [colour, colour.withValues(alpha: 0)])
+                      .createShader(Rect.fromCircle(center: centre, radius: radius)));
+            glow(Offset(s.width * 0.84, s.height * 0.18), 460, WelcomeColors.blue.withValues(alpha: 0.14));
+            glow(Offset(s.width * 0.14, s.height * 0.92), 420, WelcomeColors.gold.withValues(alpha: 0.2));
+            const width = 760.0;
+            drawInto(c, logoImage,
+                Rect.fromCenter(center: s.center(Offset.zero), width: width, height: width / HealthProLogo.aspectRatio));
+          }, background: WelcomeColors.cream);
+
       final preview = Platform.environment['PREVIEW'];
       if (preview != null) {
+        await save('$preview/share.png', await sharePicture(), opaque: true);
         final photoCodec = await ui.instantiateImageCodec(File('assets/auth/background.jpg').readAsBytesSync());
         final photo = (await photoCodec.getNextFrame()).image;
         Future<ui.Image> onPhoto(double logoWidth) async {
@@ -527,6 +540,7 @@ void main() {
             opaque: true);
       }
       await save('$app/web/favicon.png', await markAt(32));
+      await save('$app/web/share.png', await sharePicture(), opaque: true);
     });
   });
 }

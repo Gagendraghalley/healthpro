@@ -21,8 +21,8 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Ask AI in every page's top bar, for visitors too.
-    if (ref.watch(currentUserIdProvider) == null) return AssistantFrame(location: location, child: child);
+    // Visitors get the page alone: no Ask AI on the public pages (the user's call).
+    if (ref.watch(currentUserIdProvider) == null) return child;
     final enabled = ref.watch(enabledModulesProvider);
     // The splash while the services load, rather than the page flashing up
     // without its frame.

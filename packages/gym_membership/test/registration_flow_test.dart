@@ -72,6 +72,7 @@ Future<void> showRegistered(WidgetTester tester, {Size size = const Size(1440, 1
   addTearDown(tester.view.reset);
   await tester.pumpWidget(ProviderScope(
     overrides: [
+      currentUserIdProvider.overrideWithValue('u1'),
       venueAccessProvider.overrideWith((ref, id) async => VenueAccess(venue, VenueRole.owner)),
       myVenuesProvider.overrideWith((ref) async => [MyVenue(venue, VenueRole.owner)]),
       myProfileProvider.overrideWith((ref) async => Profile.fromJson({'id': 'u1', 'full_name': 'Kinley Dorji'})),

@@ -23,7 +23,10 @@ abstract final class PlatformPermission {
   /// See errors the app hit on people's phones and browsers; clear fixed ones.
   static const errors = 'errors.view';
 
-  static const all = [users, roles, masters, venuesVerify, modules, organisations, errors];
+  /// Show or hide members' reviews of Health Pro on the Welcome page.
+  static const reviews = 'reviews.manage';
+
+  static const all = [users, roles, masters, venuesVerify, modules, organisations, errors, reviews];
 }
 
 /// Running one venue (the core's; modules add their own, e.g. gym.check_in).

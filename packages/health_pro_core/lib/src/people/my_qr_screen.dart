@@ -11,6 +11,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../access/my_roles.dart';
+import '../app_reviews/app_reviews.dart';
+import '../app_reviews/review_health_pro_card.dart';
 import '../module/health_pro_module.dart';
 import '../module/module_providers.dart';
 import '../notifications/app_notification.dart';
@@ -75,6 +77,8 @@ class _Dashboard extends ConsumerWidget {
         if (m.buildMemberDashboard(context) case final section?) section,
     ];
     final roles = ref.watch(myRoleGroupsProvider);
+    // Their review of Health Pro, once they are a member somewhere.
+    final review = [if (ref.watch(canReviewAppProvider).valueOrNull == true) const ReviewHealthProCard()];
     const start = Duration(milliseconds: 120);
     final deep = DeepTone.of(context);
     return ListView(
@@ -94,6 +98,7 @@ class _Dashboard extends ConsumerWidget {
                   Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: pass)),
                   ...myRoles,
                   ...sections,
+                  ...review,
                   const _Updates(),
                   const _MyDetails(),
                   const _QrTips(),
@@ -114,7 +119,7 @@ class _Dashboard extends ConsumerWidget {
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: _arriving(from: start + Motion.stagger, [...sections, const _Updates()]),
+                    children: _arriving(from: start + Motion.stagger, [...sections, ...review, const _Updates()]),
                   ),
                 ),
               ],
@@ -234,7 +239,7 @@ class _QrPassState extends State<_QrPass> {
                   style: const TextStyle(color: Color(0xFF17243B), fontSize: 20, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 2),
-                const Text('Show this at the front desk', style: TextStyle(color: Color(0xFF64748B))),
+                const Text('Show this at the front desk', style: TextStyle(color: LightColors.muted)),
                 const SizedBox(height: 6),
                 TextButton(
                   onPressed: () => Navigator.pop(context),

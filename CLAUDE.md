@@ -17,6 +17,8 @@ Dart pub workspace (`flutter pub get` once, at the root):
 - Never open: `supabase/migrations/20261108000002_master_locations_data.sql` (village data), `pubspec.lock`, `*.docx`,
   `build/`, `.dart_tool/`, `.wrangler/`, `.github/` (unrelated).
 - `README.md` is long: `grep -n '^#' README.md`, then read only the section you need.
+- `docs/HEALTH_PRO.md` (~17k tokens) answers most "what exists / what's the rule" questions before any code search.
+  Never read it whole: `grep -n '^##' docs/HEALTH_PRO.md`, then Read only that section (`offset`/`limit`).
 - Test only what you changed, quietly: `flutter test -r failures-only test/<name>_test.dart` inside that package.
   Run the full suites only before saying a feature is done.
 - Trim command output (`| tail -20`, `| grep -E 'FAIL|ERROR'`). Don't re-read a file you just edited.
@@ -50,6 +52,7 @@ packages/health_pro_core/lib/src/
   widgets/        dashboard_kit, motion (Motion, reduceMotion), common (AsyncValueView), feedback (runAction),
                   data_grid, app_page, form_fields, searchable_dropdown, art3d (Art3D: the menu's 3D icons,
                   assets/icons3d/, Fluent Emoji 3D, MIT; every menu entry, ServiceAction and SearchHit gets an `art:`)
+  app_reviews/    Health Pro reviews (members review Health Pro; the team shows them on the Welcome page)
   assistant/ push/ pwa/ notifications/ payments/ admin/ profiles/ utils/
 packages/gym_membership/lib/src/
   gym_routes.dart (every /gyms path), gym_module.dart, gym_permissions.dart
@@ -63,9 +66,10 @@ packages/gym_membership/lib/src/
                   own inventory was removed, its tables kept)
   shell/          gym_navigation (the gym's menu section), current_gym
   dashboard/ welcome/ (public landing page) widgets/
-docs/                   features.md (features by role) → Health_Pro_Features.docx (scripts/build_features_doc.py)
+docs/HEALTH_PRO.md      the whole project in one file (checked against the code); docs/archive/ is old, don't use it
 supabase/migrations/    YYYYMMDDNNNNNN_name.sql, one per change
 supabase/remove_test_services.sql  removes the 39 "(Test)" places of migration 20261128000002 (live for testing), by hand
+supabase/remove_sample_reviews.sql  removes the 3 "(Test)" Health Pro reviews of migration 20261202000002 (demo), by hand
 supabase/functions/     admin-users, ask-ai, ask-health-pro, delete-account, draft-plan, send-email (class emails, SMTP), send-push,
                         supplier-catalog, _shared/
 tests/database/         *_test.sql, run by scripts/test_database.sh
@@ -94,10 +98,9 @@ tests/functions/        Deno tests for the Edge Functions
   Phone sizing is global (`PhoneSized`); don't shrink sizes per screen.
 - No mock data in the app. Don't change routes, permissions, API or database unless asked.
 - Mockups from the user are style only: copy the look, keep the existing fields and flow.
-- Features doc: `docs/features.md` lists every built feature by role (Where, what it does, Check), for testers.
-  Whenever a feature is added, changed or removed, update its section there (short, plain words, no code names), set
-  its "Last updated" date, then run `python3 scripts/build_features_doc.py` to rebuild `docs/Health_Pro_Features.docx`.
-  Never edit the .docx by hand.
+- Project doc: `docs/HEALTH_PRO.md` describes the whole project (features by role with Check lines, rules, routes,
+  database, functions, deploy). Read only the section you need. Whenever a feature, route, table, permission or rule
+  is added, changed or removed, update its section there (short, plain words) and its "Last updated" date.
 - When new logos or assets replace old ones, delete the old files. Brand sources are in
   `packages/health_pro_core/tool/brand/`; regenerate with `cd packages/health_pro_core && flutter test tool/brand_images.dart`.
 - Never read or print `deploy.local.sh` or `env.json` (secrets).

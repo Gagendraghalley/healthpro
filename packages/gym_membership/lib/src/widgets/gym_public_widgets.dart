@@ -720,6 +720,7 @@ class GymListHeader extends StatelessWidget {
     final pad = wide ? 40.0 : (phone ? 18.0 : 28.0);
     // Each part arriving in its turn.
     Widget rise(int turn, Widget child) => FadeSlideIn(delay: Motion.stagger * turn, offset: 16, child: child);
+    if (WelcomeTheme.on(context)) return _welcome(context, stats: stats, wide: wide, phone: phone, size: size, pad: pad, rise: rise);
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -767,7 +768,7 @@ class GymListHeader extends StatelessWidget {
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 520),
                     child: Text(
-                      'Compare packages, prices and opening hours, then join in the app or at the front desk.',
+                      blurb,
                       style: TextStyle(fontSize: phone ? 14.5 : 16, height: 1.6, color: Colors.white.withValues(alpha: 0.8)),
                     ),
                   ),
@@ -825,6 +826,179 @@ class GymListHeader extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// In the Welcome page's look (WelcomeTheme), as its hero: on a cream
+  /// panel with its soft blue and gold light, the eyebrow between gold rules,
+  /// "Find your service" ending in gold, the words, the counts on a pane of
+  /// frosted white, and (on a computer) the gym photo in a blue-and-gold
+  /// ring; then the filters on a white card, as its search.
+  Widget _welcome(
+    BuildContext context, {
+    required List<(int, String)> stats,
+    required bool wide,
+    required bool phone,
+    required double size,
+    required double pad,
+    required Widget Function(int, Widget) rise,
+  }) {
+    const icons = [Icons.storefront_rounded, Icons.place_rounded, Icons.schedule_rounded];
+    final counts = Container(
+      padding: EdgeInsets.symmetric(horizontal: phone ? 12 : 18, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white),
+        boxShadow: WelcomeColors.shadow(alpha: 0.06, blur: 24, dy: 10),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, (count, label)) in stats.indexed) ...[
+              if (i > 0) VerticalDivider(width: phone ? 22 : 34, thickness: 1, indent: 4, endIndent: 4, color: WelcomeColors.line),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Blue and gold in turn, as the Welcome page's counts.
+                  Container(
+                    width: phone ? 32 : 36,
+                    height: phone ? 32 : 36,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: i.isEven ? WelcomeColors.blueSoft : WelcomeColors.goldSoft),
+                    child: Icon(icons[i % icons.length], size: phone ? 17 : 19, color: i.isEven ? WelcomeColors.blueText : WelcomeColors.goldText),
+                  ),
+                  SizedBox(width: phone ? 8 : 10),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AnimatedCount(
+                        value: count,
+                        format: AnimatedCount.whole,
+                        duration: Motion.count,
+                        style: TextStyle(fontSize: phone ? 17 : 19, fontWeight: FontWeight.w800, height: 1.2, color: WelcomeColors.ink),
+                      ),
+                      Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.3, color: WelcomeColors.body)),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        rise(0, WelcomeEyebrow(badge)),
+        const SizedBox(height: 16),
+        rise(1, WelcomeHeading('Find your $accent', accent: accent, size: size)),
+        const SizedBox(height: 12),
+        rise(
+          2,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Text(
+              blurb,
+              style: TextStyle(fontSize: phone ? 14.5 : 16, height: 1.6, fontWeight: FontWeight.w500, color: WelcomeColors.body),
+            ),
+          ),
+        ),
+        SizedBox(height: phone ? 18 : 24),
+        rise(3, FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: counts)),
+      ],
+    );
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(phone ? 22 : 28),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [WelcomeColors.paper, WelcomeColors.pale],
+        ),
+        border: Border.all(color: WelcomeColors.line),
+        boxShadow: WelcomeColors.shadow(alpha: 0.07, blur: 34, dy: 14),
+      ),
+      child: Stack(
+        children: [
+          const Positioned(
+            right: -120,
+            top: -170,
+            child: GentleFloat(distance: 18, cycles: 3, child: WelcomeGlow(color: Color(0x332F7FD0), size: 440)),
+          ),
+          const Positioned(left: -160, bottom: -220, child: WelcomeGlow(color: Color(0x40B99D63), size: 460)),
+          Padding(
+            padding: EdgeInsets.fromLTRB(pad, wide ? 36 : 22, pad, phone ? 16 : 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (wide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: words),
+                      const SizedBox(width: 32),
+                      rise(2, const _RingedPhoto(size: 210)),
+                      const SizedBox(width: 12),
+                    ],
+                  )
+                else
+                  words,
+                SizedBox(height: phone ? 20 : 28),
+                rise(
+                  4,
+                  Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(phone ? 12 : 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: Colors.white),
+                      boxShadow: WelcomeColors.shadow(alpha: 0.1, blur: 30, dy: 12),
+                    ),
+                    child: filters,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The gym photo in a circle, as on the Welcome page: a fine ring running
+/// from the cross's blue into the logo's gold, on a soft navy shadow; the
+/// photo drawing slowly closer.
+class _RingedPhoto extends StatelessWidget {
+  final double size;
+
+  const _RingedPhoto({required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [WelcomeColors.blue, WelcomeColors.goldLight, WelcomeColors.gold],
+        ),
+        boxShadow: WelcomeColors.shadow(alpha: 0.16, blur: 36, dy: 16),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: const BoxDecoration(shape: BoxShape.circle, color: WelcomeColors.cream),
+        child: const ClipOval(child: _SlowZoom(child: GymPhoto('gym', alignment: Alignment(0.6, -0.2)))),
       ),
     );
   }
@@ -1515,7 +1689,7 @@ class _DayTrack extends StatelessWidget {
                         gradient: s.on
                             ? LinearGradient(colors: [Color.lerp(brand.highlight, const Color(0xFFFFB067), 0.5)!, brand.highlight])
                             : null,
-                        color: s.on ? null : brand.pick(const Color(0xFFC3CCD9), Colors.white.withValues(alpha: 0.24)),
+                        color: s.on ? null : brand.pick(const Color(0xFFD2C9B2), Colors.white.withValues(alpha: 0.24)),
                         borderRadius: BorderRadius.circular(99),
                         boxShadow: s.on
                             ? [BoxShadow(color: brand.highlight.withValues(alpha: 0.3), blurRadius: 6, offset: const Offset(0, 2))]
@@ -2628,7 +2802,7 @@ class TrainerWeek extends StatelessWidget {
                       width: 16,
                       height: 6,
                       decoration: BoxDecoration(
-                        color: on ? brand.highlight : brand.pick(const Color(0xFFC3CCD9), Colors.white.withValues(alpha: 0.24)),
+                        color: on ? brand.highlight : brand.pick(const Color(0xFFD2C9B2), Colors.white.withValues(alpha: 0.24)),
                         borderRadius: BorderRadius.circular(99),
                       ),
                     ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/brand.dart';
+import '../theme/welcome_theme.dart';
 import '../widgets/feedback.dart';
 import '../widgets/logo.dart';
 import '../widgets/motion.dart';
@@ -68,10 +69,10 @@ class AuthLayout extends StatelessWidget {
             ? _BackButton(tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop())
             : null;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      // The photo is dark at the top in both layouts.
-      value: SystemUiOverlayStyle.light,
+      // The top is cream in the light (the Welcome page's look), the night in the dark.
+      value: context.brand.isLight ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: wide ? _navy(context) : context.colors.surface,
+        backgroundColor: wide ? _ground(context) : context.colors.surface,
         body: _AuthInputs(child: wide ? _wide(context, backButton) : _narrow(context, backButton)),
       ),
     );
@@ -88,16 +89,19 @@ class AuthLayout extends StatelessWidget {
         FadeSlideIn(
           delay: const Duration(milliseconds: 120),
           offset: 12,
-          child: Text(
-            title,
-            style: TextStyle(
-              fontSize: 30,
-              height: 1.15,
-              letterSpacing: -0.6,
-              fontWeight: FontWeight.w800,
-              color: context.brand.ink,
-            ),
-          ),
+          // The Welcome page's polished heading in the light.
+          child: context.brand.isLight
+              ? WelcomeHeading(title, size: 30)
+              : Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 30,
+                    height: 1.15,
+                    letterSpacing: -0.6,
+                    fontWeight: FontWeight.w800,
+                    color: context.brand.ink,
+                  ),
+                ),
         ),
         if (subtitle != null) ...[
           const SizedBox(height: 8),
@@ -125,7 +129,12 @@ class AuthLayout extends StatelessWidget {
       children: [
         // The same photo on every sign-in page: it stays put as they move
         // between them, and only the card changes.
-        _WidePhoto(navy: _navy(context)),
+        _WidePhoto(navy: _ground(context)),
+        // In the light, the Welcome page's soft blue and gold light on the cream.
+        if (!dark) ...[
+          const Positioned(left: -160, top: -200, child: WelcomeGlow(color: Color(0x262F7FD0), size: 620)),
+          const Positioned(left: 120, bottom: -260, child: WelcomeGlow(color: Color(0x33B99D63), size: 560)),
+        ],
         SafeArea(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -150,12 +159,12 @@ class AuthLayout extends StatelessWidget {
                           clipBehavior: Clip.antiAlias,
                           decoration: BoxDecoration(
                             color: context.colors.surface,
-                            // The app's standard card edge.
-                            borderRadius: BorderRadius.circular(16),
+                            // The app's standard card edge; the Welcome page's rounder card in the light.
+                            borderRadius: BorderRadius.circular(dark ? 16 : 24),
                             border: Border.all(color: context.brand.glassBorder),
                             boxShadow: dark
                                 ? const [BoxShadow(color: Color(0x47000000), blurRadius: 50, offset: Offset(0, 24))]
-                                : const [BoxShadow(color: Color(0x40050B1C), blurRadius: 44, offset: Offset(0, 20))],
+                                : WelcomeColors.shadow(alpha: 0.2, blur: 48, dy: 22),
                           ),
                           child: Stack(
                             children: [
@@ -207,7 +216,8 @@ class AuthLayout extends StatelessWidget {
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.5 : 0.22), blurRadius: 40)],
       ),
       child: Scaffold(
-        backgroundColor: context.colors.surface,
+        // On the Welcome page's cream in the light, its white fields standing out as its search does.
+        backgroundColor: context.brand.pick(WelcomeColors.cream, context.colors.surface),
         body: SafeArea(
           child: _AuthInputs(
             child: Column(
@@ -267,7 +277,8 @@ class AuthLayout extends StatelessWidget {
 
   Widget _narrow(BuildContext context, Widget? backButton) {
     final insets = MediaQuery.paddingOf(context);
-    final navy = _navy(context);
+    final navy = _ground(context);
+    final light = context.brand.isLight;
     final join = side == AuthSide.join;
     return SingleChildScrollView(
       child: Column(
@@ -318,15 +329,15 @@ class AuthLayout extends StatelessWidget {
                         children: [
                           if (backButton != null) ...[backButton, const SizedBox(width: 10)],
                           // Catching the light once it has arrived.
-                          const Expanded(
+                          Expanded(
                             child: FadeSlideIn(
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: _Sheen(
-                                    delay: Duration(milliseconds: 700),
-                                    child: HealthProLogo(height: 52, onDark: true),
+                                    delay: const Duration(milliseconds: 700),
+                                    child: HealthProLogo(height: 52, onDark: !light),
                                   ),
                                 ),
                               ),
@@ -364,6 +375,8 @@ class AuthLayout extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: context.colors.surface,
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                  // In the light, lifted off the cream with the Welcome page's soft navy shadow.
+                  boxShadow: light ? WelcomeColors.shadow(alpha: 0.12, blur: 30, dy: -6) : null,
                 ),
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(20, 30, 20, insets.bottom + 4),
@@ -485,8 +498,12 @@ class _Photo extends StatelessWidget {
   }
 }
 
-/// The navy of the panel on a computer: royal navy in light, the night in dark.
-Color _navy(BuildContext context) => context.brand.pick(const Color(0xFF0C2152), BrandColors.night);
+/// Behind the headline, fading into the photo: the Welcome page's cream in
+/// the light, the night in the dark.
+Color _ground(BuildContext context) => context.brand.pick(WelcomeColors.cream, BrandColors.night);
+
+/// The back button's fill: the logo's navy in the light, the night in the dark.
+Color _navy(BuildContext context) => context.brand.pick(WelcomeColors.navy, BrandColors.night);
 
 /// On a computer: the photo on the right, its gym gear just clear of the
 /// card, with the navy panel on the left fading into it, and a light shade
@@ -671,12 +688,15 @@ class _Showcase extends StatelessWidget {
                 if (backButton != null) ...[backButton!, const SizedBox(width: 14)],
                 // Smaller when the navy side is narrow.
                 // Catching the light once it has arrived.
-                const Flexible(
+                Flexible(
                   child: FadeSlideIn(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: _Sheen(delay: Duration(milliseconds: 700), child: HealthProLogo(height: 96, onDark: true)),
+                      child: _Sheen(
+                        delay: const Duration(milliseconds: 700),
+                        child: HealthProLogo(height: 96, onDark: !context.brand.isLight),
+                      ),
                     ),
                   ),
                 ),
@@ -722,6 +742,7 @@ class _Pitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (context.brand.isLight) return _welcome(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -776,6 +797,38 @@ class _Pitch extends StatelessWidget {
       ]),
     );
   }
+
+  /// In the light, as the Welcome page's hero: the eyebrow between gold
+  /// rules, the two lines in ink with the second in gold, polished, and the
+  /// sentence in its body grey.
+  Widget _welcome(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: staggered([
+        WelcomeEyebrow(eyebrow),
+        Padding(
+          padding: EdgeInsets.only(top: compact ? 14 : 20),
+          // Always the two lines: a touch smaller where a line won't fit.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: WelcomeHeading('${lines.$1}\n${lines.$2}', accent: lines.$2, size: size),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(top: compact ? 12 : 20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Text(
+              body,
+              style: TextStyle(color: WelcomeColors.body, fontSize: compact ? 15 : 18, height: 1.6, fontWeight: FontWeight.w500),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
 }
 
 /// What Health Pro gives, along the foot: each under a thin rule, its number
@@ -789,6 +842,12 @@ class _Steps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // In the light, the Welcome page's tan rules, deep gold numbers and ink words.
+    final brand = context.brand;
+    final rule = brand.pick(WelcomeColors.tan, const Color(0xFF2A4790));
+    final number = brand.pick(WelcomeColors.goldDeep, brand.highlight);
+    final words = brand.pick(WelcomeColors.ink, Colors.white);
+    final shade = brand.isLight ? const <Shadow>[] : const [Shadow(color: Color(0x66000000), blurRadius: 10)];
     // Each rule drawn in, then its words, one after another.
     final items = <Widget>[
       for (final (i, label) in labels.indexed)
@@ -798,7 +857,7 @@ class _Steps extends StatelessWidget {
           children: [
             _GrowIn(
               delay: Duration(milliseconds: 420 + 90 * i),
-              child: Container(height: 2, color: const Color(0xFF2A4790)),
+              child: Container(height: 2, color: rule),
             ),
             const SizedBox(height: 16),
             FadeSlideIn(
@@ -810,18 +869,12 @@ class _Steps extends StatelessWidget {
                 children: [
                   Text(
                     '${i + 1}'.padLeft(2, '0'),
-                    style: TextStyle(color: context.brand.highlight, fontSize: 15, fontWeight: FontWeight.w800),
+                    style: TextStyle(color: number, fontSize: 15, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      height: 1.3,
-                      fontWeight: FontWeight.w700,
-                      shadows: [Shadow(color: Color(0x66000000), blurRadius: 10)],
-                    ),
+                    style: TextStyle(color: words, fontSize: 16, height: 1.3, fontWeight: FontWeight.w700, shadows: shade),
                   ),
                 ],
               ),
@@ -838,7 +891,7 @@ class _Steps extends StatelessWidget {
             ],
           ],
         );
-    return ConstrainedBox(
+    final steps = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: 146.0 * labels.length + 24 * (labels.length - 1)),
       child: wide
           ? row(items)
@@ -851,6 +904,19 @@ class _Steps extends StatelessWidget {
                 ],
               ],
             ),
+    );
+    if (!brand.isLight) return steps;
+    // In the light, on a pane of frosted white as the Welcome page's counts,
+    // so the ink words read where the row runs onto the photo.
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white),
+        boxShadow: WelcomeColors.shadow(alpha: 0.1, blur: 28, dy: 12),
+      ),
+      child: steps,
     );
   }
 }
@@ -865,6 +931,8 @@ class _SheetMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = context.brand.accent;
+    // In the light, the Welcome page's gold for the bubble.
+    final bubble = context.brand.pick(WelcomeColors.gold.withValues(alpha: 0.4), accent.withValues(alpha: 0.22));
     return SizedBox(
       width: 60,
       height: 54,
@@ -876,7 +944,7 @@ class _SheetMark extends StatelessWidget {
             child: Container(
               width: 26,
               height: 22,
-              decoration: BoxDecoration(color: accent.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(6)),
+              decoration: BoxDecoration(color: bubble, borderRadius: BorderRadius.circular(6)),
             ),
           ),
           Positioned(left: 0, bottom: 0, child: Icon(icon, size: 46, color: accent)),
@@ -951,8 +1019,9 @@ class _AuthInputs extends StatelessWidget {
 
 // ─── The card's parts ─────────────────────────────────────────────────────
 
-/// The page's main action: an orange button with the app's standard
-/// corners, a spinner while it works.
+/// The page's main action, a spinner while it works: in the light the
+/// Welcome page's pill, navy running into blue with a blue glow and an
+/// arrow; in the dark an orange button with the app's standard corners.
 class AuthPrimaryButton extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -964,6 +1033,8 @@ class AuthPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = context.brand.accent;
+    final light = context.brand.isLight;
+    final radius = BorderRadius.circular(light ? 27 : 14);
     // Faded while there's nothing to press yet (not while it's working); a
     // light sweeping across it once the page has arrived.
     return AnimatedOpacity(
@@ -975,11 +1046,13 @@ class AuthPrimaryButton extends StatelessWidget {
           delay: const Duration(milliseconds: 1100),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              gradient: LinearGradient(colors: [context.brand.themedShade(const Color(0xFFFF8A3D)), accent]),
+              borderRadius: radius,
+              gradient: light
+                  ? WelcomeColors.brand
+                  : LinearGradient(colors: [context.brand.themedShade(const Color(0xFFFF8A3D)), accent]),
               boxShadow: [
                 BoxShadow(
-                  color: accent.withValues(alpha: 0.38),
+                  color: (light ? WelcomeColors.blue : accent).withValues(alpha: light ? 0.3 : 0.38),
                   blurRadius: 24,
                   spreadRadius: -8,
                   offset: const Offset(0, 12),
@@ -995,7 +1068,7 @@ class AuthPrimaryButton extends StatelessWidget {
                 disabledForegroundColor: Colors.white.withValues(alpha: 0.85),
                 shadowColor: Colors.transparent,
                 minimumSize: const Size.fromHeight(54),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(borderRadius: radius),
                 textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 16.5),
               ),
               // The words give way to a spinner, and back, without a jump.
@@ -1017,6 +1090,8 @@ class AuthPrimaryButton extends StatelessWidget {
                         children: [
                           if (icon != null) ...[Icon(icon, size: 21), const SizedBox(width: 10)],
                           Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+                          // The Welcome page's buttons end in an arrow.
+                          if (light && icon == null) ...[const SizedBox(width: 8), const Icon(Icons.arrow_forward_rounded, size: 18)],
                         ],
                       ),
               ),
@@ -1262,7 +1337,8 @@ class _CodeBoxesState extends State<CodeBoxes> with TickerProviderStateMixin {
                         // Round, spread across the width, at least [gap] apart.
                         const gap = 8.0;
                         final size = ((box.maxWidth - gap * (widget.length - 1)) / widget.length).clamp(38.0, 64.0);
-                        final fill = brand.pick(LightColors.backgroundAlt, brand.card);
+                        // A step deeper than the page: grey, or the Welcome look's pale sand.
+                        final fill = brand.pick(brand.surfaceAlt, brand.card);
                         // Shaking when refused; each box bobbing in turn once
                         // they're all filled.
                         return AnimatedBuilder(
@@ -1464,9 +1540,10 @@ class AuthSecondaryButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size.fromHeight(52),
           backgroundColor: brand.card,
-          foregroundColor: brand.pick(LightColors.navy, Colors.white),
+          foregroundColor: brand.pick(WelcomeColors.navy, Colors.white),
           side: BorderSide(color: brand.fieldBorder),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          // The Welcome page's pill in the light.
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(brand.isLight ? 26 : 14)),
           textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w600, fontSize: 15),
         ),
         icon: leading ?? Icon(icon, size: 21, color: brand.accent),
@@ -1515,7 +1592,8 @@ class AuthSwitchLink extends StatelessWidget {
         TextButton(
           onPressed: onPressed,
           style: TextButton.styleFrom(
-            foregroundColor: context.brand.accent,
+            // On white, the blue that reads as text (the same orange in the dark).
+            foregroundColor: context.brand.accentText,
             minimumSize: const Size(0, 40),
             padding: const EdgeInsets.symmetric(horizontal: 6),
             textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 14.5),

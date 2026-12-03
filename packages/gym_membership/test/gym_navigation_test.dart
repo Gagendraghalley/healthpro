@@ -152,7 +152,7 @@ void main() {
       'Training': ['Classes', 'Trainers'],
       'Sales & money': ['Memberships & packages', 'Payments & income'],
       'Stock': ['Suppliers'],
-      'Team & settings': ['Staff', 'Roles & permissions', 'Gym settings'],
+      'Team & settings': ['Staff', 'Roles & permissions', 'Service settings', 'Membership settings'],
     };
     // One open at a time, as with the services: opening one closes the last.
     var (previous, previousPage) = ('', '');

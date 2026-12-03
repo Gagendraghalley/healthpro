@@ -196,8 +196,7 @@ void main() {
         id: 'g1', type: 'gym', name: 'Peak Fitness', dzongkhag: 'Thimphu', verificationStatus: 'verified', createdAt: DateTime(2026));
     Future<void> showCard(WidgetTester tester, {String? user = 'u1', MyTraining mine = const MyTraining()}) async {
       await show(tester, Scaffold(body: TrainHereCard(gym: gym)), size: const Size(390, 844), with_: [
-        ...overrides(),
-        currentUserIdProvider.overrideWithValue(user),
+        ...overrides(userId: user),
         myTrainingProvider.overrideWith((ref) async => mine),
       ]);
       await tester.pumpAndSettle();
@@ -271,7 +270,6 @@ void main() {
   testWidgets('a trainer\'s public profile, seen from a gym: other gyms only Not available', (tester) async {
     await show(tester, const TrainerPublicScreen(trainerId: 't1', venueId: 'g1'), size: const Size(390, 844), with_: [
       ...overrides(),
-      currentUserIdProvider.overrideWithValue('u1'),
       trainerProfileProvider.overrideWith((ref, id) async => tandin),
       trainerCertificatesProvider.overrideWith((ref, id) async => [TrainerCertificate(id: 'c1', title: 'NSCA CSCS', issuedOn: day(-900))]),
       trainerGymsProvider.overrideWith((ref, id) async => [(id: 'g1', name: 'Peak Fitness', place: 'Thimphu')]),

@@ -188,8 +188,7 @@ void main() {
           Scaffold(body: ListView(children: [JoinGymCard(gym: gym, plans: plans, highlight: true)])),
           size: const Size(390, 844),
           with_: [
-            ...overrides(),
-            currentUserIdProvider.overrideWithValue(user),
+            ...overrides(userId: user),
             myMembershipsProvider.overrideWith((ref) async => mine ?? MyMemberships.none),
           ],
         );

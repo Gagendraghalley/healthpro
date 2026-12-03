@@ -223,6 +223,7 @@ void main() {
     });
     await tester.pumpWidget(ProviderScope(
       overrides: [
+        currentUserIdProvider.overrideWithValue('u1'),
         venueAccessProvider.overrideWith((ref, id) async => VenueAccess(gym, VenueRole.owner)),
         gymMemberProvider.overrideWith((ref, id) async => member),
         gymSubscriptionsProvider.overrideWith((ref, id) async => [sub('s1', -10, 34, paymentId: 'pay1')]),

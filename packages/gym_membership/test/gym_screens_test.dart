@@ -66,7 +66,9 @@ final subs = [
 
 final visits = [visit('a', 0, 18), visit('a', 1, 18), visit('b', 1, 7), visit('a', 7, 18), visit('c', 2, 18)];
 
-List<Override> overrides({String role = VenueRole.owner}) => [
+/// [userId]: who is signed in (the remembered gym is forgotten on sign-out).
+List<Override> overrides({String role = VenueRole.owner, String? userId = 'u1'}) => [
+      currentUserIdProvider.overrideWithValue(userId),
       venueAccessProvider.overrideWith((ref, id) async => VenueAccess(gym, role)),
       myVenuesProvider.overrideWith((ref) async => [MyVenue(gym, role)]),
       gymPlansProvider.overrideWith((ref, q) async => q.all ? plans : plans.where((p) => p.isActive).toList()),

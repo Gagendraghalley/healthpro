@@ -234,14 +234,17 @@ ServiceNav? adminNav(PlatformAccess access, {int pending = 0}) {
         if (access.can(PlatformPermission.errors))
           const NavDestination(
               label: 'App errors', icon: Icons.bug_report_outlined, art: Art3D.ladybird, route: CoreRoutes.adminErrors),
+        if (access.can(PlatformPermission.reviews))
+          const NavDestination(
+              label: 'Health Pro reviews', icon: Icons.reviews_outlined, art: Art3D.speechBalloon, route: CoreRoutes.adminReviews),
       ]),
     ],
   );
 }
 
-/// The side menu's colours: white with a hairline edge in the light theme,
-/// deep navy in the dark; mixed while the theme switches, so the menu
-/// glides with the page.
+/// The side menu's colours: the Welcome page's paper with a sand hairline in
+/// the light theme, deep navy in the dark; mixed while the theme switches,
+/// so the menu glides with the page.
 class SideInk {
   /// 0 light, 1 dark ([Brand.darkness]).
   final double t;
@@ -257,32 +260,32 @@ class SideInk {
 
   /// The menu behind everything, top to bottom; its edge against the page.
   List<Color> get background =>
-      [_pick(LightColors.card, BrandColors.slateNavy), _pick(LightColors.card, BrandColors.navy)];
+      [_pick(WelcomeColors.paper, BrandColors.slateNavy), _pick(WelcomeColors.paper, BrandColors.navy)];
   Color? get edge => t >= 1 ? null : _pick(LightColors.border, BrandColors.navy);
 
   /// A service's name, the page that's open, what's being worked on.
   Color get strong => _pick(LightColors.ink, Colors.white);
 
   /// A page's name, and under the mouse.
-  Color get label => _white(const Color(0xFF475569), 0.72);
+  Color get label => _white(const Color(0xFF4F5566), 0.72);
   Color get labelHover => _white(LightColors.ink, 0.92);
 
   /// Taglines, details, the company line.
   Color get quiet => _white(LightColors.muted, 0.5);
 
   /// Group headings ('SERVICES') and a service's own headings.
-  Color get heading => _white(const Color(0xFF7D8A9E), 0.42);
+  Color get heading => _white(WelcomeColors.goldDeep, 0.42);
 
   /// Small icons at a line's end (a chevron, opens elsewhere).
-  Color get faint => _white(const Color(0xFF94A3B8), 0.6);
+  Color get faint => _white(const Color(0xFFB0A994), 0.6);
 
   /// Behind a line under the mouse, and the open page's (in its [accent]).
-  Color get hover => _white(const Color(0xFFF3F6FA), 0.05);
+  Color get hover => _white(WelcomeColors.pale, 0.05);
   Color selected(Color accent) => _white(accent.withValues(alpha: 0.09), 0.1);
 
   /// Behind a service's header when it's open, and under the mouse.
   Color get sectionOpen => _white(LightColors.background, 0.06);
-  Color get sectionHover => _white(const Color(0xFFF8FAFC), 0.04);
+  Color get sectionHover => _white(const Color(0xFFF7F3E7), 0.04);
 
   /// The switcher's well, the find box and the fold button.
   Color get well => _white(LightColors.card, 0.05);

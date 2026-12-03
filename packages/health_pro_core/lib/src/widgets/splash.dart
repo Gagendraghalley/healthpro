@@ -8,7 +8,7 @@ import 'logo.dart';
 
 /// The splash screen, in the app's theme: the logo on white in light; in
 /// dark, its white-lettered version on the side menu's navy. A slim
-/// green bar (the logo's green) runs under it.
+/// gold bar (the logo's gold) runs under it.
 /// Shown while the app gets ready (the modules load at start).
 ///
 /// Before Flutter starts, the launch screens show the same logo at the same
@@ -90,7 +90,7 @@ class HealthProSplash extends StatelessWidget {
   }
 }
 
-/// The splash's bar: a green streak, the logo's 'PRO' green, running along
+/// The splash's bar: a gold streak, the logo's 'Pro' gold, running along
 /// a faint track.
 class _RunningBar extends StatefulWidget {
   final double width;
@@ -143,7 +143,7 @@ class _RunningBarState extends State<_RunningBar> with SingleTickerProviderState
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.all(Radius.circular(2)),
                   gradient: LinearGradient(
-                    colors: [Color(0x004FC111), Color(0xFF4FC111), Color(0xFF2AAA17)],
+                    colors: [Color(0x00C4A25C), Color(0xFFC4A25C), Color(0xFFA9873F)],
                     stops: [0, 0.4, 1],
                   ),
                 ),

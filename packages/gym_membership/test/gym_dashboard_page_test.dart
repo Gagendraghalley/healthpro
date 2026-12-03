@@ -69,6 +69,7 @@ List<Override> sampleGym({required String role, bool newGym = false}) {
       : const <String>{};
   final manages = VenueAccess(venue, role, permissions: permissions).can(VenuePermission.income);
   return [
+    currentUserIdProvider.overrideWithValue('u1'),
     venueAccessProvider.overrideWith((ref, id) async => VenueAccess(venue, role, permissions: permissions)),
     myVenuesProvider.overrideWith((ref) async => [MyVenue(venue, role, permissions: permissions)]),
     myProfileProvider.overrideWith((ref) async => Profile.fromJson({'id': 'u1', 'full_name': 'Kinley Dorji'})),

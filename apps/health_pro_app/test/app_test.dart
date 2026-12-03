@@ -159,22 +159,15 @@ void main() {
     }
   });
 
-  testWidgets('visitors ask AI from the top of the gym list and the sign-in pages, nothing floating', (tester) async {
+  testWidgets('no Ask AI for visitors on the public pages', (tester) async {
     final container = await pumpApp(tester);
     final router = container.read(appRouterProvider);
     for (final page in [GymRoutes.gyms, CoreRoutes.signIn, CoreRoutes.signUp]) {
       router.go(page);
       await pumpOnSignIn(tester);
       expect(find.byType(FloatingActionButton), findsNothing, reason: page);
-      if (page == GymRoutes.gyms) {
-        expect(find.descendant(of: find.byType(GlassAppBar), matching: find.text('Ask AI')), findsOneWidget);
-      }
-      await tester.tap(find.byTooltip('Ask AI'));
-      await pumpOnSignIn(tester);
-      expect(find.text('Health Pro assistant'), findsOneWidget, reason: page);
-      await tester.tap(find.byTooltip('Close'));
-      await pumpOnSignIn(tester);
-      expect(find.text('Health Pro assistant'), findsNothing, reason: page);
+      expect(find.text('Ask AI'), findsNothing, reason: page);
+      expect(find.byTooltip('Ask AI'), findsNothing, reason: page);
     }
   });
 
@@ -182,9 +175,9 @@ void main() {
     final container = await pumpApp(tester, userId: 'u1', superAdmin: true);
     expect(container.read(appRouterProvider).routerDelegate.currentConfiguration.uri.path, CoreRoutes.home);
     expect(find.text('Overview'), findsWidgets);
-    expect(find.text('Gym management'), findsWidgets, reason: 'the service, in the menu and on Overview');
-    expect(find.text('Set up your gym'), findsWidgets);
-    expect(find.textContaining('Work at a gym?'), findsOneWidget);
+    expect(find.text('Service management'), findsWidgets, reason: 'the service, in the menu and on Overview');
+    expect(find.text('Set up your service'), findsWidgets);
+    expect(find.textContaining('Work at a service?'), findsOneWidget);
   });
 
   testWidgets("anyone else given nothing (a member) starts at their QR code, without the platform's pages", (tester) async {
@@ -192,7 +185,7 @@ void main() {
     final router = container.read(appRouterProvider);
     expect(router.routerDelegate.currentConfiguration.uri.path, CoreRoutes.myQr);
     expect(find.text('Overview'), findsNothing);
-    expect(find.text('Set up your gym'), findsNothing);
+    expect(find.text('Set up your service'), findsNothing);
     router.go(CoreRoutes.services);
     await tester.pumpAndSettle();
     expect(router.routerDelegate.currentConfiguration.uri.path, CoreRoutes.myQr, reason: "My services is the super admin's");

@@ -10,6 +10,7 @@ import '../access/role_screens.dart';
 import '../access/user_screens.dart';
 import '../admin/admin_screens.dart';
 import '../admin/app_errors_screen.dart';
+import '../admin/app_reviews_screen.dart';
 import '../masters/master_screens.dart';
 import '../masters/service_type_screens.dart';
 import '../auth/auth_repository.dart';
@@ -27,6 +28,7 @@ import '../shell/home_screen.dart';
 import '../shell/not_found_screen.dart';
 import '../shell/services_screen.dart';
 import '../shell/start_page.dart';
+import '../theme/welcome_theme.dart';
 import '../venues/venue_screens.dart';
 import '../venues/venue_staff_screen.dart';
 import '../widgets/open_from_link.dart';
@@ -109,9 +111,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: CoreRoutes.verify, pageBuilder: (_, s) => _authPage(s, const VerifyCodeScreen())),
       GoRoute(
         path: CoreRoutes.setCode,
-        builder: (_, s) => SetCodeScreen(next: safeNext(s.uri.queryParameters['next'])),
+        builder: (_, s) => WelcomeTheme(child: SetCodeScreen(next: safeNext(s.uri.queryParameters['next']))),
       ),
-      GoRoute(path: CoreRoutes.addPhone, builder: (_, s) => AddPhoneScreen(next: safeNext(s.uri.queryParameters['next']))),
+      GoRoute(
+        path: CoreRoutes.addPhone,
+        builder: (_, s) => WelcomeTheme(child: AddPhoneScreen(next: safeNext(s.uri.queryParameters['next']))),
+      ),
       GoRoute(path: CoreRoutes.privacy, builder: (_, __) => const PrivacyPolicyScreen()),
       GoRoute(path: CoreRoutes.terms, builder: (_, __) => const TermsScreen()),
       // Signed in, in the platform's frame: its menu of services stays while
@@ -178,6 +183,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (_, s) => AdminOrganisationScreen(organisationId: s.pathParameters['id']!),
           ),
           GoRoute(path: CoreRoutes.adminErrors, builder: (_, __) => const AdminErrorsScreen()),
+          GoRoute(path: CoreRoutes.adminReviews, builder: (_, __) => const AdminAppReviewsScreen()),
           for (final m in modules) ...m.routes,
         ],
       ),

@@ -21,6 +21,7 @@ final gym = Venue.fromJson({
 final testStore = Supplier(key: 'test-store', name: 'Test supplier', website: Uri.parse('https://dummyjson.com'));
 
 List<Override> staff({String role = VenueRole.owner, Set<String> permissions = const {}}) => [
+      currentUserIdProvider.overrideWithValue('u1'),
       venueAccessProvider.overrideWith((ref, id) async => VenueAccess(gym, role, permissions: permissions)),
       connectedSuppliersProvider.overrideWith((ref) async => [testStore]),
       supplierCatalogProvider.overrideWith((ref, q) async => SupplierCatalog(

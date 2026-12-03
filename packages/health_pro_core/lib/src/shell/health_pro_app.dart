@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../router/app_router.dart';
 import '../theme/app_theme.dart';
+import '../theme/brand.dart';
 import '../theme/theme_colors.dart';
 import '../theme/phone_size.dart';
 import '../theme/theme_mode.dart';
@@ -18,12 +19,18 @@ class HealthProApp extends ConsumerWidget {
     final lessMotion = ref.watch(reduceMotionProvider);
     // The colours they picked (Account -> Appearance), in both themes.
     final colors = ref.watch(themeColorsProvider);
+    final mode = ref.watch(themeModeProvider);
+    final dark = mode == ThemeMode.dark || (mode == ThemeMode.system && MediaQuery.platformBrightnessOf(context) == Brightness.dark);
     return MaterialApp.router(
       title: 'Health Pro',
+      // The browser's bar (the web page's theme-color, set from this once the
+      // app runs) and Android's app switcher: the pages' cream in the light
+      // theme, not the theme's navy or blue over it; in the dark, as before.
+      color: dark ? null : LightColors.cream,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightWith(colors),
       darkTheme: AppTheme.darkWith(colors),
-      themeMode: ref.watch(themeModeProvider),
+      themeMode: mode,
       // Light and dark cross-fade: every colour (and the side menu's and
       // cards' own, through Brand.darkness) glides to its other self.
       themeAnimationDuration: lessMotion ? Duration.zero : Motion.theme,

@@ -36,16 +36,19 @@ void main() {
   Brand brandOf(ThemeData theme) => theme.extension<Brand>()!;
 
   group('the themes', () {
-    test("Health Pro's own colours: the logo's green and blue in the light, the dark theme as it was", () {
+    test("Health Pro's own colours: the Welcome page's look in the light, the dark theme as it was", () {
       final light = AppTheme.light;
-      expect(light.colorScheme.primary, LightColors.logoBlue);
-      expect(light.colorScheme.primaryContainer, const Color(0xFFE4EEF6));
-      expect(light.colorScheme.secondary, LightColors.logoGreen);
-      expect(light.colorScheme.secondaryContainer, const Color(0xFFE3F5E8));
-      expect(brandOf(light).accent, LightColors.logoGreen);
-      expect(brandOf(light).accentText, LightColors.logoGreenText);
-      expect(brandOf(light).highlight, LightColors.logoGreen);
-      expect(brandOf(light).themed(BrandColors.orange), LightColors.logoGreen, reason: "a service's orange follows");
+      expect(light.scaffoldBackgroundColor, WelcomeColors.cream);
+      expect(light.colorScheme.primary, WelcomeColors.navy);
+      expect(light.colorScheme.secondary, WelcomeColors.blue);
+      expect(light.colorScheme.secondaryContainer, WelcomeColors.blueSoft);
+      expect(brandOf(light).background, WelcomeColors.cream);
+      expect(brandOf(light).accent, WelcomeColors.blue);
+      expect(brandOf(light).accentText, WelcomeColors.blueText);
+      expect(brandOf(light).highlight, WelcomeColors.gold);
+      expect(brandOf(light).themed(BrandColors.orange), WelcomeColors.gold, reason: "a service's orange follows");
+      expect(brandOf(light).darkness, 0);
+      expect(light.filledButtonTheme.style?.shape?.resolve({}), isA<StadiumBorder>(), reason: "the Welcome page's pills");
 
       final dark = AppTheme.dark;
       final seeded = ColorScheme.fromSeed(seedColor: BrandColors.navy, brightness: Brightness.dark);
@@ -205,7 +208,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Logo green and logo blue'), findsOneWidget);
+    expect(find.text('Logo blue and logo navy'), findsOneWidget);
 
     await tester.tap(find.byType(ThemeColorsTile));
     await tester.pumpAndSettle();

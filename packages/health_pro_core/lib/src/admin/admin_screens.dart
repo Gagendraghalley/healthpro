@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../access/access.dart';
 import '../access/permission_gate.dart';
+import '../app_reviews/app_reviews.dart';
 import '../module/app_module_row.dart';
 import '../module/module_providers.dart';
 import '../module/health_pro_module.dart';
@@ -32,6 +33,9 @@ class AdminScreen extends ConsumerWidget {
       title: 'Admin',
       builder: (context, access) {
         final pending = access.can(PlatformPermission.venuesVerify) ? ref.watch(pendingVenuesProvider).valueOrNull?.length : null;
+        final reviewsWaiting = access.can(PlatformPermission.reviews)
+            ? ref.watch(allAppReviewsProvider).valueOrNull?.where((r) => r.status == AppReviewStatus.waiting).length
+            : null;
         final tiles = [
           if (access.can(PlatformPermission.users))
             MenuTile(
@@ -81,6 +85,15 @@ class AdminScreen extends ConsumerWidget {
               title: 'App errors',
               subtitle: "What went wrong on people's phones and browsers",
               onTap: () => context.push(CoreRoutes.adminErrors),
+            ),
+          if (access.can(PlatformPermission.reviews))
+            MenuTile(
+              icon: Icons.reviews_outlined,
+              title: 'Health Pro reviews',
+              subtitle: reviewsWaiting == null || reviewsWaiting == 0
+                  ? "Members' reviews of Health Pro, for the welcome page"
+                  : '$reviewsWaiting waiting',
+              onTap: () => context.push(CoreRoutes.adminReviews),
             ),
         ];
         return AppPage(

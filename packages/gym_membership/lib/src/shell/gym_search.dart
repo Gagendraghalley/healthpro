@@ -265,7 +265,7 @@ Future<List<SearchHit>> searchGyms(Ref ref, String query, {required Color color}
             icon: venueTypeOf(types, v.type)?.iconData ?? Icons.fitness_center_outlined,
             art: Art3D.officeBuilding,
             route: GymRoutes.gymFor(v.id),
-            group: 'Gyms',
+            group: 'Services',
             color: color,
           ),
     ];

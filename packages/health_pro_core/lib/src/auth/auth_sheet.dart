@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme/welcome_theme.dart';
 import '../widgets/motion.dart';
 import 'auth_layout.dart';
 
@@ -80,9 +81,10 @@ class AuthSheetRoute<T> extends PageRoute<T> {
     super.didChangePrevious(previousRoute);
   }
 
+  /// In the Welcome page's look, as the page they came from.
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
-      (settings as AuthSheetPage<T>).child;
+      WelcomeTheme(child: (settings as AuthSheetPage<T>).child);
 
   @override
   Widget buildTransitions(

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../assistant/assistant_chat.dart';
 import '../legal/legal_pages.dart';
 import '../module/module_providers.dart';
 import '../module/health_pro_module.dart';
@@ -59,13 +58,12 @@ class WelcomeScreen extends ConsumerWidget {
   }
 
   Widget _page(BuildContext context, List<HealthProModule> modules) {
-    // A module's Welcome has Ask AI in its own header.
     for (final m in modules) {
       final page = m.buildWelcome(context);
       if (page != null) return page;
     }
-    // Health Pro's, with Ask AI in its bar: Health Pro's assistant, for visitors.
-    return AssistantFrame(location: CoreRoutes.welcome, child: _plainWelcome(context, modules));
+    // Health Pro's own, without Ask AI: none on the public pages.
+    return _plainWelcome(context, modules);
   }
 
   Widget _plainWelcome(BuildContext context, List<HealthProModule> modules) {
@@ -707,11 +705,14 @@ class _SentMail extends StatelessWidget {
       height: 30,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [brand.themedShade(const Color(0xFFFF8A3D)), brand.accent],
-        ),
+        // In the light, the Welcome page's navy running into blue.
+        gradient: brand.isLight
+            ? WelcomeColors.brand
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [brand.themedShade(const Color(0xFFFF8A3D)), brand.accent],
+              ),
         boxShadow: [BoxShadow(color: brand.accent.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 3))],
       ),
       child: const Icon(Icons.mark_email_unread_rounded, size: 16, color: Colors.white),

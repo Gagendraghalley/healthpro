@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'brand.dart';
 import 'theme_colors.dart';
 
-/// Light mode: white cards with soft edges on a cool grey page, the logo's
-/// blue for buttons and its green for the main action and what's active
-/// (LightColors). Dark mode: frosted glass on navy, with orange. Both are the
+/// Light mode: the Welcome page's look across the whole app (LightColors,
+/// WelcomeColors): white cards with warm sand edges on the new logo's cream,
+/// its navy for buttons, its cross's blue for the main action, focus and
+/// what's active, its gold for highlights; buttons and chips as the Welcome
+/// page's pills. Dark mode: frosted glass on navy, with orange. Both are the
 /// colours they pick in Account -> Appearance ([ThemeColors]); Health Pro's
 /// own until then.
 abstract final class AppTheme {
@@ -16,17 +18,19 @@ abstract final class AppTheme {
   static ThemeData lightWith(ThemeColors picked) {
     final main = picked.primary;
     final accent = picked.accent;
+    // Health Pro's own blue keeps the Welcome page's gold highlights and gold light.
+    final own = main == ThemePalette.brand;
     return _build(
         Brand.light.copyWith(
           accent: main.light,
           accentText: main.text,
-          highlight: main == ThemePalette.orange ? BrandColors.orange : main.light,
-          glowB: main.light.withAlpha(0x08),
+          highlight: own ? WelcomeColors.gold : (main == ThemePalette.orange ? BrandColors.orange : main.light),
+          glowB: own ? null : main.light.withAlpha(0x08),
         ),
         // Every role set by hand: a scheme from the seed alone tints the
-        // surfaces lilac, which fights the navy and orange.
+        // surfaces lilac, which fights the cream and navy.
         ColorScheme.fromSeed(
-          seedColor: LightColors.navy,
+          seedColor: WelcomeColors.navy,
           primary: accent.light,
           onPrimary: Colors.white,
           primaryContainer: accent.tint,
@@ -35,10 +39,10 @@ abstract final class AppTheme {
           onSecondary: Colors.white,
           secondaryContainer: main.tint,
           onSecondaryContainer: main.onTint,
-          tertiary: BrandColors.blue,
+          tertiary: WelcomeColors.blue,
           onTertiary: Colors.white,
-          tertiaryContainer: const Color(0xFFE3EDFB),
-          onTertiaryContainer: const Color(0xFF0F3F86),
+          tertiaryContainer: WelcomeColors.blueSoft,
+          onTertiaryContainer: const Color(0xFF17467F),
           error: LightColors.danger,
           onError: Colors.white,
           errorContainer: const Color(0xFFFDECEC),
@@ -46,14 +50,14 @@ abstract final class AppTheme {
           surface: LightColors.card,
           onSurface: LightColors.ink,
           onSurfaceVariant: LightColors.muted,
-          surfaceDim: const Color(0xFFE7ECF3),
+          surfaceDim: const Color(0xFFE9E2CF),
           surfaceBright: LightColors.card,
           surfaceContainerLowest: LightColors.card,
-          surfaceContainerLow: const Color(0xFFF8FAFC),
-          surfaceContainer: const Color(0xFFF3F6FA),
+          surfaceContainerLow: WelcomeColors.paper,
+          surfaceContainer: WelcomeColors.pale,
           surfaceContainerHigh: LightColors.backgroundAlt,
-          surfaceContainerHighest: const Color(0xFFE7ECF3),
-          outline: const Color(0xFFC3CCD9),
+          surfaceContainerHighest: const Color(0xFFE9E2CF),
+          outline: const Color(0xFFC4B999),
           outlineVariant: LightColors.border,
           inverseSurface: LightColors.ink,
           onInverseSurface: LightColors.background,
@@ -91,6 +95,10 @@ abstract final class AppTheme {
       );
   }
 
+  /// Health Pro's own light theme, whatever colours they picked (WelcomeTheme):
+  /// the Welcome page and the pages a visitor meets after it always show it.
+  static final ThemeData welcome = lightWith(ThemeColors.standard);
+
   static ThemeData _build(Brand brand, ColorScheme colors) {
     // What follows `light ?` is the light theme's own; the other side is what
     // the dark theme has always had, so it stays as it is.
@@ -117,7 +125,9 @@ abstract final class AppTheme {
         OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: color, width: width));
     bool on(Set<WidgetState> states) => states.contains(WidgetState.selected);
     // Bar icons a little quieter than the title, in the light.
-    const barIcons = IconThemeData(color: Color(0xFF475569));
+    const barIcons = IconThemeData(color: Color(0xFF4F5566));
+    // The Welcome page's pills for buttons and chips, in the light.
+    final OutlinedBorder buttonShape = light ? const StadiumBorder() : RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
     return base.copyWith(
       textTheme: base.textTheme.copyWith(
         headlineSmall: base.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
@@ -145,14 +155,14 @@ abstract final class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(64, 52),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: buttonShape,
           textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 16),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(64, 52),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: buttonShape,
           // White on the grey page, so it reads as a button and not a hole.
           backgroundColor: light ? LightColors.card : null,
           side: BorderSide(color: brand.fieldBorder),
@@ -166,7 +176,7 @@ abstract final class AppTheme {
         enabledBorder: field(brand.fieldBorder),
         // Light: orange where they're typing, as on the sign-in card.
         focusedBorder: light ? field(brand.accent, 1.6) : field(colors.primary, 2),
-        hintStyle: light ? const TextStyle(color: Color(0xFF94A3B8)) : null,
+        hintStyle: light ? const TextStyle(color: Color(0xFF9C978A)) : null,
         prefixIconColor: light ? brand.muted : null,
         suffixIconColor: light ? brand.muted : null,
         floatingLabelStyle: light
@@ -181,7 +191,7 @@ abstract final class AppTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       ),
       chipTheme: base.chipTheme.copyWith(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: light ? const StadiumBorder() : RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         side: light
             ? WidgetStateBorderSide.resolveWith((states) =>
                 BorderSide(color: on(states) ? brand.accent.withValues(alpha: 0.45) : brand.fieldBorder))
@@ -203,7 +213,7 @@ abstract final class AppTheme {
       switchTheme: light
           ? SwitchThemeData(
               trackColor: WidgetStateProperty.resolveWith((s) => on(s) ? brand.accent : colors.surfaceContainerHighest),
-              thumbColor: WidgetStateProperty.resolveWith((s) => on(s) ? Colors.white : const Color(0xFF94A3B8)),
+              thumbColor: WidgetStateProperty.resolveWith((s) => on(s) ? Colors.white : const Color(0xFFB3AC99)),
               trackOutlineColor: WidgetStateProperty.resolveWith((s) => on(s) ? Colors.transparent : brand.fieldBorder),
             )
           : base.switchTheme,
@@ -211,7 +221,7 @@ abstract final class AppTheme {
           ? CheckboxThemeData(
               fillColor: WidgetStateProperty.resolveWith((s) => on(s) ? brand.accent : null),
               checkColor: const WidgetStatePropertyAll(Colors.white),
-              side: const BorderSide(color: Color(0xFFB4BFCE), width: 1.6),
+              side: const BorderSide(color: Color(0xFFC4B999), width: 1.6),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
             )
           : base.checkboxTheme,
@@ -223,7 +233,7 @@ abstract final class AppTheme {
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
-        dragHandleColor: light ? const Color(0xFFCBD5E1) : null,
+        dragHandleColor: light ? const Color(0xFFD8D0BC) : null,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       ),
       dialogTheme: DialogThemeData(
