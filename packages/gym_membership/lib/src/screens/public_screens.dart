@@ -530,6 +530,8 @@ class _GymListScreenState extends ConsumerState<GymListScreen> {
             0 => null,
             final open => open,
           },
+          // Its own cover photo at the top, as set in Service types.
+          type: single ? venueTypeOf(master, type) : null,
           badge: gymsOnly ? 'VERIFIED GYMS' : 'VERIFIED PLACES',
           accent: gymsOnly ? 'gym' : (typeName?.toLowerCase() ?? 'service'),
           noun: noun,

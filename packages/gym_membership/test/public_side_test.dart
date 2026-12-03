@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_membership/gym_membership.dart';
 import 'package:gym_membership/src/screens/public_screens.dart';
+import 'package:gym_membership/src/widgets/gym_art.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
 import 'gym_screens_test.dart' show overrides, plans, show;
@@ -136,6 +137,18 @@ void main() {
       await tester.scrollUntilVisible(find.text('Prices at the desk'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Prices at the desk'), findsOneWidget, reason: 'a gym with no packages yet');
       expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets("each kind's own cover at the top: the gym photo only for gyms", (tester) async {
+    final gymPhoto = find.byWidgetPredicate((w) => w is GymPhoto && w.name == 'gym');
+    for (final (type, photos) in [(gymVenueType, 1), ('swimming', 0)]) {
+      await show(tester, GymListScreen(type: type), size: const Size(1440, 1000), with_: [
+        ...overrides(),
+        ...listOf([town, babesa, paro, nowhere, pool, spa]),
+      ]);
+      await tester.pumpAndSettle();
+      expect(gymPhoto, findsNWidgets(photos), reason: type);
     }
   });
 

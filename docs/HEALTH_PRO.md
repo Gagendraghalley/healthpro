@@ -419,7 +419,8 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 ### 7.1 Everyone (no account)
 
 - **Welcome page** (`/welcome`, `welcome/gym_welcome_page.dart`), in the user's design
-  (`docs/reference/system_design.png`; its layout is final, change colours and finish only): all the new logo's
+  (`docs/reference/system_design.png`, refined to the user's brief of 3 Dec 2026: a premium finish, for every kind
+  of service, real counts only): all the new logo's
   colours on cream (`LightColors.cream`): navy for the frame, the cross's blue (`logoCrossBlue`) for what can be pressed
   (main buttons run navy into blue, the search arrow, the lit step, the open question), gold for highlights (each
   heading's last words, ticks, rings, the plan picked). Always the light theme. Headings in the app's own sans, extra
@@ -432,7 +433,8 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   type (the user's calls). Everything that reacts to the mouse reacts the same to the keyboard's focus (buttons,
   counts, cards, the area, questions, step numbers, footer links).
   Top bar: just the logo (the whole logo, a little smaller on a phone) and Log in / Sign up (the user's call: no
-  section links up there, they are in the footer); clear at the top, solid cream once scrolled (never see-through).
+  section links up there, they are in the footer); clear at the top, solid cream once scrolled (never see-through),
+  and then a little lower (66 on a computer, 60 narrower), the logo a touch smaller.
   Hero (words and photo side by side from 768 wide, `_Layout.heroBeside`; on a phone the photo under them, smaller):
   "Your wellness, our priority" badge, "Better mind. Stronger body." (the second line running navy into blue),
   "Where are you looking?" (their dzongkhag once known) over the search pill (no search by service: the user's call):
@@ -440,49 +442,68 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   phone's own location question, each visit until answered; nothing after a no; picks the nearest area, marked Near
   you; Thimphu always lists Babesa, Changzamtog, Motithang; new areas appear as places register), **Use my location**
   ("Near me" beside it from a tablet's width; pale blue once found, never solid; press again to look again) and the
-  round arrow, the bar's one strong button, which scrolls to the services. Under it, as wide as the search, a frosted
+  round arrow, the bar's one strong button, which scrolls to the services. Under it **Jump to**: the three dzongkhags
+  with the most places and their counts (a tap picks one; choices, not a guess at where they are). Picking an area,
+  a Jump to dzongkhag or finding them (Near me / Use my location) scrolls straight down to that area's map
+  (Organisations near you). Then, as wide as the search, a frosted
   row of real counts, big even-width figures counting up (Verified places only, organisations, dzongkhags, kinds of service; "Across Bhutan" before any
   place exists; two by two on a phone), each with a tooltip: Organisations opens every place, Dzongkhags the area
-  picker, Kinds of service scrolls to the services. And one photo (`assets/welcome/calm.jpg`) in a circle with a
+  picker, Kinds of service scrolls to the services. And the photo (`assets/welcome/calm.jpg`) in a circle with a
   blue-and-gold ring, a gold orbit with two beads and blue dots (the user's call: no gold waves or grey arcs), on a
-  soft blue and gold glow.
+  soft blue and gold glow; no second, smaller photo beside it (the user's call). Nothing covers the photo.
   **Explore our services**: six leaning photo cards (kinds with places first, then Coming soon ones, each in the team's
-  order; three across, the first is the featured card, much wider and standing taller; the type's photo, fading in
+  order; six three across are one leaning mosaic: three columns of two whose heights interlock, the featured first card
+  the largest at the top left, the block leaning as one so its gaps run straight; fewer, rows of three, the first wider
+  and standing taller; on a phone two even; the type's photo, fading in
   over its colour and 3D picture, the gym photo for gyms, else its 3D picture; deep navy along the foot and a light navy
-  veil over the rest, so photos from anywhere look like one set), each saying how many places are in the
+  veil over the rest, so photos from anywhere look like one set; under the mouse it lifts, the photo draws closer and
+  brightens, the edge lights gold and the icon's disc turns gold), each saying on navy glass with a gold light how many places are in the
   chosen area, else in its dzongkhag, else in Bhutan (never "none"; shrinking a little rather than cut off), a long
   name a little smaller rather than broken inside a word; soft shapes stand in until the kinds and the places have both
   loaded; **View all services** opens Find services, which has every kind.
   **Organisations near you**: the night-time OpenStreetMap card in navy and gold, in a fine gold-to-blue frame, a pin
   for every verified place in the area; its title the town's name in gold (Bhutan until known) and a pill with the
   counts ("1 place in Chang Lam · 10 in Thimphu", "41 places across Bhutan"; Explore from a tablet's width; never cut
-  off). On a computer it is a low band (360 high): the words at the left, the town and its pins to their right; on a
+  off), "Health Pro across" or "Health Pro in" over the title; under the pill, when the map shows a different number,
+  how many it pins ("18 pinned on this map": a place with no spot has no pin; still no town named before the area is
+  known); on a computer the kinds on the map (the most first, three, then "+N more"), each opening its places in Find
+  services. The keyboard reaches every pin (Enter opens it); a lit pin lifts on a soft gold ring.
+  On a computer it is a low band (360 high): the words at the left, the town and its pins to their right; on a
   tablet (400) and phone (420) the words sit under the map. It moves on the page's 2 s beat: the view sways, light
   traffic runs down the main roads, street lights twinkle, the town centre's glow breathes and the frame's gold travels
   round; the words rise in. Still with Reduce motion.
-  Then **Why choose us** (sand band, four alike white cards, each with its 3D picture (`Art3D`) on a pale gold disc and
-  a line on what it means), **How it works** (on a white band across the page, edged in fine sand rules; five numbered
+  Then **Why choose us** (sand band, four alike white cards, each with an outlined icon in navy on a white disc ringed in
+  gold, the steps' look (`_IconBadge`; no 3D emoji), lit navy into blue under the mouse, and a line on what it means),
+  **How it works** (for every kind of service: Sign up, Find a service, Choose a package, Pay your way, Reach your goals;
+  on a white band across the page, edged in fine sand rules; five numbered
   steps on a curving line, down the middle on a tablet; the light walks one every 2 s, tap a number to move it; steps
-  it has passed are edged in gold, the lit one fades to navy into blue and grows a little), **Membership plans** (three cards, Monthly navy into blue with a gold button, no prices; each button "Find
-  a service"), **FAQs** (numbered, one open at a time, the first open to begin with) with **What members say** beside
+  it has passed are edged in gold, the lit one fades to navy into blue and grows a little), **Packages and plans** (each
+  place's own: Try it first, a free trial of up to 30 days where a place offers one; Monthly, 1 to 3 months, navy into
+  blue with a gold button; Long term, 6 to 24 months; no prices; each button "Find a service"; under them what each
+  place's page shows: packages and prices, opening hours, classes, trainers), **FAQs** (numbered, one open at a time,
+  the first open to begin with, the open one on a soft cream panel, its answer fading in) with **What members say** beside
   them, as tall as the questions: the design's quote card of members' reviews of Health Pro that the team has shown
-  (newest first, up to six, ‹ › through them; first name and initial, initials for a photo, stars; the quote midway
-  between its label and the arrows), or the "Still have
-  a question?" card until there are some; the navy-to-blue "Ready to start your wellness journey?" band (Join now /
-  Run a service? Register it), the navy footer (Quick links, Support, Get started) and a back-to-top button.
+  (newest first, up to six, ‹ › through them; first name and initial, initials for a photo, stars and the month; the
+  quote midway between its label and the arrows; never a "(Test)" sample), or the "Still have
+  a question?" card until there are some (with what each place's page has: how to contact it, directions, hours); the
+  navy-to-blue "Ready to start your wellness journey?" band, a mountain trail (`journey.jpg`) showing through the navy at
+  its right (Join now, white / Run a service? Register it, a white outline), the navy footer under a fine gold rule (the
+  logo, a line on what Health Pro is; Quick links, Support, Get started) and a back-to-top button.
   Motion: as the page opens the bar slides down, the headline rises line by line, and the photo swells in while its
   orbit, ring and dots draw in. Then, on the page's 2 s beat (resting a moment between beats and while scrolled away),
   the glow drifts, the touches float round the still photo (it never moves), the beads glide round the orbit, a gold
   gleam crosses "Stronger body." every 8 s and the search arrow ripples every 4 s. Sections rise into view as their
   gold rules draw out, Why choose us and plan cards lift under the mouse, and the last band's clouds sway.
   - Check: real numbers only (no ratings or member counts); quotes only from real members' reviews the team has shown
-    (plus the "(Test)" samples until removed); at most six kinds of service; a type with no places says Coming soon,
+    (never the "(Test)" samples); the map says how many it pins when that isn't its count; at most six kinds of service; a type with no places says Coming soon,
     and no card or pill says "none"; the area carries over to Services; the browser asks for location as the page
     opens, never after a no; nothing moves with Reduce motion; the keyboard reaches everything the mouse does. Only the
     logo and Log in / Sign up in its bar: no section links, theme switch, search or Ask AI.
 - **Find services** (`/gyms`), in the Welcome page's look (`WelcomeTheme`; light only): its top is the Welcome hero
-  (eyebrow, "Find your service" ending in gold, counts on frosted white, the gym photo in a blue-and-gold ring on a
-  computer, the filters on a white card). Choose a service (only types with places), then its places. Location: places within
+  (eyebrow, "Find your service" ending in gold, counts on frosted white, a photo in a blue-and-gold ring on a
+  computer, the filters on a white card). Once a service is chosen, that photo is the service's own cover photo
+  (Admin → Service types); without one, the gym photo for gyms, else the service's colour and 3D picture. The
+  choose-a-service step keeps the gym photo. Choose a service (only types with places), then its places. Location: places within
   25 km (5, 10, 50 km or Anywhere), nearest first; without location, all. Each place: cover photo, price range, Open
   now (Bhutan time), distance. Filter by name/town, service offered, dzongkhag and area, budget; sort by price or name.
   - Check: only verified places; a turned-off type isn't offered; Open now matches the hours.

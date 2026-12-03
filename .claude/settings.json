@@ -116,7 +116,9 @@
       "Bash(exit 0)",
       "Bash(CLIPS=0,1150,2300,3450 CLIP_H=1150 node shot.mjs http://localhost:3005/welcome __TRACKED_VAR__/n.png 1440 5600 60000)",
       "Bash(CLIPS=0,2350,3550 CLIP_H=1200 SCALE=1 node shot.mjs http://localhost:3005/welcome __TRACKED_VAR__/p.png 390 9000 60000)",
-      "Bash(CLIPS=2350,3550 CLIP_H=1200 SCALE=1 node shot.mjs http://localhost:3005/welcome __TRACKED_VAR__/p.png 390 4800 60000)"
+      "Bash(CLIPS=2350,3550 CLIP_H=1200 SCALE=1 node shot.mjs http://localhost:3005/welcome __TRACKED_VAR__/p.png 390 4800 60000)",
+      "Bash(python3 -c \"import playwright; print\\('pw ok'\\)\")",
+      "Bash(curl -s -L -o journey.jpg -w \"journey %{http_code} %{size_download}\\\\n\" \"https://images.unsplash.com/photo-1551632811-561732d1e306?w=1400&h=700&fit=crop&crop=entropy&q=55&fm=pjpg\")"
     ],
     "deny": [
       "Read(**/*.docx)",

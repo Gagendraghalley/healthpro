@@ -669,11 +669,15 @@ class GymPhotoPlaceholder extends StatelessWidget {
 // ─── The list of gyms ──────────────────────────────────────────────────────
 
 /// The top of the list of gyms (or pools, or every service), on navy over
-/// the gym photo: what the page is for, how many there are (in how many
-/// dzongkhags, how many open now), and [filters] on a card under them.
+/// the kind's cover photo (_ServiceCover): what the page is for, how many
+/// there are (in how many dzongkhags, how many open now), and [filters] on a
+/// card under them.
 class GymListHeader extends StatelessWidget {
   final int gyms;
   final int places;
+
+  /// The kind of service listed, for its cover photo; null for every kind.
+  final VenueType? type;
 
   /// Null when no gym has given its hours.
   final int? openNow;
@@ -692,6 +696,7 @@ class GymListHeader extends StatelessWidget {
     required this.places,
     required this.openNow,
     required this.filters,
+    this.type,
     this.badge = 'VERIFIED SERVICES',
     this.accent = 'service',
     this.blurb = 'Compare packages, prices and opening hours, then join in the app or at the front desk.',
@@ -730,7 +735,7 @@ class GymListHeader extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          const Positioned.fill(child: _SlowZoom(child: GymPhoto('gym', alignment: Alignment(0.6, -0.2)))),
+          Positioned.fill(child: _SlowZoom(child: _ServiceCover(type: type))),
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -833,8 +838,8 @@ class GymListHeader extends StatelessWidget {
   /// In the Welcome page's look (WelcomeTheme), as its hero: on a cream
   /// panel with its soft blue and gold light, the eyebrow between gold rules,
   /// "Find your service" ending in gold, the words, the counts on a pane of
-  /// frosted white, and (on a computer) the gym photo in a blue-and-gold
-  /// ring; then the filters on a white card, as its search.
+  /// frosted white, and (on a computer) the kind's cover photo in a
+  /// blue-and-gold ring; then the filters on a white card, as its search.
   Widget _welcome(
     BuildContext context, {
     required List<(int, String)> stats,
@@ -942,7 +947,7 @@ class GymListHeader extends StatelessWidget {
                     children: [
                       Expanded(child: words),
                       const SizedBox(width: 32),
-                      rise(2, const _RingedPhoto(size: 210)),
+                      rise(2, _RingedPhoto(size: 210, type: type)),
                       const SizedBox(width: 12),
                     ],
                   )
@@ -972,13 +977,14 @@ class GymListHeader extends StatelessWidget {
   }
 }
 
-/// The gym photo in a circle, as on the Welcome page: a fine ring running
-/// from the cross's blue into the logo's gold, on a soft navy shadow; the
-/// photo drawing slowly closer.
+/// The kind's cover photo (_ServiceCover) in a circle, as on the Welcome
+/// page: a fine ring running from the cross's blue into the logo's gold, on
+/// a soft navy shadow; the photo drawing slowly closer.
 class _RingedPhoto extends StatelessWidget {
   final double size;
+  final VenueType? type;
 
-  const _RingedPhoto({required this.size});
+  const _RingedPhoto({required this.size, required this.type});
 
   @override
   Widget build(BuildContext context) {
@@ -998,8 +1004,75 @@ class _RingedPhoto extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(4),
         decoration: const BoxDecoration(shape: BoxShape.circle, color: WelcomeColors.cream),
-        child: const ClipOval(child: _SlowZoom(child: GymPhoto('gym', alignment: Alignment(0.6, -0.2)))),
+        child: ClipOval(child: _SlowZoom(child: _ServiceCover(type: type, artSize: size * 0.42))),
       ),
+    );
+  }
+}
+
+/// The kind of service's own cover photo, as the team set it in Service
+/// types, coming in over its colour and 3D picture (never empty while it
+/// loads, or if it can't). Without one: the gym photo for gyms, else the
+/// colour and picture. Every kind at once ([type] null): the gym photo.
+class _ServiceCover extends StatelessWidget {
+  final VenueType? type;
+
+  /// The 3D picture's size; null for none (the colour alone, under words).
+  final double? artSize;
+
+  const _ServiceCover({required this.type, this.artSize});
+
+  @override
+  Widget build(BuildContext context) {
+    final type = this.type;
+    final photo = type?.photo;
+    if (type == null || (photo == null && type.key == gymVenueType)) {
+      return const GymPhoto('gym', alignment: Alignment(0.6, -0.2));
+    }
+    final accent = type.colorOr(BrandColors.navy);
+    final art = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(accent, Colors.white, 0.45)!, Color.lerp(accent, BrandColors.navy, 0.35)!],
+        ),
+      ),
+      child: switch (artSize) {
+        null => const SizedBox.expand(),
+        final art => Center(
+            child: Image.asset(
+              type.artAsset,
+              package: 'health_pro_core',
+              width: art,
+              height: art,
+              filterQuality: FilterQuality.medium,
+              excludeFromSemantics: true,
+              errorBuilder: (_, __, ___) => Icon(type.iconData, size: art * 0.6, color: Colors.white),
+            ),
+          ),
+      },
+    );
+    if (photo == null) return art;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        art,
+        Image.network(
+          photo,
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+          frameBuilder: (context, image, frame, synchronous) => synchronous
+              ? image
+              : AnimatedOpacity(
+                  opacity: frame == null ? 0 : 1,
+                  duration: Motion.of(context, Motion.card),
+                  curve: Motion.ease,
+                  child: image,
+                ),
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+      ],
     );
   }
 }

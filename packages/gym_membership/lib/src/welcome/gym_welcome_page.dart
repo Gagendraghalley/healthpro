@@ -77,7 +77,8 @@ class _GymWelcomePageState extends ConsumerState<GymWelcomePage> {
     final section = key.currentContext;
     final box = section?.findRenderObject();
     if (section == null || box is! RenderBox || !_scroll.hasClients) return;
-    final barBottom = MediaQuery.paddingOf(section).top + _NavBar.heightFor(_Layout(MediaQuery.sizeOf(section).width));
+    // Down the page the bar is its lower self.
+    final barBottom = MediaQuery.paddingOf(section).top + _NavBar.heightFor(_Layout(MediaQuery.sizeOf(section).width), scrolled: true);
     final target = _topOnScreen(section, box) + _scroll.offset - barBottom - _RevealState.rise - 8;
     _scroll.animateTo(
       target.clamp(0.0, _scroll.position.maxScrollExtent),
@@ -148,7 +149,7 @@ class _GymWelcomePageState extends ConsumerState<GymWelcomePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Hero(layout: layout, onExplore: () => _scrollTo(_servicesKey)),
+                  _Hero(layout: layout, onExplore: () => _scrollTo(_servicesKey), onToMap: () => _scrollTo(_placesKey)),
                   _Reveal(
                     child: _Services(key: _servicesKey, layout: layout, serviceLinks: serviceLinks, onFindGym: _findGym),
                   ),
@@ -532,7 +533,7 @@ class _Intro extends StatelessWidget {
 
 /// How a button looks: navy running into the logo's blue (the main action),
 /// polished gold, white (on navy) or a navy outline.
-enum _Look { navy, gold, white, outline }
+enum _Look { navy, gold, white, outline, ghost }
 
 /// A rounded button with an arrow that steps forward under the mouse, as it
 /// rises a little and (navy, gold) glows.
@@ -568,6 +569,14 @@ class _ButtonState extends State<_Button> {
       _Look.gold => (_C.metal, _C.gold, _C.navy, null, _C.gold),
       _Look.white => (null, hover ? _C.pale : Colors.white, _C.navy, null, null),
       _Look.outline => (null, hover ? _C.navy.withValues(alpha: 0.06) : Colors.transparent, _C.navy, _C.navy.withValues(alpha: 0.7), null),
+      // On navy: a white outline, filling a little under the mouse.
+      _Look.ghost => (
+          null,
+          hover ? Colors.white.withValues(alpha: 0.1) : Colors.transparent,
+          Colors.white,
+          Colors.white.withValues(alpha: hover ? 0.85 : 0.45),
+          null
+        ),
     };
     final duration = Motion.of(context, Motion.hover);
     final height = widget.compact ? 42.0 : 50.0;
@@ -638,7 +647,9 @@ class _ButtonState extends State<_Button> {
 /// searching is on Find services, registering as a professional in the
 /// footer and the last call.
 class _NavBar extends StatelessWidget {
-  static double heightFor(_Layout layout) => layout.wide ? 80 : 70;
+  /// Its height: a little lower once the page has [scrolled] under it, so it
+  /// keeps out of the way while reading.
+  static double heightFor(_Layout layout, {bool scrolled = false}) => layout.wide ? (scrolled ? 66 : 80) : (scrolled ? 60 : 70);
 
   final _Layout layout;
   final bool scrolled;
@@ -653,16 +664,23 @@ class _NavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final duration = Motion.of(context, Motion.card);
     final bar = AnimatedContainer(
-      duration: Motion.of(context, Motion.hover),
+      duration: duration,
+      curve: Motion.ease,
       decoration: BoxDecoration(
         color: scrolled ? _C.cream : _C.cream.withValues(alpha: 0),
         border: Border(bottom: BorderSide(color: scrolled ? _C.line.withValues(alpha: 0.8) : Colors.transparent)),
-        boxShadow: [if (scrolled) BoxShadow(color: _C.navy.withValues(alpha: 0.08), blurRadius: 24, offset: const Offset(0, 6))],
+        boxShadow: [
+          BoxShadow(color: _C.navy.withValues(alpha: scrolled ? 0.06 : 0), blurRadius: 18, offset: const Offset(0, 4)),
+          BoxShadow(color: _C.navy.withValues(alpha: scrolled ? 0.04 : 0), blurRadius: 2, offset: const Offset(0, 1)),
+        ],
       ),
       padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-      child: SizedBox(
-        height: heightFor(layout),
+      child: AnimatedContainer(
+        duration: duration,
+        curve: Motion.ease,
+        height: heightFor(layout, scrolled: scrolled),
         child: _Frame(
           layout: layout,
           child: Row(
@@ -681,9 +699,16 @@ class _NavBar extends StatelessWidget {
                       onTap: onHome,
                       child: MouseRegion(
                         cursor: SystemMouseCursors.click,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: layout.medium ? const HealthProBarLogo() : const HealthProLogo(height: 34),
+                        // A touch smaller in the lower bar.
+                        child: AnimatedScale(
+                          scale: scrolled ? 0.9 : 1,
+                          alignment: Alignment.centerLeft,
+                          duration: duration,
+                          curve: Motion.ease,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: layout.medium ? const HealthProBarLogo() : const HealthProLogo(height: 34),
+                          ),
                         ),
                       ),
                     ),
@@ -722,13 +747,14 @@ class _NavBar extends StatelessWidget {
 class _Hero extends StatelessWidget {
   final _Layout layout;
   final VoidCallback onExplore;
+  final VoidCallback onToMap;
 
-  const _Hero({required this.layout, required this.onExplore});
+  const _Hero({required this.layout, required this.onExplore, required this.onToMap});
 
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top + _NavBar.heightFor(layout);
-    final words = _HeroWords(layout: layout, onExplore: onExplore);
+    final words = _HeroWords(layout: layout, onExplore: onExplore, onToMap: onToMap);
     final beside = layout.heroBeside;
     final art = LayoutBuilder(
       builder: (context, box) {
@@ -886,7 +912,10 @@ class _HeroWords extends ConsumerStatefulWidget {
   final _Layout layout;
   final VoidCallback onExplore;
 
-  const _HeroWords({required this.layout, required this.onExplore});
+  /// Down to the map (Organisations near you), once an area is chosen.
+  final VoidCallback onToMap;
+
+  const _HeroWords({required this.layout, required this.onExplore, required this.onToMap});
 
   @override
   ConsumerState<_HeroWords> createState() => _HeroWordsState();
@@ -930,11 +959,23 @@ class _HeroWordsState extends ConsumerState<_HeroWords> {
     });
     if (!mounted) return;
     setState(() => _locating = false);
-    // Where they are, rather than an area picked before.
-    if (ok) ref.read(servicesAreaProvider.notifier).state = null;
+    // Where they are, rather than an area picked before; then down to its map.
+    if (ok) {
+      ref.read(servicesAreaProvider.notifier).state = null;
+      _toMap();
+    }
   }
 
-  void _choose(ServicesArea area) => ref.read(servicesAreaProvider.notifier).state = area;
+  /// An area chosen (the drop-down or Jump to): down to its map.
+  void _choose(ServicesArea area) {
+    ref.read(servicesAreaProvider.notifier).state = area;
+    _toMap();
+  }
+
+  /// After the frame that shows the area, so the map is already its town.
+  void _toMap() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onToMap();
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -961,6 +1002,15 @@ class _HeroWordsState extends ConsumerState<_HeroWords> {
         if (v.dzongkhag != dzongkhag) v.dzongkhag,
     }.toList()
       ..sort();
+    // Under the search, a tap away: the three dzongkhags with the most
+    // places (real counts), the most first.
+    final perDzongkhag = <String, int>{};
+    for (final v in venues) {
+      perDzongkhag[v.dzongkhag] = (perDzongkhag[v.dzongkhag] ?? 0) + 1;
+    }
+    final busiest = (perDzongkhag.entries.toList()..sort((a, b) => a.value != b.value ? b.value.compareTo(a.value) : a.key.compareTo(b.key)))
+        .take(3)
+        .toList();
 
     Widget entry(String label, ServicesArea area) {
       final on = shown == area;
@@ -1049,6 +1099,27 @@ class _HeroWordsState extends ConsumerState<_HeroWords> {
           locate: _LocateButton(located: here != null, locating: _locating, word: widget.layout.medium, onPressed: _useMyLocation),
           onGo: widget.onExplore,
         ),
+        if (busiest.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(left: 4, right: 2),
+                child: Text('Jump to', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _C.body)),
+              ),
+              for (final MapEntry(key: name, value: n) in busiest)
+                _AreaChip(
+                  label: name,
+                  count: n,
+                  on: shown == (dzongkhag: name, town: null),
+                  onTap: () => _choose((dzongkhag: name, town: null)),
+                ),
+            ],
+          ),
+        ],
       ],
     );
 
@@ -1558,6 +1629,79 @@ class _LocateButtonState extends State<_LocateButton> {
 /// and glowing blue under the mouse, its arrow stepping forward. Every other
 /// beat of the page a soft blue ring ripples out from it, asking to be
 /// pressed (not under the mouse, nor with Reduce motion).
+/// One of the dzongkhags under the search: a pin, its name and how many
+/// places it has, on a pale pill that lights the logo's blue under the mouse
+/// or the keyboard's focus; navy once it is the area shown.
+class _AreaChip extends StatefulWidget {
+  final String label;
+  final int count;
+  final bool on;
+  final VoidCallback onTap;
+
+  const _AreaChip({required this.label, required this.count, required this.on, required this.onTap});
+
+  @override
+  State<_AreaChip> createState() => _AreaChipState();
+}
+
+class _AreaChipState extends State<_AreaChip> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.on;
+    final lit = _hover && !on;
+    return Semantics(
+      button: true,
+      selected: on,
+      label: '${widget.label}, ${widget.count} ${widget.count == 1 ? 'place' : 'places'}',
+      excludeSemantics: true,
+      child: Pressable(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: widget.onTap,
+            onHover: (h) => setState(() => _hover = h),
+            onFocusChange: (h) => setState(() => _hover = h),
+            customBorder: const StadiumBorder(),
+            splashFactory: NoSplash.splashFactory,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            child: AnimatedContainer(
+              duration: Motion.of(context, Motion.hover),
+              curve: Motion.ease,
+              padding: const EdgeInsets.fromLTRB(9, 6, 12, 6),
+              decoration: BoxDecoration(
+                color: on ? _C.navy : (lit ? Colors.white : Colors.white.withValues(alpha: 0.62)),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: on ? _C.navy : (lit ? _C.blue.withValues(alpha: 0.55) : _C.line)),
+                boxShadow: [if (lit) BoxShadow(color: _C.blue.withValues(alpha: 0.14), blurRadius: 12, offset: const Offset(0, 4))],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.place_outlined, size: 15, color: on ? _C.goldLight : (lit ? _C.blueText : _C.goldText)),
+                  const SizedBox(width: 5),
+                  Text(widget.label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? Colors.white : _C.ink)),
+                  const SizedBox(width: 7),
+                  Text(
+                    '${widget.count}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: on ? _C.goldLight : _C.goldText,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _RoundArrow extends StatefulWidget {
   final String tooltip;
   final VoidCallback onPressed;
@@ -1890,6 +2034,7 @@ class _HeroArtState extends State<_HeroArt> with SingleTickerProviderStateMixin 
               final e = _t.value;
               final swell = _part(e, 0, 0.7, Curves.easeOutBack);
               return Stack(
+                clipBehavior: Clip.none,
                 children: [
                   Positioned.fill(child: CustomPaint(painter: _HeroTouches(d, front: false, entrance: e, drift: drift))),
                   Positioned(
@@ -2306,7 +2451,7 @@ class _Services extends ConsumerWidget {
             child: _Collage(
               layout: layout,
               count: shown,
-              card: (i, _) => _RevealItem(order: i, child: const _TypeCardWaiting()),
+              card: (i, _, lean) => _RevealItem(order: i, child: _TypeCardWaiting(lean: lean)),
             ),
           )
         : types.isEmpty
@@ -2314,13 +2459,14 @@ class _Services extends ConsumerWidget {
             : _Collage(
                 layout: layout,
                 count: types.length,
-                card: (i, featured) {
+                card: (i, featured, lean) {
                   final t = types[i];
                   return _RevealItem(
                     order: i,
                     child: _TypeCard(
                       compact: !layout.medium,
                       featured: featured,
+                      lean: lean,
                       type: t,
                       none: (count[t.key] ?? 0) == 0,
                       countText: _placesText(
@@ -2352,18 +2498,66 @@ class _Services extends ConsumerWidget {
   }
 }
 
-/// The kinds' cards in rows of three (two on a phone), of uneven widths and
-/// heights, every other row stepped across, as the design lays them. Three
-/// across, the first card is the featured one, as in the user's design:
-/// much wider, and standing taller than the two beside it.
+/// The kinds' cards. Six three across: one leaning block of three columns
+/// whose two cards each interlock in height (the featured first card the
+/// largest, at the top left), the block leaning as one so its gaps run
+/// straight. Otherwise rows of three (two on a phone), of uneven widths and
+/// heights, every other row stepped across, as the design lays them; three
+/// across, the first card is the featured one, as in the user's design: much
+/// wider, and standing taller than the two beside it.
 class _Collage extends StatelessWidget {
   final _Layout layout;
   final int count;
 
-  /// The [i]th card; [featured] for the large first one.
-  final Widget Function(int i, bool featured) card;
+  /// The [i]th card; [featured] for the large first one; [lean] when the
+  /// card leans by itself (not inside the leaning block).
+  final Widget Function(int i, bool featured, bool lean) card;
 
   const _Collage({required this.layout, required this.count, required this.card});
+
+  /// The block's columns: each one's width, and its two cards' shares of
+  /// its height (top, bottom), so no two neighbours line up.
+  static const _columns = [
+    (13, [0.6, 0.4]),
+    (10, [0.42, 0.58]),
+    (10, [0.53, 0.47]),
+  ];
+
+  Widget _mosaic(double tall) {
+    const gap = 16.0;
+    final height = tall * 2.3;
+    return Padding(
+      // Room at the sides for the lean.
+      padding: const EdgeInsets.symmetric(horizontal: 22),
+      child: Transform(
+        alignment: Alignment.center,
+        transform: _TypeCard.leaning,
+        child: SizedBox(
+          height: height,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (c, (flex, shares)) in _columns.indexed) ...[
+                if (c > 0) const SizedBox(width: gap),
+                Expanded(
+                  flex: flex,
+                  child: Column(
+                    children: [
+                      for (final (r, share) in shares.indexed) ...[
+                        if (r > 0) const SizedBox(height: gap),
+                        // Read across: the top row first, then the one under it.
+                        SizedBox(height: (height - gap) * share, child: card(c + r * 3, c == 0 && r == 0, false)),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   static const _widths3 = [
     [15, 9, 9],
@@ -2381,6 +2575,7 @@ class _Collage extends StatelessWidget {
       builder: (context, box) {
         final across = box.maxWidth >= 560 ? 3 : 2;
         final tall = layout.wide ? 176.0 : (layout.medium ? 150.0 : 124.0);
+        if (across == 3 && count == _columns.length * 2) return _mosaic(tall);
         final rows = <Widget>[];
         for (var start = 0, r = 0; start < count; start += across, r++) {
           final size = math.min(across, count - start);
@@ -2406,8 +2601,8 @@ class _Collage extends StatelessWidget {
                     Expanded(
                       flex: full ? widths[i] : 1,
                       child: feature && i > 0
-                          ? SizedBox(height: height * 0.82, child: card(start + i, false))
-                          : card(start + i, feature && i == 0),
+                          ? SizedBox(height: height * 0.82, child: card(start + i, false, true))
+                          : card(start + i, feature && i == 0, true),
                     ),
                   ],
                   // An unfinished row keeps the others' card sizes.
@@ -2444,6 +2639,9 @@ class _TypeCard extends StatefulWidget {
   /// The large first card: a bigger name.
   final bool featured;
 
+  /// Leaning by itself (false inside the leaning block, which leans for it).
+  final bool lean;
+
   const _TypeCard({
     required this.type,
     required this.countText,
@@ -2451,10 +2649,11 @@ class _TypeCard extends StatefulWidget {
     required this.onTap,
     this.compact = false,
     this.featured = false,
+    this.lean = true,
   });
 
   /// Leaning forward and rising to the right.
-  static Matrix4 get lean => Matrix4.skew(-0.1, -0.035);
+  static Matrix4 get leaning => Matrix4.skew(-0.1, -0.035);
 
   @override
   State<_TypeCard> createState() => _TypeCardState();
@@ -2464,13 +2663,15 @@ class _TypeCard extends StatefulWidget {
 /// leaning shape in the page's sand, a light passing over it (still with
 /// Reduce motion).
 class _TypeCardWaiting extends StatelessWidget {
-  const _TypeCardWaiting();
+  final bool lean;
+
+  const _TypeCardWaiting({this.lean = true});
 
   @override
   Widget build(BuildContext context) {
     return Transform(
       alignment: Alignment.center,
-      transform: _TypeCard.lean,
+      transform: lean ? _TypeCard.leaning : Matrix4.identity(),
       child: Shimmer(
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -2570,7 +2771,7 @@ class _TypeCardState extends State<_TypeCard> {
     );
     return Transform(
       alignment: Alignment.center,
-      transform: _TypeCard.lean,
+      transform: widget.lean ? _TypeCard.leaning : Matrix4.identity(),
       child: AnimatedContainer(
         duration: duration,
         curve: Motion.ease,
@@ -2601,14 +2802,20 @@ class _TypeCardState extends State<_TypeCard> {
                   AnimatedScale(scale: hover ? 1.07 : 1, duration: duration, curve: Motion.ease, child: background),
                   // Deep navy along the foot for the name, and a light navy
                   // veil over the rest, so photos taken in any light look
-                  // like one set in the logo's colours.
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [Color(0xE00C1B31), Color(0x730C1B31), Color(0x240C1B31)],
-                        stops: [0, 0.42, 1],
+                  // like one set in the logo's colours. Under the mouse the
+                  // veil lifts a little and the photo brightens.
+                  AnimatedOpacity(
+                    opacity: hover ? 0.82 : 1,
+                    duration: duration,
+                    curve: Motion.ease,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [Color(0xE60C1B31), Color(0x800C1B31), Color(0x1F0C1B31), Color(0x470C1B31)],
+                          stops: [0, 0.4, 0.78, 1],
+                        ),
                       ),
                     ),
                   ),
@@ -2632,19 +2839,41 @@ class _TypeCardState extends State<_TypeCard> {
                       child: Align(
                         alignment: Alignment.centerRight,
                         // Short of room the count gets a little smaller, never cut off.
+                        // On navy glass with a gold light, as the map's count is;
+                        // quieter when there are none in the area shown.
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
                             decoration: BoxDecoration(
-                              color: _C.paper.withValues(alpha: widget.none ? 0.82 : 0.96),
+                              color: _C.navyDeep.withValues(alpha: widget.none ? 0.42 : 0.6),
                               borderRadius: BorderRadius.circular(999),
-                              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8, offset: const Offset(0, 2))],
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
                             ),
-                            child: Text(
-                              widget.countText,
-                              maxLines: 1,
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: widget.none ? _C.body : _C.navy),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: widget.none ? Colors.white.withValues(alpha: 0.6) : _C.goldLight,
+                                    boxShadow: [if (!widget.none) const BoxShadow(color: _C.goldLight, blurRadius: 6)],
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  widget.countText,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.1,
+                                    color: Colors.white.withValues(alpha: widget.none ? 0.82 : 1),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -2658,15 +2887,23 @@ class _TypeCardState extends State<_TypeCard> {
                     child: _Upright(
                       child: Row(
                         children: [
-                          Container(
-                            width: compact ? 26 : 30,
-                            height: compact ? 26 : 30,
+                          // Its icon on a white disc, polished gold under the mouse.
+                          AnimatedContainer(
+                            duration: duration,
+                            curve: Motion.ease,
+                            width: compact ? 26 : (widget.featured ? 34 : 30),
+                            height: compact ? 26 : (widget.featured ? 34 : 30),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.96),
+                              color: hover ? null : Colors.white.withValues(alpha: 0.96),
+                              gradient: hover ? _C.metal : null,
                               shape: BoxShape.circle,
                               boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 8, offset: const Offset(0, 2))],
                             ),
-                            child: Icon(type.iconData, size: compact ? 14 : 16, color: Color.lerp(accent, _C.navy, 0.15)),
+                            child: Icon(
+                              type.iconData,
+                              size: compact ? 14 : (widget.featured ? 18 : 16),
+                              color: hover ? _C.navy : Color.lerp(accent, _C.navy, 0.15),
+                            ),
                           ),
                           SizedBox(width: compact ? 7 : 9),
                           // Each word whole: on a narrow card the name gets a little
@@ -2862,7 +3099,7 @@ class _TownBand extends ConsumerWidget {
     final size = layout.wide ? 38.0 : (layout.medium ? 32.0 : 25.0);
     final corners = BorderRadius.circular(layout.wide ? 28 : 22);
     final eyebrow = Text(
-      'HEALTH PRO',
+      area == null ? 'HEALTH PRO ACROSS' : 'HEALTH PRO IN',
       style: TextStyle(
         fontSize: layout.medium ? 12.5 : 11.5,
         fontWeight: FontWeight.w700,
@@ -2870,46 +3107,100 @@ class _TownBand extends ConsumerWidget {
         color: Colors.white.withValues(alpha: 0.8),
       ),
     );
-    final caption = Padding(
-      padding: aside ? const EdgeInsets.fromLTRB(56, 0, 24, 0) : EdgeInsets.fromLTRB(24, 0, 24, layout.medium ? 32 : 30),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: aside ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-        children: [
-          // A short gold rule leads the words in from the left.
-          if (aside)
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(width: 28, height: 1.5, color: _C.goldLight),
-              const SizedBox(width: 12),
+    // The kinds of service, to name those on the map; each opens its places
+    // in Find services, in the area shown.
+    final kinds = {for (final t in ref.watch(venueTypesProvider).valueOrNull ?? const <VenueType>[]) t.key: t};
+    void openKind(VenueType type) {
+      if (area != null) ref.read(servicesAreaProvider.notifier).state = area;
+      context.push('${GymRoutes.gyms}?type=${Uri.encodeQueryComponent(type.key)}');
+    }
+
+    // The words, given the places the map pinned: how many the map itself
+    // shows when that isn't what the pill counts ("22 pinned on this map":
+    // the pill counts Bhutan until their area is known, the map shows one
+    // town, still unnamed; and a place with no spot given has no pin), and on
+    // a computer its kinds of service, the most first, each opening its
+    // places.
+    Widget caption(List<Venue> pinned) {
+      final note = pinned.isEmpty || pinned.length == counted.length ? null : '${pinned.length} pinned on this map';
+      final perKind = <String, int>{};
+      for (final v in pinned) {
+        if (kinds.containsKey(v.type)) perKind[v.type] = (perKind[v.type] ?? 0) + 1;
+      }
+      final onMap = perKind.entries.toList()
+        ..sort((a, b) => a.value != b.value ? b.value.compareTo(a.value) : kinds[a.key]!.name.compareTo(kinds[b.key]!.name));
+      return Padding(
+        padding: aside ? const EdgeInsets.fromLTRB(56, 0, 24, 0) : EdgeInsets.fromLTRB(24, 0, 24, layout.medium ? 32 : 30),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: aside ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          children: [
+            // A short gold rule leads the words in from the left.
+            if (aside)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 28, height: 1.5, color: _C.goldLight),
+                const SizedBox(width: 12),
+                eyebrow,
+              ])
+            else
               eyebrow,
-            ])
-          else
-            eyebrow,
-          SizedBox(height: aside ? 14 : 10),
-          // The map's title: the town's name in gold (the section's heading
-          // says the rest), fading over to their town once it's known.
-          AnimatedSwitcher(
-            duration: Motion.of(context, Motion.card),
-            layoutBuilder: (current, previous) => Stack(
-              alignment: aside ? Alignment.centerLeft : Alignment.center,
-              children: [...previous, if (current != null) current],
+            SizedBox(height: aside ? 12 : 8),
+            // The map's title: the town's name in gold (the section's heading
+            // says the rest), fading over to their town once it's known.
+            AnimatedSwitcher(
+              duration: Motion.of(context, Motion.card),
+              layoutBuilder: (current, previous) => Stack(
+                alignment: aside ? Alignment.centerLeft : Alignment.center,
+                children: [...previous, if (current != null) current],
+              ),
+              child: Text(
+                place,
+                key: ValueKey(place),
+                textAlign: aside ? TextAlign.start : TextAlign.center,
+                style: _titleStyle(size * 1.25, color: _C.goldLight).copyWith(shadows: const [Shadow(color: Color(0x99000000), blurRadius: 24)]),
+              ),
             ),
-            child: Text(
-              place,
-              key: ValueKey(place),
-              textAlign: aside ? TextAlign.start : TextAlign.center,
-              style: _titleStyle(size * 1.25, color: _C.goldLight).copyWith(shadows: const [Shadow(color: Color(0x99000000), blurRadius: 24)]),
-            ),
-          ),
-          // How many places are on the map: in the area, and in its dzongkhag
-          // when that has more (across Bhutan until the area is known).
-          if (counts.isNotEmpty) ...[
-            SizedBox(height: aside ? 22 : (layout.medium ? 16 : 12)),
-            _PlacesPill(text: counts, explore: layout.medium, onTap: onFindGym),
+            // How many places there are: in the area, and in its dzongkhag
+            // when that has more (across Bhutan until the area is known).
+            if (counts.isNotEmpty) ...[
+              SizedBox(height: aside ? 20 : (layout.medium ? 14 : 10)),
+              _PlacesPill(text: counts, explore: layout.medium, onTap: onFindGym),
+            ],
+            if (note != null) ...[
+              const SizedBox(height: 10),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.push_pin_outlined, size: 13, color: Colors.white.withValues(alpha: 0.55)),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      note,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.66)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (aside && onMap.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final e in onMap.take(3))
+                    _KindChip(icon: kinds[e.key]!.iconData, label: kinds[e.key]!.name, count: e.value, onTap: () => openKind(kinds[e.key]!)),
+                  if (onMap.length > 3) _KindChip(label: '+${onMap.length - 3} more', onTap: onFindGym),
+                ],
+              ),
+            ],
           ],
-        ],
-      ),
-    );
+        ),
+      );
+    }
+
     // A fine frame of the logo's gold running into its blue.
     const edge = 1.6;
     return Padding(
@@ -2984,6 +3275,76 @@ class _TownBand extends ConsumerWidget {
   }
 }
 
+/// One of the kinds of service on the map, beside it: its icon, its name
+/// and how many of its places are pinned, on dark glass edged in gold that
+/// brightens under the mouse and with the keyboard's focus.
+class _KindChip extends StatefulWidget {
+  final IconData? icon;
+  final String label;
+  final int? count;
+  final VoidCallback onTap;
+
+  const _KindChip({this.icon, required this.label, this.count, required this.onTap});
+
+  @override
+  State<_KindChip> createState() => _KindChipState();
+}
+
+class _KindChipState extends State<_KindChip> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    const gold = _C.goldLight;
+    final count = widget.count;
+    return Semantics(
+      button: true,
+      label: count == null ? widget.label : '${widget.label}, $count on the map',
+      excludeSemantics: true,
+      child: Pressable(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: widget.onTap,
+            onHover: (on) => setState(() => _hover = on),
+            onFocusChange: (on) => setState(() => _hover = on),
+            customBorder: const StadiumBorder(),
+            splashFactory: NoSplash.splashFactory,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            child: AnimatedContainer(
+              duration: Motion.of(context, Motion.hover),
+              curve: Motion.ease,
+              padding: EdgeInsets.fromLTRB(widget.icon == null ? 12 : 9, 6, 12, 6),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: _hover ? 0.14 : 0.06),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: gold.withValues(alpha: _hover ? 0.6 : 0.22)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.icon != null) ...[Icon(widget.icon, size: 14, color: gold), const SizedBox(width: 6)],
+                  Text(
+                    widget.label,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: _hover ? 1 : 0.88)),
+                  ),
+                  if (count != null) ...[
+                    const SizedBox(width: 7),
+                    Text(
+                      '$count',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: gold, fontFeatures: [FontFeature.tabularFigures()]),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ─── Why choose us ─────────────────────────────────────────────────────────
 
 /// Why choose us, on the design's sand band: what Health Pro is on the
@@ -2997,13 +3358,13 @@ class _WhyUs extends StatelessWidget {
 
   const _WhyUs({super.key, required this.layout, required this.onLearnMore});
 
-  /// Each point's 3D picture (as the app's menu has), the flat icon if it
-  /// can't be shown, its words and a line on what it means.
+  /// Each point's icon (the page's one icon look, _IconBadge), its words and
+  /// a line on what it means.
   static const points = [
-    (Art3D.checkMark, Icons.verified_user_rounded, 'Find trusted organisations', 'Every place is checked by our team first.'),
-    (Art3D.phoneScan, Icons.event_available_rounded, 'Join services easily', 'Ask to join online; check in with your QR code.'),
-    (Art3D.handshake, Icons.groups_rounded, 'Be part of a healthy community', 'Book classes and choose your trainer.'),
-    (Art3D.chartIncreasing, Icons.emoji_events_rounded, 'Track your wellness journey', 'Your package, visits and progress in one place.'),
+    (Icons.verified_outlined, 'Find trusted organisations', 'Every place is checked by our team before it shows.'),
+    (Icons.how_to_reg_outlined, 'Join services easily', 'Ask to join online, or sign up at the place itself.'),
+    (Icons.groups_outlined, 'Be part of a healthy community', 'Classes, trainers and people who share your goals.'),
+    (Icons.trending_up_rounded, 'Track your wellness journey', 'Your packages, visits and progress in one place.'),
   ];
 
   @override
@@ -3016,14 +3377,14 @@ class _WhyUs extends StatelessWidget {
       // Two lines beside the cards, as the design has it.
       titleSize: layout.titleSize * 0.8,
       text: 'Health Pro brings members, trainers and services together on one platform built for Bhutan. '
-          'Memberships, check-ins and payments live in one place, so you can focus on staying healthy.',
+          'Packages, visits and payments live in one place, so you can focus on staying healthy.',
       action: _Button(label: 'Learn more', onPressed: onLearnMore),
     );
     final cards = [
-      for (final (i, (art, icon, label, about)) in points.indexed)
+      for (final (i, (icon, label, about)) in points.indexed)
         _RevealItem(
           order: i,
-          child: HoverLift(child: _WhyCard(art: art, icon: icon, label: label, about: about, compact: !layout.medium)),
+          child: HoverLift(child: _WhyCard(icon: icon, label: label, about: about, compact: !layout.medium)),
         ),
     ];
     Widget grid() => Column(
@@ -3119,56 +3480,94 @@ class _SandSwell extends CustomPainter {
   bool shouldRepaint(_SandSwell old) => old.corner != corner;
 }
 
-/// One of Why choose us' cards, white so it stands off the sand: its 3D
-/// picture on a pale gold disc, over its words and a line on what it means;
-/// a little smaller type on a phone ([compact]), so long words never break.
-class _WhyCard extends StatelessWidget {
-  final Art3D art;
+/// The page's one icon look, as the steps of How it works have it: an
+/// outlined icon in navy on a white disc ringed in fine gold; [lit], navy
+/// running into the logo's blue, the icon white.
+class _IconBadge extends StatelessWidget {
+  final IconData icon;
+  final double size;
+  final bool lit;
+
+  const _IconBadge(this.icon, {this.size = 58, this.lit = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: Motion.of(context, Motion.card),
+      curve: Motion.ease,
+      width: size,
+      height: size,
+      decoration: lit
+          ? BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: _C.brandLit,
+              border: Border.all(color: _C.blue),
+              boxShadow: [BoxShadow(color: _C.blue.withValues(alpha: 0.32), blurRadius: 20, spreadRadius: -2, offset: const Offset(0, 8))],
+            )
+          : BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white,
+              border: Border.all(color: _C.gold.withValues(alpha: 0.75), width: 1.4),
+              boxShadow: _C.shadow(alpha: 0.08, blur: 14, dy: 6),
+            ),
+      child: Icon(icon, size: size * 0.44, color: lit ? Colors.white : _C.navy),
+    );
+  }
+}
+
+/// One of Why choose us' cards, white so it stands off the sand: its icon
+/// (_IconBadge, lit under the mouse), over its words and a line on what it
+/// means; a little smaller type on a phone ([compact]), so long words never
+/// break.
+class _WhyCard extends StatefulWidget {
   final IconData icon;
   final String label;
   final String about;
   final bool compact;
 
-  const _WhyCard({required this.art, required this.icon, required this.label, required this.about, this.compact = false});
+  const _WhyCard({required this.icon, required this.label, required this.about, this.compact = false});
+
+  @override
+  State<_WhyCard> createState() => _WhyCardState();
+}
+
+class _WhyCardState extends State<_WhyCard> {
+  bool _hover = false;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 24, 14, 22),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white),
-        boxShadow: _C.shadow(alpha: 0.1, blur: 22, dy: 10),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_C.paper, _C.goldSoft]),
-              border: Border.all(color: Colors.white, width: 2),
-              boxShadow: _C.shadow(alpha: 0.12, blur: 14, dy: 5),
+    final compact = widget.compact;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: AnimatedContainer(
+        duration: Motion.of(context, Motion.card),
+        curve: Motion.ease,
+        padding: const EdgeInsets.fromLTRB(16, 26, 16, 24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _hover ? _C.gold.withValues(alpha: 0.45) : Colors.white),
+          boxShadow: _C.shadow(alpha: 0.1, blur: 22, dy: 10),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.start,
+          children: [
+            _IconBadge(widget.icon, size: compact ? 52 : 58, lit: _hover),
+            const SizedBox(height: 18),
+            Text(
+              widget.label,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: compact ? 14.5 : 15.5, fontWeight: FontWeight.w800, height: 1.3, color: _C.ink),
             ),
-            child: Art3DIcon(art, size: 36, fallback: icon, fallbackColor: _C.blueText),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: compact ? 14.5 : 15.5, fontWeight: FontWeight.w800, height: 1.3, color: _C.ink),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            _noWidow(about),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: compact ? 13 : 13.5, height: 1.5, color: _C.body),
-          ),
-        ],
+            const SizedBox(height: 8),
+            Text(
+              _noWidow(widget.about),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: compact ? 13 : 13.5, height: 1.55, color: _C.body),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3194,12 +3593,14 @@ class _Steps extends StatefulWidget {
 
   const _Steps({super.key, required this.layout});
 
+  // For every kind of service (fitness, wellness, sport, care), not only
+  // gym memberships: what each place offers is its own.
   static const steps = [
-    _Step(Icons.person_add_alt_1_rounded, 'Sign up', 'Create your account in minutes'),
-    _Step(Icons.event_note_rounded, 'Choose a plan', 'Pick a service and a membership plan'),
-    _Step(Icons.payments_outlined, 'Make payment', 'Pay in cash or by mBoB'),
-    _Step(Icons.qr_code_2_rounded, 'Check in', 'Show your QR code at the desk'),
-    _Step(Icons.emoji_events_outlined, 'Achieve goals', 'Keep going, and renew before it ends'),
+    _Step(Icons.person_add_alt_1_outlined, 'Sign up', 'Create your account in minutes'),
+    _Step(Icons.travel_explore_rounded, 'Find a service', 'Fitness, wellness, sport or care, near you'),
+    _Step(Icons.event_note_outlined, 'Choose a package', 'From the packages each place offers'),
+    _Step(Icons.payments_outlined, 'Pay your way', 'At the place, or online by bank QR'),
+    _Step(Icons.emoji_events_outlined, 'Reach your goals', 'Visit, join classes and track your progress'),
   ];
 
   @override
@@ -3496,8 +3897,11 @@ class _PlanKind {
   const _PlanKind(this.icon, this.name, this.about, this.lengths, this.points, {this.featured = false, this.blue = false});
 }
 
-/// Membership plans: the kinds of plan the services sell (each sets its own
-/// prices, so none are shown), the everyday one in navy.
+/// Membership plans: the kinds of package places sell, as each place sets
+/// them (its own packages and prices, so none are shown here), the everyday
+/// one in navy; only what places can offer today (a free trial where a place
+/// gives one, packages of 1 to 24 months). Under them, what every place's
+/// page shows, to compare before joining.
 class _Plans extends StatelessWidget {
   final _Layout layout;
   final VoidCallback onFindGym;
@@ -3505,29 +3909,38 @@ class _Plans extends StatelessWidget {
   const _Plans({required this.layout, required this.onFindGym});
 
   static const kinds = [
-    _PlanKind(Icons.bolt_rounded, 'Short stay', 'Try a service first', 'Day pass – 1 week',
-        ['QR check-in from day one', 'No long commitment'], blue: true),
+    _PlanKind(Icons.bolt_outlined, 'Try it first', 'Where a place offers one', 'Free trial · up to 30 days',
+        ['Ask the place about a trial', 'No long commitment'], blue: true),
     _PlanKind(
-      Icons.calendar_month_rounded,
+      Icons.calendar_month_outlined,
       'Monthly',
       'The everyday choice',
-      '1 month – 3 months',
-      ['Reminder 3 days before the end', 'Renew without losing days'],
+      '1 – 3 months',
+      ['A reminder 3 days before the end', 'Renew without losing days'],
       featured: true,
     ),
-    _PlanKind(Icons.workspace_premium_rounded, 'Long term', 'For the committed', '6 months – 1 year',
-        ['Your card and visits in one place', 'Fewer renewals to think of']),
+    _PlanKind(Icons.workspace_premium_outlined, 'Long term', 'For the committed', '6 – 24 months',
+        ['Pause for travel or illness', 'Fewer renewals to think of']),
+  ];
+
+  /// What every place's page shows.
+  static const facts = [
+    (Icons.sell_outlined, 'Packages and prices'),
+    (Icons.schedule_rounded, 'Opening hours'),
+    (Icons.event_available_outlined, 'Classes'),
+    (Icons.badge_outlined, 'Trainers'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final intro = _Intro(
       layout: layout,
-      eyebrow: 'MEMBERSHIP PLANS',
+      eyebrow: 'PACKAGES AND PLANS',
       title: 'Choose your perfect plan',
       accent: 'perfect plan',
-      text: 'Flexible plans for every health goal. Each service sets its own plans and prices in Ngultrum.',
-      action: _Button(label: 'See plans at services', onPressed: onFindGym),
+      text: 'Every place sets its own packages and prices in Ngultrum, from a trial to two years. '
+          'Compare them on each place’s page before you join.',
+      action: _Button(label: 'Compare places', onPressed: onFindGym),
     );
     final cards = [
       for (final (i, kind) in kinds.indexed)
@@ -3539,12 +3952,46 @@ class _Plans extends StatelessWidget {
         children: [for (final (i, card) in cards.indexed) ...[if (i > 0) const SizedBox(width: 18), Expanded(child: card)]],
       ),
     );
+    final onEachPage = _RevealItem(
+      order: kinds.length,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _C.line),
+        ),
+        child: Wrap(
+          spacing: 22,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text('ON EACH PLACE’S PAGE', style: _segmentLabel),
+            for (final (icon, label) in facts)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 17, color: _C.navy),
+                  const SizedBox(width: 7),
+                  Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: _C.ink)),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
     return Padding(
       padding: EdgeInsets.symmetric(vertical: layout.section * 0.5),
       child: _Frame(
         layout: layout,
         child: layout.wide
-            ? Row(children: [SizedBox(width: 330, child: intro), const SizedBox(width: 44), Expanded(child: row)])
+            ? Row(
+                children: [
+                  SizedBox(width: 330, child: intro),
+                  const SizedBox(width: 44),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [row, const SizedBox(height: 22), onEachPage])),
+                ],
+              )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -3554,6 +4001,8 @@ class _Plans extends StatelessWidget {
                     row
                   else
                     for (final (i, card) in cards.indexed) ...[if (i > 0) const SizedBox(height: 18), card],
+                  const SizedBox(height: 20),
+                  onEachPage,
                 ],
               ),
       ),
@@ -3651,7 +4100,7 @@ class _PlanCard extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 4),
-              Text('Prices set by each service', style: TextStyle(fontSize: 12, color: soft)),
+              Text('Each place sets its own prices', style: TextStyle(fontSize: 12, color: soft)),
               if (stretch) const Spacer() else const SizedBox(height: 18),
               if (stretch) const SizedBox(height: 18),
               SizedBox(
@@ -3760,7 +4209,7 @@ class _FaqState extends State<_Faq> {
       action: _Button(label: 'Contact a service', onPressed: widget.onFindGym),
     );
     final list = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(24),
@@ -3857,8 +4306,17 @@ class _QuestionState extends State<_Question> {
         hoverColor: Colors.transparent,
         focusColor: Colors.transparent,
         splashFactory: NoSplash.splashFactory,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
+        borderRadius: BorderRadius.circular(16),
+        // Open, it stands on a soft cream panel.
+        child: AnimatedContainer(
+          duration: duration,
+          curve: Motion.ease,
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
+          decoration: BoxDecoration(
+            color: widget.open ? _C.cream.withValues(alpha: 0.75) : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -3882,7 +4340,7 @@ class _QuestionState extends State<_Question> {
                   Expanded(
                     child: Text(
                       widget.question,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: widget.open || _hover ? _C.navy : _C.ink),
+                      style: TextStyle(fontSize: 15.5, height: 1.35, fontWeight: FontWeight.w700, color: widget.open || _hover ? _C.navy : _C.ink),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -3907,10 +4365,19 @@ class _QuestionState extends State<_Question> {
                 duration: duration,
                 curve: Motion.ease,
                 alignment: Alignment.topCenter,
+                // The answer opens as it fades in and settles down into place.
                 child: widget.open
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(48, 10, 30, 0),
-                        child: Text(widget.answer, style: const TextStyle(fontSize: 14, height: 1.6, color: _C.body)),
+                    ? TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: 1),
+                        duration: duration,
+                        curve: Motion.ease,
+                        builder: (context, t, answer) =>
+                            Opacity(opacity: t, child: Transform.translate(offset: Offset(0, -6 * (1 - t)), child: answer)),
+                        // Under the question's words; on a phone, nearly to the edge.
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(50, 12, MediaQuery.sizeOf(context).width < 680 ? 4 : 40, 2),
+                          child: Text(widget.answer, style: const TextStyle(fontSize: 14.5, height: 1.7, color: _C.body)),
+                        ),
                       )
                     : const SizedBox(width: double.infinity),
               ),
@@ -3942,12 +4409,12 @@ class _FaqHelp extends StatelessWidget {
       ),
       child: CustomPaint(
         painter: _RingsPainter(_C.gold.withValues(alpha: 0.22)),
-        // As tall as the questions beside it: the button at its foot.
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Column(
+        // Beside the questions, as tall as they are: the button at its foot,
+        // and should every question be closed, its words scroll rather than
+        // spill out. Under them (a phone), as tall as its words.
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final top = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
@@ -3967,13 +4434,49 @@ class _FaqHelp extends StatelessWidget {
                   _noWidow('The front desk at your service can help with packages, payments and your card.'),
                   style: const TextStyle(fontSize: 14, height: 1.55, color: _C.body),
                 ),
+                const SizedBox(height: 20),
+                // Where to find them: on each place's page.
+                const Text('ON EACH PLACE’S PAGE', style: _segmentLabel),
+                const SizedBox(height: 12),
+                for (final (icon, words) in const [
+                  (Icons.call_outlined, 'How to contact it'),
+                  (Icons.directions_outlined, 'Directions on the map'),
+                  (Icons.schedule_rounded, 'Its opening hours'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white,
+                            border: Border.all(color: _C.gold.withValues(alpha: 0.6)),
+                          ),
+                          child: Icon(icon, size: 15, color: _C.navy),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(words, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: _C.ink)),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
-            ),
-            Padding(
+            );
+            final button = Padding(
               padding: const EdgeInsets.only(top: 18),
               child: _Button(label: 'Find services', compact: true, onPressed: onFindGym),
-            ),
-          ],
+            );
+            if (!box.hasBoundedHeight) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [top, button]);
+            return Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [Flexible(child: SingleChildScrollView(child: top)), button],
+            );
+          },
         ),
       ),
     );
@@ -3991,7 +4494,12 @@ class _FaqSide extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final reviews = ref.watch(shownAppReviewsProvider).valueOrNull ?? const <AppReview>[];
+    // Never the "(Test)" samples (migration 20261202000002, removed by
+    // supabase/remove_sample_reviews.sql) on the public page.
+    final reviews = [
+      for (final r in ref.watch(shownAppReviewsProvider).valueOrNull ?? const <AppReview>[])
+        if (!r.shortName.contains('(Test)')) r,
+    ];
     return reviews.isEmpty ? _FaqHelp(onFindGym: onFindGym) : _Quotes(reviews: reviews.take(_Quotes.most).toList());
   }
 }
@@ -4031,9 +4539,11 @@ class _QuotesState extends State<_Quotes> {
           '“${review.comment}”',
           maxLines: 7,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 16, height: 1.6, fontWeight: FontWeight.w500, color: _C.ink),
+          style: const TextStyle(fontSize: 17, height: 1.62, fontWeight: FontWeight.w600, letterSpacing: -0.1, color: _C.ink),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
+        Container(width: 36, height: 2, decoration: BoxDecoration(gradient: _C.metal, borderRadius: BorderRadius.circular(1))),
+        const SizedBox(height: 16),
         Row(
           children: [
             Container(
@@ -4060,7 +4570,20 @@ class _QuotesState extends State<_Quotes> {
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _C.ink),
                   ),
                   const SizedBox(height: 3),
-                  ReviewStars(rating: review.rating, size: 16, color: _C.gold),
+                  Row(
+                    children: [
+                      ReviewStars(rating: review.rating, size: 15, color: _C.gold),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          _monthYear(review.createdAt),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _C.body),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -4152,6 +4675,13 @@ class _QuotesState extends State<_Quotes> {
   }
 }
 
+/// When a review was written: "Nov 2026".
+String _monthYear(DateTime when) {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final local = when.toLocal();
+  return '${months[local.month - 1]} ${local.year}';
+}
+
 /// One of the quote card's round arrows: white with a fine edge, the logo's
 /// blue under the mouse.
 class _QuoteArrow extends StatefulWidget {
@@ -4224,8 +4754,9 @@ class _RingsPainter extends CustomPainter {
 
 // ─── The last call and the footer ──────────────────────────────────────────
 
-/// Ready to start your wellness journey?, on a navy band edge to edge
-/// with gold clouds at its ends: Join now, or register a service.
+/// Ready to start your wellness journey?, on a navy band edge to edge, a
+/// mountain trail (assets/welcome/journey.jpg) showing through the navy on
+/// its right, with gold clouds at its ends: Join now, or register a service.
 class _LastCall extends StatelessWidget {
   final _Layout layout;
   final VoidCallback onJoin;
@@ -4243,32 +4774,28 @@ class _LastCall extends StatelessWidget {
           child: _heading(
             'Ready to start your wellness journey?',
             accent: 'wellness journey?',
-            size: layout.wide ? 32 : 26,
+            size: layout.wide ? 36 : (layout.medium ? 30 : 26),
             color: Colors.white,
             gold: _C.goldLight,
           ),
         ),
-        const SizedBox(height: 10),
-        Text(
-          _noWidow('Join Health Pro today and take the first step towards a healthier you.'),
-          style: _bodyText(layout, color: Colors.white.withValues(alpha: 0.78)),
+        const SizedBox(height: 12),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Text(
+            _noWidow('Join Health Pro today and take the first step towards a healthier you.'),
+            style: _bodyText(layout, color: Colors.white.withValues(alpha: 0.8)),
+          ),
         ),
       ],
     );
     final actions = Wrap(
-      spacing: 14,
-      runSpacing: 10,
+      spacing: 12,
+      runSpacing: 12,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         _Button(label: 'Join now', look: _Look.white, onPressed: onJoin),
-        TextButton(
-          onPressed: onRegisterGym,
-          style: TextButton.styleFrom(
-            foregroundColor: _C.goldLight,
-            textStyle: const TextStyle(fontFamily: brandFont, fontSize: 14.5, fontWeight: FontWeight.w700),
-          ),
-          child: const Text('Run a service? Register it'),
-        ),
+        _Button(label: 'Run a service? Register it', look: _Look.ghost, icon: Icons.storefront_outlined, onPressed: onRegisterGym),
       ],
     );
     return DecoratedBox(
@@ -4280,21 +4807,53 @@ class _LastCall extends StatelessWidget {
           stops: [0, 0.55, 1],
         ),
       ),
-      // The clouds turn gently and the light breathes with the page's beat.
-      child: _Drift(
-        child: RepaintBoundary(
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: layout.wide ? 48 : 38),
-            child: _Frame(
-              layout: layout,
-              child: layout.medium
-                  ? Row(children: [Expanded(child: words), const SizedBox(width: 28), actions])
-                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [words, const SizedBox(height: 22), actions]),
+      child: Stack(
+        children: [
+          // The trail on the right (behind it all on a phone), deep under the
+          // navy at the words' side and showing through towards the end.
+          Positioned.fill(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FractionallySizedBox(
+                widthFactor: layout.medium ? 0.58 : 1,
+                heightFactor: 1,
+                child: const ExcludeSemantics(
+                  child: Opacity(opacity: 0.5, child: GymPhoto('journey', alignment: Alignment(0.35, -0.1))),
+                ),
+              ),
             ),
           ),
-        ),
-        builder: (context, drift, child) =>
-            CustomPaint(painter: _CloudsPainter(_C.goldLight.withValues(alpha: 0.2), glow: true, drift: drift), child: child),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: layout.medium
+                      ? [_C.navyDeep, _C.navyDeep.withValues(alpha: 0.96), _C.navy.withValues(alpha: 0.55), _C.navyBlue.withValues(alpha: 0.35)]
+                      : [_C.navyDeep.withValues(alpha: 0.9), _C.navy.withValues(alpha: 0.72), _C.navy.withValues(alpha: 0.72), _C.navyBlue.withValues(alpha: 0.6)],
+                  stops: const [0, 0.42, 0.75, 1],
+                ),
+              ),
+            ),
+          ),
+          // The clouds turn gently and the light breathes with the page's beat.
+          _Drift(
+            child: RepaintBoundary(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: layout.wide ? 64 : 46),
+                child: _Frame(
+                  layout: layout,
+                  child: layout.medium
+                      ? Row(children: [Expanded(child: words), const SizedBox(width: 28), actions])
+                      : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [words, const SizedBox(height: 24), actions]),
+                ),
+              ),
+            ),
+            builder: (context, drift, child) =>
+                CustomPaint(painter: _CloudsPainter(_C.goldLight.withValues(alpha: 0.2), glow: true, drift: drift), child: child),
+          ),
+        ],
       ),
     );
   }
@@ -4359,28 +4918,43 @@ class _Footer extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const HealthProBarLogo(onDark: true),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Text(
           'All your well-being, all in one place.',
-          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: _C.goldLight.withValues(alpha: 0.9)),
+          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: _C.goldLight.withValues(alpha: 0.95)),
+        ),
+        const SizedBox(height: 10),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 300),
+          child: Text(
+            _noWidow('Find and join fitness, wellness and sport services across Bhutan, all checked by our team.'),
+            style: TextStyle(fontSize: 13, height: 1.6, color: Colors.white.withValues(alpha: 0.6)),
+          ),
         ),
       ],
     );
     Widget column((String, List<(String, VoidCallback)>) c) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(c.$1, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: _C.goldLight)),
-            const SizedBox(height: 14),
-            for (final (label, onTap) in c.$2) Padding(padding: const EdgeInsets.only(bottom: 10), child: _FooterLink(label: label, onTap: onTap)),
+            Text(
+              c.$1.toUpperCase(),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: _C.goldLight),
+            ),
+            const SizedBox(height: 16),
+            for (final (label, onTap) in c.$2) Padding(padding: const EdgeInsets.only(bottom: 11), child: _FooterLink(label: label, onTap: onTap)),
           ],
         );
     final small = TextStyle(fontSize: 12.5, color: Colors.white.withValues(alpha: 0.62));
     return DecoratedBox(
-      decoration: const BoxDecoration(color: _C.navyDeep),
+      decoration: const BoxDecoration(
+        color: _C.navyDeep,
+        // A fine gold rule along its top.
+        border: Border(top: BorderSide(color: Color(0x40E3C886))),
+      ),
       child: CustomPaint(
         painter: _CloudsPainter(_C.goldLight.withValues(alpha: 0.08)),
         child: Padding(
-          padding: EdgeInsets.only(top: layout.wide ? 56 : 44, bottom: MediaQuery.paddingOf(context).bottom + 26),
+          padding: EdgeInsets.only(top: layout.wide ? 64 : 48, bottom: MediaQuery.paddingOf(context).bottom + 26),
           child: _Frame(
             layout: layout,
             child: Column(
@@ -4464,7 +5038,8 @@ class _FooterLinkState extends State<_FooterLink> {
               fontWeight: FontWeight.w500,
               color: Colors.white.withValues(alpha: _hover ? 1 : 0.74),
               decoration: _hover ? TextDecoration.underline : TextDecoration.none,
-              decorationColor: Colors.white,
+              decorationColor: _C.goldLight,
+              decorationThickness: 1.6,
             ),
           ),
         ),

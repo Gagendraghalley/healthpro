@@ -168,7 +168,10 @@ class TownMap extends ConsumerStatefulWidget {
 
   final void Function(Venue place) onPlace;
   final VoidCallback onCentre;
-  final Widget caption;
+
+  /// The words, given the places that got a pin (those on the map as it is
+  /// drawn), so what they count is what the map shows.
+  final Widget Function(List<Venue> pinned) caption;
 
   /// The [caption] at the left, over the map fading into the night there,
   /// and the town to its right (a low band, on a computer); else under it.
@@ -440,7 +443,7 @@ class _TownMapState extends ConsumerState<TownMap> with TickerProviderStateMixin
                         opacity: widget.shown || still ? 1 : 0,
                         duration: Motion.of(context, const Duration(milliseconds: 900)),
                         curve: Motion.ease,
-                        child: widget.caption,
+                        child: widget.caption([for (final p in pins) p.place]),
                       ),
                     ),
                   ),
@@ -1144,12 +1147,17 @@ class _PinState extends State<_Pin> {
           border: Border.all(color: _Night.glow.withValues(alpha: 0.35)),
           boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 6))],
         ),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hover = true),
-          onExit: (_) => setState(() => _hover = false),
-          child: GestureDetector(
+        // The keyboard reaches it too (Enter opens it), and lifts it as the
+        // mouse does.
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
             onTap: widget.onTap,
+            onHover: (on) => setState(() => _hover = on),
+            onFocusChange: (on) => setState(() => _hover = on),
+            customBorder: const CircleBorder(),
+            splashFactory: NoSplash.splashFactory,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
             child: AnimatedScale(
               scale: _hover ? 1.14 : 1,
               alignment: tip,
@@ -1163,6 +1171,26 @@ class _PinState extends State<_Pin> {
                   return Stack(
                     clipBehavior: Clip.none,
                     children: [
+                      // A soft gold ring on the ground round its tip, lit.
+                      Positioned(
+                        left: r * 0.2,
+                        width: r * 1.6,
+                        top: r * (_PinPainter.tipAt - 0.24),
+                        height: r * 0.48,
+                        child: IgnorePointer(
+                          child: AnimatedOpacity(
+                            opacity: _hover ? 1 : 0,
+                            duration: Motion.of(context, Motion.hover),
+                            curve: Motion.ease,
+                            child: DecoratedBox(
+                              decoration: ShapeDecoration(
+                                shape: OvalBorder(side: BorderSide(color: _Night.glow.withValues(alpha: 0.85), width: 1.2)),
+                                gradient: RadialGradient(colors: [_Night.glow.withValues(alpha: 0.45), _Night.glow.withValues(alpha: 0)]),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                       Positioned.fill(child: CustomPaint(painter: _PinPainter(window: window, centre: widget.centre))),
                       if (!widget.centre && widget.icon != null)
                         Positioned(

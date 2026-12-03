@@ -7,6 +7,7 @@ permission needed): https://unsplash.com/license
 |---|---|
 | gym.jpg | https://images.unsplash.com/photo-1534438327276-14e5300c3a48 |
 | calm.jpg | https://images.unsplash.com/photo-1506126613408-eca07ce68773 (the top's circle) |
+| journey.jpg | https://images.unsplash.com/photo-1551632811-561732d1e306 (behind the last call, under navy; 1200 x 640) |
 
 Swap in photos of real Bhutanese gyms when there are some: same file names.
 

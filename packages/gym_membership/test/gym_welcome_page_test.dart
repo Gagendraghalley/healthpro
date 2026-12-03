@@ -69,6 +69,12 @@ void main() {
   /// A place's pin, by its name (its kind shows under it).
   Finder pinOf(String name) => find.byTooltip(RegExp('^$name'));
 
+  /// [finder] within one of the page's sections, by its widget's name
+  /// ('_Services', '_TownBand'): a kind's or dzongkhag's name shows in more
+  /// than one.
+  Finder inSection(String section, Finder finder) =>
+      find.descendant(of: find.byWidgetPredicate((w) => w.runtimeType.toString() == section), matching: finder);
+
   /// Scrolls [finder] to mid-screen, clear of the bar over the page's top.
   /// Scrolled to, a section rises into place; a second look finds it there.
   Future<void> centre(WidgetTester tester, Finder finder) async {
@@ -87,16 +93,23 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
 
-    /// Opens the area drop-down, showing [label].
+    /// Opens the area drop-down, showing [label] (from the top: a choice goes down to the map).
     Future<void> openAreas(WidgetTester tester, String label) async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      tester.widget<SingleChildScrollView>(find.byType(SingleChildScrollView).first).controller!.jumpTo(0);
+      await tester.pump();
       await tester.tap(find.text(label));
       await tester.pump();
     }
 
+    /// [label] in the open drop-down (a dzongkhag's name is under the search too).
+    Finder entry(String label) => find.widgetWithText(MenuItemButton, label);
+
     /// Chooses [label] in the open drop-down (scrolled to, when its list is long).
     Future<void> choose(WidgetTester tester, String label) async {
-      await tester.ensureVisible(find.text(label));
-      await tester.tap(find.text(label));
+      await tester.ensureVisible(entry(label));
+      await tester.tap(entry(label));
       await tester.pump(); // a menu item acts after the frame that closes it
       await tester.pump();
     }
@@ -124,10 +137,31 @@ void main() {
       await openAreas(tester, 'Choose your area');
       // The client's first areas, every town with a place, the other dzongkhags.
       for (final area in ['Use my location', 'All of Thimphu', 'Babesa', 'Changzamtog', 'Motithang', 'Olakha', 'Paro']) {
-        expect(find.text(area), findsOneWidget, reason: area);
+        expect(entry(area), findsOneWidget, reason: area);
       }
       expect(find.text('Bondey'), findsNothing, reason: "Paro's areas wait until Paro is chosen");
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('under the search, a tap away: the dzongkhags with the most places, the most first', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester, const Size(1440, 900), withPlaces());
+      expect(find.text('Jump to'), findsOneWidget);
+      final (thimphu, paro) = (find.bySemanticsLabel('Thimphu, 3 places'), find.bySemanticsLabel('Paro, 1 place'));
+      expect(thimphu, findsOneWidget);
+      expect(paro, findsOneWidget);
+      expect(tester.getTopLeft(thimphu).dx, lessThan(tester.getTopLeft(paro).dx), reason: 'the most first');
+      // Choices, not a guess at where they are: the question names no place yet.
+      expect(find.text('Where are you looking?'), findsOneWidget);
+      await tester.tap(paro);
+      await tester.pump();
+      expect(find.text('Where in Paro are you looking?'), findsOneWidget);
+      expect(find.text('All of Paro'), findsOneWidget);
+      // Straight down to the map of the area chosen.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.getTopLeft(find.byType(TownMap)).dy, inInclusiveRange(0, 900));
+      semantics.dispose();
     });
 
     testWidgets('in Olakha: "in Thimphu", Olakha chosen, each kind counted there (else in Thimphu)', (tester) async {
@@ -170,10 +204,13 @@ void main() {
       expect(container.read(servicesAreaProvider), (dzongkhag: 'Thimphu', town: 'Olakha'));
     });
 
-    testWidgets('one still photo in the circle, and nothing covers it: no sample member card or check-in', (tester) async {
+    testWidgets('the still photo in the circle alone, and nothing covers it: no sample member card or check-in',
+        (tester) async {
       for (final size in const [Size(1440, 900), Size(390, 844)]) {
         await open(tester, size, withPlaces());
+        await tester.pump(const Duration(seconds: 2)); // in
         expect(find.byWidgetPredicate((w) => w is GymPhoto && w.name == 'calm'), findsOneWidget);
+        expect(find.byWidgetPredicate((w) => w is GymPhoto && w.name == 'active'), findsNothing, reason: "the user's call: no small circle");
         expect(find.byTooltip('Pause the slides'), findsNothing, reason: 'the design has one photo, no slides');
         for (final gone in ['Example member card', 'Checked in', 'Sample']) {
           expect(find.text(gone), findsNothing, reason: gone);
@@ -238,9 +275,10 @@ void main() {
       ));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump(const Duration(seconds: 1));
-      await Scrollable.ensureVisible(tester.element(find.text('Swimming Pool')), alignment: 0.5);
+      final card = inSection('_Services', find.text('Swimming Pool'));
+      await Scrollable.ensureVisible(tester.element(card), alignment: 0.5);
       await tester.pump(const Duration(seconds: 1));
-      await tester.tap(find.text('Swimming Pool'));
+      await tester.tap(card);
       for (var i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 400));
       }
@@ -273,7 +311,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       // Those with places first, then the first four still to come, in the team's order.
       for (final shown in ['Gym', 'Swimming Pool', 'New kind 1', 'New kind 2', 'New kind 3', 'New kind 4']) {
-        expect(find.text(shown), findsOneWidget, reason: shown);
+        expect(inSection('_Services', find.text(shown)), findsOneWidget, reason: shown);
       }
       for (final waiting in ['New kind 5', 'New kind 6']) {
         expect(find.text(waiting), findsNothing, reason: waiting);
@@ -393,7 +431,7 @@ void main() {
       placesLater.complete(places);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Gym'), findsOneWidget);
+      expect(inSection('_Services', find.text('Gym')), findsOneWidget);
       expect(find.text('3 places'), findsOneWidget);
       expect(find.bySemanticsLabel('Loading the services'), findsNothing);
       semantics.dispose();
@@ -445,11 +483,37 @@ void main() {
       expect(cardOf('Gym').width, moreOrLessEquals(cardOf('Swimming Pool').width, epsilon: 1));
     });
 
+    testWidgets('six kinds three across: one leaning block, the featured card the largest, no two neighbours lined up',
+        (tester) async {
+      final six = [for (var i = 1; i <= 6; i++) VenueType(key: 'k$i', moduleKey: gymModuleKey, name: 'Kind $i', sortOrder: i)];
+      await open(tester, const Size(1440, 900), [
+        moduleVenuesProvider.overrideWith(
+            (ref, module) async => [for (var i = 1; i <= 6; i++) placeAt('v$i', 'Place $i', 27.4655, 89.6420, type: 'k$i')]),
+        venueTypesProvider.overrideWith((ref) async => six),
+      ]);
+      Rect cardOf(int i) =>
+          tester.getRect(find.ancestor(of: inSection('_Services', find.text('Kind $i')), matching: find.byType(InkWell)).first);
+      final featured = cardOf(1).width * cardOf(1).height;
+      for (var i = 2; i <= 6; i++) {
+        expect(cardOf(i).width * cardOf(i).height, lessThan(featured), reason: 'Kind $i');
+      }
+      // Read across: the top row, then the one under it.
+      expect(cardOf(1).left, lessThan(cardOf(2).left));
+      expect(cardOf(2).left, lessThan(cardOf(3).left));
+      expect(cardOf(2).top, lessThan(cardOf(5).top));
+      // The columns' cards interlock: the bottom row's tops don't line up.
+      expect((cardOf(4).top - cardOf(5).top).abs(), greaterThan(20));
+      expect((cardOf(5).top - cardOf(6).top).abs(), greaterThan(20));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('why choose us: four cards alike, each with a line on what it means', (tester) async {
       await open(tester, const Size(1440, 900), withPlaces());
-      for (final line in ['checked by our team', 'check in with your', 'Book classes and choose', 'visits and progress']) {
+      for (final line in ['checked by our team', 'Ask to join online', 'Classes, trainers and', 'visits and progress']) {
         expect(find.textContaining(line), findsOneWidget, reason: line);
       }
+      // One icon look, as the steps have: no 3D emoji pictures.
+      expect(find.byType(Art3DIcon), findsNothing);
     });
 
     testWidgets('Use my location says Near me on a computer; on a phone, the crosshair alone', (tester) async {
@@ -588,12 +652,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('never the "(Test)" sample reviews on the public page', (tester) async {
+    await show(tester, sizes['computer']!, overrides: [
+      shownAppReviewsProvider.overrideWith((ref) async => [
+            AppReview(
+              id: '1',
+              shortName: 'Dechen W. (Test)',
+              rating: 5,
+              comment: 'Health Pro has made it so easy to find nearby fitness and wellness services.',
+              status: AppReviewStatus.shown,
+              createdAt: DateTime(2026, 12, 2),
+            ),
+          ]),
+    ]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('(Test)'), findsNothing);
+    expect(find.textContaining('so easy to find nearby'), findsNothing);
+    expect(find.text('Still have a question?'), findsOneWidget);
+  });
+
   testWidgets('until the Health Pro team shows a review, where else to ask', (tester) async {
     await show(tester, sizes['computer']!, overrides: [shownAppReviewsProvider.overrideWith((ref) async => const [])]);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Still have a question?'), findsOneWidget);
     expect(find.text('WHAT MEMBERS SAY'), findsNothing);
   });
+
+  for (final name in ['tablet', 'computer']) {
+    testWidgets('on a $name, every question closed, the card beside them still fits', (tester) async {
+      await show(tester, sizes[name]!, overrides: [shownAppReviewsProvider.overrideWith((ref) async => const [])]);
+      const first = 'How do I join a service?';
+      await centre(tester, find.text(first));
+      await tester.tap(find.text(first));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('the front desk registers you'), findsNothing, reason: 'all closed');
+      expect(find.text('Still have a question?'), findsOneWidget);
+      expect(find.text('Directions on the map'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a question opens to its answer', (tester) async {
     await show(tester, sizes['computer']!);
@@ -634,7 +731,7 @@ void main() {
         return on.single;
       }
 
-      await tester.ensureVisible(find.text('Achieve goals'));
+      await tester.ensureVisible(find.text('Reach your goals'));
       await tester.pumpAndSettle();
       // Mid-screen, clear of the bar along the top.
       await Scrollable.ensureVisible(tester.element(dot(5)), alignment: 0.5);
@@ -728,7 +825,7 @@ void main() {
       // The map's title is the town (no "most flexible fitness membership": the section's heading says it).
       expect(find.text('Bhutan'), findsOneWidget);
       expect(find.textContaining('most flexible'), findsNothing);
-      expect(find.text('Thimphu'), findsNothing);
+      expect(inSection('_TownBand', find.textContaining('Thimphu')), findsNothing);
       expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
       expect(find.byTooltip('Find services in Thimphu'), findsOneWidget);
       // Every place in Thimphu, each with its kind; none from Paro.
@@ -738,6 +835,11 @@ void main() {
       expect(find.byTooltip('Blue Lane Pool\nSwimming Pool'), findsOneWidget);
       expect(pinOf('Chhu Gym'), findsNothing);
       expect(find.textContaining('4 places across Bhutan'), findsOneWidget);
+      // What the map itself shows: Thimphu's three, not Paro's one.
+      expect(find.text('3 pinned on this map'), findsOneWidget);
+      // Its kinds, the most first, beside it.
+      expect(find.bySemanticsLabel('Gym, 2 on the map'), findsOneWidget);
+      expect(find.bySemanticsLabel('Swimming Pool, 1 on the map'), findsOneWidget);
       await tester.tap(pinOf('Blue Lane Pool'));
       for (var i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 400));
@@ -746,9 +848,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the keyboard reaches each pin, and Enter opens its place', (tester) async {
+      await open(tester);
+      Focus.of(tester.element(find.descendant(of: pinOf('Alpha Gym'), matching: find.byType(AnimatedScale)).first)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      expect(find.text('Place a'), findsOneWidget);
+    });
+
     testWidgets('in Thimphu: Thimphu, its area and the dzongkhag counted', (tester) async {
       await open(tester, here: const LatLng(27.4655, 89.6420));
-      expect(find.text('Thimphu'), findsOneWidget);
+      expect(inSection('_TownBand', find.text('Thimphu')), findsOneWidget);
       // Changzamtog's two, then Thimphu's three: never cut off, never "none".
       expect(find.textContaining('2 places in Changzamtog · 3 in Thimphu'), findsOneWidget);
       expect(find.byTooltip('Find services in Thimphu'), findsOneWidget);
@@ -759,7 +872,7 @@ void main() {
       await open(tester,
           here: const LatLng(27.4300, 89.4150),
           more: [placeAt('d', 'Paro Wellness', 27.4310, 89.4100, dzongkhag: 'Paro', town: 'Bondey')]);
-      expect(find.text('Paro'), findsOneWidget);
+      expect(inSection('_TownBand', find.text('Paro')), findsOneWidget);
       expect(find.byTooltip('Find services in Paro'), findsOneWidget);
       // Chhu Gym stands by the town's centre, under the large pin: moved just clear of it.
       expect(pinOf('Paro Wellness'), findsOneWidget);
