@@ -132,8 +132,8 @@ class AuthLayout extends StatelessWidget {
         _WidePhoto(navy: _ground(context)),
         // In the light, the Welcome page's soft blue and gold light on the cream.
         if (!dark) ...[
-          const Positioned(left: -160, top: -200, child: WelcomeGlow(color: Color(0x262F7FD0), size: 620)),
-          const Positioned(left: 120, bottom: -260, child: WelcomeGlow(color: Color(0x33B99D63), size: 560)),
+          const Positioned(left: -160, top: -200, child: WelcomeGlow(color: Color(0x262F9150), size: 620)),
+          const Positioned(left: 120, bottom: -260, child: WelcomeGlow(color: Color(0x33C8A441), size: 560)),
         ],
         SafeArea(
           child: Row(

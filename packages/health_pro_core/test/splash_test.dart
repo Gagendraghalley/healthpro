@@ -29,6 +29,31 @@ void main() {
       expect(find.byType(DecoratedBox), findsNothing);
     });
 
+    testWidgets('the green logo in the light theme, the original in the dark', (tester) async {
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const Center(child: HealthProLogo())));
+      expect(shownImages(tester), ['assets/images/green/logo.webp']);
+      expect(tester.getSize(find.byType(HealthProLogo)).width, closeTo(56 * HealthProLogo.greenAspectRatio, 0.01));
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const HealthProLogo(markOnly: true)));
+      expect(shownImage(tester), 'assets/images/green/mark.webp');
+
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: const Center(child: HealthProLogo())));
+      await tester.pumpAndSettle();
+      expect(shownImages(tester), ['assets/images/logo_on_dark.webp']);
+      expect(tester.getSize(find.byType(HealthProLogo)).width, closeTo(56 * HealthProLogo.aspectRatio, 0.01));
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: const HealthProLogo(markOnly: true)));
+      expect(shownImage(tester), 'assets/images/mark.webp');
+    });
+
+    testWidgets('the bar logo too: green in light, the original in dark', (tester) async {
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const Center(child: HealthProBarLogo())));
+      expect(shownImage(tester), 'assets/images/green/bar_logo.webp');
+      expect(tester.getSize(find.byType(Image)).width, HealthProBarLogo.greenWidth);
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: const Center(child: HealthProBarLogo(onDark: true))));
+      await tester.pumpAndSettle();
+      expect(shownImage(tester), 'assets/images/bar_logo_on_dark.webp');
+      expect(tester.getSize(find.byType(Image)).width, HealthProBarLogo.width);
+    });
+
     testWidgets('places that are navy in both themes ask for the white one', (tester) async {
       await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const HealthProLogo(onDark: true)));
       expect(shownImages(tester), [endsWith('/logo_on_dark.webp')]);
@@ -36,7 +61,7 @@ void main() {
 
     testWidgets('is as wide as its shape, and shrinks to fit a narrow place', (tester) async {
       Widget page(Widget child) => Directionality(textDirection: TextDirection.ltr, child: Center(child: child));
-      await tester.pumpWidget(page(const HealthProLogo(height: 54, onDark: true)));
+      await tester.pumpWidget(page(const HealthProLogo(height: 54, onDark: true, green: false)));
       expect(tester.getSize(find.byType(HealthProLogo)), const Size(54 * HealthProLogo.aspectRatio, 54));
       await tester.pumpWidget(page(const SizedBox(width: 120, child: HealthProLogo(height: 54, onDark: true))));
       expect(tester.getSize(find.byType(HealthProLogo)).width, 120);
@@ -51,8 +76,10 @@ void main() {
 
     test('every picture it can ask for is in the package', () {
       for (final part in HealthProLogo.parts) {
-        final path = HealthProLogo.assetFor(part);
-        expect(File(path).existsSync(), isTrue, reason: path);
+        for (final green in [false, true]) {
+          final path = HealthProLogo.assetFor(part, green: green);
+          expect(File(path).existsSync(), isTrue, reason: path);
+        }
       }
     });
   });
@@ -67,6 +94,14 @@ void main() {
 
     testWidgets('the logo is dead centre, 240 wide on a phone, as the launch screens draw it', (tester) async {
       await showSplash(tester, const Size(390, 844));
+      final logo = tester.getRect(find.byType(HealthProLogo));
+      expect(logo.center, const Offset(195, 422));
+      expect(logo.width, 240);
+      expect(logo.height, closeTo(240 * 375 / 1169, 0.01)); // the green logo, light by default
+    });
+
+    testWidgets('in dark, the original logo at its own shape', (tester) async {
+      await showSplash(tester, const Size(390, 844), theme: AppTheme.dark);
       final logo = tester.getRect(find.byType(HealthProLogo));
       expect(logo.center, const Offset(195, 422));
       expect(logo.width, 240);
@@ -85,16 +120,16 @@ void main() {
         .widget<DecoratedBox>(find.descendant(of: find.byType(HealthProSplash), matching: find.byType(DecoratedBox)).first)
         .decoration as BoxDecoration;
 
-    testWidgets('in light, blue lettering on white, as the launch screens', (tester) async {
+    testWidgets('in light, the green logo on white, as the launch screens', (tester) async {
       await showSplash(tester, const Size(390, 844), theme: AppTheme.light);
-      expect(shownImages(tester), [endsWith('/logo.webp')]);
+      expect(shownImages(tester), ['assets/images/green/logo.webp']);
       expect(background(tester).color, HealthProSplash.lightBackground);
       expect(background(tester).gradient, isNull);
     });
 
-    testWidgets('in dark, white lettering on navy', (tester) async {
+    testWidgets('in dark, the original with white lettering on navy', (tester) async {
       await showSplash(tester, const Size(390, 844), theme: AppTheme.dark);
-      expect(shownImages(tester), [endsWith('/logo_on_dark.webp')]);
+      expect(shownImages(tester), ['assets/images/logo_on_dark.webp']);
       expect((background(tester).gradient! as LinearGradient).colors, [BrandColors.midnight, BrandColors.night]);
     });
 

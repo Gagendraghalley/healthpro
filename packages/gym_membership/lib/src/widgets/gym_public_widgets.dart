@@ -933,9 +933,9 @@ class GymListHeader extends StatelessWidget {
           const Positioned(
             right: -120,
             top: -170,
-            child: GentleFloat(distance: 18, cycles: 3, child: WelcomeGlow(color: Color(0x332F7FD0), size: 440)),
+            child: GentleFloat(distance: 18, cycles: 3, child: WelcomeGlow(color: Color(0x332F9150), size: 440)),
           ),
-          const Positioned(left: -160, bottom: -220, child: WelcomeGlow(color: Color(0x40B99D63), size: 460)),
+          const Positioned(left: -160, bottom: -220, child: WelcomeGlow(color: Color(0x40C8A441), size: 460)),
           Padding(
             padding: EdgeInsets.fromLTRB(pad, wide ? 36 : 22, pad, phone ? 16 : 24),
             child: Column(
@@ -1762,7 +1762,7 @@ class _DayTrack extends StatelessWidget {
                         gradient: s.on
                             ? LinearGradient(colors: [Color.lerp(brand.highlight, const Color(0xFFFFB067), 0.5)!, brand.highlight])
                             : null,
-                        color: s.on ? null : brand.pick(const Color(0xFFD2C9B2), Colors.white.withValues(alpha: 0.24)),
+                        color: s.on ? null : brand.pick(const Color(0xFFC8D6C0), Colors.white.withValues(alpha: 0.24)),
                         borderRadius: BorderRadius.circular(99),
                         boxShadow: s.on
                             ? [BoxShadow(color: brand.highlight.withValues(alpha: 0.3), blurRadius: 6, offset: const Offset(0, 2))]
@@ -2875,7 +2875,7 @@ class TrainerWeek extends StatelessWidget {
                       width: 16,
                       height: 6,
                       decoration: BoxDecoration(
-                        color: on ? brand.highlight : brand.pick(const Color(0xFFD2C9B2), Colors.white.withValues(alpha: 0.24)),
+                        color: on ? brand.highlight : brand.pick(const Color(0xFFC8D6C0), Colors.white.withValues(alpha: 0.24)),
                         borderRadius: BorderRadius.circular(99),
                       ),
                     ),

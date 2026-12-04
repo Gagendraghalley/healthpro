@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 3 December 2026
+Last updated: 4 December 2026
 
 ## Contents
 
@@ -913,12 +913,15 @@ doesn't change.
 
 - **Font:** Plus Jakarta Sans everywhere (`brandFont`), the Welcome page too (its old serif was removed).
 - **Colours** (`theme/brand.dart`): `BrandColors` (navy, orange, blue, green, amber, red; the dark theme) and
-  `WelcomeColors`, the new logo's look (cream, navy, the cross's blue, gold, paper, sand, line). **The whole light
-  theme is the Welcome page's look** (the user's call, 3 Dec 2026): `LightColors` is cream pages, white cards, warm
-  sand edges, the Welcome page's ink; Health Pro's own colours (Account → Appearance, ids kept) are "Logo blue" (the
-  cross: what's active, main actions, focus) and "Logo navy" (buttons), with gold highlights (`Brand.highlight`,
-  so a service's orange shows gold) and soft blue and gold glows; buttons and chips are pills. Picked colours still
-  replace the blue and navy. The side menu is the Welcome page's paper. The old green `logoGreen` and blue `logoBlue`
+  `WelcomeColors`, the green logo's look (4 Dec 2026, branch `new-theme`; the names are still the navy logo's:
+  `cream` is the mint-white, `navy` the forest green `#236B43`, `blue` the cross's green `#2F9150`, `gold` a warm
+  gold, `goldDeep` a heading's green last words). **The whole light theme is the Welcome page's look** (the user's
+  call, 3 Dec 2026): `LightColors` is mint-white pages, white cards, soft green edges, the Welcome page's ink;
+  Health Pro's own colours (Account → Appearance, ids kept) are "Logo green" (the cross: what's active, main
+  actions, focus) and "Logo forest" (buttons), with gold highlights (`Brand.highlight`, so a service's orange shows
+  gold) and soft green and gold glows; buttons and chips are pills. Picked colours still replace the two greens.
+  The light theme shows the green logo (see Logo below). The side menu is the Welcome page's paper. The old green
+  `logoGreen` and blue `logoBlue`
   are no longer used by default. Choose light/dark with `Brand.pick(light, dark)` or `context.brand`.
 - **Welcome look** (`theme/welcome_theme.dart`): `WelcomeTheme` shows Health Pro's own light theme
   (`AppTheme.welcome`) whatever colours they picked, on the sign-in pages (`AuthSheetRoute`, Set code, Add phone) and
@@ -937,13 +940,18 @@ doesn't change.
 - **Feedback:** `runAction` / `showFeedback` (tick or warning bar); `EmptyState` says what to do next.
 - **3D icons:** every menu entry, `ServiceAction` and `SearchHit` gets an `art:` (`Art3D`, Fluent Emoji 3D, MIT,
   `assets/icons3d/`).
-- **Logo, splash, loader:** `HealthProLogo` (`onDark: true` on navy), `HealthProSplash`, `HealthProLoader`. The logo
-  (`tool/brand/health-pro-logo.png`, from `docs/reference/logo.png`) is the navy heart with the blue cross, navy
-  "Health" and gold "Pro", in 3D on cream, no tagline; the tool lifts it off the cream, and on dark turns the navy white
-  (the bar logo is the whole lockup). The splash streak is gold. Images are WebP made from
+- **Logo, splash, loader:** `HealthProLogo` (`onDark: true` on navy), `HealthProSplash`, `HealthProLoader`. Two logos,
+  both kept for the demo (the user's call, 4 Dec 2026): the **green** one (`tool/brand/health-pro-logo-green.png`: green
+  heart and cross, green "Health", teal "Pro"; `assets/images/green/`) shows in the light theme, the Welcome page and
+  the splash too, and on the phones' launch screens (they can't read the theme, so they show the light one); the
+  **original** (`tool/brand/health-pro-logo.png`, from `docs/reference/logo.png`: navy heart, blue cross, navy
+  "Health", gold "Pro"; `assets/images/`) in the dark theme (the splash and the web's launch screen too) and on the
+  app icons. `HealthProLogo` and `HealthProBarLogo` follow the theme (`HealthProLogo.greenIn`; `green:` forces one).
+  The two logos differ in shape, so the splash and `web/index.html` (`--tall`) size each its own way. Both are 3D on paper, no tagline; the tool lifts them off it, and on dark turns the navy (or deep
+  green) white (the bar logo is the whole lockup). The splash's loading streak (and the web's) is green in light, gold in dark. Images are WebP made from
   `packages/health_pro_core/tool/brand/` by `cd packages/health_pro_core && flutter test tool/brand_images.dart`
   (needs `cwebp`). If the logo changes, update the web, Android and iOS launch screens too, and
-  delete replaced files. The same tool makes `web/share.png` (the logo on cream, 1200 x 630): the picture a shared link
+  delete replaced files. The same tool makes `web/share.png` (the green logo on the mint-white, 1200 x 630): the picture a shared link
   shows, from the Open Graph tags in `web/index.html`.
 - **Browser bar:** once the app runs, `HealthProApp`'s `color` sets the page's theme-color: cream in the light theme
   (white during the splash, as the splash is; the dark theme as before).
@@ -992,7 +1000,8 @@ Deploys need the user's tokens, so **the user runs them**.
 - **Website:** Cloudflare Pages project `myhealthpro`. Every push to `main` builds and publishes it (build command
   `bash scripts/build_web.sh`, output `apps/health_pro_app/build/web`, env `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
   optional `VAPID_PUBLIC_KEY`). From a computer: `CLOUDFLARE_API_TOKEN=... scripts/deploy_web.sh`. Other branches get
-  preview URLs. A new domain must also go into `site_url` and `additional_redirect_urls` in `supabase/config.toml`.
+  preview URLs (`<branch>.myhealthpro.pages.dev`, same database; sign-in works there through the
+  `*.myhealthpro.pages.dev` redirect URLs). A new domain must also go into `site_url` and `additional_redirect_urls` in `supabase/config.toml`.
 - **Backups:** `scripts/backup_supabase.sh [folder]` (read-only; `database.dump`, `accounts.sql`, `files/`; needs
   `postgresql@17`). Weekly and before every migration. Restore: accounts, then `pg_restore`, then redeploy, then
   upload files, then point `env.json` at the new project.

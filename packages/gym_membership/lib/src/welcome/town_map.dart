@@ -544,12 +544,12 @@ abstract final class _Night {
   /// The traffic coming the other way: cool headlights.
   static const headlight = Color(0xFFD6E4FF);
 
-  /// The pins: cream at the top, through the logo's gold, to deep gold at the tip.
-  static const pin = [Color(0xFFFBF6E8), Color(0xFFEBD7A4), Color(0xFFCDB177), Color(0xFFA88A4C)];
-  static const glow = Color(0xFFE3C886);
+  /// The pins: cream at the top, through the theme's gold, to deep gold at the tip.
+  static const pin = [Color(0xFFFBF7E6), Color(0xFFEEDC96), Color(0xFFD4B65A), Color(0xFFA98A2E)];
+  static const glow = Color(0xFFE8CF7E);
 
   /// A place's icon in its pin when its kind has no colour.
-  static const ink = Color(0xFF142640);
+  static const ink = Color(0xFF236B43);
 }
 
 /// How a town is seen in a box of [size]: flat, turned by [turn], [scale]
@@ -998,8 +998,8 @@ class _MapPainter extends CustomPainter {
             ..shader = RadialGradient(colors: [colour, colour.withValues(alpha: 0)])
                 .createShader(Rect.fromCircle(center: at, radius: radius)),
         );
-    glow(Offset(size.width * 0.1, size.height * 0.7), size.shortestSide * 0.8, const Color(0x292F7FD0));
-    glow(Offset(size.width * 0.92, size.height * 0.18), size.shortestSide * 0.7, const Color(0x22B99D63));
+    glow(Offset(size.width * 0.1, size.height * 0.7), size.shortestSide * 0.8, const Color(0x292F9150));
+    glow(Offset(size.width * 0.92, size.height * 0.18), size.shortestSide * 0.7, const Color(0x22C8A441));
     // A haze over the distance, and the sides falling away into the night.
     canvas.drawRect(
       box,

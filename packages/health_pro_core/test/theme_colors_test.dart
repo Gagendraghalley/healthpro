@@ -208,7 +208,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Logo blue and logo navy'), findsOneWidget);
+    expect(find.text('Logo green and logo forest'), findsOneWidget);
 
     await tester.tap(find.byType(ThemeColorsTile));
     await tester.pumpAndSettle();

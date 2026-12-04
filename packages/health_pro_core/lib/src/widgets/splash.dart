@@ -7,8 +7,9 @@ import '../theme/brand.dart';
 import 'logo.dart';
 
 /// The splash screen, in the app's theme: the logo on white in light; in
-/// dark, its white-lettered version on the side menu's navy. A slim
-/// gold bar (the logo's gold) runs under it.
+/// dark, its white-lettered version on the side menu's navy. A slim bar runs
+/// under it, in the logo's colour. As [HealthProLogo]: the green logo (and a
+/// green bar) in light, the original (and a gold bar) in dark.
 /// Shown while the app gets ready (the modules load at start).
 ///
 /// Before Flutter starts, the launch screens show the same logo at the same
@@ -17,7 +18,7 @@ import 'logo.dart';
 /// - Android: res/drawable*/launch_background.xml, res/values*-v31/styles.xml
 /// - iOS: Runner/Base.lproj/LaunchScreen.storyboard, LaunchImage
 /// The phone's launch screens can't read the app's choice, so they show the
-/// light one, the app's own until someone picks dark.
+/// light one (the green logo), the app's own until someone picks dark.
 class HealthProSplash extends StatelessWidget {
   const HealthProSplash({super.key});
 
@@ -51,14 +52,14 @@ class HealthProSplash extends StatelessWidget {
       return done.future;
     }
 
-    return read(HealthProLogo.logoFor(onDark: dark)).timeout(const Duration(seconds: 3), onTimeout: () => const []);
+    return read(HealthProLogo.logoFor(onDark: dark, green: !dark)).timeout(const Duration(seconds: 3), onTimeout: () => const []);
   }
 
   @override
   Widget build(BuildContext context) {
     final width = logoWidthFor(MediaQuery.sizeOf(context));
-    final height = width / HealthProLogo.aspectRatio;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final height = width / HealthProLogo.aspectRatioFor(green: !dark);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: DecoratedBox(
@@ -75,7 +76,7 @@ class HealthProSplash extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) => Stack(
             children: [
-              Center(child: HealthProLogo(height: height, onDark: dark)),
+              Center(child: HealthProLogo(height: height, onDark: dark, green: !dark)),
               Positioned(
                 left: 0,
                 right: 0,
@@ -90,13 +91,17 @@ class HealthProSplash extends StatelessWidget {
   }
 }
 
-/// The splash's bar: a gold streak, the logo's 'Pro' gold, running along
-/// a faint track.
+/// The splash's bar: a streak running along a faint track. In light the
+/// green logo's cross green; in dark the original logo's 'Pro' gold.
 class _RunningBar extends StatefulWidget {
   final double width;
   final bool dark;
 
   const _RunningBar({required this.width, required this.dark});
+
+  /// The streak's colours, faded in from the left (web/index.html's too).
+  static const green = [Color(0x003FA85C), Color(0xFF3FA85C), Color(0xFF2F9150)];
+  static const gold = [Color(0x00C4A25C), Color(0xFFC4A25C), Color(0xFFA9873F)];
 
   @override
   State<_RunningBar> createState() => _RunningBarState();
@@ -139,12 +144,12 @@ class _RunningBarState extends State<_RunningBar> with SingleTickerProviderState
                   ),
                 ],
               ),
-              child: const DecoratedBox(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.all(Radius.circular(2)),
+                  borderRadius: const BorderRadius.all(Radius.circular(2)),
                   gradient: LinearGradient(
-                    colors: [Color(0x00C4A25C), Color(0xFFC4A25C), Color(0xFFA9873F)],
-                    stops: [0, 0.4, 1],
+                    colors: widget.dark ? _RunningBar.gold : _RunningBar.green,
+                    stops: const [0, 0.4, 1],
                   ),
                 ),
               ),

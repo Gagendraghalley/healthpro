@@ -16,7 +16,7 @@ class ReviewStars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gold = color ?? context.brand.pick(LightColors.logoGold, const Color(0xFFE3C886));
+    final gold = color ?? context.brand.pick(LightColors.logoGold, WelcomeColors.goldLight);
     return Semantics(
       label: '$rating out of 5 stars',
       excludeSemantics: true,
@@ -116,7 +116,7 @@ class _ReviewHealthProCardState extends ConsumerState<ReviewHealthProCard> {
 
   Widget _form(BuildContext context, AppReview? review) {
     final ink = ConsoleInk.of(context);
-    final gold = context.brand.pick(LightColors.logoGold, const Color(0xFFE3C886));
+    final gold = context.brand.pick(LightColors.logoGold, WelcomeColors.goldLight);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

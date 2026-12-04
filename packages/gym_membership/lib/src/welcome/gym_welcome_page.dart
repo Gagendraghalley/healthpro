@@ -2813,7 +2813,7 @@ class _TypeCardState extends State<_TypeCard> {
                         gradient: LinearGradient(
                           begin: Alignment.bottomCenter,
                           end: Alignment.topCenter,
-                          colors: [Color(0xE60C1B31), Color(0x800C1B31), Color(0x1F0C1B31), Color(0x470C1B31)],
+                          colors: [Color(0xE617502F), Color(0x8017502F), Color(0x1F17502F), Color(0x4717502F)],
                           stops: [0, 0.4, 0.78, 1],
                         ),
                       ),
@@ -3429,7 +3429,7 @@ class _WhyUs extends StatelessWidget {
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              colors: [Color(0x00B99D63), _C.gold, Color(0x00B99D63)],
+                              colors: [Color(0x00C8A441), _C.gold, Color(0x00C8A441)],
                             ),
                           ),
                         ),
@@ -4949,7 +4949,7 @@ class _Footer extends StatelessWidget {
       decoration: const BoxDecoration(
         color: _C.navyDeep,
         // A fine gold rule along its top.
-        border: Border(top: BorderSide(color: Color(0x40E3C886))),
+        border: Border(top: BorderSide(color: Color(0x40E8CF7E))),
       ),
       child: CustomPaint(
         painter: _CloudsPainter(_C.goldLight.withValues(alpha: 0.08)),

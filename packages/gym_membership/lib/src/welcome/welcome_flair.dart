@@ -63,13 +63,13 @@ class _BackToTopButtonState extends State<BackToTopButton> {
                       transform: Matrix4.translationValues(0, _hover && !reduceMotion(context) ? -3 : 0, 0),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: _hover ? navy : const Color(0xFFFBF9F2),
+                        color: _hover ? navy : const Color(0xFFFAFCF8),
                         boxShadow: [
                           BoxShadow(color: navy.withValues(alpha: _hover ? 0.24 : 0.14), blurRadius: 22, offset: const Offset(0, 10)),
                         ],
                       ),
                       child: CustomPaint(
-                        painter: _RingPainter(gone, track: const Color(0xFFDCD5C2), fill: gold),
+                        painter: _RingPainter(gone, track: const Color(0xFFD5E0CE), fill: gold),
                         child: Center(
                           child: Icon(Icons.arrow_upward_rounded, size: 22, color: _hover ? Colors.white : navy),
                         ),

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!-- The launch screen: white (LaunchBackground) and the blue-lettered logo in
+<!-- The launch screen: white (LaunchBackground) and the green logo in
      the middle at 240pt wide (LaunchImage). The Flutter splash
      (HealthProSplash) draws the same in the light theme (the app's own until
      someone picks dark; this can't read their choice), so the handover
@@ -44,6 +44,6 @@
     </scenes>
     <resources>
         <image name="LaunchBackground" width="4" height="512"/>
-        <image name="LaunchImage" width="240" height="62"/>
+        <image name="LaunchImage" width="240" height="77"/>
     </resources>
 </document>

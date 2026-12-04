@@ -40,6 +40,7 @@ flutter:
   # the sign-in pages' photo, AuthLayout.photo: assets/PHOTO_CREDITS.md).
   assets:
     - assets/images/
+    - assets/images/green/
     - assets/auth/
     # The menu's 3D icons: Microsoft's Fluent Emoji 3D, MIT (assets/icons3d/LICENSE.txt), at 96px.
     - assets/icons3d/

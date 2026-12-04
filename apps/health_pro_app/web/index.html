@@ -74,8 +74,10 @@
   <style>
     html, body { margin: 0; height: 100%; background: #FFFFFF; }
     html.splash-dark, html.splash-dark body { background: #071229; }
+    /* The logo's height over its width: the green logo in light, the original in dark. */
     #splash {
       --logo: 240px;
+      --tall: calc(375 / 1169);
       position: fixed;
       inset: 0;
       z-index: 2147483647;
@@ -85,19 +87,20 @@
       background: #FFFFFF;
       transition: opacity .25s ease;
     }
-    .splash-dark #splash { background: linear-gradient(180deg, #0C2152 0%, #071229 100%); }
+    .splash-dark #splash { background: linear-gradient(180deg, #0C2152 0%, #071229 100%); --tall: calc(237 / 920); }
     @media (min-width: 600px) and (min-height: 600px) {
       #splash { --logo: 320px; }
     }
     #splash img {
       display: block;
       width: var(--logo);
-      height: calc(var(--logo) * 237 / 920);
+      height: calc(var(--logo) * var(--tall));
     }
-    /* 36px under the logo's foot: a gold streak (the logo's "Pro") along a faint track. */
+    /* 36px under the logo's foot: a streak along a faint track, green (the green logo's cross) in light,
+       gold (the original logo's "Pro") in dark. */
     #splash .bar {
       position: absolute;
-      top: calc(50% + var(--logo) * 118.5 / 920 + 36px);
+      top: calc(50% + var(--logo) * var(--tall) / 2 + 36px);
       left: calc(50% - var(--logo) / 4);
       width: calc(var(--logo) / 2);
       height: 4px;
@@ -113,9 +116,10 @@
       bottom: 0;
       width: 40%;
       border-radius: 2px;
-      background: linear-gradient(90deg, rgba(196, 162, 92, 0), #C4A25C 40%, #A9873F);
+      background: linear-gradient(90deg, rgba(63, 168, 92, 0), #3FA85C 40%, #2F9150);
       animation: splash-run 1.4s cubic-bezier(.645, .045, .355, 1) infinite;
     }
+    .splash-dark #splash .bar::after { background: linear-gradient(90deg, rgba(196, 162, 92, 0), #C4A25C 40%, #A9873F); }
     @keyframes splash-run {
       from { transform: translateX(-100%); }
       to { transform: translateX(250%); }

@@ -22,12 +22,12 @@ abstract final class BrandColors {
 }
 
 /// The light theme's own palette, the Welcome page's look across the whole
-/// app (WelcomeColors): white cards on the new logo's cream, its ink, warm
-/// sand edges. The dark theme keeps [BrandColors].
+/// app (WelcomeColors): white cards on the green logo's mint-white, a green
+/// ink, soft green edges. The dark theme keeps [BrandColors].
 abstract final class LightColors {
   /// Behind every page, and a step deeper for bands and wells.
   static const background = cream;
-  static const backgroundAlt = Color(0xFFEBE5D3);
+  static const backgroundAlt = Color(0xFFE4EDDF);
 
   /// Cards, fields, dialogs.
   static const card = Color(0xFFFFFFFF);
@@ -53,20 +53,22 @@ abstract final class LightColors {
   /// The logo's green, deep enough to read as text on white.
   static const logoGreenText = Color(0xFF137A43);
 
-  /// The new logo's own colours (its navy heart and 'Health', its gold 'Pro',
-  /// its blue cross) and its cream paper: the welcome page's look.
-  static const logoNavy = Color(0xFF142640);
-  static const logoNavyDeep = Color(0xFF0C1B31);
-  static const logoGold = Color(0xFFB99D63);
-  static const logoCrossBlue = Color(0xFF2F7FD0);
-  static const cream = Color(0xFFF3F0E3);
+  /// The green logo's own colours, a shade lighter than its forest green:
+  /// the frame (its heart and 'Health'; the names are the navy logo's), the
+  /// warm gold of the highlights, its bright cross green, and the mint-white
+  /// paper: the welcome page's look.
+  static const logoNavy = Color(0xFF236B43);
+  static const logoNavyDeep = Color(0xFF17502F);
+  static const logoGold = Color(0xFFC8A441);
+  static const logoCrossBlue = Color(0xFF2F9150);
+  static const cream = Color(0xFFF2F6EF);
 
-  /// The logo's gold, deep enough to read as text on cream.
-  static const logoGoldText = Color(0xFF7D6228);
+  /// The gold, deep enough to read as text on the mint-white.
+  static const logoGoldText = Color(0xFF7C6416);
 
-  /// Card edges and rules; a field's edge, a little firmer (warm sand, as the
-  /// Welcome page's lines).
-  static const border = Color(0xFFE5DFCF);
+  /// Card edges and rules; a field's edge, a little firmer (soft green, as
+  /// the Welcome page's lines).
+  static const border = Color(0xFFDCE6D5);
   static const fieldBorder = WelcomeColors.fieldLine;
 
   static const success = Color(0xFF159B72);
@@ -74,10 +76,11 @@ abstract final class LightColors {
   static const danger = Color(0xFFDC4545);
 }
 
-/// The welcome page's look, from the new logo: navy is the frame, the
-/// cross's blue what can be pressed (main buttons, arrows, focus), gold the
-/// highlights (a heading's last words, ticks, rings), all on cream. The
-/// Welcome page, sign in and sign up, and Find services (WelcomeTheme).
+/// The welcome page's look, from the green logo: forest green is the frame
+/// (still named navy), the cross's green what can be pressed (main buttons,
+/// arrows, focus), warm gold the highlights (ticks, rings, stars) and green a
+/// heading's last words, all on mint-white (still named cream). The Welcome
+/// page, sign in and sign up, and Find services (WelcomeTheme).
 abstract final class WelcomeColors {
   static const cream = LightColors.cream;
   static const navy = LightColors.logoNavy;
@@ -85,58 +88,59 @@ abstract final class WelcomeColors {
   static const gold = LightColors.logoGold;
   static const goldText = LightColors.logoGoldText;
 
-  /// The logo's blue cross.
+  /// The logo's green cross.
   static const blue = LightColors.logoCrossBlue;
 
-  /// The cross's blue deep enough to read as text on cream.
-  static const blueText = Color(0xFF1D5CA6);
+  /// The cross's green deep enough to read as text on the mint-white.
+  static const blueText = Color(0xFF1F7A3F);
 
-  /// Behind blue icons.
-  static const blueSoft = Color(0xFFDCE8F6);
+  /// Behind green icons.
+  static const blueSoft = Color(0xFFDDEFDF);
 
-  /// Between the logo's navy and its cross: where the main buttons and the
-  /// navy cards run to.
-  static const navyBlue = Color(0xFF1C4A86);
+  /// Between the frame's green and the cross: where the main buttons and the
+  /// green cards run to.
+  static const navyBlue = Color(0xFF2C8550);
 
-  /// The logo's gold deep enough for a heading's last words on cream.
-  static const goldDeep = Color(0xFF94763A);
+  /// A heading's last words: green, as the mockup's "Stronger body."
+  static const goldDeep = Color(0xFF2F8A4E);
 
-  /// Navy running into blue, as the logo's heart into its cross.
+  /// Forest green running into the cross's green, as the logo's heart into
+  /// its cross.
   static const brand = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [navy, navyBlue]);
 
   /// The same, lighter: under the mouse.
-  static const brandLit = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1B3762), Color(0xFF2763AE)]);
+  static const brandLit = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2A7A4D), Color(0xFF35A05E)]);
 
-  /// Polished gold, as the logo's "Pro".
+  /// Polished warm gold.
   static const metal = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFDCC48F), gold, Color(0xFFA0844A)],
+    colors: [Color(0xFFE6CF7F), gold, Color(0xFFA3842C)],
   );
 
-  /// Gold that reads on navy (the footer's headings, the map's town).
-  static const goldLight = Color(0xFFE3C886);
+  /// Gold that reads on the deep green (the footer's headings, the map's town).
+  static const goldLight = Color(0xFFE8CF7E);
 
   /// Behind icons and number chips.
-  static const goldSoft = Color(0xFFF0E5C9);
+  static const goldSoft = Color(0xFFF3EBC8);
 
-  /// The Why choose us band, and its darker cards.
-  static const sand = Color(0xFFE4D6B8);
-  static const tan = Color(0xFFCDB37F);
+  /// The Why choose us band, and its darker cards: soft greens.
+  static const sand = Color(0xFFE1EDD9);
+  static const tan = Color(0xFFC3DAB5);
 
-  /// Cards on the cream.
-  static const paper = Color(0xFFFBF9F2);
-  static const pale = Color(0xFFF5F0E1);
+  /// Cards on the mint-white.
+  static const paper = Color(0xFFFAFCF8);
+  static const pale = Color(0xFFEEF4EA);
 
-  static const ink = Color(0xFF0F1F35);
-  static const body = Color(0xFF424B5B);
-  static const muted = Color(0xFF6B7180);
-  static const line = Color(0xFFDCD5C2);
+  static const ink = Color(0xFF10251A);
+  static const body = Color(0xFF3F4C44);
+  static const muted = Color(0xFF637068);
+  static const line = Color(0xFFD5E0CE);
 
   /// A field's edge on white: the line, a little firmer.
-  static const fieldLine = Color(0xFFD2C9B2);
+  static const fieldLine = Color(0xFFC8D6C0);
 
-  /// A soft navy shadow under a card.
+  /// A soft green shadow under a card.
   static List<BoxShadow> shadow({double alpha = 0.08, double blur = 26, double dy = 12}) => [
         BoxShadow(color: navy.withValues(alpha: alpha), blurRadius: blur, spreadRadius: -4, offset: Offset(0, dy)),
       ];
@@ -218,18 +222,18 @@ class Brand extends ThemeExtension<Brand> {
     background: LightColors.background,
     surfaceAlt: LightColors.backgroundAlt,
     subtle: WelcomeColors.paper,
-    // The Welcome page's soft light: the logo's blue at the top, its gold at the foot.
-    glowA: Color(0x172F7FD0),
-    glowB: Color(0x26B99D63),
-    // Solid cream once a page scrolls under the bar, as the Welcome page's.
-    glass: Color(0xF0F3F0E3),
+    // The Welcome page's soft light: the cross's green at the top, gold at the foot.
+    glowA: Color(0x172F9150),
+    glowB: Color(0x26C8A441),
+    // Solid mint-white once a page scrolls under the bar, as the Welcome page's.
+    glass: Color(0xF0F2F6EF),
     glassBorder: LightColors.border,
     fieldBorder: LightColors.fieldBorder,
     card: LightColors.card,
-    // The Welcome page's soft navy shadow.
+    // The Welcome page's soft green shadow.
     cardShadow: [
-      BoxShadow(color: Color(0x0A142640), blurRadius: 2, offset: Offset(0, 1)),
-      BoxShadow(color: Color(0x12142640), blurRadius: 20, spreadRadius: -4, offset: Offset(0, 8)),
+      BoxShadow(color: Color(0x0A17502F), blurRadius: 2, offset: Offset(0, 1)),
+      BoxShadow(color: Color(0x1217502F), blurRadius: 20, spreadRadius: -4, offset: Offset(0, 8)),
     ],
     ink: LightColors.ink,
     body: LightColors.body,
