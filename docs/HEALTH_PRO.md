@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 3 December 2026
+Last updated: 4 December 2026
 
 ## Contents
 
@@ -992,7 +992,12 @@ Deploys need the user's tokens, so **the user runs them**.
 - **Website:** Cloudflare Pages project `myhealthpro`. Every push to `main` builds and publishes it (build command
   `bash scripts/build_web.sh`, output `apps/health_pro_app/build/web`, env `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
   optional `VAPID_PUBLIC_KEY`). From a computer: `CLOUDFLARE_API_TOKEN=... scripts/deploy_web.sh`. Other branches get
-  preview URLs. A new domain must also go into `site_url` and `additional_redirect_urls` in `supabase/config.toml`.
+  preview URLs (`<branch>.myhealthpro.pages.dev`, same database; sign-in works there through the
+  `*.myhealthpro.pages.dev` redirect URLs; Cloudflare Access asks for a login code). The green theme (branch
+  `new-theme`) has its own public site, https://myhealthpro-green.pages.dev: Cloudflare Pages project
+  `myhealthpro-green`, production branch `new-theme`, the same build settings and env, the same database. A new
+  domain must also go into `site_url` or `additional_redirect_urls` in `supabase/config.toml`, the same on every
+  branch (`scripts/deploy_supabase.sh` sends the list of the branch it runs on).
 - **Backups:** `scripts/backup_supabase.sh [folder]` (read-only; `database.dump`, `accounts.sql`, `files/`; needs
   `postgresql@17`). Weekly and before every migration. Restore: accounts, then `pg_restore`, then redeploy, then
   upload files, then point `env.json` at the new project.
