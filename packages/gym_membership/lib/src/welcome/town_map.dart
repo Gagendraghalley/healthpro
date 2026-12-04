@@ -531,25 +531,26 @@ class _Parallax extends FlowDelegate {
   bool shouldRepaint(_Parallax old) => old.scrollable != scrollable || old.item != item || old.shift != shift;
 }
 
-/// The map's colours: the logo's navy at night, its gold for the lights.
+/// The map's colours, as the green design's: the deep forest green at night,
+/// sage roads, the teal of the logo's "Pro" for the river, mint for the lights.
 abstract final class _Night {
-  static const ground = Color(0xFF0A1830);
+  static const ground = Color(0xFF0F2A1F);
 
-  /// By kind (TownRoad.kind): main road, road, street, track; the river the cross's blue.
-  static const roads = [Color(0xFF8C7A55), Color(0xFF5C6A86), Color(0xFF3E4C68), Color(0xFF2C3953), Color(0xFF2A5F96)];
+  /// By kind (TownRoad.kind): main road, road, street, track; the river teal.
+  static const roads = [Color(0xFF7FA889), Color(0xFF4F7560), Color(0xFF355746), Color(0xFF284536), Color(0xFF2196A2)];
 
   /// Down the middle of the main roads.
-  static const light = Color(0xFFF1DFAE);
+  static const light = Color(0xFFCFEFD6);
 
   /// The traffic coming the other way: cool headlights.
-  static const headlight = Color(0xFFD6E4FF);
+  static const headlight = Color(0xFFD6F4F2);
 
-  /// The pins: cream at the top, through the theme's gold, to deep gold at the tip.
-  static const pin = [Color(0xFFFBF7E6), Color(0xFFEEDC96), Color(0xFFD4B65A), Color(0xFFA98A2E)];
-  static const glow = Color(0xFFE8CF7E);
+  /// The pins: white at the top, through mint and the cross's leaf green, to deep green at the tip.
+  static const pin = [Color(0xFFF4FBF5), Color(0xFFBFE6C9), Color(0xFF5FBF7A), Color(0xFF2F8A4B)];
+  static const glow = Color(0xFF9FD8AE);
 
   /// A place's icon in its pin when its kind has no colour.
-  static const ink = Color(0xFF236B43);
+  static const ink = Color(0xFF3A6B4F);
 }
 
 /// How a town is seen in a box of [size]: flat, turned by [turn], [scale]
@@ -999,7 +1000,7 @@ class _MapPainter extends CustomPainter {
                 .createShader(Rect.fromCircle(center: at, radius: radius)),
         );
     glow(Offset(size.width * 0.1, size.height * 0.7), size.shortestSide * 0.8, const Color(0x292F9150));
-    glow(Offset(size.width * 0.92, size.height * 0.18), size.shortestSide * 0.7, const Color(0x22C8A441));
+    glow(Offset(size.width * 0.92, size.height * 0.18), size.shortestSide * 0.7, const Color(0x222196A2));
     // A haze over the distance, and the sides falling away into the night.
     canvas.drawRect(
       box,
@@ -1142,7 +1143,7 @@ class _PinState extends State<_Pin> {
         waitDuration: Duration.zero,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: const Color(0xF20A1830),
+          color: const Color(0xF20F2A1F),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: _Night.glow.withValues(alpha: 0.35)),
           boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 6))],

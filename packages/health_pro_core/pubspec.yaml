@@ -61,3 +61,10 @@ flutter:
           weight: 700
         - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
           weight: 800
+    # The welcome page's section headings in the green theme (serifFont).
+    # Source Serif 4 Semibold, Adobe, SIL Open Font License
+    # (assets/fonts/OFL-SourceSerif4.txt).
+    - family: SourceSerif4
+      fonts:
+        - asset: assets/fonts/SourceSerif4-SemiBold.ttf
+          weight: 600

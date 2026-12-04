@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 /// service's pages, through the theme.
 const brandFont = 'packages/health_pro_core/PlusJakartaSans';
 
+/// The serif of the welcome page's section headings, as the green theme's
+/// design has them: Source Serif 4 Semibold (this package's pubspec).
+const serifFont = 'packages/health_pro_core/SourceSerif4';
+
 /// Health Pro's brand colours.
 abstract final class BrandColors {
   static const navy = Color(0xFF0B1530);
@@ -53,22 +57,23 @@ abstract final class LightColors {
   /// The logo's green, deep enough to read as text on white.
   static const logoGreenText = Color(0xFF137A43);
 
-  /// The green logo's own colours, a shade lighter than its forest green:
-  /// the frame (its heart and 'Health'; the names are the navy logo's), the
-  /// warm gold of the highlights, its bright cross green, and the mint-white
-  /// paper: the welcome page's look.
-  static const logoNavy = Color(0xFF236B43);
-  static const logoNavyDeep = Color(0xFF17502F);
-  static const logoGold = Color(0xFFC8A441);
-  static const logoCrossBlue = Color(0xFF2F9150);
-  static const cream = Color(0xFFF2F6EF);
+  /// The green logo's own colours, as the user's green design has them: a
+  /// sage forest green for the frame (dark buttons, icons; the names are the
+  /// navy logo's) and its deepest shade (the footer), the cross's leaf green
+  /// for the highlights (ticks, Most popular), the teal of its "Pro" for what
+  /// can be pressed, and the mint-white paper: the welcome page's look.
+  static const logoNavy = Color(0xFF3A6B4F);
+  static const logoNavyDeep = Color(0xFF174230);
+  static const logoGold = Color(0xFF2FA14F);
+  static const logoCrossBlue = Color(0xFF2196A2);
+  static const cream = Color(0xFFF4F9F3);
 
-  /// The gold, deep enough to read as text on the mint-white.
-  static const logoGoldText = Color(0xFF7C6416);
+  /// The leaf green, deep enough to read as text on the mint-white.
+  static const logoGoldText = Color(0xFF1F7A3C);
 
   /// Card edges and rules; a field's edge, a little firmer (soft green, as
   /// the Welcome page's lines).
-  static const border = Color(0xFFDCE6D5);
+  static const border = Color(0xFFD8E4D9);
   static const fieldBorder = WelcomeColors.fieldLine;
 
   static const success = Color(0xFF159B72);
@@ -76,11 +81,13 @@ abstract final class LightColors {
   static const danger = Color(0xFFDC4545);
 }
 
-/// The welcome page's look, from the green logo: forest green is the frame
-/// (still named navy), the cross's green what can be pressed (main buttons,
-/// arrows, focus), warm gold the highlights (ticks, rings, stars) and green a
-/// heading's last words, all on mint-white (still named cream). The Welcome
-/// page, sign in and sign up, and Find services (WelcomeTheme).
+/// The welcome page's look, from the green logo and the user's green design:
+/// sage forest green is the frame (still named navy), the teal of the logo's
+/// "Pro" what can be pressed (main buttons, arrows, focus) and a heading's
+/// last words ("Stronger body."), the cross's leaf green the highlights
+/// (ticks, Most popular; still named gold), all on mint-white (still named
+/// cream). The Welcome page, sign in and sign up, and Find services
+/// (WelcomeTheme).
 abstract final class WelcomeColors {
   static const cream = LightColors.cream;
   static const navy = LightColors.logoNavy;
@@ -88,57 +95,59 @@ abstract final class WelcomeColors {
   static const gold = LightColors.logoGold;
   static const goldText = LightColors.logoGoldText;
 
-  /// The logo's green cross.
+  /// The teal of the logo's "Pro".
   static const blue = LightColors.logoCrossBlue;
 
-  /// The cross's green deep enough to read as text on the mint-white.
-  static const blueText = Color(0xFF1F7A3F);
+  /// The teal deep enough to read as text on the mint-white.
+  static const blueText = Color(0xFF13737E);
 
-  /// Behind green icons.
-  static const blueSoft = Color(0xFFDDEFDF);
+  /// Behind teal icons, and what's chosen.
+  static const blueSoft = Color(0xFFDCEFEF);
 
-  /// Between the frame's green and the cross: where the main buttons and the
-  /// green cards run to.
-  static const navyBlue = Color(0xFF2C8550);
+  /// The teal's deeper shade: where the main buttons and the teal cards run to.
+  static const navyBlue = Color(0xFF1A8894);
 
-  /// A heading's last words: green, as the mockup's "Stronger body."
-  static const goldDeep = Color(0xFF2F8A4E);
+  /// A heading's last words: teal, as the design's "Stronger body."
+  static const goldDeep = Color(0xFF23909C);
 
-  /// Forest green running into the cross's green, as the logo's heart into
-  /// its cross.
-  static const brand = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [navy, navyBlue]);
+  /// Teal, a little lighter at the top left: the main buttons and the plan
+  /// most take.
+  static const brand = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2AA3AE), navyBlue]);
 
   /// The same, lighter: under the mouse.
-  static const brandLit = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2A7A4D), Color(0xFF35A05E)]);
+  static const brandLit = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF34B1BB), Color(0xFF1F97A3)]);
 
-  /// Polished warm gold.
+  /// Polished leaf green (Most popular, and its plan's button).
   static const metal = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFE6CF7F), gold, Color(0xFFA3842C)],
+    colors: [Color(0xFF45B864), gold, Color(0xFF248A40)],
   );
 
-  /// Gold that reads on the deep green (the footer's headings, the map's town).
-  static const goldLight = Color(0xFFE8CF7E);
+  /// Soft green that reads on the deep green (the footer's touches, the map's town).
+  static const goldLight = Color(0xFF9FD8AE);
 
-  /// Behind icons and number chips.
-  static const goldSoft = Color(0xFFF3EBC8);
+  /// Behind icons and number chips: the design's soft sage.
+  static const goldSoft = Color(0xFFDCEADE);
 
-  /// The Why choose us band, and its darker cards: soft greens.
-  static const sand = Color(0xFFE1EDD9);
-  static const tan = Color(0xFFC3DAB5);
+  /// The stars of a review.
+  static const star = Color(0xFFE0B341);
+
+  /// The Why choose us band, and its deeper side: soft greens.
+  static const sand = Color(0xFFE5EFE5);
+  static const tan = Color(0xFFD3E3D5);
 
   /// Cards on the mint-white.
-  static const paper = Color(0xFFFAFCF8);
-  static const pale = Color(0xFFEEF4EA);
+  static const paper = Color(0xFFFBFDFB);
+  static const pale = Color(0xFFECF4ED);
 
   static const ink = Color(0xFF10251A);
   static const body = Color(0xFF3F4C44);
   static const muted = Color(0xFF637068);
-  static const line = Color(0xFFD5E0CE);
+  static const line = Color(0xFFD8E4D9);
 
   /// A field's edge on white: the line, a little firmer.
-  static const fieldLine = Color(0xFFC8D6C0);
+  static const fieldLine = Color(0xFFC6D6C8);
 
   /// A soft green shadow under a card.
   static List<BoxShadow> shadow({double alpha = 0.08, double blur = 26, double dy = 12}) => [

@@ -204,7 +204,7 @@ void main() {
       expect(container.read(servicesAreaProvider), (dzongkhag: 'Thimphu', town: 'Olakha'));
     });
 
-    testWidgets('the still photo in the circle alone, and nothing covers it: no sample member card or check-in',
+    testWidgets('the one still photo, and nothing covers it: no sample member card or check-in',
         (tester) async {
       for (final size in const [Size(1440, 900), Size(390, 844)]) {
         await open(tester, size, withPlaces());
@@ -458,7 +458,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('on a tablet the words and the photo stand side by side; on a phone the photo, smaller, under them',
+    testWidgets('on a tablet the words and the photo stand side by side; on a phone the photo runs edge to edge under them',
         (tester) async {
       for (final (size, beside) in const [(Size(820, 1180), true), (Size(390, 844), false)]) {
         await open(tester, size, withPlaces());
@@ -469,7 +469,8 @@ void main() {
           expect(photo.left, greaterThan(words.right), reason: 'right of the words');
         } else {
           expect(photo.top, greaterThan(words.bottom), reason: 'under the words');
-          expect(photo.width, lessThan(250), reason: 'so the services come sooner (240, swelling in)');
+          expect(photo.width, moreOrLessEquals(size.width, epsilon: 1), reason: 'edge to edge, as the green design opens out');
+          expect(photo.height, lessThan(250), reason: 'low, so the services come sooner');
         }
       }
     });

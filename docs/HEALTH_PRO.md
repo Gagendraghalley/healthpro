@@ -420,7 +420,19 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 
 - **Welcome page** (`/welcome`, `welcome/gym_welcome_page.dart`), in the user's design
   (`docs/reference/system_design.png`, refined to the user's brief of 3 Dec 2026: a premium finish, for every kind
-  of service, real counts only): all the new logo's
+  of service, real counts only). **On branch `new-theme`** it follows the user's green design of 4 Dec 2026
+  (`packages/health_pro_core/assets/green-theme/green-theme-system.png`), which overrides the look described below
+  where they differ: teal (the logo's "Pro") for the main buttons, the search arrow and "Stronger body.", sage forest
+  green for the frame and the dark buttons (Learn more, Contact a service; Compare places the deepest green), leaf
+  green for highlights (ticks, Recommended), gold only for review stars; section headings in a semibold serif
+  (Source Serif 4, `serifFont`) all in one ink; the hero photo full bleed on the right from under the bar, melting
+  into the page towards the words and at its foot (on a phone edge to edge under the words); the counts plain icons
+  with fine rules (no pane); service cards show their photo with only a soft shade at the foot and the name on a
+  frosted glass pill; Why choose us a soft green band with a deeper sage side and four plain points between fine
+  rules, leaf sprigs at the page's edges; the steps on one white card, sage icon discs, teal for the lit step; the
+  Monthly plan teal; questions with sage number chips and chevrons; the last call a plain deep-green-to-teal band
+  (no photo, no clouds); the footer deepest green with white headings; the map deep green with sage roads and a
+  teal river. Original look: all the new logo's
   colours on cream (`LightColors.cream`): navy for the frame, the cross's blue (`logoCrossBlue`) for what can be pressed
   (main buttons run navy into blue, the search arrow, the lit step, the open question), gold for highlights (each
   heading's last words, ticks, rings, the plan picked). Always the light theme. Headings in the app's own sans, extra
@@ -490,7 +502,8 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   its right (Join now, white / Run a service? Register it, a white outline), the navy footer under a fine gold rule (the
   logo, a line on what Health Pro is; Quick links, Support, Get started) and a back-to-top button.
   Motion: as the page opens the bar slides down, the headline rises line by line, and the photo swells in while its
-  orbit, ring and dots draw in. Then, on the page's 2 s beat (resting a moment between beats and while scrolled away),
+  orbit, ring and dots draw in (on `new-theme`: the photo fades in and drifts a little slower than the page, the
+  leaves sway). Then, on the page's 2 s beat (resting a moment between beats and while scrolled away),
   the glow drifts, the touches float round the still photo (it never moves), the beads glide round the orbit, a gold
   gleam crosses "Stronger body." every 8 s and the search arrow ripples every 4 s. Sections rise into view as their
   gold rules draw out, Why choose us and plan cards lift under the mouse, and the last band's clouds sway.
@@ -911,15 +924,17 @@ doesn't change.
 
 ## 12. Design system and UI rules
 
-- **Font:** Plus Jakarta Sans everywhere (`brandFont`), the Welcome page too (its old serif was removed).
+- **Font:** Plus Jakarta Sans everywhere (`brandFont`). On `new-theme` the Welcome page's section headings use
+  Source Serif 4 Semibold (`serifFont`, `assets/fonts/SourceSerif4-SemiBold.ttf`, OFL), as the green design has them.
 - **Colours** (`theme/brand.dart`): `BrandColors` (navy, orange, blue, green, amber, red; the dark theme) and
-  `WelcomeColors`, the green logo's look (4 Dec 2026, branch `new-theme`; the names are still the navy logo's:
-  `cream` is the mint-white, `navy` the forest green `#236B43`, `blue` the cross's green `#2F9150`, `gold` a warm
-  gold, `goldDeep` a heading's green last words). **The whole light theme is the Welcome page's look** (the user's
+  `WelcomeColors`, the green logo's look (4 Dec 2026, branch `new-theme`, from the user's green design; the names are
+  still the navy logo's: `cream` is the mint-white `#F4F9F3`, `navy` the sage forest green `#3A6B4F`, `navyDeep` the
+  deepest `#174230`, `blue` the teal of the logo's "Pro" `#2196A2`, `gold` the cross's leaf green `#2FA14F`, `goldDeep`
+  a teal for "Stronger body.", `star` gold for review stars). **The whole light theme is the Welcome page's look** (the user's
   call, 3 Dec 2026): `LightColors` is mint-white pages, white cards, soft green edges, the Welcome page's ink;
-  Health Pro's own colours (Account → Appearance, ids kept) are "Logo green" (the cross: what's active, main
-  actions, focus) and "Logo forest" (buttons), with gold highlights (`Brand.highlight`, so a service's orange shows
-  gold) and soft green and gold glows; buttons and chips are pills. Picked colours still replace the two greens.
+  Health Pro's own colours (Account → Appearance, ids kept) are "Logo teal" (the logo's "Pro": what's active, main
+  actions, focus) and "Logo forest" (buttons), with leaf-green highlights (`Brand.highlight`, so a service's orange
+  shows leaf green) and soft green glows; buttons and chips are pills. Picked colours still replace the two.
   The light theme shows the green logo (see Logo below). The side menu is the Welcome page's paper. The old green
   `logoGreen` and blue `logoBlue`
   are no longer used by default. Choose light/dark with `Brand.pick(light, dark)` or `context.brand`.

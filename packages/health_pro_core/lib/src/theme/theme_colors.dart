@@ -51,10 +51,10 @@ class ThemeSwatch {
 
 /// The colours on offer. The first of each list is Health Pro's own.
 abstract final class ThemePalette {
-  /// Health Pro's own green, the logo's cross, as on the Welcome page:
+  /// Health Pro's own teal, the logo's "Pro", as on the Welcome page:
   /// what's active, the main actions, focus. The dark theme keeps the brand's
   /// orange. (The id is kept on devices.)
-  static const brand = ThemeSwatch('brand', 'Logo green',
+  static const brand = ThemeSwatch('brand', 'Logo teal',
       light: WelcomeColors.blue,
       dark: BrandColors.orange,
       text: WelcomeColors.blueText,
