@@ -864,20 +864,25 @@ class _HeroPhoto extends StatelessWidget {
         },
       );
     }
+    // The photo stays a little inside its faded sides, clipped there: a
+    // browser leaves a mask's edge pixel half done, a hairline of the photo
+    // (the user saw it down the photo's left side).
+    const inset = 2.0;
     return FadeSlideIn(
       delay: const Duration(milliseconds: 150),
       offset: 0,
       duration: const Duration(milliseconds: 900),
-      child: ClipRect(
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) => fade(bounds, Alignment.bottomCenter, Alignment.topCenter, const [0, 0.22]),
         child: ShaderMask(
           blendMode: BlendMode.dstIn,
-          shaderCallback: (bounds) => fade(bounds, Alignment.bottomCenter, Alignment.topCenter, const [0, 0.22]),
-          child: ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (bounds) => beside
-                ? fade(bounds, Alignment.centerLeft, Alignment.centerRight, const [0, 0.3])
-                : fade(bounds, Alignment.topCenter, Alignment.bottomCenter, const [0, 0.3]),
-            child: SizedBox.expand(child: photo),
+          shaderCallback: (bounds) => beside
+              ? fade(bounds, Alignment.centerLeft, Alignment.centerRight, const [0, 0.3])
+              : fade(bounds, Alignment.topCenter, Alignment.bottomCenter, const [0, 0.3]),
+          child: Padding(
+            padding: beside ? const EdgeInsets.only(left: inset, bottom: inset) : const EdgeInsets.symmetric(vertical: inset),
+            child: ClipRect(child: SizedBox.expand(child: photo)),
           ),
         ),
       ),
