@@ -991,7 +991,8 @@ Deploys need the user's tokens, so **the user runs them**.
   step fails on the free tier until SMTP is set up; migrations and functions go first anyway.
 - **Website:** Cloudflare Pages project `myhealthpro`. Every push to `main` builds and publishes it (build command
   `bash scripts/build_web.sh`, output `apps/health_pro_app/build/web`, env `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
-  optional `VAPID_PUBLIC_KEY`). From a computer: `CLOUDFLARE_API_TOKEN=... scripts/deploy_web.sh`. Other branches get
+  optional `VAPID_PUBLIC_KEY`). From a computer: `CLOUDFLARE_API_TOKEN=... scripts/deploy_web.sh`, on `main` only (it
+  publishes the live site, so it stops on any other branch). Other branches get
   preview URLs (`<branch>.myhealthpro.pages.dev`, same database; sign-in works there through the
   `*.myhealthpro.pages.dev` redirect URLs; Cloudflare Access asks for a login code). The green theme (branch
   `new-theme`) has its own public site, https://myhealthpro-green.pages.dev: Cloudflare Pages project
