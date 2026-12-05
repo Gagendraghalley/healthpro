@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 4 December 2026
+Last updated: 5 December 2026
 
 ## Contents
 
@@ -420,19 +420,31 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 
 - **Welcome page** (`/welcome`, `welcome/gym_welcome_page.dart`), in the user's design
   (`docs/reference/system_design.png`, refined to the user's brief of 3 Dec 2026: a premium finish, for every kind
-  of service, real counts only). **On branch `new-theme`** it follows the user's green design of 4 Dec 2026
-  (`packages/health_pro_core/assets/green-theme/green-theme-system.png`), which overrides the look described below
-  where they differ: teal (the logo's "Pro") for the main buttons, the search arrow and "Stronger body.", sage forest
-  green for the frame and the dark buttons (Learn more, Contact a service; Compare places the deepest green), leaf
-  green for highlights (ticks, Recommended), gold only for review stars; section headings in a semibold serif
-  (Source Serif 4, `serifFont`) all in one ink; the hero photo full bleed on the right from under the bar, melting
-  into the page towards the words and at its foot (on a phone edge to edge under the words); the counts plain icons
-  with fine rules (no pane); service cards show their photo with only a soft shade at the foot and the name on a
-  frosted glass pill; Why choose us a soft green band with a deeper sage side and four plain points between fine
-  rules, leaf sprigs at the page's edges; the steps on one white card, sage icon discs, teal for the lit step; the
-  Monthly plan teal; questions with sage number chips and chevrons; the last call a plain deep-green-to-teal band
-  (no photo, no clouds); the footer deepest green with white headings; the map deep green with sage roads and a
-  teal river. Original look: all the new logo's
+  of service, real counts only). **On branch `new-theme`** it follows the user's forest-green design (second version,
+  4 Dec 2026; the first, teal one is `packages/health_pro_core/assets/green-theme/green-theme-system.png`), which
+  overrides the look described below where they differ: one deep forest green (`WelcomeColors`, `LightColors.logo*`)
+  for the main and dark buttons, the search arrow, the frame and icons; "Stronger body." running from the deepest
+  green into a bright one; a fresh leaf green for ticks; near-white paper (`LightColors.cream` `#F7FAF8`), slate body
+  text; gold only for review stars and the Recommended badge; section headings in a semibold serif (Source Serif 4,
+  `serifFont`) all in one ink. Photos in `assets/welcome/` (PHOTO_CREDITS.md). The hero is one still photo, the user's own
+  (`_HeroPhoto`, `hero_bhutan.jpg`, 1376 x 768, meditating before a dzong; the user's call, 5 Dec 2026: it replaced the
+  design's blurry cut-out, and the slider of kinds, its dots, its other photos and the kind's name on it were
+  removed), with nothing over it; a pale cloud sky (`_HeroPhoto.sky`) runs on above it. Full bleed on the
+  right from under the bar, the photo standing at the
+  foot of the room beside the words with its sky running on above it, melting into the page towards the words and at
+  its foot (on a phone edge to edge under the words); the service cards keep their old photos (the one the team set
+  in Service types, else `gym.jpg` for Gym, else the kind's 3D picture; the design's cut-outs were too blurry), with
+  the design's six kinds shown first, in its order (`_Services.designKinds`; counts still real; the user's call); the last call over the user's photo (`last_call.jpg`, `_LastCall.photo`; 5 Dec 2026, replacing the hills and
+  Bhutanese clouds drawn in code): misty hills with Bhutanese clouds at both corners and a fine gold line at its foot,
+  standing at the band's foot so the line meets the footer, its peaks melting into the page at the top, under a light
+  forest-green veil that clears to the right so both corners' clouds show (deeper from the top down on a phone, where
+  the words run over the sky); the footer deep green with faint Bhutanese clouds in fine lines rising from both bottom
+  corners (`_Clouds`), as the design has them. The counts plain icons with fine rules (no pane); service cards show their photo with only a
+  soft shade at the foot and the name on a frosted glass pill; Why choose us a soft green band with a deeper sage
+  side and four plain points between fine rules, fresh leaf sprigs at the page's edges; the steps on one white card,
+  mint icon discs, green for the lit step; the Recommended plan a deep green card, its button lime into soft gold
+  and its badge gold; questions with mint number chips and a plus that turns to a cross; Contact a service pale
+  mint; the footer deepest green (`#013527`) with white headings; the map deep green with sage roads. Original look: all the new logo's
   colours on cream (`LightColors.cream`): navy for the frame, the cross's blue (`logoCrossBlue`) for what can be pressed
   (main buttons run navy into blue, the search arrow, the lit step, the open question), gold for highlights (each
   heading's last words, ticks, rings, the plan picked). Always the light theme. Headings in the app's own sans, extra
@@ -506,7 +518,7 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   leaves sway). Then, on the page's 2 s beat (resting a moment between beats and while scrolled away),
   the glow drifts, the touches float round the still photo (it never moves), the beads glide round the orbit, a gold
   gleam crosses "Stronger body." every 8 s and the search arrow ripples every 4 s. Sections rise into view as their
-  gold rules draw out, Why choose us and plan cards lift under the mouse, and the last band's clouds sway.
+  gold rules draw out, Why choose us and plan cards lift under the mouse.
   - Check: real numbers only (no ratings or member counts); quotes only from real members' reviews the team has shown
     (never the "(Test)" samples); the map says how many it pins when that isn't its count; at most six kinds of service; a type with no places says Coming soon,
     and no card or pill says "none"; the area carries over to Services; the browser asks for location as the page

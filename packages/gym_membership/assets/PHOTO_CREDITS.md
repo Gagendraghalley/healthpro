@@ -5,11 +5,19 @@ permission needed): https://unsplash.com/license
 
 | File | Unsplash image |
 |---|---|
-| gym.jpg | https://images.unsplash.com/photo-1534438327276-14e5300c3a48 |
-| calm.jpg | https://images.unsplash.com/photo-1506126613408-eca07ce68773 (the top's circle) |
-| journey.jpg | https://images.unsplash.com/photo-1551632811-561732d1e306 (behind the last call, under navy; 1200 x 640) |
+| gym.jpg | https://images.unsplash.com/photo-1534438327276-14e5300c3a48 (the Gym service card when the team set no photo) |
 
-Swap in photos of real Bhutanese gyms when there are some: same file names.
+1600 px wide. Swap in a photo of a real Bhutanese gym when there is one:
+same file name.
+
+The user's own photo (5 Dec 2026, replacing the blurry cut-out of the green
+design): `hero_bhutan.jpg` (the top's photo), 1376 x 768, saved as JPEG from
+their PNG.
+
+The user's own picture (5 Dec 2026): `last_call.jpg` (behind the last call:
+misty hills, Bhutanese clouds at the corners, a gold line at its foot), 1584 x
+560, the top of their 1584 x 672 PNG (its plain green foot cut off at the
+gold line), saved as JPEG.
 
 # Welcome page town maps
 

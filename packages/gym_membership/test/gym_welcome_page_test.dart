@@ -121,9 +121,10 @@ void main() {
       expect(find.text(words2), findsOneWidget);
       expect(find.text(gone), findsNothing, reason: 'the user took Right near you. out');
       // On the left, the photo on the right; nothing written on the photo.
-      final photo = tester.getTopLeft(find.byWidgetPredicate((w) => w is GymPhoto && w.name == 'calm')).dx;
+      // The photo's room (the photo in it draws slowly closer, clipped there).
+      final photo = tester.getTopLeft(find.byWidgetPredicate((w) => w.runtimeType.toString() == '_HeroPhoto')).dx;
       for (final line in [words1, words2]) {
-        expect(tester.getTopRight(find.text(line)).dx, lessThan(photo), reason: line);
+        expect(tester.getTopRight(find.text(line)).dx, lessThanOrEqualTo(photo), reason: line);
       }
       expect(find.text('HEALTH & WELLNESS IN BHUTAN'), findsNothing, reason: 'the user took the label over it out');
       expect(find.text('Where are you looking?'), findsOneWidget);
@@ -204,18 +205,55 @@ void main() {
       expect(container.read(servicesAreaProvider), (dzongkhag: 'Thimphu', town: 'Olakha'));
     });
 
-    testWidgets('the one still photo, and nothing covers it: no sample member card or check-in',
-        (tester) async {
+    /// A photo in the top, by name.
+    Finder heroPhoto(String name) => find.descendant(
+          of: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_HeroPhoto'),
+          matching: find.byWidgetPredicate((w) => w is GymPhoto && w.name == name),
+        );
+
+    testWidgets("the top shows only the design's photo, never turning; no sample member card or check-in", (tester) async {
       for (final size in const [Size(1440, 900), Size(390, 844)]) {
         await open(tester, size, withPlaces());
         await tester.pump(const Duration(seconds: 2)); // in
-        expect(find.byWidgetPredicate((w) => w is GymPhoto && w.name == 'calm'), findsOneWidget);
+        await Scrollable.ensureVisible(tester.element(heroPhoto('hero_bhutan')));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(seconds: 2));
+        }
+        // The user's call: no slider (no other photo, no dots).
+        expect(heroPhoto('hero_bhutan'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_HeroPhoto'),
+            matching: find.byType(GymPhoto),
+          ),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel(RegExp('^Show ')), findsNothing);
         expect(find.byWidgetPredicate((w) => w is GymPhoto && w.name == 'active'), findsNothing, reason: "the user's call: no small circle");
-        expect(find.byTooltip('Pause the slides'), findsNothing, reason: 'the design has one photo, no slides');
         for (final gone in ['Example member card', 'Checked in', 'Sample']) {
           expect(find.text(gone), findsNothing, reason: gone);
         }
+        expect(tester.takeException(), isNull);
       }
+    });
+
+    testWidgets('nothing over the photo, even with Yoga & Meditation offered', (tester) async {
+      await open(tester, const Size(1440, 900), [
+        moduleVenuesProvider.overrideWith((ref, module) async => [
+              ...places,
+              placeAt('y', 'Calm Yoga', 27.4700, 89.6400, type: 'yoga_meditation', town: 'Changzamtog'),
+            ]),
+        venueTypesProvider.overrideWith((ref) async => [
+              ...kinds,
+              const VenueType(key: 'yoga_meditation', moduleKey: gymModuleKey, name: 'Yoga & Meditation', sortOrder: 40),
+            ]),
+      ]);
+      await tester.pump(const Duration(seconds: 2));
+      expect(heroPhoto('hero_bhutan'), findsOneWidget);
+      // The user's call: no kind's name or count on it.
+      expect(inSection('_HeroPhoto', find.byType(Text)), findsNothing);
+      expect(inSection('_HeroPhoto', find.byType(InkWell)), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('under the search, what it has: real counts, counted up', (tester) async {
@@ -323,6 +361,41 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
       }
       expect(find.text('Every kind of service'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("the forest-green design's kinds first, read across, each with the design's photo", (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      // Listed first by the team, with no places: three others, then three of the design's kinds.
+      final many = [
+        for (var i = 1; i <= 3; i++) VenueType(key: 'other$i', moduleKey: gymModuleKey, name: 'Other kind $i', sortOrder: i),
+        const VenueType(key: 'trekking', moduleKey: gymModuleKey, name: 'Trekking & Hiking', sortOrder: 40),
+        const VenueType(key: 'yoga_meditation', moduleKey: gymModuleKey, name: 'Yoga & Meditation', sortOrder: 41),
+        const VenueType(key: 'cycling', moduleKey: gymModuleKey, name: 'Cycling', sortOrder: 42),
+        ...kinds.take(2),
+      ];
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          moduleVenuesProvider.overrideWith((ref, module) async => places),
+          venueTypesProvider.overrideWith((ref) async => many),
+        ],
+        child: MaterialApp(theme: AppTheme.light, home: const GymWelcomePage()),
+      ));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(seconds: 1));
+      Offset at(String name) => tester.getCenter(inSection('_Services', find.text(name)));
+      // Gym, Swimming, Cycling across the top; Yoga and Outdoor under them; then the team's first other kind.
+      expect(at('Gym').dx, lessThan(at('Swimming Pool').dx));
+      expect(at('Swimming Pool').dx, lessThan(at('Cycling').dx));
+      expect(at('Yoga & Meditation').dy, greaterThan(at('Gym').dy));
+      expect(at('Trekking & Hiking').dx, greaterThan(at('Yoga & Meditation').dx));
+      expect(inSection('_Services', find.text('Other kind 1')), findsOneWidget);
+      expect(find.text('Other kind 2'), findsNothing);
+      // The cards keep the old photos: the gym's own on Gym, none of the design's cut-outs.
+      expect(find.byWidgetPredicate((w) => w is GymPhoto && w.name == 'gym'), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is GymPhoto && w.name.startsWith('kind_')), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -464,7 +537,7 @@ void main() {
         await open(tester, size, withPlaces());
         expect(tester.takeException(), isNull, reason: '$size');
         final words = tester.getRect(find.text(words2));
-        final photo = tester.getRect(find.byWidgetPredicate((w) => w is GymPhoto && w.name == 'calm'));
+        final photo = tester.getRect(find.byWidgetPredicate((w) => w.runtimeType.toString() == '_HeroPhoto'));
         if (beside) {
           expect(photo.left, greaterThan(words.right), reason: 'right of the words');
         } else {

@@ -97,7 +97,7 @@ class _GymWelcomePageState extends ConsumerState<GymWelcomePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    precacheImage(GymPhoto.provider('calm'), context);
+    precacheImage(GymPhoto.provider(_HeroPhoto.name), context);
     if (reduceMotion(context)) {
       _beat?.cancel();
       _beat = null;
@@ -278,6 +278,25 @@ abstract final class _C {
   static const ink = WelcomeColors.ink;
   static const body = WelcomeColors.body;
   static const line = WelcomeColors.line;
+
+  /// The deepest green, where "Stronger body." starts.
+  static const headline = Color(0xFF0B3A29);
+
+  /// The forest-green design's own touches: the plan most take (a deep green
+  /// card), its button (lime into soft gold, deep green words) and its gold
+  /// Recommended badge; Contact a service's pale mint.
+  static const planDeep = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF0E7246), Color(0xFF075233), Color(0xFF023A26)],
+  );
+  static const lime = LinearGradient(colors: [Color(0xFFDDF2B0), Color(0xFFF5E792)]);
+  static const limeLit = LinearGradient(colors: [Color(0xFFE6F7C0), Color(0xFFFAEDA2)]);
+  static const limeText = Color(0xFF10531E);
+  static const badge = LinearGradient(colors: [Color(0xFFFFDA70), Color(0xFFEFBC46)]);
+  static const badgeText = Color(0xFF4A3000);
+  static const mint = Color(0xFFCDEFD8);
+  static const mintText = Color(0xFF124B2B);
 
   static List<BoxShadow> shadow({double alpha = 0.08, double blur = 26, double dy = 12}) =>
       WelcomeColors.shadow(alpha: alpha, blur: blur, dy: dy);
@@ -534,11 +553,12 @@ class _Intro extends StatelessWidget {
   }
 }
 
-/// How a button looks, as the green design has them: teal (the main action;
-/// still named navy), sage forest green, the deepest forest green, polished
-/// leaf green, white (on the deep green), a teal outline, or a white outline
-/// on the deep green.
-enum _Look { navy, forest, deep, gold, white, outline, ghost }
+/// How a button looks, as the forest-green design has them: forest green (the
+/// main action; still named navy; forest and deep are its darker cousins),
+/// lime into soft gold (the plan most take; still named gold), pale mint,
+/// white (on the deep green), a green outline, or a white outline on the
+/// deep green.
+enum _Look { navy, forest, deep, gold, mint, white, outline, ghost }
 
 /// A rounded button with an arrow that steps forward under the mouse, as it
 /// rises a little and (navy, gold) glows.
@@ -572,20 +592,21 @@ class _ButtonState extends State<_Button> {
     final (Gradient? fill, Color back, Color fore, Color? edge, Color? glow) = switch (widget.look) {
       _Look.navy => (hover ? _C.brandLit : _C.brand, _C.blue, Colors.white, null, _C.blue),
       _Look.forest => (
-          LinearGradient(colors: hover ? const [Color(0xFF54886A), Color(0xFF437659)] : const [Color(0xFF4A7C5E), _C.navy]),
+          LinearGradient(colors: hover ? const [Color(0xFF12904F), Color(0xFF0A6A3C)] : const [Color(0xFF0B8048), Color(0xFF055A34)]),
           _C.navy,
           Colors.white,
           null,
           _C.navy
         ),
       _Look.deep => (
-          LinearGradient(colors: hover ? const [Color(0xFF2C6249), Color(0xFF1E4D38)] : const [Color(0xFF245640), _C.navyDeep]),
+          LinearGradient(colors: hover ? const [Color(0xFF0E7746), Color(0xFF075034)] : const [Color(0xFF096A3E), Color(0xFF02432A)]),
           _C.navyDeep,
           Colors.white,
           null,
           _C.navyDeep
         ),
-      _Look.gold => (_C.metal, _C.gold, Colors.white, null, _C.gold),
+      _Look.gold => (hover ? _C.limeLit : _C.lime, _C.gold, _C.limeText, null, const Color(0xFFE6D36A)),
+      _Look.mint => (null, hover ? const Color(0xFFBDE8CB) : _C.mint, _C.mintText, null, _C.gold),
       _Look.white => (null, hover ? _C.pale : Colors.white, _C.navyDeep, null, null),
       _Look.outline => (null, hover ? _C.blue.withValues(alpha: 0.08) : Colors.transparent, _C.blueText, _C.blue.withValues(alpha: 0.75), null),
       // On navy: a white outline, filling a little under the mouse.
@@ -797,7 +818,7 @@ class _Hero extends StatelessWidget {
               children: [
                 _Frame(layout: layout, child: words),
                 const SizedBox(height: 20),
-                const SizedBox(height: 240, child: _HeroPhoto(beside: false)),
+                SizedBox(height: 240, child: _HeroPhoto(beside: false)),
               ],
             ),
           ),
@@ -816,7 +837,7 @@ class _Hero extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             glow,
-            Positioned(top: 0, right: 0, bottom: 0, left: frameLeft + wordsWidth, child: const _HeroPhoto(beside: true)),
+            Positioned(top: 0, right: 0, bottom: 0, left: frameLeft + wordsWidth, child: _HeroPhoto(beside: true)),
             Padding(
               padding: EdgeInsets.only(top: top + (layout.wide ? 44 : 28), bottom: layout.wide ? 64 : 40),
               child: _Frame(
@@ -834,12 +855,29 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// The top's photo, as the user's green design has it: no frame, its left
-/// side ([beside] the words; its top on a phone) and its foot melting into the
-/// mint-white, so the page opens out into it. It fades in as the page opens,
-/// and drifts a little slower than the page as it scrolls (still with Reduce
-/// motion).
+/// The top's photo, as the user's forest-green design has it: no frame, the
+/// left side ([beside] the words; the top on a phone) and the foot melting
+/// into the paper, so the page opens out into them. Only the design's own
+/// photo, with nothing over it (the user's call: the slider of kinds and its
+/// kind's name were removed). It fades in as the page opens, and drifts a
+/// little slower than the page as it scrolls (not with Reduce motion).
 class _HeroPhoto extends StatelessWidget {
+  /// The user's photo: meditating before a dzong in the hills. It is wide
+  /// and the room beside the words tall, so it stands at the foot, her and
+  /// the dzong whole, and its sky runs on above it to the page's top.
+  static const name = 'hero_bhutan';
+
+  /// Its width over its height.
+  static const aspect = 1376 / 768;
+
+  /// The sky at its top (pale cloud), running on above it: a little deeper
+  /// at the page's top.
+  static const sky = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFFE2ECF5), Color(0xFFEDF4FA)],
+  );
+
   final bool beside;
 
   const _HeroPhoto({required this.beside});
@@ -852,7 +890,37 @@ class _HeroPhoto extends StatelessWidget {
           colors: const [Color(0x00000000), Color(0xFF000000)],
           stops: stops,
         ).createShader(bounds);
-    Widget photo = const ExcludeSemantics(child: GymPhoto('calm', alignment: Alignment(0.1, -0.35)));
+    // Cut at the sides beside the words, the dzong kept (the left fades out
+    // anyway); cut top and bottom under the words, her face kept.
+    final picture = GymPhoto(name, alignment: beside ? const Alignment(0.6, 1) : const Alignment(0.2, 0));
+    // At its own shape when there is room, else at least most of the height
+    // (cut at the sides, her kept); the sky above, its top melting into it.
+    Widget photo = ExcludeSemantics(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final height = math.min(box.maxHeight, math.max(box.maxHeight * 0.62, box.maxWidth / aspect));
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              const DecoratedBox(decoration: BoxDecoration(gradient: sky)),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: height,
+                child: height < box.maxHeight
+                    ? ShaderMask(
+                        blendMode: BlendMode.dstIn,
+                        shaderCallback: (bounds) => fade(bounds, Alignment.topCenter, Alignment.bottomCenter, const [0, 0.14]),
+                        child: picture,
+                      )
+                    : picture,
+              ),
+            ],
+          );
+        },
+      ),
+    );
     final scroll = reduceMotion(context) ? null : Scrollable.maybeOf(context)?.position;
     if (scroll != null) {
       photo = AnimatedBuilder(
@@ -868,24 +936,25 @@ class _HeroPhoto extends StatelessWidget {
     // browser leaves a mask's edge pixel half done, a hairline of the photo
     // (the user saw it down the photo's left side).
     const inset = 2.0;
+    final masked = ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => fade(bounds, Alignment.bottomCenter, Alignment.topCenter, const [0, 0.16]),
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) => beside
+            ? fade(bounds, Alignment.centerLeft, Alignment.centerRight, const [0, 0.24])
+            : fade(bounds, Alignment.topCenter, Alignment.bottomCenter, const [0, 0.3]),
+        child: Padding(
+          padding: beside ? const EdgeInsets.only(left: inset, bottom: inset) : const EdgeInsets.symmetric(vertical: inset),
+          child: ClipRect(child: SizedBox.expand(child: photo)),
+        ),
+      ),
+    );
     return FadeSlideIn(
       delay: const Duration(milliseconds: 150),
       offset: 0,
       duration: const Duration(milliseconds: 900),
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (bounds) => fade(bounds, Alignment.bottomCenter, Alignment.topCenter, const [0, 0.22]),
-        child: ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (bounds) => beside
-              ? fade(bounds, Alignment.centerLeft, Alignment.centerRight, const [0, 0.3])
-              : fade(bounds, Alignment.topCenter, Alignment.bottomCenter, const [0, 0.3]),
-          child: Padding(
-            padding: beside ? const EdgeInsets.only(left: inset, bottom: inset) : const EdgeInsets.symmetric(vertical: inset),
-            child: ClipRect(child: SizedBox.expand(child: photo)),
-          ),
-        ),
-      ),
+      child: masked,
     );
   }
 }
@@ -1410,8 +1479,9 @@ class _GleamTextState extends State<_GleamText> with SingleTickerProviderStateMi
     super.dispose();
   }
 
-  /// The line's colour [x] of the way across.
-  static Color _base(double x) => Color.lerp(_C.goldDeep, _C.blue, x)!;
+  /// The line's colour [x] of the way across: the deepest green into the
+  /// bright one, as the design's "Stronger body."
+  static Color _base(double x) => Color.lerp(_C.headline, _C.goldDeep, ((x - 0.25) / 0.5).clamp(0.0, 1.0))!;
 
   @override
   Widget build(BuildContext context) {
@@ -1426,13 +1496,13 @@ class _GleamTextState extends State<_GleamText> with SingleTickerProviderStateMi
           blendMode: BlendMode.srcIn,
           shaderCallback: (bounds) {
             if (at == null) {
-              return const LinearGradient(colors: [_C.goldDeep, _C.blue]).createShader(bounds);
+              return const LinearGradient(colors: [_C.headline, _C.goldDeep], stops: [0.25, 0.75]).createShader(bounds);
             }
             const n = 48;
             final stops = [for (var i = 0; i <= n; i++) i / n];
             final colors = [
               for (final x in stops)
-                Color.lerp(_base(x), const Color(0xFFB8EDEA), 0.9 * math.pow(math.max(0.0, 1 - (x - at).abs() / band), 2))!,
+                Color.lerp(_base(x), const Color(0xFFBDF0CF), 0.9 * math.pow(math.max(0.0, 1 - (x - at).abs() / band), 2))!,
             ];
             return LinearGradient(colors: colors, stops: stops).createShader(bounds);
           },
@@ -2254,6 +2324,18 @@ class _Services extends ConsumerWidget {
   /// has them all.
   static const shown = 6;
 
+  /// The six kinds of the user's forest-green design, in its order (read
+  /// across: Fitness & Gym, Swimming, Cycling, then Yoga & Meditation, Spa &
+  /// Wellness, Outdoor); each the first of its keys the team shows.
+  static const designKinds = [
+    ['gym', 'fitness_centre'],
+    ['swimming'],
+    ['cycling'],
+    ['yoga_meditation'],
+    ['wellness_centre', 'hot_stone_bath'],
+    ['trekking'],
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final placesNow = ref.watch(moduleVenuesProvider(gymModuleKey));
@@ -2279,10 +2361,18 @@ class _Services extends ConsumerWidget {
       for (final t in findableTypes(master, venues))
         if (t.showWhenEmpty || (total[t.key] ?? 0) > 0) t,
     ];
-    final types = [
+    // The forest-green design's six kinds first, in its order, each with its
+    // photo (the user's call; their counts are still real), then those with
+    // places, then the rest.
+    final design = [
+      for (final keys in designKinds)
+        for (final t in offered.where((t) => keys.contains(t.key)).take(1)) t,
+    ];
+    final types = {
+      ...design,
       ...offered.where((t) => (total[t.key] ?? 0) > 0),
       ...offered.where((t) => (total[t.key] ?? 0) == 0),
-    ].take(shown).toList();
+    }.take(shown).toList();
     void open(VenueType type) {
       // The area they were shown, kept for the list.
       if (area != null) ref.read(servicesAreaProvider.notifier).state = area;
@@ -3264,11 +3354,11 @@ class _WhyUs extends StatelessWidget {
       for (final (i, (icon, label, about)) in points.indexed)
         _RevealItem(order: i, child: _WhyCard(icon: icon, label: label, about: about, compact: !layout.medium)),
     ];
-    const rule = VerticalDivider(width: 1, thickness: 1, indent: 8, endIndent: 8, color: Color(0x2E3A6B4F));
+    const rule = VerticalDivider(width: 1, thickness: 1, indent: 8, endIndent: 8, color: Color(0x2E145A37));
     Widget grid() => Column(
           children: [
             for (var r = 0; r < 2; r++) ...[
-              if (r > 0) const Divider(height: 17, thickness: 1, color: Color(0x2E3A6B4F)),
+              if (r > 0) const Divider(height: 17, thickness: 1, color: Color(0x2E145A37)),
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3285,7 +3375,7 @@ class _WhyUs extends StatelessWidget {
     final band = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(corner),
-        gradient: const LinearGradient(colors: [_C.sand, Color(0xFFEEF5EE)]),
+        gradient: const LinearGradient(colors: [_C.sand, Color(0xFFF1F8F2)]),
         border: Border.all(color: Colors.white.withValues(alpha: 0.7)),
         boxShadow: _C.shadow(alpha: 0.05, blur: 30, dy: 12),
       ),
@@ -3359,7 +3449,7 @@ class _SageSide extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFD5E4D6), Color(0xFFDCE9DC)],
+          colors: [Color(0xFFD5E6D9), Color(0xFFDDEBE0)],
         ).createShader(Offset.zero & size),
     );
     canvas.restore();
@@ -3408,7 +3498,7 @@ class _LeafPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = w * 0.014
         ..strokeCap = StrokeCap.round
-        ..color = const Color(0x8C3A6B4F),
+        ..color = const Color(0x8C3F6B2E),
     );
     // Each leaf: where on the stem (0 the foot, 1 the tip), its angle, length and how pale.
     const leaves = [
@@ -3432,8 +3522,8 @@ class _LeafPainter extends CustomPainter {
         ..quadraticBezierTo(l * 0.36, -l * 0.42, 0, -l)
         ..quadraticBezierTo(-l * 0.36, -l * 0.42, 0, 0)
         ..close();
-      final dark = Color.lerp(const Color(0xFF3F7A52), const Color(0xFF8DBF98), pale)!;
-      final light = Color.lerp(const Color(0xFF6FAE7F), const Color(0xFFB9DDBF), pale)!;
+      final dark = Color.lerp(const Color(0xFF3F6E2E), const Color(0xFFA9C78A), pale)!;
+      final light = Color.lerp(const Color(0xFF86B25A), const Color(0xFFD2E6B4), pale)!;
       canvas.drawPath(
         leaf,
         Paint()
@@ -3998,9 +4088,7 @@ class _PlanCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
           decoration: BoxDecoration(
             color: featured ? null : Colors.white.withValues(alpha: 0.85),
-            gradient: featured
-                ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2AA6B1), _C.blue, _C.navyBlue])
-                : null,
+            gradient: featured ? _C.planDeep : null,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(color: featured ? Colors.white.withValues(alpha: 0.3) : Colors.white, width: featured ? 1.4 : 1),
             boxShadow: featured
@@ -4049,8 +4137,9 @@ class _PlanCard extends StatelessWidget {
                         width: 18,
                         height: 18,
                         margin: const EdgeInsets.only(top: 1),
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: featured ? Colors.white : const Color(0xFF5E8F6E)),
-                        child: Icon(Icons.check_rounded, size: 12, color: featured ? _C.navyBlue : Colors.white),
+                        // The design's bright leaf-green ticks, on the deep green card too.
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: featured ? const Color(0xFF4CCB7E) : _C.gold),
+                        child: const Icon(Icons.check_rounded, size: 12, color: Colors.white),
                       ),
                       const SizedBox(width: 10),
                       Expanded(child: Text(_noWidow(point), style: TextStyle(fontSize: 13.5, height: 1.4, color: soft))),
@@ -4076,15 +4165,25 @@ class _PlanCard extends StatelessWidget {
             child: Center(
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                // Gold, a spark either side, as the design's badge.
                 decoration: BoxDecoration(
-                  gradient: _C.metal,
+                  gradient: _C.badge,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
-                  boxShadow: [BoxShadow(color: _C.gold.withValues(alpha: 0.4), blurRadius: 12, offset: const Offset(0, 4))],
+                  boxShadow: [BoxShadow(color: const Color(0xFFEFBC46).withValues(alpha: 0.45), blurRadius: 12, offset: const Offset(0, 4))],
                 ),
-                child: const Text(
-                  'Recommended',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.3, color: Colors.white),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.auto_awesome_rounded, size: 11, color: _C.badgeText),
+                    SizedBox(width: 5),
+                    Text(
+                      'Recommended',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.3, color: _C.badgeText),
+                    ),
+                    SizedBox(width: 5),
+                    Icon(Icons.auto_awesome_rounded, size: 11, color: _C.badgeText),
+                  ],
                 ),
               ),
             ),
@@ -4164,7 +4263,7 @@ class _FaqState extends State<_Faq> {
       title: 'Have questions?',
       accent: 'questions?',
       text: 'Answers about joining, paying and checking in.',
-      action: _Button(label: 'Contact a service', look: _Look.forest, onPressed: widget.onFindGym),
+      action: _Button(label: 'Contact a service', look: _Look.mint, onPressed: widget.onFindGym),
     );
     final list = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -4307,11 +4406,12 @@ class _QuestionState extends State<_Question> {
                     width: 30,
                     height: 30,
                     decoration: BoxDecoration(shape: BoxShape.circle, color: _hover || widget.open ? _C.goldSoft : Colors.transparent),
+                    // The design's plus, turning to a cross once open.
                     child: AnimatedRotation(
-                      turns: widget.open ? 0.5 : 0,
+                      turns: widget.open ? 0.125 : 0,
                       duration: duration,
                       curve: Motion.ease,
-                      child: Icon(Icons.keyboard_arrow_down_rounded, size: 22, color: widget.open ? _C.blueText : _C.navy),
+                      child: Icon(Icons.add_rounded, size: 20, color: widget.open ? _C.blueText : _C.navy),
                     ),
                   ),
                 ],
@@ -4701,11 +4801,16 @@ class _RingsPainter extends CustomPainter {
 
 // ─── The last call and the footer ──────────────────────────────────────────
 
-/// Ready to start your wellness journey?, as the green design has it: white
-/// words on a band edge to edge, the deep forest green running into the
-/// logo's teal, a soft teal light breathing at its right: Join now, or
-/// register a service.
+/// Ready to start your wellness journey?, as the forest-green design has it:
+/// white words on a band edge to edge, over the user's photo of the hills
+/// ([photo]) under deep forest green that clears towards the right: Join now,
+/// or register a service.
 class _LastCall extends StatelessWidget {
+  /// The user's photo (5 Dec 2026): misty hills, Bhutanese clouds at both
+  /// corners, a fine gold line at its foot. It stands at the band's foot, so
+  /// the line meets the footer; a wide band shows only its lower hills.
+  static const photo = 'last_call';
+
   final _Layout layout;
   final VoidCallback onJoin;
   final VoidCallback onRegisterGym;
@@ -4740,59 +4845,71 @@ class _LastCall extends StatelessWidget {
         _Button(label: 'Run a service? Register it', look: _Look.ghost, icon: Icons.storefront_outlined, onPressed: onRegisterGym),
       ],
     );
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFF1C4330), Color(0xFF1F6B5E), Color(0xFF1E97A2)],
-          stops: [0, 0.55, 1],
+    return Stack(
+      children: [
+        // The photo, as the design has it: its misty peaks melting into the
+        // page at the top, a light veil of forest green behind the words, so
+        // the hills and the clouds at both corners show. A phone's words run
+        // over its pale sky, so there the veil deepens from the top down. The
+        // photo starts 2 pixels down: a browser leaves the edge row of a band
+        // that starts between pixels half drawn, a hairline over the fade.
+        Positioned(
+          top: 2,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const GymPhoto(photo, alignment: Alignment.bottomCenter),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: layout.medium
+                      ? const LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [Color(0xA6023A2A), Color(0x99045234), Color(0x400A5A3E), Color(0x140A5A3E)],
+                          stops: [0, 0.42, 0.75, 1],
+                        )
+                      : const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x00023A2A), Color(0xB3023A2A), Color(0xCC045234), Color(0x99045234)],
+                          stops: [0.12, 0.34, 0.7, 1],
+                        ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-      // The light breathes with the page's beat.
-      child: _Drift(
-        child: RepaintBoundary(
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: layout.wide ? 60 : 44),
-            child: _Frame(
-              layout: layout,
-              child: layout.medium
-                  ? Row(children: [Expanded(child: words), const SizedBox(width: 28), actions])
-                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [words, const SizedBox(height: 24), actions]),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: layout.wide ? 140 : 100,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [_C.cream, _C.cream.withValues(alpha: 0.7), _C.cream.withValues(alpha: 0)],
+                stops: const [0, 0.35, 1],
+              ),
             ),
           ),
         ),
-        builder: (context, drift, child) => CustomPaint(painter: _TealLight(drift), child: child),
-      ),
+        Padding(
+          padding: EdgeInsets.only(top: layout.wide ? 150 : 110, bottom: layout.wide ? 64 : 44),
+          child: _Frame(
+            layout: layout,
+            child: layout.medium
+                ? Row(children: [Expanded(child: words), const SizedBox(width: 28), actions])
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [words, const SizedBox(height: 24), actions]),
+          ),
+        ),
+      ],
     );
   }
-}
-
-/// A soft light of the logo's teal behind the band's right end, breathing
-/// with the page's beat ([drift]).
-class _TealLight extends CustomPainter {
-  final double drift;
-
-  const _TealLight(this.drift);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final centre = Offset(size.width * (0.84 + 0.03 * math.sin(drift * 0.5)), size.height * 0.5);
-    final radius = math.max(size.width * 0.3, 200.0) * (1 + 0.08 * math.sin(drift * 0.7));
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    canvas.drawCircle(
-      centre,
-      radius,
-      Paint()
-        ..shader = RadialGradient(colors: [const Color(0xFF3FC0C8).withValues(alpha: 0.28), const Color(0x003FC0C8)])
-            .createShader(Rect.fromCircle(center: centre, radius: radius)),
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_TealLight old) => old.drift != drift;
 }
 
 /// The footer, the deepest forest green as the green design has it: the
@@ -4834,56 +4951,151 @@ class _Footer extends StatelessWidget {
           ],
         );
     final small = TextStyle(fontSize: 12.5, color: Colors.white.withValues(alpha: 0.62));
+    // Bhutanese clouds in fine lines rising from both bottom corners, as the design has them.
+    final clouds = layout.wide ? 300.0 : (layout.medium ? 220.0 : 150.0);
     return ColoredBox(
       color: _C.navyDeep,
-      child: Padding(
-        padding: EdgeInsets.only(top: layout.wide ? 64 : 48, bottom: MediaQuery.paddingOf(context).bottom + 26),
-        child: _Frame(
-          layout: layout,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (layout.medium)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 4, child: brand),
-                    for (final c in columns) Expanded(flex: 3, child: column(c)),
-                  ],
-                )
-              else ...[
-                brand,
-                const SizedBox(height: 30),
-                Wrap(spacing: 36, runSpacing: 22, children: [for (final c in columns) SizedBox(width: 150, child: column(c))]),
-              ],
-              const SizedBox(height: 30),
-              Container(height: 1, color: Colors.white.withValues(alpha: 0.12)),
-              const SizedBox(height: 18),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                runSpacing: 8,
-                spacing: 24,
+      child: Stack(
+        children: [
+          Positioned(left: 0, bottom: 0, child: _Clouds(width: clouds)),
+          Positioned(right: 0, bottom: 0, child: _Clouds(width: clouds, flip: true)),
+          _footerBody(context, brand, column, small),
+        ],
+      ),
+    );
+  }
+
+  Widget _footerBody(
+    BuildContext context,
+    Widget brand,
+    Widget Function((String, List<(String, VoidCallback)>)) column,
+    TextStyle small,
+  ) {
+    return Padding(
+      padding: EdgeInsets.only(top: layout.wide ? 64 : 48, bottom: MediaQuery.paddingOf(context).bottom + 26),
+      child: _Frame(
+        layout: layout,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (layout.medium)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('© ${DateTime.now().year} Health Pro. All rights reserved.', style: small),
-                  Text.rich(
-                    TextSpan(children: [
-                      const TextSpan(text: 'Made with '),
-                      const WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: Icon(Icons.favorite_rounded, size: 13, color: Color(0xFFE0645C)),
-                      ),
-                      const TextSpan(text: ' for a healthier Bhutan'),
-                    ]),
-                    style: small,
-                  ),
+                  Expanded(flex: 4, child: brand),
+                  for (final c in columns) Expanded(flex: 3, child: column(c)),
                 ],
-              ),
+              )
+            else ...[
+              brand,
+              const SizedBox(height: 30),
+              Wrap(spacing: 36, runSpacing: 22, children: [for (final c in columns) SizedBox(width: 150, child: column(c))]),
             ],
-          ),
+            const SizedBox(height: 30),
+            Container(height: 1, color: Colors.white.withValues(alpha: 0.12)),
+            const SizedBox(height: 18),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              runSpacing: 8,
+              spacing: 24,
+              children: [
+                Text('© ${DateTime.now().year} Health Pro. All rights reserved.', style: small),
+                Text.rich(
+                  TextSpan(children: [
+                    const TextSpan(text: 'Made with '),
+                    const WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Icon(Icons.favorite_rounded, size: 13, color: Color(0xFFE0645C)),
+                    ),
+                    const TextSpan(text: ' for a healthier Bhutan'),
+                  ]),
+                  style: small,
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+/// Bhutanese clouds, as the design has in the footer's bottom corners: soft
+/// lobes drawn in fine pale lines, each curling in on itself, rising from the
+/// bottom left ([flip]: the bottom right).
+class _Clouds extends StatelessWidget {
+  final double width;
+  final bool flip;
+
+  const _Clouds({required this.width, this.flip = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: Transform.flip(
+          flipX: flip,
+          child: CustomPaint(size: Size(width, width * 0.62), painter: const _CloudPainter()),
+        ),
+      ),
+    );
+  }
+}
+
+class _CloudPainter extends CustomPainter {
+  const _CloudPainter();
+
+  /// A curl round [centre] from the angle [start], [turns] times, closing in
+  /// from [radius] to a fifth of it; [back] turns it the other way.
+  static Path _curl(Offset centre, double radius, double start, double turns, {bool back = false}) {
+    final path = Path();
+    const steps = 72;
+    for (var i = 0; i <= steps; i++) {
+      final t = i / steps;
+      final angle = start + (back ? -1 : 1) * t * turns * 2 * math.pi;
+      final point = centre + Offset(math.cos(angle), math.sin(angle)) * radius * (1 - 0.8 * t);
+      i == 0 ? path.moveTo(point.dx, point.dy) : path.lineTo(point.dx, point.dy);
+    }
+    return path;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    canvas.clipRect(Offset.zero & size);
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1.2, w * 0.005)
+      ..strokeCap = StrokeCap.round
+      ..color = _C.goldLight.withValues(alpha: 0.16);
+    // Each lobe: its centre (shares of the width and height) and radius (of the height).
+    const lobes = [(0.16, 0.86, 0.34), (0.42, 0.7, 0.26), (0.66, 0.9, 0.22), (0.06, 0.44, 0.17), (0.3, 0.36, 0.13)];
+    final body = Path();
+    for (final (x, y, r) in lobes) {
+      body.addOval(Rect.fromCircle(center: Offset(w * x, h * y), radius: h * r));
+    }
+    canvas.drawPath(body, Paint()..color = _C.goldLight.withValues(alpha: 0.035));
+    for (final (x, y, r) in lobes) {
+      final centre = Offset(w * x, h * y);
+      final radius = h * r;
+      // Its top edge twice over, and the curl inside.
+      canvas.drawArc(Rect.fromCircle(center: centre, radius: radius), math.pi * 0.95, math.pi * 1.05, false, line);
+      canvas.drawArc(Rect.fromCircle(center: centre, radius: radius * 0.84), math.pi * 1.05, math.pi * 0.85, false, line);
+      canvas.drawPath(_curl(centre, radius * 0.62, math.pi * 1.9, 1.35), line);
+    }
+    // A tail streaming away, ending in a small curl.
+    final end = Offset(w * 0.94, h * 0.62);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.62, h * 0.7)
+        ..cubicTo(w * 0.74, h * 0.52, w * 0.84, h * 0.8, end.dx, end.dy),
+      line,
+    );
+    canvas.drawPath(_curl(end - Offset(h * 0.06, 0), h * 0.06, 0, 1.2, back: true), line);
+  }
+
+  @override
+  bool shouldRepaint(_CloudPainter old) => false;
 }
 
 /// A footer link: pale, white and underlined under the mouse.
