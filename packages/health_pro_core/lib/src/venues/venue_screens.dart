@@ -8,6 +8,7 @@ import '../auth/auth_repository.dart';
 import '../module/module_providers.dart';
 import '../module/health_pro_module.dart';
 import '../router/core_routes.dart';
+import '../shell/app_shell.dart';
 import '../theme/brand.dart';
 import '../utils/validators.dart';
 import '../widgets/app_page.dart';
@@ -16,6 +17,8 @@ import '../widgets/data_grid.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/loader.dart';
+import '../widgets/motion.dart';
+import '../widgets/responsive.dart';
 import 'venue.dart';
 import 'venue_repository.dart';
 import 'venue_type.dart';
@@ -33,15 +36,28 @@ List<VenueType> registrableTypes(List<VenueType> types, List<HealthProModule> mo
     ];
 
 /// 'Register your organisation': the types in the Service types master
-/// that the enabled modules run (a gym, a pool, a wellness centre...).
+/// that the enabled modules run (a gym, a pool, a wellness centre...), as a
+/// grid of cards under a short header and what happens after registering.
 class RegisterVenueScreen extends ConsumerWidget {
   const RegisterVenueScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final signedIn = ref.watch(currentUserIdProvider) != null;
+    // Opened from a link or the Welcome page there's no page under it in the
+    // frame: Back goes where they came from, else to their start. A signed-in
+    // phone keeps the menu button when there's nothing to go back to.
+    final canGoBack = context.canPop();
+    final menu = AppShellScope.maybeOf(context)?.openMenu != null;
     return AppPage(
       title: 'Register your organisation',
+      leading: menu && !canGoBack
+          ? null
+          : IconButton(
+              tooltip: 'Back',
+              icon: const BackButtonIcon(),
+              onPressed: () => canGoBack ? context.pop() : context.go(CoreRoutes.root),
+            ),
       body: AsyncValueView<List<HealthProModule>>(
         value: ref.watch(enabledModulesProvider),
         onRetry: () => ref.invalidate(appModulesProvider),
@@ -51,34 +67,203 @@ class RegisterVenueScreen extends ConsumerWidget {
           data: (types) {
             final kinds = registrableTypes(types, modules);
             return ListView(
-              padding: pagePadding(context),
+              padding: pagePadding(context, top: 20, bottom: 40),
               children: [
-                Text('What kind of organisation do you run?', style: context.text.headlineSmall),
+                Text(
+                  'What kind of organisation do you run?',
+                  style: context.text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                ),
                 const SizedBox(height: 6),
                 Text(
-                  'The Health Pro team checks every organisation before it goes live. You can add photos and '
-                  'prices while you wait. Members join with the Health Pro account they already have.',
-                  style: TextStyle(color: context.brand.muted),
+                  'Choose the one that fits best. You add its details on the next step.',
+                  style: context.text.bodyLarge?.copyWith(color: context.brand.muted),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
+                const _RegisterSteps(),
+                const SizedBox(height: 28),
                 if (kinds.isEmpty)
-                  const EmptyState(icon: Icons.storefront_rounded, title: 'Registration opens soon'),
-                for (final kind in kinds)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: MenuTile(
-                      icon: kind.iconData,
-                      title: kind.name,
-                      subtitle: kind.description,
-                      onTap: () {
-                        final form = CoreRoutes.registerVenueFor(kind.key);
-                        context.push(signedIn ? form : CoreRoutes.signInFor(form));
-                      },
-                    ),
+                  const EmptyState(icon: Icons.storefront_rounded, title: 'Registration opens soon')
+                else ...[
+                  Text(
+                    '${kinds.length} ${kinds.length == 1 ? 'type' : 'types'} of organisation',
+                    style: context.text.titleSmall?.copyWith(color: context.brand.muted, fontWeight: FontWeight.w600),
                   ),
+                  const SizedBox(height: 12),
+                  ResponsiveGrid(
+                    minItemWidth: 340,
+                    maxColumns: 4,
+                    spacing: 14,
+                    runSpacing: 14,
+                    children: [
+                      for (final kind in kinds)
+                        _KindCard(
+                          kind: kind,
+                          onTap: () {
+                            final form = CoreRoutes.registerVenueFor(kind.key);
+                            context.push(signedIn ? form : CoreRoutes.signInFor(form));
+                          },
+                        ),
+                    ],
+                  ),
+                ],
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// What happens after registering, in three short points in one soft band.
+class _RegisterSteps extends StatelessWidget {
+  const _RegisterSteps();
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final tint = context.colors.primary;
+    Widget point(IconData icon, String text) => Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(color: tint.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: Icon(icon, size: 16, color: brand.accentText),
+            ),
+            const SizedBox(width: 10),
+            Flexible(child: Text(text, style: context.text.bodyMedium?.copyWith(color: brand.body))),
+          ],
+        );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: brand.pick(LightColors.border, brand.glassBorder)),
+      ),
+      // Three equal columns on a computer, one under another on a phone.
+      child: LayoutBuilder(builder: (context, constraints) {
+        final points = [
+          point(Icons.verified_user_outlined, 'Checked by the Health Pro team before it goes live'),
+          point(Icons.add_photo_alternate_outlined, 'Add photos and prices while you wait'),
+          point(Icons.group_outlined, 'Members join with the Health Pro account they already have'),
+        ];
+        if (constraints.maxWidth < 720) {
+          return Column(children: [for (final (i, p) in points.indexed) ...[if (i > 0) const SizedBox(height: 12), p]]);
+        }
+        return Row(children: [for (final (i, p) in points.indexed) ...[if (i > 0) const SizedBox(width: 24), Expanded(child: p)]]);
+      }),
+    );
+  }
+}
+
+/// One type to register: its 3D picture on its own colour, name, what it
+/// covers, and an arrow that fills in on hover.
+class _KindCard extends StatefulWidget {
+  final VenueType kind;
+  final VoidCallback onTap;
+
+  const _KindCard({required this.kind, required this.onTap});
+
+  @override
+  State<_KindCard> createState() => _KindCardState();
+}
+
+class _KindCardState extends State<_KindCard> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final kind = widget.kind;
+    final accent = kind.colorOr(context.colors.primary);
+    final onAccent = ThemeData.estimateBrightnessForColor(accent) == Brightness.dark ? Colors.white : Colors.black87;
+    final still = reduceMotion(context);
+    final speed = still ? Duration.zero : Motion.hover;
+    final lift = _hover && !still;
+    final radius = BorderRadius.circular(16);
+    final line = brand.pick(LightColors.border, brand.glassBorder);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: AnimatedContainer(
+        duration: speed,
+        curve: Motion.ease,
+        transform: Matrix4.translationValues(0, lift ? -2 : 0, 0),
+        decoration: BoxDecoration(
+          color: brand.card,
+          borderRadius: radius,
+          border: Border.all(color: _hover ? accent.withValues(alpha: 0.6) : line),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: lift ? 0.08 : 0.03),
+              blurRadius: lift ? 20 : 8,
+              offset: Offset(0, lift ? 8 : 2),
+            ),
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: widget.onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                    child: Image.asset(
+                      kind.artAsset,
+                      package: 'health_pro_core',
+                      width: 36,
+                      height: 36,
+                      filterQuality: FilterQuality.medium,
+                      excludeFromSemantics: true,
+                      errorBuilder: (_, __, ___) => Icon(kind.iconData, color: accent),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          kind.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        if (kind.description case final about? when about.trim().isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            about,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.text.bodyMedium?.copyWith(color: brand.muted, height: 1.35),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  AnimatedContainer(
+                    duration: speed,
+                    curve: Motion.ease,
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(color: _hover ? accent : accent.withValues(alpha: 0.10), shape: BoxShape.circle),
+                    child: Icon(Icons.arrow_forward_rounded, size: 18, color: _hover ? onAccent : accent),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

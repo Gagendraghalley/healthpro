@@ -4842,7 +4842,7 @@ class _LastCall extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         _Button(label: 'Join now', look: _Look.white, onPressed: onJoin),
-        _Button(label: 'Run a service? Register it', look: _Look.ghost, icon: Icons.storefront_outlined, onPressed: onRegisterGym),
+        _Button(label: 'Register your organisation', look: _Look.ghost, icon: Icons.storefront_outlined, onPressed: onRegisterGym),
       ],
     );
     return Stack(

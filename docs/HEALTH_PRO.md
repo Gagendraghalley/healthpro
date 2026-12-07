@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 5 December 2026
+Last updated: 7 December 2026
 
 ## Contents
 
@@ -366,7 +366,7 @@ All URLs are under `/#/`.
 | `/account`, `/account/edit` | account, My details |
 | `/notifications` | notifications and push on/off for this device |
 | `/my-qr` | My dashboard (member start page) |
-| `/register-venue`, `/register-venue/:type` | choose a type, then register a place |
+| `/register-venue`, `/register-venue/:type` | choose a type (a grid of cards in each type's colour and 3D picture; Back goes to the start when opened from a link), then register a place |
 | `/manage`, `/manage/:id`, `/manage/:id/edit`, `/manage/:id/staff`, `/manage/:id/roles`, `/manage/:id/roles/new`, `/manage/:id/roles/:roleId` | a venue's Manage, settings, staff, roles |
 | `/admin` | Admin home |
 | `/admin/venues` | Venues to verify |
@@ -511,7 +511,7 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   quote midway between its label and the arrows; never a "(Test)" sample), or the "Still have
   a question?" card until there are some (with what each place's page has: how to contact it, directions, hours); the
   navy-to-blue "Ready to start your wellness journey?" band, a mountain trail (`journey.jpg`) showing through the navy at
-  its right (Join now, white / Run a service? Register it, a white outline), the navy footer under a fine gold rule (the
+  its right (Join now, white / Register your organisation, a white outline), the navy footer under a fine gold rule (the
   logo, a line on what Health Pro is; Quick links, Support, Get started) and a back-to-top button.
   Motion: as the page opens the bar slides down, the headline rises line by line, and the photo swells in while its
   orbit, ring and dots draw in (on `new-theme`: the photo fades in and drifts a little slower than the page, the
