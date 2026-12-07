@@ -119,10 +119,10 @@ abstract class HealthProModule {
   /// null when it has none in the app.
   String? publicVenueRoute(Venue venue) => null;
 
-  /// Where someone who signs up as a trainer goes first: the module's page
-  /// for setting up their trainer profile (gyms verify them from it). Null
+  /// Where someone starts who wants to work as a trainer: the module's page
+  /// for setting up their trainer profile (places verify them from it). Null
   /// when the module has no trainers. With one, the sign-up page offers
-  /// 'Join as Trainer'; everyone else joins as a member.
+  /// 'Work as a trainer' (one account all the same).
   String? get trainerSignUpRoute => null;
 
   /// Whether [path] is one of this module's pages.

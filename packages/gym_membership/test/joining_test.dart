@@ -245,14 +245,18 @@ void main() {
     }
   });
 
-  testWidgets('My gyms on the dashboard, with no gym yet: the way to find one', (tester) async {
+  testWidgets('My gyms on the dashboard, with no gym yet: the ways to get started', (tester) async {
     await show(tester, const Scaffold(body: SingleChildScrollView(child: MyGymsDashboard())), with_: [
       ...overrides(),
       myMembershipsProvider.overrideWith((ref) async => MyMemberships.none),
     ]);
     await tester.pumpAndSettle();
-    expect(find.text("You haven't joined a service yet"), findsOneWidget);
-    expect(find.text('No active package'), findsOneWidget);
+    expect(find.text('Get started'), findsOneWidget);
+    expect(find.text('Member'), findsOneWidget);
+    expect(find.text('Find a place to join'), findsOneWidget);
+    expect(find.text('Make my trainer profile'), findsOneWidget);
+    expect(find.text('Register my organisation'), findsNothing, reason: 'they run one already');
+    expect(find.text('No active package'), findsNothing, reason: 'no row of zeros before they have anything');
     expect(tester.takeException(), isNull);
   });
 
@@ -382,6 +386,20 @@ void main() {
         await tester.pumpAndSettle();
       }
     });
+  });
+
+  testWidgets('a new account on the dashboard: join, train or run an organisation', (tester) async {
+    await show(tester, const Scaffold(body: SingleChildScrollView(child: MyGymsDashboard())), with_: [
+      currentUserIdProvider.overrideWithValue('u1'),
+      myVenuesProvider.overrideWith((ref) async => const <MyVenue>[]),
+      myTrainingProvider.overrideWith((ref) async => const MyTraining()),
+      myMembershipsProvider.overrideWith((ref) async => MyMemberships.none),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Find a place to join'), findsOneWidget);
+    expect(find.text('Make my trainer profile'), findsOneWidget);
+    expect(find.text('Register my organisation'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('My gym, with no gym yet: how to join one', (tester) async {

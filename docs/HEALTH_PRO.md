@@ -164,7 +164,7 @@ import only `health_pro_core`, never each other.
 | `search(ref, query)` | records for the top bar's "Search anything…" |
 | `buildWelcome()` | the visitors' Welcome page |
 | `buildAssistant`, `hidesAssistantButton`, `assistantLinks`, `publicVenueRoute` | which Ask AI opens where, and where the button hides |
-| `trainerSignUpRoute` | where "Join as Trainer" goes |
+| `trainerSignUpRoute` | where "Work as a trainer" on sign-up goes (null: the choice isn't offered) |
 | `ownsPath`, `servesVenueType`, `servesVenue` | helpers: a venue is served when `venue.moduleKey == key` or its type is in `venueKinds` |
 
 ### 3.3 Side menu: service-driven, not feature-driven (`PlatformShell`)
@@ -539,8 +539,14 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 - **Trainer profile** (`/trainers/:id`): about, specialties, experience, certificates, gyms and weekly times,
   reviews. Check: only trainers verified by at least one gym are public.
 - No Ask AI on the public pages (the user's call): the Health Pro assistant is for signed-in people only.
-- **Sign up / sign in**: Join as Member or Join as Trainer → email → 6-digit code emailed to confirm → choose your own
-  6-digit code (or keep using emailed codes). Sign in with email + code; "Email me a code instead"; "Forgot code?".
+- **Sign up / sign in**: one account for everyone, in plain words for any user. Sign-up has two parts: **How will you
+  use Health Pro?** (Member: "I want to join a gym, pool, studio or wellness centre"; Trainer: "I coach or train
+  people"; Organisation: "I run a gym, pool, studio or centre"; "You can do the others later") and **Your details**
+  (name, email, phone), then **What happens next** in three numbered lines, the last for their choice. The choice
+  only decides where they go next (where they were going, if anywhere; else Become a trainer or Register your
+  organisation; coming from Register your organisation, that's already chosen). Then a 6-digit code emailed to
+  confirm → choose your own 6-digit code (or keep using emailed codes). Sign-in says "Use your email and your 6-digit
+  code"; the side panel: one account for members, trainers and organisations. Sign in with email + code; "Email me a code instead"; "Forgot code?".
   Continue with Google when switched on (asks for a phone once, skippable). On a computer it opens as a side panel.
   In the light, the Welcome page's look (`WelcomeTheme`): cream fading into the photo, the logo in its own colours,
   the headline as its hero (eyebrow, last line in gold), gold step numbers, a white card with a gold top line, navy
@@ -559,7 +565,9 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 ### 7.3 Member
 
 - **My dashboard** (`/my-qr`, where members start): personal QR code (Enlarge, Copy, Share, Save picture), My details,
-  Latest updates, My services (each place, package, days left, visits in last 7 days, requests), what needs attention
+  Latest updates, My services (each place, package, days left, visits in last 7 days, requests; a new account with
+  nothing yet sees only **Get started**, no row of zeros: Member → Find a place to join, Trainer → Make my trainer
+  profile until they have one, Organisation → Register my organisation until they work at one), what needs attention
   (package ended or ending within a week, payment waiting or not found). **Get a new QR code** stops the old one at
   every gym. **Review Health Pro** (members only: a package at a place now or before): stars and 10 to 500
   characters; it waits for the Health Pro team, then shows on the Welcome page as their first name and initial, or is
@@ -586,8 +594,9 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 
 - **Trainer profile** (Me → Trainer profile): display name, what you do, about, specialties, years, photo,
   certificates (a photo each).
-- **Train at a gym**: ask a gym to verify you; it verifies or declines with a note. One gym declining doesn't affect
-  others. You or the gym can make you inactive there; the gym can reactivate.
+- **Train at a place** (any type): on its page, Apply as a trainer (sign in or sign up first); it verifies or
+  declines with a note. One gym declining doesn't affect others. You or the gym can make you inactive there; the gym
+  can reactivate.
 - **My week**: days and times at each gym, no overlaps across gyms. Check: a gym sees your other times only as
   "Not available", never the other gym's name.
 - **Attendance**: the desk scans your QR or taps Mark arrived; one record per gym per day ("Already marked today").
@@ -647,7 +656,8 @@ Admin home, Overview and Modules (each module and its numbers); **Users** (new u
 **Roles & permissions** (Health Pro-wide and "Whose roles"); **Organisations** (service type required; move venues);
 **Venues to verify**; **Master data**; **Service types**; **Services on/off**; **App errors** (page, count, last seen);
 **Health Pro reviews** (members' reviews of Health Pro, waiting first, with who wrote them: Show on welcome page or
-Hide; the "(Test)" samples say "sample, no member").
+Hide; the "(Test)" samples say "sample, no member"). Everyone with `reviews.manage` is notified (bell and push, opens
+this page) of a new review, or a change to one already shown or hidden; not again while it still waits.
 Check: only a super admin makes another super admin; nobody removes their own super admin.
 
 ### 7.9 Turning the gym module on
@@ -831,7 +841,7 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Venues | `register_venue`, `update_venue` |
 | Access | `has_permission`, `has_venue_permission`, `role_permission_keys`, `can_give_role`, `my_venues`, `organisation_roles` |
 | AI and errors | `ai_take_question`, `ai_take_public_question`, `report_app_error` |
-| Health Pro reviews | `can_review_app`, `save_app_review`, `delete_my_app_review`, `set_app_review_status`, `shown_app_reviews` (for visitors: what the page quotes, not who wrote it) |
+| Health Pro reviews | `can_review_app`, `save_app_review` (notifies the team through `notify_platform_permission`), `delete_my_app_review`, `set_app_review_status`, `shown_app_reviews` (for visitors: what the page quotes, not who wrote it) |
 | Push | `push_claim_notification` |
 | Daily | `gym_daily_maintenance`, `gym_birthday_wishes`, `gym_coaching_nudges` |
 
@@ -1113,8 +1123,10 @@ All in `supabase/migrations/`, applied in order.
 | 23 Nov | `gym_class_days` |
 | 27 Nov | `organisation_types`, `service_type_display`, `organisation_service_type` |
 | 28 Nov | `more_service_types`, `test_services`, `biking_organisations_to_verify` |
+| 2 Dec | `health_pro_reviews`, `sample_app_reviews` |
+| 7 Dec | `notify_team_of_reviews` |
 
-68 files. The next one takes the next timestamp after `20261128000003`.
+71 files. The next one takes the next timestamp after `20261207000001`.
 
 ---
 

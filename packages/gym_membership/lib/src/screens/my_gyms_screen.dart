@@ -12,6 +12,7 @@ import '../data/receipts.dart';
 import '../data/registered_member.dart';
 import '../data/trainers.dart';
 import '../gym_routes.dart';
+import '../shell/current_gym.dart';
 import '../widgets/pause_widgets.dart' show pauseSpan;
 import '../widgets/receipt_view.dart';
 import '../widgets/class_widgets.dart';
@@ -453,6 +454,9 @@ class _MyGymsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Nothing yet (a new account): just the ways to get started, not a row
+    // of zeros.
+    if (mine.gyms.isEmpty && mine.requests.isEmpty && mine.visits.isEmpty && workouts.isEmpty) return const _GetStarted();
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
     final active = [
@@ -615,7 +619,7 @@ class _MyGymsBody extends StatelessWidget {
           ),
         ),
         if (mine.gyms.isEmpty)
-          const _HowToJoin()
+          const _GetStarted()
         else
           // As many columns as there are gyms (three at most), so a row is
           // never part empty: one gym takes the width, laid out sideways.
@@ -680,7 +684,133 @@ class _Panels extends StatelessWidget {
   }
 }
 
-/// With no gym yet: the three steps to one, and the way to find it.
+/// On a new account's dashboard (no service joined yet): the ways in, one
+/// account for all. Join a service as a member; work as a trainer (gone
+/// once they have a trainer profile: its page is in the menu); run an
+/// organisation (gone once they work at one).
+class _GetStarted extends ConsumerWidget {
+  const _GetStarted();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ink = ConsoleInk.of(context);
+    final trainer = ref.watch(myTrainingProvider).valueOrNull?.profile != null;
+    final worksAtOne = (ref.watch(myGymsProvider).valueOrNull ?? const <MyVenue>[]).isNotEmpty;
+    final ways = [
+      (
+        Icons.how_to_reg_rounded,
+        'Member',
+        'I want to join a gym, pool, studio or wellness centre. Find one, ask to join, then check in with your QR code.',
+        'Find a place to join',
+        GymRoutes.gyms,
+      ),
+      if (!trainer)
+        (
+          Icons.sports_rounded,
+          'Trainer',
+          'I coach or train people. Make your trainer profile, then apply at the places you train.',
+          'Make my trainer profile',
+          GymRoutes.trainerProfile,
+        ),
+      if (!worksAtOne)
+        (
+          Icons.storefront_rounded,
+          'Organisation',
+          'I run a gym, pool, studio or centre. Put it on Health Pro; our team checks it before it goes live.',
+          'Register my organisation',
+          CoreRoutes.registerVenue,
+        ),
+    ];
+    return ConsoleCard(
+      icon: Icons.rocket_launch_outlined,
+      title: 'Get started',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('How will you use Health Pro? Choose what fits you. One account does all of these.',
+              style: TextStyle(color: ink.body, fontSize: 14.5, height: 1.4)),
+          const SizedBox(height: 14),
+          ResponsiveGrid(
+            minItemWidth: 220,
+            maxColumns: 3,
+            equalHeight: true,
+            children: staggered(offset: 14, [
+              for (final (icon, title, text, action, route) in ways)
+                _Way(icon: icon, title: title, text: text, action: action, onTap: () => context.go(route)),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One way in on [_GetStarted]: its icon, what it is, a line on it and
+/// where to start.
+class _Way extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String text;
+  final String action;
+  final VoidCallback onTap;
+
+  const _Way({required this.icon, required this.title, required this.text, required this.action, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = ConsoleInk.of(context);
+    final brand = context.brand;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: ink.tint,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: brand.glassBorder),
+      ),
+      // Beside each other (one height), the buttons line up at the bottom.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [brand.themedShade(const Color(0xFFFFA24D)), brand.highlight],
+                  ),
+                ),
+                child: Icon(icon, color: Colors.white, size: 20),
+              ),
+              const SizedBox(height: 12),
+              Text(title, style: TextStyle(color: ink.heading, fontWeight: FontWeight.w800, fontSize: 16.5)),
+              const SizedBox(height: 4),
+              Text(text, style: TextStyle(color: ink.body, fontSize: 14, height: 1.4)),
+              const SizedBox(height: 14),
+            ],
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: onTap,
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+              child: Text(action, textAlign: TextAlign.center),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// With no gym yet (My services): the three steps to one, and the way to
+/// find it.
 class _HowToJoin extends StatelessWidget {
   const _HowToJoin();
 
@@ -1395,7 +1525,7 @@ class JoinGymCard extends ConsumerWidget {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Sign in or create a free Health Pro account, then ask to join. The front desk adds you.',
+          Text('Sign in or sign up for a free Health Pro account, then ask to join. The front desk adds you.',
               style: TextStyle(color: brand.body, height: 1.4)),
           const SizedBox(height: 14),
           FilledButton.icon(
@@ -1544,7 +1674,7 @@ class TrainHereCard extends ConsumerWidget {
     final IconData icon;
     final VoidCallback onPressed;
     if (!signedIn) {
-      text = 'Sign in or create a free Health Pro account, then apply with your trainer profile and certificates.';
+      text = 'Sign in or sign up for a free Health Pro account, then apply with your trainer profile and certificates.';
       label = 'Sign in to apply as a trainer';
       icon = Icons.login_rounded;
       onPressed = () => context.push(CoreRoutes.signInFor(GymRoutes.gymFor(gym.id)));

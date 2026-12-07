@@ -92,7 +92,7 @@ class WelcomeScreen extends ConsumerWidget {
                 ),
               ),
           const SizedBox(height: 28),
-          FilledButton(onPressed: () => context.push(CoreRoutes.signUp), child: const Text('Create an account')),
+          FilledButton(onPressed: () => context.push(CoreRoutes.signUp), child: const Text('Sign up')),
           const SizedBox(height: 12),
           OutlinedButton(onPressed: () => context.push(CoreRoutes.signIn), child: const Text('Sign in')),
           const SizedBox(height: 20),
@@ -194,7 +194,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _GoogleReturns
     return AuthLayout(
       side: AuthSide.signIn,
       title: 'Welcome Back!',
-      subtitle: 'Sign in to continue to your account',
+      subtitle: 'Use your email and your 6-digit code',
       onBack: () => context.go(CoreRoutes.welcome),
       children: [
         // First thing on the card, above the email (until it's installed).
@@ -260,7 +260,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _GoogleReturns
         const SizedBox(height: 18),
         AuthSwitchLink(
           question: "Don't have an account?",
-          action: 'Register here',
+          action: 'Sign up',
           // The same page (or panel) stays; only what's on it changes.
           onPressed: () => context.replace(CoreRoutes.signUpFor(widget.next)),
         ),
@@ -268,6 +268,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _GoogleReturns
     );
   }
 }
+
+/// What someone signs up to do. One account all the same: it only decides
+/// where they go once signed up, and they can do the others later.
+enum _Plan { member, trainer, organisation }
 
 class SignUpScreen extends ConsumerStatefulWidget {
   final String? next;
@@ -286,8 +290,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _GoogleReturns
   bool _busy = false;
   String? _error;
 
-  /// Joining as a trainer, not a member (the default).
-  bool _asTrainer = false;
+  /// What they're here to do. Coming from Register your organisation, that's
+  /// already chosen.
+  late _Plan _plan = (widget.next ?? '').startsWith(CoreRoutes.registerVenue) ? _Plan.organisation : _Plan.member;
 
   @override
   void initState() {
@@ -295,19 +300,21 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _GoogleReturns
     listenForGoogleReturns((message) => setState(() => _error = message));
   }
 
+  /// Where they go once signed up: where they were going, if anywhere (a
+  /// place's page offers both Ask to join and Apply as a trainer); else a
+  /// trainer makes their trainer profile and an organisation registers.
+  String? get _next => switch (_plan) {
+        _Plan.member => widget.next,
+        _Plan.trainer => widget.next ?? ref.read(trainerSignUpRouteProvider),
+        _Plan.organisation => widget.next ?? CoreRoutes.registerVenue,
+      };
+
   @override
   void dispose() {
     _name.dispose();
     _email.dispose();
     _phone.dispose();
     super.dispose();
-  }
-
-  /// Where they go once signed up: a trainer sets up their trainer profile
-  /// first (Become a trainer); a member goes where they were going.
-  String? get _next {
-    final trainerStart = ref.read(trainerSignUpRouteProvider);
-    return _asTrainer && trainerStart != null ? trainerStart : widget.next;
   }
 
   Future<void> _submit() async {
@@ -347,31 +354,19 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _GoogleReturns
   @override
   Widget build(BuildContext context) {
     final google = ref.watch(googleSignInProvider).valueOrNull ?? false;
-    // 'Join as Trainer' only where a service has trainers (the gym module).
+    // 'Work as a trainer' only where a service has trainers (the gym module).
     final trainers = ref.watch(trainerSignUpRouteProvider) != null;
-    final asTrainer = trainers && _asTrainer;
+    final plan = !trainers && _plan == _Plan.trainer ? _Plan.member : _plan;
     return AuthLayout(
       side: AuthSide.join,
-      title: 'Create Your Account',
+      title: 'Sign Up',
       subtitle: 'Get started with Health Pro today',
       onBack: () => context.go(CoreRoutes.welcome),
       children: [
-        if (trainers) ...[
-          Text('Join as',
-              style: TextStyle(fontFamily: brandFont, fontSize: 14, fontWeight: FontWeight.w600, color: context.brand.muted)),
-          const SizedBox(height: 8),
-          SegmentedButton<bool>(
-            expandedInsets: EdgeInsets.zero,
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: false, label: Text('Member'), icon: Icon(Icons.fitness_center_rounded)),
-              ButtonSegment(value: true, label: Text('Trainer'), icon: Icon(Icons.sports_rounded)),
-            ],
-            selected: {asTrainer},
-            onSelectionChanged: _busy ? null : (picked) => setState(() => _asTrainer = picked.first),
-          ),
-          const SizedBox(height: 18),
-        ],
+        _PlanChoice(plan: plan, trainers: trainers, onChanged: _busy ? null : (p) => setState(() => _plan = p)),
+        const SizedBox(height: 26),
+        const _PartTitle('Your details'),
+        const SizedBox(height: 10),
         Form(
           key: _form,
           child: AutofillGroup(
@@ -403,7 +398,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _GoogleReturns
                   onFieldSubmitted: (_) => _submit(),
                   decoration: const InputDecoration(
                     labelText: 'Phone number',
-                    helperText: 'Optional: so your service can reach you',
+                    helperText: 'Optional: so the places you join can reach you',
                     prefixIcon: Icon(Icons.phone_outlined),
                   ),
                   validator: Validators.phone,
@@ -413,15 +408,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _GoogleReturns
           ),
         ),
         const SizedBox(height: 16),
-        AuthNote(
-          icon: Icons.mark_email_unread_outlined,
-          text: "We'll email you a 6-digit code to confirm it's you, then you choose "
-              'your own 6-digit code to sign in with. The same account works on the website and in the app.'
-              '${asTrainer ? ' Then you set up your trainer profile: services check it before members can choose you.' : ''}',
-        ),
+        _NextSteps(plan: plan),
         if (_error != null) ...[const SizedBox(height: 14), AuthError(_error!)],
         const SizedBox(height: 22),
-        AuthPrimaryButton(label: 'Register account', icon: Icons.person_add_alt_1_rounded, busy: _busy, onPressed: _submit),
+        AuthPrimaryButton(label: 'Sign up', icon: Icons.person_add_alt_1_rounded, busy: _busy, onPressed: _submit),
         if (google) ...[
           const SizedBox(height: 20),
           const AuthDivider(),
@@ -430,7 +420,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _GoogleReturns
           const SizedBox(height: 4),
         ],
         const SizedBox(height: 8),
-        const LegalLinks(lead: 'By registering, you agree to the'),
+        const LegalLinks(lead: 'By signing up, you agree to the'),
         const SizedBox(height: 6),
         AuthSwitchLink(
           question: 'Already have an account?',
@@ -439,6 +429,190 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _GoogleReturns
               context.replace(widget.next == null ? CoreRoutes.signIn : CoreRoutes.signInFor(widget.next!)),
         ),
       ],
+    );
+  }
+}
+
+/// 'How will you use Health Pro?': as a member, a trainer or an
+/// organisation, each in plain words. One account for all three; the
+/// choice only says where they go first.
+class _PlanChoice extends StatelessWidget {
+  final _Plan plan;
+
+  /// Whether a service has trainers ('Trainer' is offered).
+  final bool trainers;
+  final ValueChanged<_Plan>? onChanged;
+
+  const _PlanChoice({required this.plan, required this.trainers, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final options = [
+      (_Plan.member, Icons.how_to_reg_rounded, 'Member', 'I want to join a gym, pool, studio or wellness centre'),
+      if (trainers) (_Plan.trainer, Icons.sports_rounded, 'Trainer', 'I coach or train people at one or more places'),
+      (_Plan.organisation, Icons.storefront_rounded, 'Organisation', 'I run a gym, pool, studio or centre'),
+    ];
+    return Semantics(
+      container: true,
+      label: 'How will you use Health Pro? Choose one.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _PartTitle('How will you use Health Pro?'),
+          const SizedBox(height: 4),
+          Text('Choose one. You can do the others later with the same account.',
+              style: TextStyle(fontSize: 13.5, height: 1.35, color: brand.muted)),
+          const SizedBox(height: 12),
+          for (final (i, (value, icon, title, text)) in options.indexed) ...[
+            if (i > 0) const SizedBox(height: 10),
+            _PlanTile(
+              icon: icon,
+              title: title,
+              text: text,
+              selected: plan == value,
+              onTap: onChanged == null ? null : () => onChanged!(value),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A part of the sign-up page ('How will you use Health Pro?', 'Your
+/// details'): plain and big enough to read first.
+class _PartTitle extends StatelessWidget {
+  final String text;
+
+  const _PartTitle(this.text);
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        header: true,
+        child: Text(text,
+            style: TextStyle(fontFamily: brandFont, fontSize: 17, fontWeight: FontWeight.w700, color: context.brand.ink)),
+      );
+}
+
+/// Under the form: what happens after Sign up, in short numbered lines, the
+/// last one for what they chose.
+class _NextSteps extends StatelessWidget {
+  final _Plan plan;
+
+  const _NextSteps({required this.plan});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final steps = [
+      'We email you a 6-digit code. Type it in to confirm your email.',
+      'Choose your own 6-digit code. You sign in with it, on the website and in the app.',
+      switch (plan) {
+        _Plan.member => 'Find a place and ask to join, or go to its front desk.',
+        _Plan.trainer => 'Make your trainer profile, then apply at the places you train. Each place checks it.',
+        _Plan.organisation => 'Register your place. The Health Pro team checks it before it goes live.',
+      },
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: brand.accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: brand.accent.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('What happens next',
+              style: TextStyle(fontFamily: brandFont, fontSize: 14.5, fontWeight: FontWeight.w700, color: brand.ink)),
+          for (final (i, step) in steps.indexed) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: brand.accent, shape: BoxShape.circle),
+                  child: Text('${i + 1}',
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, height: 1)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text(step, style: TextStyle(fontSize: 14, height: 1.4, color: brand.body))),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One choice on [_PlanChoice]: its icon, what it is, a line on it, and a
+/// check when chosen.
+class _PlanTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String text;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  const _PlanTile({required this.icon, required this.title, required this.text, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final radius = BorderRadius.circular(brand.isLight ? 18 : 14);
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: AnimatedContainer(
+            duration: Motion.of(context, Motion.hover),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            decoration: BoxDecoration(
+              color: selected ? brand.accent.withValues(alpha: 0.08) : brand.card,
+              borderRadius: radius,
+              border: Border.all(color: selected ? brand.accent : brand.fieldBorder, width: selected ? 1.6 : 1),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: brand.accent.withValues(alpha: selected ? 0.16 : 0.08),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(icon, size: 22, color: brand.accentText),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: TextStyle(fontFamily: brandFont, fontSize: 16, fontWeight: FontWeight.w700, color: brand.ink)),
+                      const SizedBox(height: 2),
+                      Text(text, style: TextStyle(fontSize: 14, height: 1.35, color: brand.body)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                    size: 24, color: selected ? brand.accent : brand.muted),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

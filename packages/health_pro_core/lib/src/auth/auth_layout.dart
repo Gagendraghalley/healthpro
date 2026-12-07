@@ -353,8 +353,8 @@ class AuthLayout extends StatelessWidget {
                           eyebrow: 'Services across Bhutan',
                           lines: join ? ('Join', 'Health Pro.') : ('All your well-being,', 'all in one place.'),
                           body: join
-                              ? 'Be part of our fitness community'
-                              : 'Choose a service, join in minutes and check in with your phone.',
+                              ? 'One account for members, trainers and organisations.'
+                              : 'One account for members, trainers and organisations.',
                           size: 36,
                           compact: true,
                         ),
@@ -670,8 +670,8 @@ class _Showcase extends StatelessWidget {
 
   const _Showcase({required this.side, required this.backButton});
 
-  static const _signIn = ['Services', 'Membership management', 'QR check-in', 'Analytics & reports'];
-  static const _join = ['Services across Bhutan', 'Your membership card on your phone', 'One account, on the web and in the app'];
+  /// The three ways in, one account for all: on sign in and sign up alike.
+  static const _ways = ['Members join a gym, pool or studio', 'Trainers coach at their places', 'Organisations run their place'];
 
   @override
   Widget build(BuildContext context) {
@@ -707,11 +707,13 @@ class _Showcase extends StatelessWidget {
               _Pitch(
                 eyebrow: 'Services across Bhutan',
                 lines: join ? ('Join', 'Health Pro.') : ('All your well-being,', 'all in one place.'),
-                body: join ? 'Be part of our fitness community' : 'Choose a service, join in minutes and check in with your phone.',
+                body: join
+                    ? 'One account for members, trainers and organisations.'
+                    : 'One account for members, trainers and organisations.',
                 size: (box.maxWidth * 0.062).clamp(36.0, 64.0),
               ),
               const Spacer(flex: 3),
-              _Steps(join ? _join : _signIn, wide: box.maxWidth >= 520),
+              _Steps(_ways, wide: box.maxWidth >= 520),
             ] else
               const Spacer(),
           ],
@@ -1574,7 +1576,7 @@ class AuthDivider extends StatelessWidget {
   }
 }
 
-/// The card's foot: 'Don't have an account? Register here'.
+/// The card's foot: 'Don't have an account? Sign up'.
 class AuthSwitchLink extends StatelessWidget {
   final String question;
   final String action;

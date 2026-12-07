@@ -70,6 +70,15 @@ select t.fails($$update public.app_reviews set status = 'shown'$$, 'permission d
 select t.fails($$select public.set_app_review_status((select id from public.app_reviews limit 1), 'shown')$$,
                'Only the Health Pro team');
 select t.eq((select count(*) from public.shown_app_reviews())::int, 0, 'nothing is quoted until the team shows it');
+reset role;
+select t.eq((select count(*) from public.notifications where user_id = '00000000-0000-0000-0000-0000000be001'
+               and title = 'New Health Pro review' and link = '/admin/reviews'
+               and body = 'Dechen W. gave 5 stars: "Finding a gym near me is so easy now.". Show it on the welcome page or hide it.')::int,
+            1, 'a super admin is told of a new review');
+select t.eq((select count(*) from public.notifications where link = '/admin/reviews' and user_id in
+               ('00000000-0000-0000-0000-0000000be002', '00000000-0000-0000-0000-0000000be003', '00000000-0000-0000-0000-0000000be005'))::int,
+            0, 'not the member who wrote it, nor anyone without reviews.manage');
+set role authenticated;
 
 select t.as_user('00000000-0000-0000-0000-0000000be005');
 select t.eq((select count(*) from public.app_reviews)::int, 0, 'another member sees none of it');
@@ -107,6 +116,18 @@ select public.save_app_review(4, 'Changed my mind a little: still very good.');
 select t.eq((select rating || '/' || status from public.app_reviews), '4/waiting', 'a change waits for the team again');
 select t.eq((select count(*) from public.shown_app_reviews())::int, 0, 'and is off the Welcome page meanwhile');
 select t.eq((select count(*) from public.app_reviews)::int, 1, 'still one review each');
+reset role;
+select t.eq((select count(*) from public.notifications where title = 'Health Pro review changed' and user_id in
+               ('00000000-0000-0000-0000-0000000be001', '00000000-0000-0000-0000-0000000be002'))::int,
+            2, 'a change to a shown review tells the team, a reviews.manage role included');
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000be003');
+select public.save_app_review(4, 'Changed my mind a little: still very good, really.');
+reset role;
+select t.eq((select count(*) from public.notifications where title = 'Health Pro review changed' and user_id in
+               ('00000000-0000-0000-0000-0000000be001', '00000000-0000-0000-0000-0000000be002'))::int,
+            2, 'changed again while it still waits: no second message');
+set role authenticated;
 
 select t.as_user('00000000-0000-0000-0000-0000000be002');
 select public.set_app_review_status((select id from public.app_reviews limit 1), 'hidden');

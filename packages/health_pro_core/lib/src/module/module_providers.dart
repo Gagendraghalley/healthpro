@@ -27,7 +27,7 @@ final enabledModulesProvider = FutureProvider<List<HealthProModule>>((ref) async
   return visibleModules(ref.watch(registeredModulesProvider), rows, isAdmin: access.can(PlatformPermission.modules));
 });
 
-/// Where a new trainer goes after signing up (an enabled module's
+/// Where someone who wants to work as a trainer starts (an enabled module's
 /// trainerSignUpRoute); null when no service has trainers.
 final trainerSignUpRouteProvider = Provider<String?>((ref) {
   final modules = ref.watch(enabledModulesProvider).valueOrNull ?? const [];

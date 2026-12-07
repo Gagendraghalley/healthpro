@@ -249,7 +249,7 @@ class TermsScreen extends StatelessWidget {
 /// form. Each opens over the page ([showLegal]); the account page has its
 /// own row for them.
 class LegalLinks extends StatelessWidget {
-  /// Before the links, e.g. 'By registering, you agree to the'.
+  /// Before the links, e.g. 'By signing up, you agree to the'.
   final String lead;
 
   const LegalLinks({super.key, required this.lead});
