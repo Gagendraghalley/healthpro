@@ -99,7 +99,7 @@ class WelcomeScreen extends ConsumerWidget {
           TextButton.icon(
             onPressed: () => context.push(CoreRoutes.registerVenue),
             icon: const Icon(Icons.storefront_rounded),
-            label: const Text('Run a service? Register your venue'),
+            label: const Text('Register your organisation'),
           ),
         ],
       ),

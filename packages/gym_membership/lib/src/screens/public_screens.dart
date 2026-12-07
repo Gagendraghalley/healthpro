@@ -667,8 +667,8 @@ class _GymListScreenState extends ConsumerState<GymListScreen> {
               _ => EmptyState(
                   icon: single ? venueTypeOf(types, type)?.iconData ?? Icons.storefront_rounded : Icons.storefront_rounded,
                   title: gymsOnly ? 'No services here yet' : 'None here yet',
-                  message: gymsOnly ? 'Run a service? Register it on Health Pro.' : 'Run one? Register it on Health Pro.',
-                  actionLabel: gymsOnly ? 'Register your service' : 'Register your organisation',
+                  message: 'Be the first to list your organisation on Health Pro.',
+                  actionLabel: 'Register your organisation',
                   onAction: () => context.push(CoreRoutes.registerVenue),
                 ),
             },

@@ -155,7 +155,7 @@ import only `health_pro_core`, never each other.
 | `basePaths` | its pages, e.g. `['/gyms']`; closed while the module is off |
 | `routes`, `fullScreenRoutes` | its GoRoutes, inside the platform's frame or full screen |
 | `publicPaths` | pages visitors can open without an account |
-| `venueKinds` | the venue types it serves (offered on Register your venue) |
+| `venueKinds` | the venue types it serves (offered on Register your organisation) |
 | `navigation(ref, location)` | its section of the side menu (`ServiceNav`): scope (the gym), `NavSection`s of `NavDestination`s gated by `access.can(...)`, shortcuts (`ServiceAction`), a set-up entry when there is nothing yet |
 | `buildOverviewCard()` | its card on Overview and My services (`ServiceCard`, `ServiceStats`) |
 | `buildMemberDashboard()` | what it shows on a member's My dashboard |
@@ -506,9 +506,11 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   blue with a gold button; Long term, 6 to 24 months; no prices; each button "Find a service"; under them what each
   place's page shows: packages and prices, opening hours, classes, trainers), **FAQs** (numbered, one open at a time,
   the first open to begin with, the open one on a soft cream panel, its answer fading in) with **What members say** beside
-  them, as tall as the questions: the design's quote card of members' reviews of Health Pro that the team has shown
-  (newest first, up to six, ‹ › through them; first name and initial, initials for a photo, stars and the month; the
-  quote midway between its label and the arrows; never a "(Test)" sample), or the "Still have
+  them, at their top and only as tall as the review: a compact quote card of members' reviews of Health Pro that the
+  team has shown (newest first, up to six; stars, the quote, a hairline, then initials, first name and initial, "Member ·"
+  the month; a slider: each review slides in from its side by ‹ ›, a dot, a swipe, or by itself every 7 s, held under
+  the mouse and still when the device asks for less motion; the "(Test)" samples show for now, named without "(Test)",
+  until `supabase/remove_sample_reviews.sql` is run), or the "Still have
   a question?" card until there are some (with what each place's page has: how to contact it, directions, hours); the
   navy-to-blue "Ready to start your wellness journey?" band, a mountain trail (`journey.jpg`) showing through the navy at
   its right (Join now, white / Register your organisation, a white outline), the navy footer under a fine gold rule (the

@@ -4536,8 +4536,11 @@ class _FaqHelp extends StatelessWidget {
 
 /// Beside the questions: members' reviews of Health Pro itself, in the
 /// design's quote card, once the Health Pro team has shown some (Admin ->
-/// Health Pro reviews); until then, where else to ask. Real reviews only,
-/// never made-up ones.
+/// Health Pro reviews); until then, where else to ask.
+///
+/// For now the three "(Test)" samples of migration 20261202000002 show too
+/// (the user's demo, 7 Dec 2026), named without "(Test)";
+/// supabase/remove_sample_reviews.sql takes them away before launch.
 class _FaqSide extends ConsumerWidget {
   final VoidCallback onFindGym;
 
@@ -4545,23 +4548,21 @@ class _FaqSide extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Never the "(Test)" samples (migration 20261202000002, removed by
-    // supabase/remove_sample_reviews.sql) on the public page.
-    final reviews = [
-      for (final r in ref.watch(shownAppReviewsProvider).valueOrNull ?? const <AppReview>[])
-        if (!r.shortName.contains('(Test)')) r,
-    ];
+    final reviews = ref.watch(shownAppReviewsProvider).valueOrNull ?? const <AppReview>[];
     return reviews.isEmpty ? _FaqHelp(onFindGym: onFindGym) : _Quotes(reviews: reviews.take(_Quotes.most).toList());
   }
 }
 
-/// The design's quote card: a soft sage disc with a quote mark, what a member
-/// wrote of Health Pro, their initials on a teal disc, their first name
-/// and initial, and their gold stars; ‹ › page through the reviews shown (the
-/// newest first), the dots say which.
+/// The quote card, a slider of the reviews shown (the newest first): each
+/// slides in from the side it comes from, by ‹ ›, a dot, a swipe, or by
+/// itself every [every] (paused under the mouse or the keyboard's focus; never
+/// when the device asks for less motion, which also switches without sliding).
 class _Quotes extends StatefulWidget {
   /// How many reviews the card pages through.
   static const most = 6;
+
+  /// How long a review stays before the next slides in.
+  static const every = Duration(seconds: 7);
 
   final List<AppReview> reviews;
 
@@ -4574,7 +4575,52 @@ class _Quotes extends StatefulWidget {
 class _QuotesState extends State<_Quotes> {
   int _at = 0;
 
-  void _step(int by) => setState(() => _at = (_at + by) % widget.reviews.length);
+  /// Which way the last one slid: 1 in from the right (next), -1 from the left.
+  int _dir = 1;
+  bool _held = false;
+  Timer? _timer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _restart();
+  }
+
+  @override
+  void didUpdateWidget(_Quotes old) {
+    super.didUpdateWidget(old);
+    if (old.reviews.length != widget.reviews.length) _restart();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  /// The next one in [_Quotes.every], unless held, alone, or motion is off.
+  void _restart() {
+    _timer?.cancel();
+    if (_held || widget.reviews.length < 2 || reduceMotion(context)) return;
+    _timer = Timer(_Quotes.every, () {
+      if (mounted) _go(_at + 1, 1);
+    });
+  }
+
+  void _go(int to, int dir) {
+    setState(() {
+      _dir = dir;
+      _at = to % widget.reviews.length;
+    });
+    _restart();
+  }
+
+  void _step(int by) => _go(_at + by, by.sign);
+
+  void _hold(bool on) {
+    _held = on;
+    _restart();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -4582,58 +4628,49 @@ class _QuotesState extends State<_Quotes> {
     final at = _at % reviews.length;
     final review = reviews[at];
     final duration = Motion.of(context, Motion.card);
+    // The review: its stars, what they wrote, then a hairline and who wrote
+    // it (their initials, name, and when).
     final quote = Column(
       key: ValueKey(review.id),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        ReviewStars(rating: review.rating, size: 16, color: WelcomeColors.star),
+        const SizedBox(height: 12),
         Text(
           '“${review.comment}”',
-          maxLines: 7,
+          maxLines: 6,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 17, height: 1.62, fontWeight: FontWeight.w600, letterSpacing: -0.1, color: _C.ink),
+          style: const TextStyle(fontSize: 15, height: 1.55, fontWeight: FontWeight.w500, color: _C.ink),
         ),
         const SizedBox(height: 16),
-        Container(width: 36, height: 2, decoration: BoxDecoration(gradient: _C.metal, borderRadius: BorderRadius.circular(1))),
-        const SizedBox(height: 16),
+        const Divider(height: 1, thickness: 1, color: _C.line),
+        const SizedBox(height: 14),
         Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 38,
+              height: 38,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: _C.brand,
-                border: Border.all(color: Colors.white, width: 2),
-                boxShadow: _C.shadow(alpha: 0.18, blur: 12, dy: 4),
-              ),
-              child: Text(review.initials, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white)),
+              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: _C.brand),
+              child: Text(review.initials, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    review.shortName,
+                    review.shortName.replaceAll('(Test)', '').trim(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _C.ink),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _C.ink),
                   ),
-                  const SizedBox(height: 3),
-                  Row(
-                    children: [
-                      ReviewStars(rating: review.rating, size: 15, color: WelcomeColors.star),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          _monthYear(review.createdAt),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _C.body),
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 2),
+                  Text(
+                    'Member · ${_monthYear(review.createdAt)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _C.body),
                   ),
                 ],
               ),
@@ -4642,80 +4679,120 @@ class _QuotesState extends State<_Quotes> {
         ),
       ],
     );
-    return Container(
-      padding: const EdgeInsets.all(24),
+    final card = Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white),
-        boxShadow: _C.shadow(alpha: 0.08, blur: 30, dy: 12),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _C.line),
+        boxShadow: _C.shadow(alpha: 0.06, blur: 24, dy: 10),
       ),
-      child: CustomPaint(
-        painter: _RingsPainter(_C.navy.withValues(alpha: 0.12)),
-        // As tall as the questions beside it: its label at the top, the
-        // arrows at its foot and the quote in the middle, not an empty
-        // half under it.
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, color: _C.goldSoft),
-                  child: const Icon(Icons.format_quote_rounded, size: 32, color: _C.navy),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: _C.goldSoft),
+                child: const Icon(Icons.format_quote_rounded, size: 20, color: _C.navy),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'WHAT MEMBERS SAY',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: _C.goldText),
                 ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'WHAT MEMBERS SAY',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: _C.goldText),
-                  ),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 18),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // The review slides: the new one in from the side it comes from,
+          // the old one out the other side, both fading; a swipe pages too
+          // (screen readers keep the review's own words and use ‹ ›).
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onHorizontalDragEnd: reviews.length < 2
+                ? null
+                : (d) {
+                    final v = d.primaryVelocity ?? 0;
+                    if (v.abs() > 150) _step(v < 0 ? 1 : -1);
+                  },
+            child: ClipRect(
               child: AnimatedSize(
                 duration: duration,
                 curve: Motion.ease,
                 alignment: Alignment.topCenter,
                 child: AnimatedSwitcher(
                   duration: duration,
+                  switchInCurve: Motion.ease,
+                  switchOutCurve: Motion.ease,
                   layoutBuilder: (current, previous) => Stack(
                     alignment: Alignment.topLeft,
                     children: [...previous, if (current != null) current],
                   ),
+                  transitionBuilder: (child, animation) {
+                    final incoming = child.key == ValueKey(review.id);
+                    final from = Offset(incoming ? _dir.toDouble() : -_dir.toDouble(), 0);
+                    return SlideTransition(
+                      position: Tween(begin: from, end: Offset.zero).animate(animation),
+                      child: FadeTransition(opacity: animation, child: child),
+                    );
+                  },
                   child: quote,
                 ),
               ),
             ),
-            if (reviews.length <= 1)
-              const SizedBox.shrink()
-            else
-              Padding(
-                padding: const EdgeInsets.only(top: 18),
-                child: Row(
-                  children: [
-                    _QuoteArrow(icon: Icons.chevron_left_rounded, tooltip: 'Previous review', onTap: () => _step(-1)),
-                    const SizedBox(width: 8),
-                    _QuoteArrow(icon: Icons.chevron_right_rounded, tooltip: 'Next review', onTap: () => _step(1)),
-                    const Spacer(),
-                    for (var i = 0; i < reviews.length; i++)
-                      AnimatedContainer(
+          ),
+          // Which review this is (a dot opens its own), and ‹ › through them.
+          if (reviews.length > 1) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                for (var i = 0; i < reviews.length; i++)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTap: i == at ? null : () => _go(i, i > at ? 1 : -1),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: AnimatedContainer(
                         duration: duration,
                         curve: Motion.ease,
-                        width: i == at ? 16 : 6,
+                        width: i == at ? 18 : 6,
                         height: 6,
-                        margin: const EdgeInsets.only(left: 4),
+                        margin: const EdgeInsets.only(right: 4),
                         decoration: BoxDecoration(color: i == at ? _C.blue : _C.line, borderRadius: BorderRadius.circular(3)),
                       ),
-                  ],
-                ),
-              ),
+                    ),
+                  ),
+                const Spacer(),
+                _QuoteArrow(icon: Icons.chevron_left_rounded, tooltip: 'Previous review', onTap: () => _step(-1)),
+                const SizedBox(width: 6),
+                _QuoteArrow(icon: Icons.chevron_right_rounded, tooltip: 'Next review', onTap: () => _step(1)),
+              ],
+            ),
           ],
+        ],
+      ),
+    );
+    // Only as tall as the review, at the top beside the questions (not
+    // stretched to their height with an empty middle). It holds still under
+    // the mouse or the keyboard's focus, so it isn't read mid-slide.
+    return Align(
+      alignment: Alignment.topCenter,
+      child: MouseRegion(
+        onEnter: (_) => _hold(true),
+        onExit: (_) => _hold(false),
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          includeSemantics: false,
+          onFocusChange: _hold,
+          child: SizedBox(width: double.infinity, child: card),
         ),
       ),
     );
@@ -4759,14 +4836,14 @@ class _QuoteArrowState extends State<_QuoteArrow> {
           customBorder: const CircleBorder(),
           child: AnimatedContainer(
             duration: Motion.of(context, Motion.hover),
-            width: 34,
-            height: 34,
+            width: 30,
+            height: 30,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: _hover ? _C.blue : Colors.white,
               border: Border.all(color: _hover ? _C.blue : _C.line),
             ),
-            child: Icon(widget.icon, size: 20, color: _hover ? Colors.white : _C.navy),
+            child: Icon(widget.icon, size: 18, color: _hover ? Colors.white : _C.navy),
           ),
         ),
       ),

@@ -1909,14 +1909,20 @@ class _DayName extends StatelessWidget {
             color: today ? brand.ink : brand.body,
           ),
         ),
+        // The day column is narrow (46): where TODAY doesn't fit (a wide
+        // font, larger text) it shrinks to fit instead of spilling out.
         if (today)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _PulseDot(size: 5, color: brand.accentText),
-              const SizedBox(width: 3),
-              Text('TODAY', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1, color: brand.accentText)),
-            ],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _PulseDot(size: 5, color: brand.accentText),
+                const SizedBox(width: 3),
+                Text('TODAY', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1, color: brand.accentText)),
+              ],
+            ),
           ),
       ],
     );

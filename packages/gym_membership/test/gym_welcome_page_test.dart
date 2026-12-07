@@ -723,10 +723,18 @@ void main() {
     await tester.tap(find.byTooltip('Previous review'));
     await tester.pumpAndSettle();
     expect(find.text('Karma T.'), findsOneWidget);
+    // A slider: the next slides in by itself after a while, and a swipe pages.
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+    expect(find.text('Dechen W.'), findsOneWidget);
+    expect(find.text('Karma T.'), findsNothing);
+    await tester.fling(find.textContaining('so easy to find nearby'), const Offset(-200, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Karma T.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('never the "(Test)" sample reviews on the public page', (tester) async {
+  testWidgets('the "(Test)" sample reviews show for now, named without "(Test)"', (tester) async {
     await show(tester, sizes['computer']!, overrides: [
       shownAppReviewsProvider.overrideWith((ref) async => [
             AppReview(
@@ -741,8 +749,9 @@ void main() {
     ]);
     await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('(Test)'), findsNothing);
-    expect(find.textContaining('so easy to find nearby'), findsNothing);
-    expect(find.text('Still have a question?'), findsOneWidget);
+    expect(find.text('Dechen W.'), findsOneWidget);
+    expect(find.textContaining('so easy to find nearby'), findsOneWidget);
+    expect(find.text('Still have a question?'), findsNothing);
   });
 
   testWidgets('until the Health Pro team shows a review, where else to ask', (tester) async {
