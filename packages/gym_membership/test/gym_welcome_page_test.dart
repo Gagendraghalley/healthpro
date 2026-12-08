@@ -525,7 +525,7 @@ void main() {
 
     testWidgets('on a phone the bar shows the whole logo, not just the heart', (tester) async {
       await open(tester, const Size(390, 844), withPlaces());
-      // The whole logo, in the bar (the footer's, drawn flat too, is far down).
+      // The whole logo, in the bar.
       final logos = find.byWidgetPredicate((w) => w is HealthProLogo && !w.markOnly, skipOffstage: false);
       final tops = [for (final e in logos.evaluate()) (e.renderObject! as RenderBox).localToGlobal(Offset.zero).dy];
       expect(tops.where((y) => y < 80), hasLength(1), reason: 'in the bar');

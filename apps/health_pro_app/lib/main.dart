@@ -18,24 +18,24 @@ Future<void> main() async {
     runApp(StartupProblemApp(problem));
     return;
   }
-  // The splash's logo, in the theme it opens in, is read while Supabase
-  // starts, so the first frame shows it and the launch screen hands over
-  // without a blink.
-  final themeMode = await ThemeModeController.saved();
-  final splashLogo = HealthProSplash.precacheLogo(dark: themeMode == ThemeMode.dark);
+  // The splash's logo is read while Supabase starts, so the first frame shows
+  // it and the launch screen hands over without a blink.
+  final splashLogo = HealthProSplash.precacheLogo();
   await Supabase.initialize(url: Env.supabaseUrl, publishableKey: Env.supabaseAnonKey);
   // From here, what goes wrong reaches Admin -> App errors (release builds).
   ErrorReporter.install(Supabase.instance.client);
   final reduceMotion = await ReduceMotionController.saved();
-  // Whoever is still signed in opens in their own colours.
+  // Whoever is still signed in opens in their own light or dark and colours;
+  // a visitor in light.
   final signedIn = Supabase.instance.client.auth.currentUser?.id;
+  final themeMode = await ThemeModeController.saved(signedIn);
   final themeColors = await ThemeColorsController.saved(signedIn);
   await splashLogo;
   runApp(
     ProviderScope(
       overrides: [
         registeredModulesProvider.overrideWithValue(modules),
-        themeModeProvider.overrideWith(() => ThemeModeController(themeMode)),
+        themeModeProvider.overrideWith(() => ThemeModeController(themeMode, signedIn)),
         reduceMotionProvider.overrideWith(() => ReduceMotionController(reduceMotion)),
         themeColorsProvider.overrideWith(() => ThemeColorsController(themeColors, signedIn)),
       ],

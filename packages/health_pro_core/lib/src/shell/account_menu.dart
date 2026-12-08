@@ -17,14 +17,14 @@ List<PopupMenuEntry<String>> accountMenuEntries() => const [
       PopupMenuItem(
         value: 'account',
         height: 56,
-        padding: EdgeInsets.symmetric(horizontal: 14),
+        padding: EdgeInsets.symmetric(horizontal: 16),
         child: _MenuRow(icon: Icons.person_outline_rounded, title: 'Account', subtitle: 'Profile, appearance and privacy'),
       ),
       PopupMenuDivider(height: 9),
       PopupMenuItem(
         value: 'out',
         height: 52,
-        padding: EdgeInsets.symmetric(horizontal: 14),
+        padding: EdgeInsets.symmetric(horizontal: 16),
         child: _MenuRow(icon: Icons.logout_rounded, title: 'Sign out', danger: true),
       ),
     ];
@@ -75,83 +75,158 @@ class _MenuRow extends StatelessWidget {
   }
 }
 
-/// The top of the account menu: who is signed in, larger, with their roles
-/// by place (the first three places, then how many more).
+/// How many places the account menu lists before 'and N more'.
+const _placesShown = 3;
+
+/// The top of the account menu: who is signed in on a soft band (photo, name,
+/// email, their Health Pro role), then 'Your places': one row per place with
+/// their role there (the first three, then how many more).
 class _AccountHeader extends StatelessWidget {
   final String name;
+  final String? email;
   final String? photoUrl;
   final List<RoleGroup> roles;
 
-  const _AccountHeader({required this.name, required this.photoUrl, required this.roles});
+  const _AccountHeader({required this.name, required this.email, required this.photoUrl, required this.roles});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      child: Row(
-        children: [
-          AccountAvatar(name: name, photoUrl: photoUrl, radius: 21),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final brand = context.brand;
+    final platform = [
+      for (final g in roles)
+        if (g.venue == null)
+          for (final r in g.roles) r.name == 'Member' ? 'Health Pro member' : r.name,
+    ];
+    final places = [for (final g in roles) if (g.venue != null) g];
+    final more = places.length - _placesShown;
+    final label = TextStyle(color: brand.muted, fontWeight: FontWeight.w700, fontSize: 10.5, letterSpacing: 0.9);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          color: brand.accent.withValues(alpha: 0.06),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+          child: Row(
+            children: [
+              AccountAvatar(name: name, photoUrl: photoUrl, radius: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name.isEmpty ? 'You' : name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: context.colors.onSurface, fontWeight: FontWeight.w700, fontSize: 15)),
+                    if (email case final email? when email.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Text(email,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: brand.muted, fontSize: 12.5)),
+                      ),
+                    if (platform.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Wrap(
+                            spacing: 5, runSpacing: 4, children: [for (final r in platform) _RoleBadge(r, solid: true)]),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (places.isNotEmpty) ...[
+          const Divider(height: 1, thickness: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+            child: Row(
               children: [
-                Text(name.isEmpty ? 'You' : name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: context.colors.onSurface, fontWeight: FontWeight.w700, fontSize: 15)),
-                for (final group in roles.take(3))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 7),
-                    child: Wrap(
-                      spacing: 5,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (group.venue case final venue?)
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 190),
-                            child: Text(venue,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: context.brand.muted, fontWeight: FontWeight.w600, fontSize: 12)),
-                          ),
-                        for (final role in group.roles) _RoleBadge(role.name),
-                      ],
-                    ),
-                  ),
-                if (roles.length > 3)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 7),
-                    child: _RoleBadge('+${roles.length - 3} more ${roles.length - 3 == 1 ? 'place' : 'places'}'),
-                  ),
+                Expanded(child: Text('YOUR PLACES', style: label)),
+                Text('${places.length}', style: label),
               ],
             ),
           ),
+          for (final g in places.take(_placesShown)) _PlaceRow(venue: g.venue!, roles: [for (final r in g.roles) r.name]),
+          if (more > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(52, 2, 16, 0),
+              child: Text('and $more more ${more == 1 ? 'place' : 'places'}',
+                  style: TextStyle(color: brand.muted, fontWeight: FontWeight.w600, fontSize: 12)),
+            ),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+}
+
+/// One place in the account menu's header: its initial on a soft tile, its
+/// name, and their roles there on the right.
+class _PlaceRow extends StatelessWidget {
+  final String venue;
+  final List<String> roles;
+
+  const _PlaceRow({required this.venue, required this.roles});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final initial = venue.trim().isEmpty ? '?' : venue.trim().characters.first.toUpperCase();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: brand.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(7)),
+            child: Text(initial, style: TextStyle(color: brand.accentText, fontWeight: FontWeight.w800, fontSize: 12)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(venue,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: context.colors.onSurface, fontWeight: FontWeight.w500, fontSize: 13)),
+          ),
+          if (roles.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            _RoleBadge(roles.join(' · ')),
+          ],
         ],
       ),
     );
   }
 }
 
-/// One role in the account menu's header, as a soft pill.
+/// A role in the account menu's header, as a pill: soft for a place's,
+/// [solid] for their Health Pro role.
 class _RoleBadge extends StatelessWidget {
   final String label;
+  final bool solid;
 
-  const _RoleBadge(this.label);
+  const _RoleBadge(this.label, {this.solid = false});
 
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
     return Container(
-      constraints: const BoxConstraints(maxWidth: 190),
+      constraints: const BoxConstraints(maxWidth: 120),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: brand.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(
+          color: solid ? brand.accent : brand.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(999)),
       child: Text(label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: brand.accentText, fontWeight: FontWeight.w700, fontSize: 11, letterSpacing: 0.2)),
+          style: TextStyle(
+              color: solid ? context.colors.onPrimary : brand.accentText,
+              fontWeight: FontWeight.w700,
+              fontSize: 11,
+              letterSpacing: 0.2)),
     );
   }
 }
@@ -220,7 +295,7 @@ class AccountButton extends ConsumerWidget {
       position: PopupMenuPosition.under,
       offset: const Offset(0, 8),
       menuPadding: const EdgeInsets.only(bottom: 6),
-      constraints: const BoxConstraints.tightFor(width: 280),
+      constraints: const BoxConstraints.tightFor(width: 300),
       clipBehavior: Clip.antiAlias,
       onSelected: (value) => chooseFromAccountMenu(context, ref, value),
       itemBuilder: (context) => [
@@ -228,7 +303,9 @@ class AccountButton extends ConsumerWidget {
           enabled: false,
           height: 0,
           padding: EdgeInsets.zero,
-          child: _AccountHeader(name: name, photoUrl: profile?.avatarUrl, roles: roles),
+          // Read as it opens: who is signed in now.
+          child: _AccountHeader(
+              name: name, email: ref.read(currentEmailProvider), photoUrl: profile?.avatarUrl, roles: roles),
         ),
         const PopupMenuDivider(height: 9),
         ...accountMenuEntries(),

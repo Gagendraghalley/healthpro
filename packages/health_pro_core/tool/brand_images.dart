@@ -7,17 +7,16 @@
 // Two logos, each in 3D on paper; it lifts them off the paper (dropping the
 // soft shadows), and makes each a version for dark backgrounds, its dark
 // outline and 'Health' white. The mark is the heart alone.
+// - health-pro-logo-green.png, the logo: the deep green heart with the bright
+//   green cross, green 'Health' and teal 'Pro', on pale grey. The app's in
+//   both themes (assets/images/), the splash and every launch screen, and the
+//   shared link's picture.
 // - health-pro-logo.png, the original: the navy heart with the blue cross and
-//   the name, navy 'Health' and gold 'Pro', on cream. The dark theme's
-//   (assets/images/, the splash and the web's launch screen in dark) and the
-//   app icons.
-// - health-pro-logo-green.png: the deep green heart with the bright green
-//   cross, green 'Health' and teal 'Pro', on pale grey. The light theme's
-//   (assets/images/green/, the splash and every launch screen in light) and
-//   the shared link's picture.
-// If a logo's shape changes, update HealthProLogo.aspectRatio or
-// greenAspectRatio (with web/index.html, and LaunchScreen.storyboard for the
-// green) to the size it prints (it fails if the widget's no longer matches). With
+//   the name, navy 'Health' and gold 'Pro', on cream. Only the app icons'
+//   (the home screen, the favicon, Android's notification) now.
+// If the logo's shape changes, update HealthProLogo.aspectRatio (with
+// web/index.html and LaunchScreen.storyboard) to the size it prints (it fails
+// if the widget's no longer matches). With
 // PREVIEW=<folder> set, it writes samples there and touches nothing else.
 // The in-app logos and the web splash are WebP, made with cwebp (brew
 // install webp).
@@ -174,36 +173,101 @@ Pixels whiteNavy(Pixels logo) {
   return out;
 }
 
-/// For dark backgrounds, the green logo: [logo] with its deep green (the heart's outline,
-/// 'Health', hue about 133-147) white, each pixel keeping its opacity; the
-/// letters' darker sides a light grey, so they keep their depth. The bright
-/// green cross (hue about 113-127), with its shaded edges (any green just
-/// round it), and the teal 'Pro' stay as they are. The grey shadows (pale on
-/// dark) go, all but the near-black creases.
+/// For dark backgrounds, the green logo, as clear as on the light page (the
+/// user's call, 8 Dec 2026). Each part is found by its colour, then closed,
+/// so its dark creases and its shine (lifted off with the paper, being
+/// lighter than it: holes on dark) count as part of it:
+/// - the heart's outline and 'Health' (the deep green, hue about 133-147):
+///   white, barely shaded, one clean stroke;
+/// - the bright green cross (hue about 113-127, with its shaded green edges):
+///   as it is;
+/// - the teal 'Pro': lifted, as its dark side sank into the navy.
+/// Inside each part every pixel is solid, laid over white as the light page
+/// shows it (so the shine is white again); only the outlines keep their soft
+/// edge. Everything outside the parts (the soft shadows: a muddy rim on dark)
+/// goes.
 Pixels whiteGreen(Pixels logo) {
   final w = logo.width, h = logo.height;
   final out = Pixels(w, h, Uint8List.fromList(logo.rgba));
   HSVColor hsvAt(int i) => HSVColor.fromColor(Color.fromARGB(255, out.rgba[i], out.rgba[i + 1], out.rgba[i + 2]));
   bool green(HSVColor c) => c.hue >= 80 && c.hue <= 162 && c.saturation >= 0.2;
-  final cross = Uint8List(w * h);
+  bool teal(HSVColor c) => c.hue > 162 && c.hue <= 200 && c.saturation > 0.25;
+  final cross = Uint8List(w * h), greens = Uint8List(w * h), teals = Uint8List(w * h);
   for (var p = 0; p < w * h; p++) {
     if (out.rgba[p * 4 + 3] == 0) continue;
     final c = hsvAt(p * 4);
     if (green(c) && c.hue < 129 && c.value >= 0.38 && c.saturation >= 0.3) cross[p] = 1;
+    if (green(c)) greens[p] = 1;
+    if (teal(c)) teals[p] = 1;
   }
   final nearCross = _grow(_bigPieces(cross, w, h), w, h, 3);
-  for (var i = 0; i < out.rgba.length; i += 4) {
-    if (out.rgba[i + 3] == 0) continue;
-    final hsv = hsvAt(i);
-    final greenFamily = green(hsv);
-    final teal = hsv.hue > 162 && hsv.hue <= 200 && hsv.saturation > 0.25;
-    if (greenFamily) {
-      if (nearCross[i ~/ 4] == 1 && hsv.hue < 138) continue; // the cross
-      final grey = (190 + 65 * ((hsv.value - 0.1) / 0.25).clamp(0.0, 1.0)).round();
-      out.rgba.fillRange(i, i + 3, grey);
-    } else if (!teal && hsv.value >= 0.15) {
-      out.rgba[i + 3] = 0;
+  bool crossAt(int p, HSVColor c) => nearCross[p] == 1 && green(c) && c.hue < 138;
+  for (var p = 0; p < w * h; p++) {
+    if (greens[p] == 1 && crossAt(p, hsvAt(p * 4))) greens[p] = 0;
+  }
+  // Each part closed (its creases and shine filled), without the specks of
+  // the cross's shaded edges that look like the heart's green. The heart
+  // (the biggest white piece) and the cross are closed wider: their shine
+  // cuts deep into them, where the letters' gaps must stay open.
+  Uint8List closed(Uint8List m, int r) => _shrink(_grow(m, w, h, r), w, h, r);
+  final whites = _withoutSpecks(closed(greens, 4), w, h, 500);
+  final heart = Uint8List(w * h);
+  {
+    final (piece, sizes) = _pieces(whites, w, h);
+    final biggest = sizes.indexOf(sizes.fold(0, math.max));
+    for (var p = 0; p < w * h; p++) {
+      if (piece[p] == biggest) heart[p] = 1;
     }
+  }
+  final heartClosed = closed(heart, 8);
+  final tealPart = closed(teals, 4);
+  final crossPart = Uint8List(w * h);
+  for (var p = 0; p < w * h; p++) {
+    if (out.rgba[p * 4 + 3] > 0 && crossAt(p, hsvAt(p * 4))) crossPart[p] = 1;
+  }
+  final crossClosed = closed(crossPart, 6);
+  // Inside a part (2 pixels in from its outline), every pixel is solid: what
+  // was half see-through round the shine or a crease would show the navy
+  // through, a dark ring. Only the outline keeps its soft edge.
+  final whole = Uint8List(w * h);
+  for (var p = 0; p < w * h; p++) {
+    whole[p] = whites[p] | heartClosed[p] | tealPart[p] | crossClosed[p];
+  }
+  final inside = _shrink(whole, w, h, 2);
+  for (var p = 0; p < w * h; p++) {
+    final i = p * 4;
+    final alpha = out.rgba[i + 3];
+    final hsv = hsvAt(i);
+    Color? colour;
+    var solid = inside[p] == 1;
+    if (crossPart[p] == 1) {
+      colour = hsv.toColor(); // the cross as it is
+    } else if (tealPart[p] == 1) {
+      // 'Pro' lifted; its creases a deeper teal.
+      solid |= teals[p] == 0;
+      final c = teal(hsv) ? hsv : HSVColor.fromAHSV(1, 186, 0.7, hsv.value);
+      colour = c.withValue(math.min(1.0, 0.3 + c.value * 0.8)).withSaturation(c.saturation * 0.85).toColor();
+    } else if (whites[p] == 1 || heartClosed[p] == 1) {
+      solid |= greens[p] == 0;
+      final grey = (236 + 19 * ((hsv.value - 0.1) / 0.3).clamp(0.0, 1.0)).round();
+      colour = Color.fromARGB(255, grey, grey, grey);
+    } else if (crossClosed[p] == 1) {
+      solid = true;
+      colour = hsv.toColor();
+    }
+    if (colour == null) {
+      out.rgba[i + 3] = 0; // the shadows
+      continue;
+    }
+    // Made solid (a crease, the shine, what was half see-through round
+    // them): over white, as the light page shows it. The shine was
+    // see-through (lighter than the paper), so it comes out white.
+    final cover = solid ? alpha / 255 : 1.0;
+    int over(double c) => (c * 255 * cover + 255 * (1 - cover)).round();
+    out.rgba[i] = over(colour.r);
+    out.rgba[i + 1] = over(colour.g);
+    out.rgba[i + 2] = over(colour.b);
+    if (solid) out.rgba[i + 3] = 255;
   }
   return out;
 }
@@ -340,9 +404,9 @@ Uint8List shapesWhere(Pixels p, bool Function(Rect box) keep) {
   return mask;
 }
 
-/// [mask] with only its big joined pieces, each at least a fifth the size of
-/// the biggest: the cross, without the specks of the heart's highlights.
-Uint8List _bigPieces(Uint8List mask, int w, int h) {
+/// [mask]'s joined pieces (side by side, not corner to corner): each pixel's
+/// piece (-1 outside [mask]) and each piece's size.
+(Int32List, List<int>) _pieces(Uint8List mask, int w, int h) {
   final piece = Int32List(w * h)..fillRange(0, w * h, -1);
   final sizes = <int>[];
   for (var start = 0; start < w * h; start++) {
@@ -362,6 +426,13 @@ Uint8List _bigPieces(Uint8List mask, int w, int h) {
     }
     sizes.add(members.length);
   }
+  return (piece, sizes);
+}
+
+/// [mask] with only its big joined pieces, each at least a fifth the size of
+/// the biggest: the cross, without the specks of the heart's highlights.
+Uint8List _bigPieces(Uint8List mask, int w, int h) {
+  final (piece, sizes) = _pieces(mask, w, h);
   final biggest = sizes.fold(0, math.max);
   final out = Uint8List(w * h);
   for (var q = 0; q < w * h; q++) {
@@ -392,6 +463,29 @@ Uint8List _grow(Uint8List mask, int w, int h, int r) {
   return pass(pass(mask, true), false);
 }
 
+/// [mask] shrunk by [r] pixels each way: [_grow] of what's outside it.
+Uint8List _shrink(Uint8List mask, int w, int h, int r) {
+  final outside = Uint8List(w * h);
+  for (var i = 0; i < mask.length; i++) {
+    outside[i] = 1 - mask[i];
+  }
+  final grown = _grow(outside, w, h, r);
+  for (var i = 0; i < grown.length; i++) {
+    grown[i] = 1 - grown[i];
+  }
+  return grown;
+}
+
+/// [mask] without its pieces smaller than [size] pixels.
+Uint8List _withoutSpecks(Uint8List mask, int w, int h, int size) {
+  final (piece, sizes) = _pieces(mask, w, h);
+  final out = Uint8List(w * h);
+  for (var q = 0; q < w * h; q++) {
+    if (piece[q] != -1 && sizes[piece[q]] >= size) out[q] = 1;
+  }
+  return out;
+}
+
 /// [p] with only the pixels in [mask].
 Pixels only(Pixels p, Uint8List mask) {
   final out = Pixels(p.width, p.height, Uint8List.fromList(p.rgba));
@@ -417,12 +511,12 @@ Pixels silhouette(Pixels p) {
   return out;
 }
 
-/// One logo's pictures: the whole logo, its version for dark backgrounds, and
-/// the mark (the heart alone), in colour and as Android's silhouette.
+/// One logo's pictures: the whole logo and the mark (the heart alone), each
+/// also for dark backgrounds, and the mark as Android's silhouette.
 class LogoPictures {
-  final ui.Image logo, logoOnDark, mark, markSilhouette;
+  final ui.Image logo, logoOnDark, mark, markOnDark, markSilhouette;
 
-  LogoPictures(this.logo, this.logoOnDark, this.mark, this.markSilhouette);
+  LogoPictures(this.logo, this.logoOnDark, this.mark, this.markOnDark, this.markSilhouette);
 
   double get aspectRatio => logo.width / logo.height;
 
@@ -463,10 +557,12 @@ Future<LogoPictures> makeLogo(String path, Pixels Function(Pixels) whiten) async
   final markOnly = only(source, mark);
   final markBox = markOnly.bounds();
   final side = math.max(markBox.width, markBox.height) * 1.06;
-  final markPixels = markOnly.crop(Rect.fromCenter(center: markBox.center, width: side, height: side));
+  final markSquare = Rect.fromCenter(center: markBox.center, width: side, height: side);
+  final markPixels = markOnly.crop(markSquare);
+  final markOnDark = whiten(markOnly).crop(markSquare);
 
   final pictures = LogoPictures(await logo.toImage(), await logoOnDark.toImage(), await markPixels.toImage(),
-      await silhouette(markPixels).toImage());
+      await markOnDark.toImage(), await silhouette(markPixels).toImage());
   // ignore: avoid_print
   print('$path: logo ${logo.width} x ${logo.height} (aspect ${pictures.aspectRatio.toStringAsFixed(4)}), '
       'mark ${markPixels.width} x ${markPixels.height}, bar logo ${pictures.barWidth} x ${HealthProBarLogo.height.round()}');
@@ -478,29 +574,25 @@ void main() {
     await tester.runAsync(() async {
       final original = await makeLogo(logoSource, whiteNavy);
       final green = await makeLogo(greenLogoSource, whiteGreen);
-      if ((HealthProLogo.aspectRatio - original.aspectRatio).abs() > 1e-6) {
+      if ((HealthProLogo.aspectRatio - green.aspectRatio).abs() > 1e-6) {
         throw Exception('Update HealthProLogo.aspectRatio, web/index.html and LaunchScreen.storyboard to the size above.');
-      }
-      if ((HealthProLogo.greenAspectRatio - green.aspectRatio).abs() > 1e-6) {
-        throw Exception('Update HealthProLogo.greenAspectRatio to the size above.');
       }
       // The bar's logo (HealthProBarLogo): the whole logo (the heart and the
       // name side by side), made at the one size it shows, 1x to 3x. Also for
       // dark backgrounds (the welcome page's footer).
-      if (HealthProBarLogo.width != original.barWidth) {
-        throw Exception('Update HealthProBarLogo.width to ${original.barWidth}.');
+      if (HealthProBarLogo.width != green.barWidth) {
+        throw Exception('Update HealthProBarLogo.width to ${green.barWidth}.');
       }
 
-      // The app icons: the original (the launch screens in light: the green).
-      final logoOnDarkImage = original.logoOnDark;
+      // The app icons: the original's mark.
       final markImage = original.mark;
       final markSilhouetteImage = original.markSilhouette;
       const barH = HealthProBarLogo.height;
 
-      /// The whole logo ([of], the original unless given) [width] wide: as it
-      /// is in the brand file, or with 'Health' white for [dark] backgrounds.
-      Future<ui.Image> logoAt(double width, {bool dark = false, Color? background, LogoPictures? of}) {
-        final logo = of ?? original;
+      /// The whole logo [width] wide: as it is in the brand file, or with
+      /// 'Health' white for [dark] backgrounds.
+      Future<ui.Image> logoAt(double width, {bool dark = false, Color? background}) {
+        final logo = green;
         final h = (width / logo.aspectRatio).round();
         return render(width.round(), h, (c, s) => drawInto(c, dark ? logo.logoOnDark : logo.logo, Offset.zero & s),
             background: background);
@@ -548,14 +640,19 @@ void main() {
         await save('$preview/on_photo.png', await onPhoto(790));
         await save('$preview/logo_light.png', await logoAt(900, background: Colors.white));
         await save('$preview/logo_dark.png', await logoAt(900, dark: true, background: navy));
-        await save('$preview/green_logo_light.png', await logoAt(900, background: Colors.white, of: green));
-        await save('$preview/green_logo_dark.png', await logoAt(900, dark: true, background: navy, of: green));
         // The sizes the side menu shows it at (54 tall), at 1x and 2x.
         final menu = 54 * HealthProLogo.aspectRatio;
         await save('$preview/menu_1x.png', await logoAt(menu, background: Colors.white));
         await save('$preview/menu_2x.png', await logoAt(menu * 2, background: Colors.white));
         await save('$preview/menu_dark_2x.png', await logoAt(menu * 2, dark: true, background: navy));
-        await save('$preview/mark_dark.png', await markAt(256, background: navy));
+        await save('$preview/menu_dark_1x.png', await logoAt(menu, dark: true, background: navy));
+        // Close up on dark, 2x: the heart, where its outline must read as one stroke.
+        await save('$preview/heart_zoom.png', await render(800, 640, (c, s) {
+          c.drawColor(navy, BlendMode.src);
+          final l = green.logoOnDark;
+          c.drawImageRect(l, Rect.fromLTWH(0, 0, 400, 320), Offset.zero & s, Paint());
+        }));
+        await save('$preview/mark_dark.png', await markAt(256, image: green.markOnDark, background: navy));
         await save('$preview/app_icon.png', await markAt(512, scale: 0.84, background: Colors.white), opaque: true);
         // Android's status bar and notification, tinted as the phone does.
         await save('$preview/notification_icon.png', await markAt(96, scale: 0.9, image: markSilhouetteImage, background: navy));
@@ -572,7 +669,7 @@ void main() {
         // Close up on dark, 3x: 'Pro' and the tagline, where the letters' holes show.
         await save('$preview/edge_zoom.png', await render(1500, 450, (c, s) {
           c.drawColor(navy, BlendMode.src);
-          final l = logoOnDarkImage;
+          final l = green.logoOnDark;
           c.drawImageRect(l, Rect.fromLTWH(l.width * 0.55, l.height * 0.35, 500, 150), Offset.zero & s, Paint());
         }));
         return;
@@ -583,34 +680,30 @@ void main() {
       const res = '$app/android/app/src/main/res';
       const ios = '$app/ios/Runner/Assets.xcassets';
 
-      // In the app (HealthProLogo, the splash too): the logo at the size it
-      // is in the brand file (about 150 tall at 3x, the most it shows), the
-      // mark 512 square (it shows 54 tall at most). The original in images/
-      // (the dark theme), the green in images/green/ (the light theme). The mark is the same on light and dark.
-      for (final (folder, logo) in [(images, original), ('$images/green', green)]) {
-        await saveWebp('$folder/logo.webp', logo.logo);
-        await saveWebp('$folder/logo_on_dark.webp', logo.logoOnDark);
-        await saveWebp('$folder/mark.webp', await markAt(512, image: logo.mark));
-        // The bar's logo at exactly the pixels it covers on each screen
-        // (Flutter picks 1x, 2x or 3x), so nothing shrinks it as it shows.
-        // The original's only: the green one is drawn flat in the app.
-        if (logo == green) continue;
-        final barW = logo.barWidth;
-        for (final k in [1, 2, 3]) {
-          final at = k == 1 ? folder : '$folder/$k.0x';
-          await saveWebp('$at/bar_logo.webp', await shrink(logo.logo, barW * k, (barH * k).round()));
-          await saveWebp('$at/bar_logo_on_dark.webp', await shrink(logo.logoOnDark, barW * k, (barH * k).round()));
-        }
+      // In the app (HealthProLogo, the splash too), in both themes: the logo
+      // at the size it is in the brand file (about 150 tall at 3x, the most it
+      // shows), the mark 512 square (it shows 54 tall at most); each also for
+      // dark backgrounds.
+      await saveWebp('$images/logo.webp', green.logo);
+      await saveWebp('$images/logo_on_dark.webp', green.logoOnDark);
+      await saveWebp('$images/mark.webp', await markAt(512, image: green.mark));
+      await saveWebp('$images/mark_on_dark.webp', await markAt(512, image: green.markOnDark));
+      // The bar's logo at exactly the pixels it covers on each screen
+      // (Flutter picks 1x, 2x or 3x), so nothing shrinks it as it shows.
+      final barW = green.barWidth;
+      for (final k in [1, 2, 3]) {
+        final at = k == 1 ? images : '$images/$k.0x';
+        await saveWebp('$at/bar_logo.webp', await shrink(green.logo, barW * k, (barH * k).round()));
+        await saveWebp('$at/bar_logo_on_dark.webp', await shrink(green.logoOnDark, barW * k, (barH * k).round()));
       }
 
-      // Launch screens, 240 wide. The web's in both themes (it reads the
-      // app's choice); the phones' in light, on white (they can't).
-      await saveWebp('$app/web/splash/logo.webp', await logoAt(720, of: green));
-      await saveWebp('$app/web/splash/logo_dark.webp', await logoAt(720, dark: true));
+      // Launch screens, 240 wide: the logo on white, one splash in every
+      // theme (HealthProSplash).
+      await saveWebp('$app/web/splash/logo.webp', await logoAt(720));
       await save('$ios/LaunchBackground.imageset/LaunchBackground.png',
           await render(4, 512, (c, s) {}, background: HealthProSplash.lightBackground), opaque: true);
       for (final (dpi, scale) in [('mdpi', 1.0), ('hdpi', 1.5), ('xhdpi', 2.0), ('xxhdpi', 3.0), ('xxxhdpi', 4.0)]) {
-        await save('$res/drawable-$dpi/splash_logo.png', await logoAt(240 * scale, of: green));
+        await save('$res/drawable-$dpi/splash_logo.png', await logoAt(240 * scale));
         // Android 12+: the mark in its 288dp icon, inside the 192dp circle.
         await save('$res/drawable-$dpi/splash_icon.png', await markAt((288 * scale).round(), scale: 0.5, image: green.mark));
         await save('$res/mipmap-$dpi/ic_launcher.png',
@@ -621,7 +714,7 @@ void main() {
             await markAt((24 * scale).round(), scale: 0.9, image: markSilhouetteImage));
       }
       for (final (suffix, scale) in [('', 1), ('@2x', 2), ('@3x', 3)]) {
-        await save('$ios/LaunchImage.imageset/LaunchImage$suffix.png', await logoAt(240.0 * scale, of: green));
+        await save('$ios/LaunchImage.imageset/LaunchImage$suffix.png', await logoAt(240.0 * scale));
       }
 
       // App icons: the mark on white. iOS rounds them itself and wants no

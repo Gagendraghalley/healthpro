@@ -1,5 +1,7 @@
 // The whole app (core shell, router and the gym module) with fake data
 // instead of Supabase.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -169,6 +171,31 @@ void main() {
       expect(find.text('Ask AI'), findsNothing, reason: page);
       expect(find.byTooltip('Ask AI'), findsNothing, reason: page);
     }
+  });
+
+  testWidgets('dark is their own and only inside the app: the pages outside it, and visitors, stay light', (tester) async {
+    Brightness shown() => Theme.of(tester.element(find.byType(Navigator).first)).brightness;
+    final container = await pumpApp(tester, userId: 'u1');
+    final router = container.read(appRouterProvider);
+    // Not awaited: it is kept on the device, which these tests don't have; it shows at once.
+    unawaited(container.read(themeModeProvider.notifier).set(ThemeMode.dark));
+    await tester.pumpAndSettle();
+    expect(shown(), Brightness.dark, reason: 'their page, inside the app');
+    for (final page in [CoreRoutes.privacy, CoreRoutes.terms]) {
+      router.go(page);
+      await tester.pumpAndSettle();
+      expect(shown(), Brightness.light, reason: page);
+    }
+    router.go(CoreRoutes.myQr);
+    await tester.pumpAndSettle();
+    expect(shown(), Brightness.dark, reason: 'back inside');
+
+    // A visitor on this device: light, and the switch can't make it dark.
+    final visitor = await pumpApp(tester);
+    unawaited(visitor.read(themeModeProvider.notifier).set(ThemeMode.dark));
+    await tester.pumpAndSettle();
+    expect(visitor.read(appRouterProvider).routerDelegate.currentConfiguration.uri.path, CoreRoutes.welcome);
+    expect(shown(), Brightness.light, reason: 'Welcome');
   });
 
   testWidgets('the super admin, running no gym yet: Overview shows how to start', (tester) async {

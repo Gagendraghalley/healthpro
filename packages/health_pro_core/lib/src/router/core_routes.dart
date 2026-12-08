@@ -106,4 +106,8 @@ abstract final class CoreRoutes {
 
   /// Pages only for visitors: signed-in users go on to their page.
   static const signedOutOnly = {welcome, signIn, signUp};
+
+  /// Pages outside the app, always light: dark is for inside it only
+  /// (themeModeProvider, HealthProApp).
+  static const alwaysLight = {welcome, signIn, signUp, verify, setCode, addPhone, privacy, terms};
 }

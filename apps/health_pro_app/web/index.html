@@ -60,21 +60,13 @@
     The splash, shown until Flutter draws its first frame: the same logo,
     size and place as HealthProSplash
     (packages/health_pro_core/lib/src/widgets/splash.dart), so the handover
-    doesn't jump. Change one, change the other. In the app's theme: light
-    (white) until someone picks dark, which the app keeps in localStorage
-    (shared_preferences: "flutter.app_theme_mode", ThemeModeController).
+    doesn't jump. Change one, change the other. One splash in every theme
+    (the user's call, 8 Dec 2026): the logo on white, as the phones' launch
+    screens.
   -->
-  <script>
-    try {
-      if (/dark/.test(localStorage.getItem('flutter.app_theme_mode') || '')) {
-        document.documentElement.classList.add('splash-dark');
-      }
-    } catch (e) {}
-  </script>
   <style>
     html, body { margin: 0; height: 100%; background: #FFFFFF; }
-    html.splash-dark, html.splash-dark body { background: #071229; }
-    /* The logo's height over its width: the green logo in light, the original in dark. */
+    /* The logo's height over its width (HealthProLogo.aspectRatio). */
     #splash {
       --logo: 240px;
       --tall: calc(375 / 1169);
@@ -87,7 +79,6 @@
       background: #FFFFFF;
       transition: opacity .25s ease;
     }
-    .splash-dark #splash { background: linear-gradient(180deg, #0C2152 0%, #071229 100%); --tall: calc(237 / 920); }
     @media (min-width: 600px) and (min-height: 600px) {
       #splash { --logo: 320px; }
     }
@@ -96,8 +87,7 @@
       width: var(--logo);
       height: calc(var(--logo) * var(--tall));
     }
-    /* 36px under the logo's foot: a streak along a faint track, green (the green logo's cross) in light,
-       gold (the original logo's "Pro") in dark. */
+    /* 36px under the logo's foot: a streak along a faint track, green (the logo's cross). */
     #splash .bar {
       position: absolute;
       top: calc(50% + var(--logo) * var(--tall) / 2 + 36px);
@@ -108,7 +98,6 @@
       border-radius: 2px;
       background: rgba(11, 21, 48, .08);
     }
-    .splash-dark #splash .bar { background: rgba(255, 255, 255, .12); }
     #splash .bar::after {
       content: "";
       position: absolute;
@@ -119,7 +108,6 @@
       background: linear-gradient(90deg, rgba(63, 168, 92, 0), #3FA85C 40%, #2F9150);
       animation: splash-run 1.4s cubic-bezier(.645, .045, .355, 1) infinite;
     }
-    .splash-dark #splash .bar::after { background: linear-gradient(90deg, rgba(196, 162, 92, 0), #C4A25C 40%, #A9873F); }
     @keyframes splash-run {
       from { transform: translateX(-100%); }
       to { transform: translateX(250%); }
@@ -131,11 +119,7 @@
 </head>
 <body>
   <div id="splash" role="progressbar" aria-label="Loading Health Pro">
-    <img alt="Health Pro">
-    <script>
-      document.currentScript.previousElementSibling.src =
-        document.documentElement.classList.contains('splash-dark') ? 'splash/logo_dark.webp' : 'splash/logo.webp';
-    </script>
+    <img src="splash/logo.webp" alt="Health Pro">
     <div class="bar"></div>
   </div>
   <script>

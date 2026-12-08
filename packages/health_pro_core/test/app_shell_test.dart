@@ -72,6 +72,7 @@ Future<GoRouter> showShell(WidgetTester tester, List<HealthProModule> services,
   await tester.pumpWidget(ProviderScope(
     overrides: [
       currentUserIdProvider.overrideWithValue('u1'),
+      currentEmailProvider.overrideWithValue('pema@sportshub.bt'),
       enabledModulesProvider.overrideWith((ref) async => services),
       myProfileProvider.overrideWith((ref) async => Profile.fromJson({'id': 'u1', 'full_name': 'Pema Dorji'})),
       myAccessProvider.overrideWith((ref) async => PlatformAccess(isSuperAdmin: team, isActive: true, permissions: const {})),
@@ -223,7 +224,7 @@ void main() {
       expect(tester.getCenter(theme).dx, lessThan(tester.getCenter(bell).dx), reason: 'light or dark comes before the bell');
       await tester.tap(find.descendant(of: bar, matching: find.byTooltip('Account and settings')));
       await tester.pumpAndSettle();
-      for (final item in ['Pema Dorji', 'Account', 'Sign out']) {
+      for (final item in ['Pema Dorji', 'pema@sportshub.bt', 'Account', 'Sign out']) {
         expect(find.text(item), findsWidgets, reason: item);
       }
       for (final gone in ['Light', 'Dark', 'Match device']) {

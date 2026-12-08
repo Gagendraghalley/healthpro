@@ -133,9 +133,10 @@ BoxDecoration _cardDecoration(BuildContext context) {
   );
 }
 
-/// Who they are, across the top: a band in their theme's colours, their
-/// initials over its edge, their name and email, member code and status, and
-/// the way to edit them.
+/// Who they are, across the top: a band in their theme's colours, their photo
+/// or initials over its edge (with a green dot while the account is on), their
+/// name and email and the way to edit them; under it all a strip of facts:
+/// member code (a tap copies it), role and status.
 class _ProfileHero extends StatelessWidget {
   final Profile profile;
 
@@ -148,9 +149,9 @@ class _ProfileHero extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 640;
-        final cover = wide ? 112.0 : 92.0;
-        final avatar = wide ? 96.0 : 80.0;
-        final side = wide ? 28.0 : 20.0;
+        final cover = wide ? 140.0 : 104.0;
+        final avatar = wide ? 112.0 : 88.0;
+        final side = wide ? 32.0 : 20.0;
         final identity = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -160,35 +161,23 @@ class _ProfileHero extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                  fontSize: wide ? 24 : 21, fontWeight: FontWeight.w800, color: ink.heading, height: 1.2, letterSpacing: -0.2),
+                  fontSize: wide ? 27 : 22, fontWeight: FontWeight.w800, color: ink.heading, height: 1.15, letterSpacing: -0.5),
             ),
-            if (profile.email != null) ...[
-              const SizedBox(height: 4),
+            if (profile.email case final email? when email.isNotEmpty) ...[
+              const SizedBox(height: 6),
               Row(
                 children: [
                   Icon(Icons.mail_outline_rounded, size: 16, color: brand.muted),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 7),
                   Flexible(
-                    child: Text(profile.email!,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: brand.muted, fontSize: 14.5)),
+                    child: Text(email,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: brand.muted, fontSize: 14.5, fontWeight: FontWeight.w500)),
                   ),
                 ],
               ),
             ],
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (profile.memberCode.isNotEmpty) _MemberCode(code: profile.memberCode),
-                if (profile.isAdmin) StatusChip(label: 'Super admin', color: brand.accent, icon: Icons.shield_outlined),
-                if (profile.isActive)
-                  StatusChip(label: 'Active', color: brand.success, icon: Icons.verified_rounded)
-                else
-                  StatusChip(label: 'Turned off', color: brand.warning, icon: Icons.pause_circle_outline_rounded),
-              ],
-            ),
           ],
         );
         final edit = FilledButton.icon(
@@ -199,24 +188,35 @@ class _ProfileHero extends StatelessWidget {
         return Container(
           clipBehavior: Clip.antiAlias,
           decoration: _cardDecoration(context),
-          child: Stack(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Positioned(left: 0, top: 0, right: 0, height: cover, child: const _Cover()),
-              Padding(
-                padding: wide
-                    ? EdgeInsets.fromLTRB(side + avatar + 20, cover + 18, side, 26)
-                    : EdgeInsets.fromLTRB(side, cover + avatar / 2 + 14, side, 20),
-                child: wide
-                    ? Row(children: [Expanded(child: identity), const SizedBox(width: 16), edit])
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [identity, const SizedBox(height: 18), edit],
-                      ),
+              Stack(
+                children: [
+                  Positioned(left: 0, top: 0, right: 0, height: cover, child: const _Cover()),
+                  Padding(
+                    padding: wide
+                        ? EdgeInsets.fromLTRB(side + avatar + 24, cover + 18, side, 24)
+                        : EdgeInsets.fromLTRB(side, cover + avatar / 2 + 14, side, 20),
+                    child: wide
+                        ? Row(children: [Expanded(child: identity), const SizedBox(width: 16), edit])
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [identity, const SizedBox(height: 18), edit],
+                          ),
+                  ),
+                  Positioned(
+                    left: side,
+                    top: cover - avatar / 2,
+                    child: _Avatar(
+                        name: profile.displayName,
+                        size: avatar,
+                        photo: _networkPhoto(profile.avatarUrl),
+                        active: profile.isActive),
+                  ),
+                ],
               ),
-              Positioned(
-                  left: side,
-                  top: cover - avatar / 2,
-                  child: _Avatar(name: profile.displayName, size: avatar, photo: _networkPhoto(profile.avatarUrl))),
+              _HeroFacts(profile: profile, wide: wide, side: side),
             ],
           ),
         );
@@ -225,12 +225,163 @@ class _ProfileHero extends StatelessWidget {
   }
 }
 
+/// The strip under the profile: member code (a tap copies it, for gym staff
+/// to type at check-in), role and status, in cells split by hairlines. Icons
+/// beside them on a wide card; label over value, centred, on a phone.
+class _HeroFacts extends StatelessWidget {
+  final Profile profile;
+  final bool wide;
+  final double side;
+
+  const _HeroFacts({required this.profile, required this.wide, required this.side});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final code = profile.memberCode;
+    final cells = [
+      if (code.isNotEmpty)
+        _Fact(
+          icon: Icons.qr_code_2_rounded,
+          label: 'Member code',
+          value: code,
+          spaced: true,
+          wide: wide,
+          trailing: Icon(Icons.copy_rounded, size: 14, color: brand.muted),
+          tooltip: 'Copy member code',
+          onTap: () async {
+            await Clipboard.setData(ClipboardData(text: code));
+            if (context.mounted) showFeedback(context, 'Member code copied');
+          },
+        ),
+      _Fact(
+        icon: profile.isAdmin ? Icons.shield_outlined : Icons.person_outline_rounded,
+        label: 'Role',
+        value: profile.isAdmin ? 'Super admin' : 'Member',
+        wide: wide,
+      ),
+      _Fact(
+        icon: profile.isActive ? Icons.verified_rounded : Icons.pause_circle_outline_rounded,
+        label: 'Status',
+        value: profile.isActive ? 'Active' : 'Turned off',
+        color: profile.isActive ? brand.success : brand.warning,
+        wide: wide,
+      ),
+    ];
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: wide ? side - 10 : 8, vertical: wide ? 12 : 8),
+      decoration: BoxDecoration(
+        color: ink.dark ? ink.tint : ink.tint.withValues(alpha: 0.7),
+        border: Border(top: BorderSide(color: brand.glassBorder)),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, cell) in cells.indexed) ...[
+              if (i > 0) VerticalDivider(width: wide ? 25 : 9, indent: 6, endIndent: 6, color: brand.glassBorder),
+              Expanded(child: cell),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One cell of [_HeroFacts]: its label, small and spaced, over its value;
+/// [color] tints the icon and the value (status), [spaced] letters a code.
+class _Fact extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final bool wide;
+  final bool spaced;
+  final Color? color;
+  final Widget? trailing;
+  final String? tooltip;
+  final VoidCallback? onTap;
+
+  const _Fact({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.wide,
+    this.spaced = false,
+    this.color,
+    this.trailing,
+    this.tooltip,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final tint = color ?? brand.accent;
+    final text = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: wide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+      children: [
+        Text(label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: brand.muted, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
+        const SizedBox(height: 3),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: color ?? ink.heading,
+                      fontSize: wide ? 15 : 13.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: spaced ? 1.6 : 0)),
+            ),
+            if (trailing case final trailing?) ...[const SizedBox(width: 6), trailing],
+          ],
+        ),
+      ],
+    );
+    final body = Padding(
+      padding: EdgeInsets.symmetric(horizontal: wide ? 10 : 4, vertical: 8),
+      child: wide
+          ? Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(color: tint.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(11)),
+                  child: Icon(icon, size: 18, color: color ?? brand.accentText),
+                ),
+                const SizedBox(width: 12),
+                Flexible(child: text),
+              ],
+            )
+          : Center(child: text),
+    );
+    if (onTap == null) return body;
+    return Tooltip(
+      message: tooltip ?? '',
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(borderRadius: BorderRadius.circular(12), onTap: onTap, child: body),
+      ),
+    );
+  }
+}
+
 /// The colour they lead with, light or dark: what the cover and the avatar
 /// start from.
 Color _leadColour(BuildContext context) => context.brand.pick(context.colors.primary, context.colors.secondary);
 
-/// The band across the top of the profile: the theme's two colours, a soft
-/// sheen and a few faint rings.
+/// The band across the top of the profile: the theme's two colours deepened
+/// to the left, a soft light from the top right, a fine grid of dots that
+/// fades in towards the right, a few faint rings and a hairline at the foot.
 class _Cover extends StatelessWidget {
   const _Cover();
 
@@ -243,44 +394,84 @@ class _Cover extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: Colors.white.withValues(alpha: alpha * 0.35),
+            color: Colors.white.withValues(alpha: alpha * 0.3),
             border: Border.all(color: Colors.white.withValues(alpha: alpha), width: 1.2),
           ),
         );
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [from, Color.lerp(from, to, 0.55)!, to]),
+        gradient: LinearGradient(
+          begin: Alignment.bottomLeft,
+          end: Alignment.topRight,
+          colors: [Color.lerp(from, Colors.black, 0.22)!, from, Color.lerp(from, to, 0.6)!, to],
+          stops: const [0, 0.35, 0.75, 1],
+        ),
       ),
       child: Stack(
         children: [
+          // Light from the top right.
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.white.withValues(alpha: 0.12), Colors.white.withValues(alpha: 0)],
+                gradient: RadialGradient(
+                  center: const Alignment(0.85, -1.2),
+                  radius: 1.6,
+                  colors: [Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0)],
                 ),
               ),
             ),
           ),
-          Positioned(right: -50, top: -80, child: ring(220, 0.18)),
-          Positioned(right: 130, bottom: -70, child: ring(130, 0.12)),
+          const Positioned.fill(child: CustomPaint(painter: _DotGrid())),
+          Positioned(right: -50, top: -90, child: ring(230, 0.16)),
+          Positioned(right: 150, bottom: -80, child: ring(140, 0.1)),
+          // A hairline of light along the foot, where the card begins.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 1,
+            child: ColoredBox(color: Colors.white.withValues(alpha: 0.18)),
+          ),
         ],
       ),
     );
   }
 }
 
+/// A fine grid of white dots on the cover, faint on the left (under the
+/// avatar and name) and clearer to the right.
+class _DotGrid extends CustomPainter {
+  const _DotGrid();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0) return;
+    const step = 16.0;
+    final paint = Paint();
+    for (var x = step / 2; x < size.width; x += step) {
+      final fade = x / size.width;
+      paint.color = Colors.white.withValues(alpha: 0.2 * fade * fade);
+      for (var y = step / 2; y < size.height; y += step) {
+        canvas.drawCircle(Offset(x, y), 1.1, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotGrid oldDelegate) => false;
+}
+
 /// Their photo, or their initials, in a circle, raised over the cover:
 /// ringed in the card's colour with a shadow so it stands off it. The
-/// initials show while the photo loads, and when it won't.
+/// initials show while the photo loads, and when it won't. [active] true adds
+/// a green dot at the lower right (the account is on).
 class _Avatar extends StatelessWidget {
   final String name;
   final double size;
   final ImageProvider? photo;
+  final bool active;
 
-  const _Avatar({required this.name, required this.size, this.photo});
+  const _Avatar({required this.name, required this.size, this.photo, this.active = false});
 
   @override
   Widget build(BuildContext context) {
@@ -303,14 +494,18 @@ class _Avatar extends StatelessWidget {
         ),
       ),
     );
-    return Container(
+    final card = ConsoleInk.of(context).card;
+    final circle = Container(
       width: size,
       height: size,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: ConsoleInk.of(context).card,
+        color: card,
         shape: BoxShape.circle,
-        boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 18, offset: Offset(0, 6))],
+        boxShadow: const [
+          BoxShadow(color: Color(0x1F000000), blurRadius: 20, offset: Offset(0, 6)),
+          BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 1)),
+        ],
       ),
       child: photo == null
           ? initials
@@ -323,6 +518,26 @@ class _Avatar extends StatelessWidget {
                 errorBuilder: (_, __, ___) => initials,
               ),
             ),
+    );
+    if (!active) return circle;
+    final dot = size * 0.2;
+    return Stack(
+      children: [
+        circle,
+        Positioned(
+          right: size * 0.06,
+          bottom: size * 0.06,
+          child: Container(
+            width: dot,
+            height: dot,
+            decoration: BoxDecoration(
+              color: context.brand.success,
+              shape: BoxShape.circle,
+              border: Border.all(color: card, width: 3),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -337,53 +552,6 @@ String _initials(String name) {
   final first = words.first.characters.first;
   if (words.length == 1 || name.contains('@')) return first.toUpperCase();
   return (first + words.last.characters.first).toUpperCase();
-}
-
-/// Their member code, which gym staff can type at check-in; a tap copies it.
-class _MemberCode extends StatelessWidget {
-  final String code;
-
-  const _MemberCode({required this.code});
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = ConsoleInk.of(context);
-    final muted = context.brand.muted;
-    return Tooltip(
-      message: 'Copy member code',
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () async {
-            await Clipboard.setData(ClipboardData(text: code));
-            if (context.mounted) showFeedback(context, 'Member code copied');
-          },
-          child: Ink(
-            padding: const EdgeInsets.fromLTRB(10, 5, 10, 5),
-            decoration: BoxDecoration(
-              color: ink.tint,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: context.brand.glassBorder),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.qr_code_2_rounded, size: 15, color: muted),
-                const SizedBox(width: 6),
-                Text('Member code', style: TextStyle(color: muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
-                const SizedBox(width: 6),
-                Text(code,
-                    style: TextStyle(color: ink.heading, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-                const SizedBox(width: 8),
-                Icon(Icons.copy_rounded, size: 14, color: muted),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// What Health Pro knows them by, with the way to change it.

@@ -79,4 +79,15 @@ class ProfileRepository {
 
   Future<void> setTheme(String userId, {String? primary, String? accent}) =>
       _client.from('profiles').update({'theme_primary': primary, 'theme_accent': accent}).eq('id', userId);
+
+  /// Their light or dark on their account: 'light', 'dark', or null before
+  /// they've chosen. Throws when there's no profile, so the device's stays.
+  Future<String?> themeMode(String userId) async {
+    final row = await _client.from('profiles').select('theme_mode').eq('id', userId).maybeSingle();
+    if (row == null) throw StateError('No profile');
+    return row['theme_mode'] as String?;
+  }
+
+  Future<void> setThemeMode(String userId, String mode) =>
+      _client.from('profiles').update({'theme_mode': mode}).eq('id', userId);
 }

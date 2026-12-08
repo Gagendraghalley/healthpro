@@ -48,6 +48,12 @@ final currentUserIdProvider = Provider<String?>((ref) {
   return ref.watch(authRepositoryProvider).userId;
 });
 
+/// The signed-in user's email, or null (the account menu shows it).
+final currentEmailProvider = Provider<String?>((ref) {
+  ref.watch(authChangesProvider);
+  return ref.watch(authRepositoryProvider).email;
+});
+
 /// One account for the website and the apps: email and a 6-digit sign-in
 /// code of their own choosing (no passwords), with 6-digit emailed codes to
 /// sign up, sign in without their own code, or choose a new one.

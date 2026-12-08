@@ -569,7 +569,17 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 - **Notifications**: bell in the top bar. "Turn on notifications?" once a session after sign-in ("Not now" waits two
   weeks). Signing out turns push off on that device. iPhone needs the installed app (iOS 16.4+).
 - **Search anything…** in the top bar: pages, shortcuts and records, as the role allows.
-- **Account menu**: My details, Light/Dark, Delete account, Sign out. Light by default on every device.
+- **Account menu** (photo, top right): who is signed in (name, email, Health Pro role), "Your places" (each place
+  with their role there, the first three then "and N more"), then Account and Sign out. Light/Dark is the bar's own
+  switch.
+- **Light/Dark**: each person's own, kept on their account (`profiles.theme_mode`: 'light', 'dark', or null before
+  they choose) so every device they sign in on opens in it, and on the device under their account
+  (`app_theme_mode.<user id>`) so it opens without waiting; the account's answer wins. The next person to sign in on
+  a device doesn't get it. Light until they choose dark. Only inside the app: signed out
+  (Welcome, Find services, signing in) and on the pages outside it (`CoreRoutes.alwaysLight`: sign-in pages, set
+  code, add phone, Privacy, Terms) it is always light. The splash is always light (see Logo, splash, loader).
+  Check: dark inside, sign out → Welcome and its loader white; another account on the device opens light; sign
+  in on another device → dark.
 - **Side menu**: icons when folded, a drawer on a phone; each service shows your role; a gym switcher.
 
 ### 7.3 Member
@@ -1005,19 +1015,18 @@ doesn't change.
 - **Icons:** one flat set (Material rounded) in the side menu, its group headings and the top bar's page mark.
   The 3D art (`Art3D`, Fluent Emoji 3D, MIT, `assets/icons3d/`) is for search results, shortcuts and cards: every
   menu entry, `ServiceAction` and `SearchHit` still gets an `art:` (7 Dec 2026).
-- **Flat logo:** in the light theme `HealthProLogo` (and `HealthProBarLogo`) draw the green logo flat, in code
-  (`_FlatLogo`: the heart's outline and cross, "Health" forest, "Pro" `LightColors.logoTeal`, in the serif), in the
-  3D picture's box, sharp at every size. The 3D picture stays on the splash (`flat: false`) and the launch screens;
-  the dark theme keeps the original's pictures (7 Dec 2026).
-- **Logo, splash, loader:** `HealthProLogo` (`onDark: true` on navy), `HealthProSplash`, `HealthProLoader`. Two logos,
-  both kept for the demo (the user's call, 4 Dec 2026): the **green** one (`tool/brand/health-pro-logo-green.png`: green
-  heart and cross, green "Health", teal "Pro"; `assets/images/green/`) shows in the light theme, the Welcome page and
-  the splash too, and on the phones' launch screens (they can't read the theme, so they show the light one); the
-  **original** (`tool/brand/health-pro-logo.png`, from `docs/reference/logo.png`: navy heart, blue cross, navy
-  "Health", gold "Pro"; `assets/images/`) in the dark theme (the splash and the web's launch screen too) and on the
-  app icons. `HealthProLogo` and `HealthProBarLogo` follow the theme (`HealthProLogo.greenIn`; `green:` forces one).
-  The two logos differ in shape, so the splash and `web/index.html` (`--tall`) size each its own way. Both are 3D on paper, no tagline; the tool lifts them off it, and on dark turns the navy (or deep
-  green) white (the bar logo is the whole lockup). The splash's loading streak (and the web's) is green in light, gold in dark. Images are WebP made from
+- **Logo, splash, loader:** `HealthProLogo` (`onDark: true` on navy), `HealthProSplash`, `HealthProLoader`. One logo
+  in both themes (the user's call, 8 Dec 2026): the green 3D picture the splash shows
+  (`tool/brand/health-pro-logo-green.png`: green heart and cross, green "Health", teal "Pro"; `assets/images/`), on
+  every screen and the Welcome page, in light and dark. Never redraw it in code (a flat copy was removed). On dark
+  (`logo_on_dark`, `mark_on_dark` for the folded menu's heart, `bar_logo_on_dark`) it must read as clearly as in
+  light: the heart's outline and "Health" solid white, "Pro" a lighter teal, the cross as it is with its white shine,
+  and no shadows (they made it muddy on navy). The tool's `whiteGreen` makes them.
+  `HealthProBarLogo` is the same logo made at its exact pixels (150 x 48, 1x to 3x). The original logo
+  (`tool/brand/health-pro-logo.png`: navy heart, blue cross, gold "Pro") is left only on the app icons, the favicon
+  and Android's notification icon. 3D on paper, no tagline; the tool lifts it off. One splash in every theme (the
+  user's call, 8 Dec 2026): the logo on white with a green running bar, the same on the web's launch screen
+  (`web/splash/logo.webp`), the phones' and `HealthProSplash`. Images are WebP made from
   `packages/health_pro_core/tool/brand/` by `cd packages/health_pro_core && flutter test tool/brand_images.dart`
   (needs `cwebp`). If the logo changes, update the web, Android and iOS launch screens too, and
   delete replaced files. The same tool makes `web/share.png` (the green logo on the mint-white, 1200 x 630): the picture a shared link
@@ -1156,9 +1165,9 @@ All in `supabase/migrations/`, applied in order.
 | 28 Nov | `more_service_types`, `test_services`, `biking_organisations_to_verify` |
 | 2 Dec | `health_pro_reviews`, `sample_app_reviews` |
 | 7 Dec | `notify_team_of_reviews` |
-| 8 Dec | `organisation_plans`, `first_organisation_plans` |
+| 8 Dec | `organisation_plans`, `first_organisation_plans`, `profile_theme_mode` |
 
-73 files. The next one takes the next timestamp after `20261208000002`.
+74 files. The next one takes the next timestamp after `20261208000003`.
 
 ---
 
