@@ -10,8 +10,8 @@
 # Needs apps/health_pro_app/env.json (scripts/deploy_supabase.sh writes it).
 #
 # It publishes whatever is checked out as the live site, so it runs only on
-# main: on another branch (the green theme's new-theme) it stops. That
-# branch's own site (myhealthpro-green) builds itself from a push.
+# main: on any other branch it stops (other branches get Cloudflare preview
+# sites from a push).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

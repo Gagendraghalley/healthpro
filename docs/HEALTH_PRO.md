@@ -422,7 +422,7 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 
 - **Welcome page** (`/welcome`, `welcome/gym_welcome_page.dart`), in the user's design
   (`docs/reference/system_design.png`, refined to the user's brief of 3 Dec 2026: a premium finish, for every kind
-  of service, real counts only). **On branch `new-theme`** it follows the user's forest-green design (second version,
+  of service, real counts only). **Since 8 Dec 2026 (`main`)** it follows the user's forest-green design (second version,
   4 Dec 2026; the first, teal one is `packages/health_pro_core/assets/green-theme/green-theme-system.png`), which
   overrides the look described below where they differ: one deep forest green (`WelcomeColors`, `LightColors.logo*`)
   for the main and dark buttons, the search arrow, the frame and icons; "Stronger body." running from the deepest
@@ -527,7 +527,7 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   its right (Join now, white / Register your organisation, a white outline), the navy footer under a fine gold rule (the
   logo, a line on what Health Pro is; Quick links, Support, Get started) and a back-to-top button.
   Motion: as the page opens the bar slides down, the headline rises line by line, and the photo swells in while its
-  orbit, ring and dots draw in (on `new-theme`: the photo fades in and drifts a little slower than the page). Then, on the page's 2 s beat (resting a moment between beats and while scrolled away),
+  orbit, ring and dots draw in (the photo fades in and drifts a little slower than the page). Then, on the page's 2 s beat (resting a moment between beats and while scrolled away),
   the glow drifts, the touches float round the still photo (it never moves), the beads glide round the orbit, a gold
   gleam crosses "Stronger body." every 8 s and the search arrow ripples every 4 s. Sections rise into view as their
   gold rules draw out, Why choose us and plan cards lift under the mouse.
@@ -967,10 +967,10 @@ doesn't change.
 
 ## 12. Design system and UI rules
 
-- **Font:** Plus Jakarta Sans everywhere (`brandFont`). On `new-theme` the Welcome page's section headings use
+- **Font:** Plus Jakarta Sans everywhere (`brandFont`). The Welcome page's section headings use
   Source Serif 4 Semibold (`serifFont`, `assets/fonts/SourceSerif4-SemiBold.ttf`, OFL), as the green design has them.
 - **Colours** (`theme/brand.dart`): `BrandColors` (navy, orange, blue, green, amber, red; the dark theme) and
-  `WelcomeColors`, the green logo's look (4 Dec 2026, branch `new-theme`, from the user's green design; the names are
+  `WelcomeColors`, the green logo's look (4 Dec 2026, on `main` since 8 Dec 2026, from the user's green design; the names are
   still the navy logo's: `cream` is the mint-white `#F4F9F3`, `navy` the sage forest green `#3A6B4F`, `navyDeep` the
   deepest `#174230`, `blue` the teal of the logo's "Pro" `#2196A2`, `gold` the cross's leaf green `#2FA14F`, `goldDeep`
   a teal for "Stronger body.", `star` gold for review stars). **The whole light theme is the Welcome page's look** (the user's
@@ -1071,9 +1071,10 @@ Deploys need the user's tokens, so **the user runs them**.
   optional `VAPID_PUBLIC_KEY`). From a computer: `CLOUDFLARE_API_TOKEN=... scripts/deploy_web.sh`, on `main` only (it
   publishes the live site, so it stops on any other branch). Other branches get
   preview URLs (`<branch>.myhealthpro.pages.dev`, same database; sign-in works there through the
-  `*.myhealthpro.pages.dev` redirect URLs; Cloudflare Access asks for a login code). The green theme (branch
-  `new-theme`) has its own public site, https://myhealthpro-green.pages.dev: Cloudflare Pages project
-  `myhealthpro-green`, production branch `new-theme`, the same build settings and env, the same database. A new
+  `*.myhealthpro.pages.dev` redirect URLs; Cloudflare Access asks for a login code). The green theme is on `main`
+  since 8 Dec 2026; the navy-and-gold look before it is kept on branch `original-theme`. While the green theme was on
+  its own branch it got its own site, https://myhealthpro-green.pages.dev (Cloudflare Pages project `myhealthpro-green`,
+  production branch `new-theme`, the same database). A new
   domain must also go into `site_url` or `additional_redirect_urls` in `supabase/config.toml`, the same on every
   branch (`scripts/deploy_supabase.sh` sends the list of the branch it runs on).
 - **Backups:** `scripts/backup_supabase.sh [folder]` (read-only; `database.dump`, `accounts.sql`, `files/`; needs
