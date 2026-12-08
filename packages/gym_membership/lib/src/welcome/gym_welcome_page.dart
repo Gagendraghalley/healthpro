@@ -384,13 +384,17 @@ class _Frame extends StatelessWidget {
   final _Layout layout;
   final Widget child;
 
-  const _Frame({required this.layout, required this.child});
+  /// How far past the content it may run on each side (the bar's: its logo and
+  /// Log in / Sign up sit a little wider than the page).
+  final double spread;
+
+  const _Frame({required this.layout, required this.child, this.spread = 0});
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: layout.content + layout.gutter * 2),
+        constraints: BoxConstraints(maxWidth: layout.content + (layout.gutter + spread) * 2),
         child: Padding(padding: EdgeInsets.symmetric(horizontal: layout.gutter), child: child),
       ),
     );
@@ -726,6 +730,9 @@ class _NavBar extends StatelessWidget {
         height: heightFor(layout, scrolled: scrolled),
         child: _Frame(
           layout: layout,
+          // The user's call: the logo a little further left, Log in / Sign up
+          // a little further right.
+          spread: 40,
           child: Row(
             children: [
               // The whole logo, so a phone's first screen names Health Pro too:
