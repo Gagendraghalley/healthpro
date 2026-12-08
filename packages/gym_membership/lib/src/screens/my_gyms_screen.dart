@@ -746,8 +746,9 @@ class _GetStarted extends ConsumerWidget {
 }
 
 /// One way in on [_GetStarted]: its icon, what it is, a line on it and
-/// where to start.
-class _Way extends StatelessWidget {
+/// where to start. The whole card is the button; under the mouse it lifts,
+/// its edge takes the accent and the icon fills.
+class _Way extends StatefulWidget {
   final IconData icon;
   final String title;
   final String text;
@@ -757,53 +758,114 @@ class _Way extends StatelessWidget {
   const _Way({required this.icon, required this.title, required this.text, required this.action, required this.onTap});
 
   @override
+  State<_Way> createState() => _WayState();
+}
+
+class _WayState extends State<_Way> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
     final ink = ConsoleInk.of(context);
     final brand = context.brand;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: ink.tint,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: brand.glassBorder),
-      ),
-      // Beside each other (one height), the buttons line up at the bottom.
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [brand.themedShade(const Color(0xFFFFA24D)), brand.highlight],
-                  ),
+    final hover = Motion.of(context, Motion.hover);
+    final lit = _hover;
+    final lift = lit && !reduceMotion(context);
+    return Semantics(
+      button: true,
+      label: '${widget.title}: ${widget.action}',
+      excludeSemantics: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: AnimatedSlide(
+          offset: Offset(0, lift ? -0.012 : 0),
+          duration: hover,
+          curve: Motion.ease,
+          child: AnimatedContainer(
+            duration: hover,
+            curve: Motion.ease,
+            decoration: BoxDecoration(
+              color: brand.pick(LightColors.card, ink.tint),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: lit ? brand.accent.withValues(alpha: 0.55) : brand.glassBorder),
+              boxShadow: [
+                if (lit)
+                  BoxShadow(
+                    color: brand.accent.withValues(alpha: ink.dark ? 0.22 : 0.14),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  )
+                else if (!ink.dark)
+                  ...ink.shadow,
+              ],
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: widget.onTap,
+                borderRadius: BorderRadius.circular(18),
+                // Beside each other (one height), the actions line up at the bottom.
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AnimatedContainer(
+                            duration: hover,
+                            curve: Motion.ease,
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(13),
+                              color: lit ? brand.accent : brand.accent.withValues(alpha: ink.dark ? 0.18 : 0.1),
+                            ),
+                            child: Icon(widget.icon, size: 22, color: lit ? Colors.white : brand.accentText),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            widget.title,
+                            style: TextStyle(
+                                color: ink.heading, fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.2),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(widget.text, style: TextStyle(color: ink.body, fontSize: 13.5, height: 1.55)),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                      decoration: BoxDecoration(border: Border(top: BorderSide(color: brand.glassBorder))),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              widget.action,
+                              maxLines: 2,
+                              style: TextStyle(color: brand.accentText, fontWeight: FontWeight.w700, fontSize: 14),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          AnimatedSlide(
+                            offset: Offset(lit ? 0.3 : 0, 0),
+                            duration: hover,
+                            curve: Motion.ease,
+                            child: Icon(Icons.arrow_forward_rounded, size: 18, color: brand.accentText),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                child: Icon(icon, color: Colors.white, size: 20),
               ),
-              const SizedBox(height: 12),
-              Text(title, style: TextStyle(color: ink.heading, fontWeight: FontWeight.w800, fontSize: 16.5)),
-              const SizedBox(height: 4),
-              Text(text, style: TextStyle(color: ink.body, fontSize: 14, height: 1.4)),
-              const SizedBox(height: 14),
-            ],
-          ),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: onTap,
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-              child: Text(action, textAlign: TextAlign.center),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
