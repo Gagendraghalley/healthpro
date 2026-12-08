@@ -277,10 +277,11 @@ class _GridScope extends InheritedWidget {
 }
 
 /// The cells of a row (or the header) laid out by their columns, after the
-/// serial number column ([serial]) that every table starts with.
+/// serial number column ([serial]) that every wide table starts with. A
+/// phone has no room to spare for it: its rows start with what they show.
 Widget _cells<T>(List<GridColumn<T>> columns, bool wide, Widget serial, Widget Function(GridColumn<T> c) cell) => Row(
       children: [
-        SizedBox(width: wide ? 72 : 44, child: serial),
+        if (wide) SizedBox(width: 72, child: serial),
         for (final c in columns)
           if (c.width != null)
             SizedBox(width: c.width, child: cell(c))
@@ -314,13 +315,13 @@ class _Header<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    // 'Sl. No.', or just '#' on a phone.
+    // 'Sl. No.' (a phone has no serial column).
     final serial = Semantics(
       label: 'Serial number',
       excludeSemantics: true,
       // Centred over the numbers' tiles.
       child: Center(
-        child: Text(wide ? 'Sl. No.' : '#',
+        child: Text('Sl. No.',
             maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: brand.body)),
       ),
     );
@@ -461,9 +462,10 @@ class _RowState<T> extends State<_Row<T>> {
   }
 }
 
-/// A row's serial number in a small rounded tile: quiet grey, taking the
-/// brand's colour while the mouse is over its row, so a row is easy to
-/// follow across a wide table.
+/// A row's serial number: plain and quiet in the light theme (in a tile it
+/// looked like a button), in a small rounded tile in the dark; taking the
+/// brand's colour, in its tile, while the mouse is over its row, so a row is
+/// easy to follow across a wide table.
 class _SerialBadge extends StatelessWidget {
   final int serial;
   final bool lit;
@@ -481,9 +483,12 @@ class _SerialBadge extends StatelessWidget {
         constraints: const BoxConstraints(minWidth: 30, minHeight: 28),
         padding: const EdgeInsets.symmetric(horizontal: 7),
         decoration: BoxDecoration(
-          color: lit ? tint.withValues(alpha: 0.12) : brand.subtle,
+          color: lit ? tint.withValues(alpha: 0.12) : (brand.isLight ? Colors.transparent : brand.subtle),
           borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: lit ? tint.withValues(alpha: 0.4) : brand.fieldBorder.withValues(alpha: 0.7)),
+          border: Border.all(
+              color: lit
+                  ? tint.withValues(alpha: 0.4)
+                  : (brand.isLight ? Colors.transparent : brand.fieldBorder.withValues(alpha: 0.7))),
         ),
         // Sized to the number, at least the tile's square, and centred in it.
         child: Align(
@@ -496,7 +501,7 @@ class _SerialBadge extends StatelessWidget {
               fontSize: 12.5,
               fontWeight: FontWeight.w800,
               height: 1,
-              color: lit ? tint : brand.body,
+              color: lit ? tint : (brand.isLight ? brand.muted : brand.body),
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
             child: Text('$serial', maxLines: 1),

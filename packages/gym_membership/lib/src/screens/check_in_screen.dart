@@ -202,10 +202,12 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
   Widget build(BuildContext context) {
     final today = ref.watch(gymCheckInsTodayProvider(widget.venueId));
     final list = today.valueOrNull ?? const <GymCheckIn>[];
-    final scanner = _Viewfinder(
-      controller: _scanner,
-      onDetect: _onDetect,
-      state: _scan,
+    // 4:3, but never taller than about half the screen: on a computer the
+    // camera would push the code box below the fold.
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final scanner = ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: screenHeight * 0.45 < 220 ? 220 : screenHeight * 0.45),
+      child: _Viewfinder(controller: _scanner, onDetect: _onDetect, state: _scan),
     );
     final typeIt = SectionCard(
       padding: const EdgeInsets.all(16),
@@ -229,10 +231,12 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
                   focusNode: _codeFocus,
                   autofocus: _atCounter,
                   textCapitalization: TextCapitalization.characters,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 4),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 2),
                   decoration: InputDecoration(
-                    hintText: 'Code or phone number',
-                    hintStyle: TextStyle(letterSpacing: 4, color: context.brand.muted.withValues(alpha: 0.5)),
+                    hintText: 'Code or phone',
+                    // Short and plain, so the whole hint fits a phone's narrow box.
+                    hintStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: 0, color: context.brand.muted),
+                    hintMaxLines: 1,
                     helperText: _atCounter ? 'A USB QR scanner works here too: keep the cursor in this box.' : null,
                   ),
                   onSubmitted: (v) => _checkIn(v, allowPhone: true),
@@ -423,6 +427,21 @@ class _Viewfinder extends StatefulWidget {
 class _ViewfinderState extends State<_Viewfinder> with SingleTickerProviderStateMixin {
   late final AnimationController _sweep = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
 
+  /// The camera can't be used (no permission, or none here): no scan window
+  /// over the message then, and "Camera off" for "Ready to scan".
+  bool _noCamera = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_cameraChanged);
+  }
+
+  void _cameraChanged() {
+    final off = widget.controller.value.error != null;
+    if (off != _noCamera && mounted) setState(() => _noCamera = off);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -446,6 +465,7 @@ class _ViewfinderState extends State<_Viewfinder> with SingleTickerProviderState
 
   @override
   void dispose() {
+    widget.controller.removeListener(_cameraChanged);
     _sweep.dispose();
     super.dispose();
   }
@@ -461,7 +481,7 @@ class _ViewfinderState extends State<_Viewfinder> with SingleTickerProviderState
       _ScanState.ready => brand.highlight,
     };
     final (IconData icon, String label) = switch (state) {
-      _ScanState.ready => (Icons.qr_code_scanner_rounded, 'Ready to scan'),
+      _ScanState.ready => _noCamera ? (Icons.no_photography_outlined, 'Camera off') : (Icons.qr_code_scanner_rounded, 'Ready to scan'),
       _ScanState.checking => (Icons.hourglass_top_rounded, 'Checking…'),
       _ScanState.ok => (Icons.check_circle_rounded, 'Checked in'),
       _ScanState.refused => (Icons.cancel_rounded, 'Not checked in'),
@@ -503,14 +523,15 @@ class _ViewfinderState extends State<_Viewfinder> with SingleTickerProviderState
                     ),
                   ),
                 ),
-                IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: _sweep,
-                    builder: (context, _) => CustomPaint(
-                      painter: _WindowPainter(window: window, color: color, sweep: state == _ScanState.ready ? _sweep.value : null),
+                if (!_noCamera)
+                  IgnorePointer(
+                    child: AnimatedBuilder(
+                      animation: _sweep,
+                      builder: (context, _) => CustomPaint(
+                        painter: _WindowPainter(window: window, color: color, sweep: state == _ScanState.ready ? _sweep.value : null),
+                      ),
                     ),
                   ),
-                ),
                 // The outcome's flash over the whole picture.
                 IgnorePointer(
                   child: AnimatedContainer(

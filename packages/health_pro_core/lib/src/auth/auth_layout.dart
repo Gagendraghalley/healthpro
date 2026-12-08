@@ -820,8 +820,9 @@ class _Pitch extends StatelessWidget {
         ),
         Padding(
           padding: EdgeInsets.only(top: compact ? 12 : 20),
+          // Two short lines: in one long one it ran over the photo's gear.
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
+            constraints: const BoxConstraints(maxWidth: 330),
             child: Text(
               body,
               style: TextStyle(color: WelcomeColors.body, fontSize: compact ? 15 : 18, height: 1.6, fontWeight: FontWeight.w500),
@@ -1339,8 +1340,10 @@ class _CodeBoxesState extends State<CodeBoxes> with TickerProviderStateMixin {
                         // Round, spread across the width, at least [gap] apart.
                         const gap = 8.0;
                         final size = ((box.maxWidth - gap * (widget.length - 1)) / widget.length).clamp(38.0, 64.0);
-                        // A step deeper than the page: grey, or the Welcome look's pale sand.
-                        final fill = brand.pick(brand.surfaceAlt, brand.card);
+                        // White, as a field waiting to be filled, with its edge and
+                        // soft drop (filled with the page's pale green they looked
+                        // turned off). The dark theme's card as before.
+                        final fill = brand.card;
                         // Shaking when refused; each box bobbing in turn once
                         // they're all filled.
                         return AnimatedBuilder(

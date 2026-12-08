@@ -193,12 +193,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _GoogleReturns
     final google = ref.watch(googleSignInProvider).valueOrNull ?? false;
     return AuthLayout(
       side: AuthSide.signIn,
-      title: 'Welcome Back!',
+      title: 'Welcome back',
       subtitle: 'Use your email and your 6-digit code',
       onBack: () => context.go(CoreRoutes.welcome),
       children: [
-        // First thing on the card, above the email (until it's installed).
-        const InstallAppButton(),
         Form(
           key: _form,
           child: AutofillGroup(
@@ -257,6 +255,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _GoogleReturns
           icon: Icons.mark_email_read_outlined,
           onPressed: _busy ? null : () => _sendCode(CodePurpose.signIn),
         ),
+        // Last of the ways in (until it's installed): signing in comes first.
+        const InstallAppButton(),
         const SizedBox(height: 18),
         AuthSwitchLink(
           question: "Don't have an account?",

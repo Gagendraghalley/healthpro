@@ -21,7 +21,8 @@
 # emails about classes through class_emails_test.sql, and one date of a class changed or
 # cancelled on its own through class_days_test.sql, and organisation types (a pool or a
 # yoga studio run like a gym) through organisation_types_test.sql, and members' reviews of Health Pro
-# (shown or hidden by the team) through app_reviews_test.sql.
+# (shown or hidden by the team) through app_reviews_test.sql, and the plans for organisations on the
+# Welcome page through organisation_plans_test.sql.
 # Needs PostgreSQL 14+ installed (brew install postgresql). Touches nothing else.
 #
 #   scripts/test_database.sh
@@ -70,5 +71,6 @@ db -f tests/database/class_days_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED"
 db -f tests/database/delete_member_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/organisation_types_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/app_reviews_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/organisation_plans_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 echo "Applying supabase/seed.sql (local test data)"
 db -f supabase/seed.sql

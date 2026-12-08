@@ -75,6 +75,10 @@ void main() {
   test('formatters', () {
     expect(formatNu(1500), 'Nu. 1,500');
     expect(formatNu(1000000), 'Nu. 1,000,000');
+    expect(formatPhone('+97517511743'), '+975 17 51 17 43');
+    expect(formatPhone('+975 17 51 17 43'), '+975 17 51 17 43');
+    expect(formatPhone('+919876543210'), '+919876543210', reason: 'not Bhutan: as given');
+    expect(formatPhone('17511743'), '17511743', reason: 'stored numbers carry +975; anything else as given');
     expect(formatDuration(1), '1 day');
     expect(formatDuration(30), '1 month');
     expect(formatDuration(90), '3 months');

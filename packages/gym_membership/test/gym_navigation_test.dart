@@ -102,8 +102,10 @@ Future<GoRouter> showApp(WidgetTester tester, Size size, List<Override> who,
 
 Finder inMenu(String label) => find.descendant(of: find.byType(PlatformSidebar), matching: find.text(label));
 
-/// The gym's section starts closed: open it from its line.
+/// The gym's section opens with its pages; from elsewhere, open it from its
+/// line.
 Future<void> openGym(WidgetTester tester) async {
+  if (inMenu('Dashboard').evaluate().isNotEmpty) return;
   await tester.tap(inMenu('Service management'));
   await tester.pumpAndSettle();
 }

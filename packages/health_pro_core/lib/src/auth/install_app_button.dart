@@ -6,8 +6,8 @@ import '../theme/phone_size.dart';
 import '../widgets/feedback.dart';
 import 'auth_layout.dart';
 
-/// Install app, at the top of the sign-in card (above the email): Health Pro
-/// is a web app people put on
+/// Install app, at the foot of the sign-in card (under the other ways in):
+/// Health Pro is a web app people put on
 /// their home screen, where it opens full screen with its own icon (and, on
 /// an iPhone, can send notifications). It's there until Health Pro is
 /// installed (opened from the home screen, or installed from this browser).
@@ -53,7 +53,7 @@ class _InstallAppButtonState extends State<InstallAppButton> {
       builder: (context, _, __) {
         if (PwaInstall.isInstalled) return const SizedBox.shrink();
         return Padding(
-          padding: const EdgeInsets.only(bottom: 18),
+          padding: const EdgeInsets.only(top: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

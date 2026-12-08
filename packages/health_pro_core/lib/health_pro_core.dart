@@ -26,6 +26,7 @@ export 'src/module/health_pro_module.dart';
 export 'src/notifications/app_notification.dart';
 export 'src/notifications/notification_repository.dart';
 export 'src/notifications/notifications_screen.dart' show NotificationBell;
+export 'src/org_plans/organisation_plans.dart';
 export 'src/payments/payment.dart';
 export 'src/people/person_qr.dart';
 export 'src/payments/payment_repository.dart';

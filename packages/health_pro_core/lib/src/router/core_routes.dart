@@ -65,6 +65,9 @@ abstract final class CoreRoutes {
   /// Members' reviews of Health Pro, to show on the welcome page or hide.
   static const adminReviews = '/admin/reviews';
 
+  /// What Health Pro offers organisations, as the Welcome page shows it.
+  static const adminPlans = '/admin/plans';
+
   static String adminUserFor(String id) => '/admin/users/$id';
 
   /// Users: everyone, or the people who work at [organisation]'s venues.

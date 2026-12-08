@@ -95,6 +95,13 @@ class AdminScreen extends ConsumerWidget {
                   : '$reviewsWaiting waiting',
               onTap: () => context.push(CoreRoutes.adminReviews),
             ),
+          if (access.can(PlatformPermission.plans))
+            MenuTile(
+              icon: Icons.workspace_premium_outlined,
+              title: 'Organisation plans',
+              subtitle: 'What Health Pro offers organisations, on the welcome page',
+              onTap: () => context.push(CoreRoutes.adminPlans),
+            ),
         ];
         return AppPage(
           title: 'Health Pro admin',

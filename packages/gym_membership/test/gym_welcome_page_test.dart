@@ -525,9 +525,10 @@ void main() {
 
     testWidgets('on a phone the bar shows the whole logo, not just the heart', (tester) async {
       await open(tester, const Size(390, 844), withPlaces());
-      final logo = find.byWidgetPredicate((w) => w is HealthProLogo && !w.markOnly);
-      expect(logo, findsOneWidget);
-      expect(tester.getTopLeft(logo).dy, lessThan(80), reason: 'in the bar');
+      // The whole logo, in the bar (the footer's, drawn flat too, is far down).
+      final logos = find.byWidgetPredicate((w) => w is HealthProLogo && !w.markOnly, skipOffstage: false);
+      final tops = [for (final e in logos.evaluate()) (e.renderObject! as RenderBox).localToGlobal(Offset.zero).dy];
+      expect(tops.where((y) => y < 80), hasLength(1), reason: 'in the bar');
       expect(tester.takeException(), isNull);
     });
 
@@ -662,9 +663,11 @@ void main() {
         expect(page.backgroundColor, LightColors.cream, reason: "the design's cream, the logo's paper");
         // Each heading in sentence case (the user's call), its last two words held together; not a
         // two-word one, which would then break inside a word in a narrow column ("Have questions" / "?").
-        expect(find.text('Choose your perfect\u00A0plan'), findsOneWidget);
+        // The members' plans are hidden for now (the user's call); with no organisation plans yet, so is theirs.
+        expect(find.text('Choose your perfect\u00A0plan'), findsNothing);
+        expect(find.text('Plans for your\u00A0organisation'), findsNothing);
         expect(find.text('Have questions?'), findsOneWidget);
-        expect(find.text('Get started in 5 simple\u00A0steps'), findsOneWidget);
+        expect(find.text('Get started in 3 simple\u00A0steps'), findsOneWidget);
         expect(find.text('Ready to start your wellness\u00A0journey?'), findsOneWidget);
       });
     }
@@ -807,7 +810,7 @@ void main() {
       Finder dot(int step) => find.bySemanticsLabel(RegExp('^Step $step: '));
       int lit() {
         final on = [
-          for (var i = 1; i <= 5; i++)
+          for (var i = 1; i <= 3; i++)
             if (containsSemantics(isSelected: true).matches(tester.getSemantics(dot(i)), {})) i,
         ];
         expect(on, hasLength(1));
@@ -817,16 +820,16 @@ void main() {
       await tester.ensureVisible(find.text('Reach your goals'));
       await tester.pumpAndSettle();
       // Mid-screen, clear of the bar along the top.
-      await Scrollable.ensureVisible(tester.element(dot(5)), alignment: 0.5);
+      await Scrollable.ensureVisible(tester.element(dot(3)), alignment: 0.5);
       await tester.pumpAndSettle();
       // Tapping a dot moves the light there, and it walks on from it.
-      await tester.tap(dot(4));
+      await tester.tap(dot(2));
       await tester.pump();
-      expect(lit(), 4);
-      for (var i = 1; i <= 5; i++) {
+      expect(lit(), 2);
+      for (var i = 1; i <= 3; i++) {
         await tester.pump(const Duration(seconds: 2));
         // After the goal it starts again from signing up.
-        expect(lit(), (3 + i) % 5 + 1);
+        expect(lit(), (1 + i) % 3 + 1);
       }
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -837,6 +840,109 @@ void main() {
   testWidgets('no animated what-it-does panel: the user took it out', (tester) async {
     await show(tester, sizes['computer']!);
     expect(find.text('Membership Management'), findsNothing);
+  });
+
+  group('plans for organisations, as the team sets them (Admin -> Organisation plans)', () {
+    const all = [
+      OrganisationPlan(
+        id: 's',
+        name: 'Starter',
+        tagline: 'For one small place',
+        price: 0,
+        priceNote: 'No card needed',
+        features: ['Members and check-in'],
+        excluded: ['Online payments'],
+      ),
+      OrganisationPlan(
+        id: 'g',
+        name: 'Growth',
+        tagline: 'Most places',
+        icon: 'rocket',
+        badge: 'Most popular',
+        price: 1500,
+        comparePrice: 2000,
+        featured: true,
+        features: ['Everything in Starter', 'Packages and online payments by bank QR'],
+      ),
+      OrganisationPlan(
+        id: 'm',
+        name: 'Multi-branch',
+        tagline: 'Several places',
+        badge: 'New',
+        buttonLabel: 'Talk to us',
+        buttonLink: 'mailto:hello@healthpro.bt',
+        features: ['One account for every branch'],
+      ),
+      OrganisationPlan(id: 'y', name: 'Yearly', price: 15000, period: PlanPeriod.year),
+    ];
+
+    for (final MapEntry(key: name, value: size) in sizes.entries) {
+      for (final count in [1, 3, 4]) {
+        testWidgets('on a $name, $count of them fit, as set', (tester) async {
+          final plans = all.take(count).toList();
+          await show(tester, size, overrides: [shownOrganisationPlansProvider.overrideWith((ref) async => plans)]);
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          // The section's own words, as the team left them (here the first ones).
+          expect(find.text('FOR ORGANISATIONS'), findsOneWidget);
+          expect(find.text('Plans for your\u00A0organisation'), findsOneWidget);
+          expect(inSection('_OrgPlans', find.text('Register your organisation')), findsOneWidget);
+          for (final plan in plans) {
+            expect(find.text(plan.name), findsOneWidget);
+          }
+          expect(find.textContaining('Free'), findsOneWidget, reason: 'a price of 0 is free');
+          expect(find.text('No card needed'), findsOneWidget);
+          expect(find.text('Online\u00A0payments'), findsOneWidget, reason: 'what it does not include, crossed out');
+          if (count >= 3) {
+            expect(find.textContaining('Nu.\u00A01,500'), findsOneWidget);
+            expect(find.textContaining('Nu.\u00A02,000'), findsOneWidget, reason: 'the price it was');
+            expect(find.textContaining('/\u00A0month'), findsOneWidget);
+            expect(find.textContaining('Ask\u00A0us'), findsOneWidget, reason: 'no price: ask us');
+            expect(find.text('Most popular'), findsOneWidget);
+            expect(find.text('New'), findsOneWidget);
+            expect(find.text('Talk to us'), findsOneWidget, reason: "the plan's own button");
+            expect(find.byIcon(Icons.rocket_launch_rounded), findsOneWidget, reason: "the plan's own icon");
+          }
+          expect(inSection('_OrgPlans', find.text('Get started')), findsNWidgets(count >= 3 ? count - 1 : count));
+          if (count == 4) expect(find.textContaining('/\u00A0year'), findsOneWidget);
+        });
+      }
+    }
+
+    testWidgets("the team's own words, and no button when they leave it empty", (tester) async {
+      const words = OrganisationPlansPage(
+        eyebrow: 'FOR GYMS',
+        title: 'Grow with Health Pro',
+        accent: 'Health Pro',
+        intro: 'Everything a place needs.',
+        buttonLabel: null,
+      );
+      await show(tester, sizes['computer']!, overrides: [
+        shownOrganisationPlansProvider.overrideWith((ref) async => all.take(2).toList()),
+        organisationPlansPageProvider.overrideWith((ref) async => words),
+      ]);
+      await tester.pump();
+      expect(find.text('FOR GYMS'), findsOneWidget);
+      expect(find.text('Grow with Health\u00A0Pro'), findsOneWidget);
+      expect(find.textContaining('Everything a place'), findsOneWidget);
+      expect(inSection('_OrgPlans', find.text('Register your organisation')), findsNothing);
+    });
+
+    testWidgets('the team can hide the whole section', (tester) async {
+      await show(tester, sizes['computer']!, overrides: [
+        shownOrganisationPlansProvider.overrideWith((ref) async => all.take(2).toList()),
+        organisationPlansPageProvider.overrideWith((ref) async => const OrganisationPlansPage(visible: false)),
+      ]);
+      await tester.pump();
+      expect(find.byWidgetPredicate((w) => w.runtimeType.toString() == '_OrgPlanCard'), findsNothing);
+      expect(find.text('FOR ORGANISATIONS'), findsNothing);
+    });
+
+    testWidgets('with no plan showing, the section is left out', (tester) async {
+      await show(tester, sizes['computer']!, overrides: [shownOrganisationPlansProvider.overrideWith((ref) async => [])]);
+      await tester.pump();
+      expect(find.text('FOR ORGANISATIONS'), findsNothing);
+    });
   });
 
   testWidgets('it claims no member counts, ratings or prices', (tester) async {

@@ -76,7 +76,7 @@ class HealthProSplash extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) => Stack(
             children: [
-              Center(child: HealthProLogo(height: height, onDark: dark, green: !dark)),
+              Center(child: HealthProLogo(height: height, onDark: dark, green: !dark, flat: false)),
               Positioned(
                 left: 0,
                 right: 0,

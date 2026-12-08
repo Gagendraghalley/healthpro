@@ -11,6 +11,7 @@ import '../access/user_screens.dart';
 import '../admin/admin_screens.dart';
 import '../admin/app_errors_screen.dart';
 import '../admin/app_reviews_screen.dart';
+import '../admin/organisation_plans_screen.dart';
 import '../masters/master_screens.dart';
 import '../masters/service_type_screens.dart';
 import '../auth/auth_repository.dart';
@@ -184,6 +185,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(path: CoreRoutes.adminErrors, builder: (_, __) => const AdminErrorsScreen()),
           GoRoute(path: CoreRoutes.adminReviews, builder: (_, __) => const AdminAppReviewsScreen()),
+          GoRoute(path: CoreRoutes.adminPlans, builder: (_, __) => const AdminOrganisationPlansScreen()),
           for (final m in modules) ...m.routes,
         ],
       ),

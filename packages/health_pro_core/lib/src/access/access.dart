@@ -26,7 +26,10 @@ abstract final class PlatformPermission {
   /// Show or hide members' reviews of Health Pro on the Welcome page.
   static const reviews = 'reviews.manage';
 
-  static const all = [users, roles, masters, venuesVerify, modules, organisations, errors, reviews];
+  /// Set the plans and prices for organisations on the Welcome page.
+  static const plans = 'plans.manage';
+
+  static const all = [users, roles, masters, venuesVerify, modules, organisations, errors, reviews, plans];
 }
 
 /// Running one venue (the core's; modules add their own, e.g. gym.check_in).

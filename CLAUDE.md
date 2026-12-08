@@ -50,9 +50,11 @@ packages/health_pro_core/lib/src/
   people/         my_qr_screen (My dashboard, /my-qr), person_qr
   theme/          brand.dart (BrandColors, LightColors, Brand.pick), app_theme, theme_mode, phone_size
   widgets/        dashboard_kit, motion (Motion, reduceMotion), common (AsyncValueView), feedback (runAction),
-                  data_grid, app_page, form_fields, searchable_dropdown, art3d (Art3D: the menu's 3D icons,
-                  assets/icons3d/, Fluent Emoji 3D, MIT; every menu entry, ServiceAction and SearchHit gets an `art:`)
+                  data_grid, app_page, form_fields, searchable_dropdown, art3d (Art3D: 3D icons for search,
+                  shortcuts and cards, assets/icons3d/, Fluent Emoji 3D, MIT; every menu entry, ServiceAction and
+                  SearchHit gets an `art:`; the side menu and top bar draw the flat `icon`)
   app_reviews/    Health Pro reviews (members review Health Pro; the team shows them on the Welcome page)
+  org_plans/      Organisation plans (the team sets them in Admin → Organisation plans; the Welcome page shows them)
   assistant/ push/ pwa/ notifications/ payments/ admin/ profiles/ utils/
 packages/gym_membership/lib/src/
   gym_routes.dart (every /gyms path), gym_module.dart, gym_permissions.dart

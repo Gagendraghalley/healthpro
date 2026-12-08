@@ -253,12 +253,14 @@ class ConsoleKpi extends StatelessWidget {
             foregroundDecoration: BoxDecoration(borderRadius: radius, border: Border.all(color: brand.glassBorder)),
             child: Stack(
               children: [
-                // A soft glow of its colour in the corner.
-                Positioned(
-                  right: -46,
-                  top: -56,
-                  child: SoftGlow(color: tone, size: 150, strength: ink.dark ? 0.22 : 0.13),
-                ),
+                // A soft glow of its colour in the corner, in the dark theme:
+                // on the light cards it read as a smudge.
+                if (ink.dark)
+                  Positioned(
+                    right: -46,
+                    top: -56,
+                    child: SoftGlow(color: tone, size: 150, strength: 0.22),
+                  ),
                 Padding(
                   padding: const EdgeInsets.all(18),
                   child: Column(

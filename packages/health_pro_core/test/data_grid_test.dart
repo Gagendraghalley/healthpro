@@ -64,8 +64,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1'), findsOneWidget);
 
+    // A phone has no room for the serial column.
     await show(tester, width: 360);
-    expect(find.text('#'), findsOneWidget);
+    expect(find.text('#'), findsNothing);
+    expect(find.text('Sl. No.'), findsNothing);
+    expect(find.text('1'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

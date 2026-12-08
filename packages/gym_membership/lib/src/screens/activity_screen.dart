@@ -73,14 +73,10 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
                 child: ListView(
                   padding: pagePadding(context, bottom: 40),
                   children: [
-                    FadeSlideIn(
-                      child: WelcomeBand(
-                        eyebrow: access.venue.name,
-                        title: 'Activity log',
-                        subtitle: 'Who did what at the service, newest first. Nobody can change or delete it, the owner included.',
-                      ),
+                    const PageActions(
+                      text: 'Who did what at the service, newest first. Nobody can change or delete it, the owner included.',
+                      children: [],
                     ),
-                    const SizedBox(height: 20),
                     Row(
                       children: [
                         Expanded(

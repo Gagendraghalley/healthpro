@@ -72,6 +72,9 @@ abstract final class LightColors {
   /// The leaf green, deep enough to read as text on the mint-white.
   static const logoGoldText = Color(0xFF1F7A3C);
 
+  /// The teal of the green logo's 'Pro' (the flat logo, HealthProLogo).
+  static const logoTeal = Color(0xFF2196A2);
+
   /// Card edges and rules; a field's edge, a little firmer (soft green, as
   /// the Welcome page's lines).
   static const border = Color(0xFFD8E4D9);

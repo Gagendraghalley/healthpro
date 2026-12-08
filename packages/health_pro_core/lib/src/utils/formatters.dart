@@ -11,6 +11,15 @@ final _month = DateFormat('MMMM yyyy', 'en_US');
 /// Ngultrum: 'Nu. 1,500'.
 String formatNu(num amount) => 'Nu. ${_money.format(amount)}';
 
+/// A Bhutan number in pairs, as people read it out: '+97517511743' ->
+/// '+975 17 51 17 43'. Anything else as it was given. For showing only: calls
+/// and WhatsApp take the number as stored.
+String formatPhone(String phone) {
+  final digits = RegExp(r'^\+975(\d{2})(\d{2})(\d{2})(\d{2})$').firstMatch(phone.replaceAll(RegExp(r'[\s()-]'), ''));
+  if (digits == null) return phone;
+  return '+975 ${digits[1]} ${digits[2]} ${digits[3]} ${digits[4]}';
+}
+
 /// '7 Nov 2026'.
 String formatDate(DateTime date) => _date.format(date);
 

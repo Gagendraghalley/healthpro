@@ -11,7 +11,6 @@ import '../shell/app_shell.dart';
 import '../shell/service_nav.dart';
 import '../theme/brand.dart';
 import '../theme/theme_mode.dart';
-import 'art3d.dart';
 import 'motion.dart';
 
 /// Every page's frame: a frosted-glass app bar with the page blurred behind
@@ -218,11 +217,11 @@ class _ServiceTitle extends StatelessWidget {
     );
     if (!wide) return text;
 
-    // The page's own 3D icon, as in the side menu; the service's where it has none.
+    // The page's own icon, flat as in the side menu; the service's where it has none.
     final location = GoRouter.maybeOf(context)?.routerDelegate.currentConfiguration.uri.path;
-    final art = location == null ? null : service.openAt(location)?.art;
+    final page = location == null ? null : service.openAt(location);
     final surface = brand.card;
-    final mark = art == null ? Icon(service.icon, size: 21, color: brand.accentText) : Art3DIcon(art, size: 26, fallback: service.icon);
+    final mark = Icon(page?.icon ?? service.icon, size: 21, color: brand.accentText);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -260,7 +259,7 @@ class _ServiceTitle extends StatelessWidget {
             // Pops in with each page, still when they ask for less motion.
             child: Center(
               child: TweenAnimationBuilder<double>(
-                key: ValueKey(art?.name ?? service.key),
+                key: ValueKey(page?.route ?? service.key),
                 tween: Tween(begin: 0, end: 1),
                 duration: reduceMotion(context) ? Duration.zero : Motion.card,
                 curve: Motion.pop,

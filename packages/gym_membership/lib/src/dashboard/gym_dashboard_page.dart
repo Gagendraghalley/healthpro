@@ -69,7 +69,7 @@ class _ConsoleState extends ConsumerState<_Console> {
   @override
   Widget build(BuildContext context) {
     return AppPage(
-      title: widget.access.venue.name,
+      title: 'Dashboard', // the gym is named on the badge above it
       maxWidth: double.infinity,
       body: RefreshIndicator(
         onRefresh: _refresh,
@@ -623,6 +623,24 @@ class _RevenueCard extends StatelessWidget {
       chart = Center(child: Text("Couldn't load payments", style: TextStyle(color: context.brand.muted)));
     } else if (list == null) {
       chart = const LoadingSkeleton(semanticsLabel: 'Loading payments');
+    } else if (total == 0) {
+      // Nothing to draw: a word, not an empty grid scaled to Nu. 1k.
+      chart = Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.show_chart_rounded, size: 34, color: context.brand.muted.withValues(alpha: 0.6)),
+            const SizedBox(height: 10),
+            Text('No payments yet', style: TextStyle(fontWeight: FontWeight.w700, color: ink.heading)),
+            const SizedBox(height: 4),
+            Text(
+              'Payments taken at the desk or paid online show here.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: context.brand.muted),
+            ),
+          ],
+        ),
+      );
     } else {
       chart = ConsoleLineChart(
         points: [for (final p in points) (label: p.label, value: p.amount)],

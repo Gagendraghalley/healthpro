@@ -20,10 +20,14 @@ class MemberStanding {
   int get members => active + expired;
 }
 
+/// Packages by registration, so the counts are the Members page's people: a person's packages count once even when
+/// some still carry their account too, and a package on an account alone (never moved into the register, see
+/// migration 20261118000015) isn't a member the desk can see.
 Map<String, List<GymSubscription>> _byMember(Iterable<GymSubscription> subs) {
   final byMember = <String, List<GymSubscription>>{};
   for (final s in subs) {
-    byMember.putIfAbsent(s.memberId, () => []).add(s);
+    final member = s.gymMemberId;
+    if (member != null) byMember.putIfAbsent(member, () => []).add(s);
   }
   return byMember;
 }

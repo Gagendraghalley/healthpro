@@ -490,9 +490,6 @@ void main() {
       if (HealthProBarLogo.width != original.barWidth) {
         throw Exception('Update HealthProBarLogo.width to ${original.barWidth}.');
       }
-      if (HealthProBarLogo.greenWidth != green.barWidth) {
-        throw Exception('Update HealthProBarLogo.greenWidth to ${green.barWidth}.');
-      }
 
       // The app icons: the original (the launch screens in light: the green).
       final logoOnDarkImage = original.logoOnDark;
@@ -596,6 +593,8 @@ void main() {
         await saveWebp('$folder/mark.webp', await markAt(512, image: logo.mark));
         // The bar's logo at exactly the pixels it covers on each screen
         // (Flutter picks 1x, 2x or 3x), so nothing shrinks it as it shows.
+        // The original's only: the green one is drawn flat in the app.
+        if (logo == green) continue;
         final barW = logo.barWidth;
         for (final k in [1, 2, 3]) {
           final at = k == 1 ? folder : '$folder/$k.0x';

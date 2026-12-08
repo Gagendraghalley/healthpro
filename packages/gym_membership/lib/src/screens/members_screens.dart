@@ -127,7 +127,7 @@ class MemberDetailsCard extends StatelessWidget {
         runSpacing: 2,
         equalHeight: false,
         children: [
-          if (withPhone) InfoRow(icon: Icons.call_outlined, text: m.phone),
+          if (withPhone) InfoRow(icon: Icons.call_outlined, text: formatPhone(m.phone)),
           if (m.email != null) InfoRow(icon: Icons.mail_outline_rounded, text: m.email!),
           if (age() != null) InfoRow(icon: Icons.cake_outlined, text: age()!),
           if (m.bloodGroup != null) InfoRow(icon: Icons.bloodtype_outlined, text: 'Blood group ${m.bloodGroup}'),
@@ -238,7 +238,6 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
   @override
   Widget build(BuildContext context) {
     final id = widget.venueId;
-    final wide = MediaQuery.sizeOf(context).width >= 700;
     return GymStaffPage(
       venueId: id,
       title: 'Members',
@@ -249,20 +248,10 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         final pauses = ref.watch(gymOpenPausesProvider(id)).valueOrNull ?? const <GymPause>[];
         final today = BhutanTime.today();
         final canRegister = access.can(GymPermission.register);
-        // The gym's New menu as buttons on the band; registering has its own.
-        final shortcuts = [
-          for (final s in AppShellScope.maybeOf(context)?.service?.actions ?? const <ServiceAction>[])
-            if (s.route != GymRoutes.registerMemberFor(id)) s,
-        ];
+        // The gym's New menu (check in, new package, add staff...), as on Check-in.
+        final newMenu = ServiceActionsButton.onPage(context);
         return AppPage(
           title: 'Members',
-          floatingActionButton: canRegister && !wide
-              ? FloatingActionButton.extended(
-                  onPressed: () => context.go(GymRoutes.registerMemberFor(id)),
-                  icon: const Icon(Icons.person_add_alt_1_rounded),
-                  label: const Text('Register member'),
-                )
-              : null,
           body: AsyncValueView<List<GymMember>>(
             value: members,
             onRetry: () => ref.invalidate(gymMembersProvider(id)),
@@ -285,39 +274,26 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
               return RefreshIndicator(
                 onRefresh: () async => refreshGym(ref, id),
                 child: ListView(
-                  padding: pagePadding(context, bottom: 96),
+                  padding: pagePadding(context),
                   children: [
-                    // Registering is on the band where there's room; a phone
-                    // has the floating button instead.
-                    FadeSlideIn(
-                      child: WelcomeBand(
-                        eyebrow: access.venue.name,
-                        title: 'Members',
-                        subtitle: all.isEmpty
-                            ? 'No members yet.'
-                            : '${all.length} registered  ·  $active active now',
-                        // With the gym's other shortcuts (the New menu), here
-                        // under the bar rather than in it.
-                        bottom: (canRegister && wide) || shortcuts.isNotEmpty
-                            ? Wrap(
-                                spacing: 10,
-                                runSpacing: 10,
-                                children: [
-                                  if (canRegister && wide)
-                                    BandAction(
-                                      icon: Icons.person_add_alt_1_rounded,
-                                      label: 'Register member',
-                                      main: true,
-                                      onPressed: () => context.go(GymRoutes.registerMemberFor(id)),
-                                    ),
-                                  for (final s in shortcuts)
-                                    BandAction(icon: s.icon, label: s.label, onPressed: () => context.go(s.route)),
-                                ],
-                              )
-                            : null,
-                      ),
+                    // A work page: a line and its buttons, not the dashboard's
+                    // deep band (the bar already names the page and the gym).
+                    // Registering is the main button, on a phone too: a
+                    // floating one covered the last member's status.
+                    PageActions(
+                      text: all.isEmpty ? 'No members yet.' : '${all.length} registered  ·  $active active now',
+                      stretch: false,
+                      children: [
+                        if (newMenu != null) newMenu,
+                        if (canRegister)
+                          FilledButton.icon(
+                            onPressed: () => context.go(GymRoutes.registerMemberFor(id)),
+                            style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                            icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                            label: const Text('Register member'),
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: 20),
                     if (all.isEmpty)
                       EmptyState(
                         icon: Icons.groups_rounded,
@@ -548,7 +524,7 @@ class _MembersTable extends StatelessWidget {
           cell: (context, r) {
             final carry = [
               if (!DataGrid.shows(context, 'package') && _package(r) != '—') _package(r),
-              if (!DataGrid.shows(context, 'phone')) r.member.phone,
+              if (!DataGrid.shows(context, 'phone')) formatPhone(r.member.phone),
             ];
             return Row(
               children: [
@@ -564,9 +540,9 @@ class _MembersTable extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontWeight: FontWeight.w700, color: brand.ink)),
                       Text(r.member.code, style: TextStyle(color: brand.muted, fontSize: 12.5, letterSpacing: 1)),
-                      if (carry.isNotEmpty)
-                        Text(carry.join(' · '),
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: brand.muted, fontSize: 13)),
+                      // Each on its own line: run together, the package was cut off.
+                      for (final line in carry)
+                        Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: brand.muted, fontSize: 13)),
                       if (!DataGrid.shows(context, 'status'))
                         Padding(padding: const EdgeInsets.only(top: 4), child: _standing(r)),
                     ],
@@ -582,7 +558,8 @@ class _MembersTable extends StatelessWidget {
           flex: 2,
           showFrom: 900,
           sortBy: (r) => r.member.phone,
-          cell: (context, r) => Text(r.member.phone, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: brand.body)),
+          cell: (context, r) =>
+              Text(formatPhone(r.member.phone), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: brand.body)),
         ),
         GridColumn(
           key: 'package',
@@ -676,7 +653,7 @@ class _MemberTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(member.fullName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5), overflow: TextOverflow.ellipsis),
-                Text('${member.code} · ${member.phone}', style: TextStyle(color: context.brand.muted)),
+                Text('${member.code} · ${formatPhone(member.phone)}', style: TextStyle(color: context.brand.muted)),
                 const SizedBox(height: 2),
                 Text(packageLine(subs, today), style: context.text.bodySmall, overflow: TextOverflow.ellipsis),
               ],
@@ -1541,7 +1518,7 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
                     OutlinedButton.icon(
                       onPressed: () => callPhone(context, m.phone),
                       icon: const Icon(Icons.call_outlined),
-                      label: Text(m.phone),
+                      label: Text(formatPhone(m.phone)),
                     ),
                     _whatsApp(today, subs, standing, until),
                     if (a.can(GymPermission.register))

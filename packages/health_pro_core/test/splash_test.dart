@@ -19,9 +19,11 @@ List<String> shownImages(WidgetTester tester) =>
 void main() {
   group('the logo', () {
     testWidgets('as it is in light, white lettering in dark, no tile', (tester) async {
-      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const HealthProLogo()));
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const HealthProLogo(flat: false)));
       expect(shownImages(tester), [endsWith('/logo.webp')]);
       expect(find.bySemanticsLabel('Health Pro'), findsOneWidget);
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const HealthProLogo()));
+      expect(find.bySemanticsLabel('Health Pro'), findsOneWidget, reason: 'drawn flat, still named');
 
       await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: const HealthProLogo(markOnly: true)));
       await tester.pumpAndSettle(); // the theme fades from light to dark
@@ -29,12 +31,16 @@ void main() {
       expect(find.byType(DecoratedBox), findsNothing);
     });
 
-    testWidgets('the green logo in the light theme, the original in the dark', (tester) async {
+    testWidgets('the green logo drawn flat in the light theme, in the picture\'s box; the original in the dark', (tester) async {
       await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const Center(child: HealthProLogo())));
-      expect(shownImages(tester), ['assets/images/green/logo.webp']);
+      expect(find.byType(Image), findsNothing, reason: 'drawn, not a picture');
       expect(tester.getSize(find.byType(HealthProLogo)).width, closeTo(56 * HealthProLogo.greenAspectRatio, 0.01));
-      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const HealthProLogo(markOnly: true)));
-      expect(shownImage(tester), 'assets/images/green/mark.webp');
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const Center(child: HealthProLogo(markOnly: true))));
+      expect(find.byType(Image), findsNothing);
+      expect(tester.getSize(find.byType(HealthProLogo)), const Size(56, 56));
+      // The 3D picture where it's asked for (the splash).
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const Center(child: HealthProLogo(flat: false))));
+      expect(shownImages(tester), ['assets/images/green/logo.webp']);
 
       await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: const Center(child: HealthProLogo())));
       await tester.pumpAndSettle();
@@ -44,10 +50,11 @@ void main() {
       expect(shownImage(tester), 'assets/images/mark.webp');
     });
 
-    testWidgets('the bar logo too: green in light, the original in dark', (tester) async {
+    testWidgets('the bar logo too: the green drawn flat in light, the original in dark', (tester) async {
       await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const Center(child: HealthProBarLogo())));
-      expect(shownImage(tester), 'assets/images/green/bar_logo.webp');
-      expect(tester.getSize(find.byType(Image)).width, HealthProBarLogo.greenWidth);
+      expect(find.byType(Image), findsNothing);
+      expect(tester.getSize(find.byType(HealthProBarLogo)),
+          Size(HealthProBarLogo.height * HealthProLogo.greenAspectRatio, HealthProBarLogo.height));
       await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: const Center(child: HealthProBarLogo(onDark: true))));
       await tester.pumpAndSettle();
       expect(shownImage(tester), 'assets/images/bar_logo_on_dark.webp');
@@ -55,8 +62,16 @@ void main() {
     });
 
     testWidgets('places that are navy in both themes ask for the white one', (tester) async {
-      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const HealthProLogo(onDark: true)));
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const HealthProLogo(onDark: true, flat: false)));
       expect(shownImages(tester), [endsWith('/logo_on_dark.webp')]);
+      // Drawn flat: 'Health' white, 'Pro' its teal.
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const HealthProLogo(onDark: true)));
+      final colours = <String, Color?>{};
+      tester.widget<RichText>(find.descendant(of: find.byType(HealthProLogo), matching: find.byType(RichText))).text.visitChildren((s) {
+        if (s is TextSpan && s.text != null) colours[s.text!.trim()] = s.style?.color;
+        return true;
+      });
+      expect(colours, {'Health': Colors.white, 'Pro': LightColors.logoTeal});
     });
 
     testWidgets('is as wide as its shape, and shrinks to fit a narrow place', (tester) async {

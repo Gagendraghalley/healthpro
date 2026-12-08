@@ -23,6 +23,7 @@ List<Override> sampleGym({required String role, bool newGym = false}) {
         id: id,
         venueId: 'g1',
         memberId: name,
+        gymMemberId: name,
         memberName: name,
         planName: 'Monthly',
         durationDays: 30,

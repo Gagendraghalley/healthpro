@@ -157,7 +157,8 @@ class _GymWelcomePageState extends ConsumerState<GymWelcomePage> {
                   _Reveal(child: _TownBand(key: _placesKey, layout: layout, onFindGym: _findGym)),
                   _Reveal(child: _WhyUs(key: _aboutKey, layout: layout, onLearnMore: () => _scrollTo(_stepsKey))),
                   _Reveal(child: _Steps(key: _stepsKey, layout: layout)),
-                  _Reveal(child: _Plans(layout: layout, onFindGym: _findGym)),
+                  if (_showMemberPlans) _Reveal(child: _Plans(layout: layout, onFindGym: _findGym)),
+                  _Reveal(child: _OrgPlans(layout: layout, onRegister: _registerGym)),
                   _Reveal(child: _Faq(key: _faqKey, layout: layout, onFindGym: _findGym)),
                   _LastCall(layout: layout, onJoin: _signUp, onRegisterGym: _registerGym),
                   _Footer(
@@ -401,18 +402,20 @@ class _Frame extends StatelessWidget {
 class _Eyebrow extends StatelessWidget {
   final String text;
 
-  const _Eyebrow(this.text);
+  /// Its words' and rules' colour (lime on a deep green panel).
+  final Color color;
+
+  const _Eyebrow(this.text, {this.color = _C.navy});
 
   @override
   Widget build(BuildContext context) {
-    const color = _C.navy;
     // The rules draw out from the words as the section comes into view.
     final shown = _Revealed.of(context);
     Widget rule(Alignment from) => TweenAnimationBuilder<double>(
           tween: Tween(end: shown ? 1 : 0),
           duration: Motion.of(context, const Duration(milliseconds: 700)),
           curve: Curves.easeOutCubic,
-          child: Container(width: 18, height: 1.6, color: _C.navy),
+          child: Container(width: 18, height: 1.6, color: color),
           builder: (context, t, rule) => Transform.scale(scaleX: t, alignment: from, child: rule),
         );
     return Row(
@@ -423,7 +426,7 @@ class _Eyebrow extends StatelessWidget {
         Flexible(
           child: Text(
             text,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: color),
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: color),
           ),
         ),
         const SizedBox(width: 10),
@@ -3320,8 +3323,7 @@ class _KindChipState extends State<_KindChip> {
 /// on the left behind what Health Pro is (its edge a gentle curve), and on
 /// the right four points of what it does for you side by side, fine rules
 /// between them (two by two below a computer's width), each its icon on a
-/// sage disc, its words and a line on what it means. Leaves reach in from
-/// the page's edges.
+/// sage disc, its words and a line on what it means.
 class _WhyUs extends StatelessWidget {
   final _Layout layout;
   final VoidCallback onLearnMore;
@@ -3404,19 +3406,9 @@ class _WhyUs extends StatelessWidget {
         ),
       ),
     );
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // Leaves reaching in from the page's edges, as in the design.
-        if (layout.medium) ...[
-          const Positioned(left: -36, top: -70, child: IgnorePointer(child: _Leaves(size: 190))),
-          const Positioned(right: -30, bottom: -10, child: IgnorePointer(child: _Leaves(size: 150, flip: true))),
-        ],
-        Padding(
-          padding: EdgeInsets.symmetric(vertical: layout.section * 0.5),
-          child: _Frame(layout: layout, child: band),
-        ),
-      ],
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: layout.section * 0.5),
+      child: _Frame(layout: layout, child: band),
     );
   }
 }
@@ -3457,93 +3449,6 @@ class _SageSide extends CustomPainter {
 
   @override
   bool shouldRepaint(_SageSide old) => old.corner != corner || old.width != width;
-}
-
-/// A sprig of leaves in soft greens, as the design has at the page's edges;
-/// [flip]ped to lean in from the right. It sways a little with the page's
-/// beat (still with Reduce motion).
-class _Leaves extends StatelessWidget {
-  final double size;
-  final bool flip;
-
-  const _Leaves({required this.size, this.flip = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: _Drift(
-        builder: (context, drift, _) => Transform(
-          alignment: Alignment.bottomCenter,
-          transform: Matrix4.diagonal3Values(flip ? -1 : 1, 1, 1)..rotateZ(math.sin(drift * 0.6) * 0.025),
-          child: CustomPaint(size: Size(size, size * 1.25), painter: const _LeafPainter()),
-        ),
-      ),
-    );
-  }
-}
-
-/// The sprig: a curving stem with leaves along it, each lit along one side.
-class _LeafPainter extends CustomPainter {
-  const _LeafPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final stem = Path()
-      ..moveTo(w * 0.02, h)
-      ..quadraticBezierTo(w * 0.32, h * 0.62, w * 0.42, h * 0.05);
-    canvas.drawPath(
-      stem,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w * 0.014
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0x8C3F6B2E),
-    );
-    // Each leaf: where on the stem (0 the foot, 1 the tip), its angle, length and how pale.
-    const leaves = [
-      (0.18, -0.35, 0.36, 0.0),
-      (0.3, 0.95, 0.34, 0.25),
-      (0.45, -0.55, 0.33, 0.1),
-      (0.58, 0.8, 0.3, 0.35),
-      (0.72, -0.7, 0.26, 0.2),
-      (0.84, 0.6, 0.22, 0.45),
-      (0.98, -0.05, 0.2, 0.3),
-    ];
-    final metrics = stem.computeMetrics().first;
-    for (final (at, angle, length, pale) in leaves) {
-      final tangent = metrics.getTangentForOffset(metrics.length * at)!;
-      final l = w * length;
-      canvas.save();
-      canvas.translate(tangent.position.dx, tangent.position.dy);
-      canvas.rotate(-tangent.angle + angle - math.pi / 2);
-      final leaf = Path()
-        ..moveTo(0, 0)
-        ..quadraticBezierTo(l * 0.36, -l * 0.42, 0, -l)
-        ..quadraticBezierTo(-l * 0.36, -l * 0.42, 0, 0)
-        ..close();
-      final dark = Color.lerp(const Color(0xFF3F6E2E), const Color(0xFFA9C78A), pale)!;
-      final light = Color.lerp(const Color(0xFF86B25A), const Color(0xFFD2E6B4), pale)!;
-      canvas.drawPath(
-        leaf,
-        Paint()
-          ..shader = LinearGradient(colors: [dark.withValues(alpha: 0.85), light.withValues(alpha: 0.85)])
-              .createShader(Rect.fromLTWH(-l * 0.36, -l, l * 0.72, l)),
-      );
-      // The vein.
-      canvas.drawLine(
-        Offset.zero,
-        Offset(0, -l * 0.9),
-        Paint()
-          ..strokeWidth = 1
-          ..color = Colors.white.withValues(alpha: 0.25),
-      );
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LeafPainter old) => false;
 }
 
 /// The page's one icon look, as the green design has it: a filled icon in
@@ -3643,11 +3548,10 @@ class _Step {
   const _Step(this.icon, this.title, this.text);
 }
 
-/// How it works: the five steps, numbered along a curving line (across on a
-/// computer or a tablet, on one white card with fine rules between them, as
-/// the green design has it; down on a phone). A light walks through them, one
-/// every beat; tapping a number moves it there, and it walks on from it.
-/// The line is teal up to the step lit, and the lit step's icon glows teal.
+/// How it works: one deep green panel, the heading on the left, the three
+/// steps down a line on the right (all down it on a phone).
+/// A light walks through the steps, one every beat; tapping one moves it
+/// there, and it walks on from it.
 class _Steps extends StatefulWidget {
   final _Layout layout;
 
@@ -3658,8 +3562,6 @@ class _Steps extends StatefulWidget {
   static const steps = [
     _Step(Icons.person_rounded, 'Sign up', 'Create your account in minutes'),
     _Step(Icons.travel_explore_rounded, 'Find a service', 'Fitness, wellness, sport or care, near you'),
-    _Step(Icons.calendar_month_rounded, 'Choose a package', 'From the packages each place offers'),
-    _Step(Icons.payments_rounded, 'Pay your way', 'At the place, or online by bank QR'),
     _Step(Icons.emoji_events_rounded, 'Reach your goals', 'Visit, join classes and track your progress'),
   ];
 
@@ -3675,6 +3577,7 @@ class _StepsState extends State<_Steps> {
   /// The number with the keyboard's focus, if one has it.
   int? _focused;
 
+
   void _choose(int i) {
     setState(() {
       _from = i;
@@ -3689,189 +3592,132 @@ class _StepsState extends State<_Steps> {
     const steps = _Steps.steps;
     final lit = (_from + _Beat.of(context) - _since) % steps.length;
     final duration = Motion.of(context, Motion.card);
+    final across = layout.stepsInRow;
+    // The Recommended plan's lime, light on the deep green.
+    const lime = Color(0xFFDDF2B0);
 
-    /// [build] with how lit step [i] is (0 to 1), every colour of it moving
-    /// together, so its number and icon never vanish into their circles.
-    Widget lighting(int i, Widget Function(double t) build) => TweenAnimationBuilder<double>(
-          tween: Tween(end: i == lit ? 1 : 0),
-          duration: duration,
-          curve: Motion.ease,
-          builder: (context, t, _) => build(t),
-        );
-
-    Widget number(int i) => Semantics(
-          button: true,
-          selected: i == lit,
-          label: 'Step ${i + 1}: ${steps[i].title}',
-          excludeSemantics: true,
-          // The keyboard reaches it too (Enter moves the light there); with
-          // its focus the number's edge turns the logo's blue.
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: () => _choose(i),
-              onFocusChange: (on) => setState(() => _focused = on ? i : (_focused == i ? null : _focused)),
-              customBorder: const CircleBorder(),
-              splashFactory: NoSplash.splashFactory,
-              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-              child: lighting(
-                i,
-                (t) => Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
+    /// Step [i]'s place on the line: its icon in a fine glass ring; lit, lime
+    /// fills it and glows; once the light has passed it, its ring turns lime.
+    Widget node(int i, double t) {
+      final passed = i < lit;
+      return SizedBox.square(
+        dimension: 52,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: passed ? 0.12 : 0.07),
+                border: Border.all(
+                  color: _focused == i ? lime : (passed ? lime.withValues(alpha: 0.6) : Colors.white.withValues(alpha: 0.22)),
+                  width: _focused == i ? 2 : 1,
+                ),
+              ),
+              child: Icon(steps[i].icon, size: 22, color: passed ? lime : Colors.white.withValues(alpha: 0.85)),
+            ),
+            if (t > 0)
+              Opacity(
+                opacity: t,
+                child: DecoratedBox(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Color.lerp(_C.navy, _C.blue, t),
-                    // White as the card behind, so the line runs into it.
-                    border: Border.all(color: _focused == i ? _C.blue : Colors.white, width: 3),
-                    boxShadow: [BoxShadow(color: _C.blue.withValues(alpha: 0.5 * t), blurRadius: 14)],
+                    gradient: _C.lime,
+                    border: _focused == i ? Border.all(color: Colors.white, width: 2) : null,
+                    boxShadow: [BoxShadow(color: lime.withValues(alpha: 0.4), blurRadius: 22, spreadRadius: -2)],
                   ),
-                  child: Text('${i + 1}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                  child: Icon(steps[i].icon, size: 22, color: _C.limeText),
                 ),
               ),
-            ),
-          ),
-        );
-
-    // Soft sage with a forest-green icon, a shade deeper once the light has
-    // passed it; lit, teal, glowing, a little bigger. The lit look fades in
-    // over the sage rather than blending into it, which passed through a dull
-    // grey on the way.
-    final motion = !reduceMotion(context);
-    BoxDecoration resting(bool passed) => BoxDecoration(shape: BoxShape.circle, color: passed ? WelcomeColors.tan : _C.goldSoft);
-    final glowing = BoxDecoration(
-      shape: BoxShape.circle,
-      gradient: _C.brandLit,
-      border: Border.all(color: _C.blue),
-      boxShadow: [BoxShadow(color: _C.blue.withValues(alpha: 0.36), blurRadius: 22, spreadRadius: -2, offset: const Offset(0, 8))],
-    );
-    Widget icon(int i, double size) => lighting(
-          i,
-          (t) => Transform.scale(
-            scale: motion ? 1 + 0.08 * t : 1,
-            child: SizedBox.square(
-              dimension: size,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  DecoratedBox(
-                    decoration: resting(i < lit),
-                    child: Icon(steps[i].icon, size: size * 0.44, color: _C.navy),
-                  ),
-                  if (t > 0)
-                    Opacity(
-                      opacity: t,
-                      child: DecoratedBox(decoration: glowing, child: Icon(steps[i].icon, size: size * 0.44, color: Colors.white)),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        );
-
-    final heading = Column(
-      children: [
-        const _Eyebrow('HOW IT WORKS'),
-        const SizedBox(height: 14),
-        Semantics(
-          header: true,
-          child: _heading('Get started in 5 simple steps', accent: '5 simple steps', size: layout.titleSize, align: TextAlign.center),
+          ],
         ),
-      ],
-    );
-
-    final Widget body;
-    if (layout.stepsInRow) {
-      body = Column(
-        children: [
-          SizedBox(
-            height: 48,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(painter: _StepLine(count: steps.length, lit: lit, done: _C.blue, rest: _C.navy.withValues(alpha: 0.22))),
-                ),
-                Row(children: [for (var i = 0; i < steps.length; i++) Expanded(child: Center(child: number(i)))]),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < steps.length; i++) ...[
-                  if (i > 0) const VerticalDivider(width: 1, thickness: 1, indent: 50, color: _C.line),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Column(
-                        children: [
-                          icon(i, 56),
-                          const SizedBox(height: 14),
-                          Text(
-                            steps[i].title,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _C.ink),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            _noWidow(steps[i].text),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 13.5, height: 1.45, color: _C.body),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
       );
-    } else {
-      // Down the middle under the centred heading on a tablet, not along its
-      // left; the whole width on a phone.
-      body = ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Column(
-          children: [
-            for (var i = 0; i < steps.length; i++)
-              IntrinsicHeight(
+    }
+
+    /// Step [i] on the line: its node, the line down to the next (lime once
+    /// the light has passed it), and its words beside, brighter while lit.
+    /// The whole row is one button (the keyboard reaches it too: Enter moves
+    /// the light there; with its focus its ring turns lime).
+    Widget step(int i) {
+      final last = i == steps.length - 1;
+      return Semantics(
+        button: true,
+        selected: i == lit,
+        label: 'Step ${i + 1}: ${steps[i].title}',
+        excludeSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: () => _choose(i),
+            onFocusChange: (on) => setState(() => _focused = on ? i : (_focused == i ? null : _focused)),
+            borderRadius: BorderRadius.circular(16),
+            splashFactory: NoSplash.splashFactory,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: i == lit ? 1 : 0),
+              duration: duration,
+              curve: Motion.ease,
+              builder: (context, t, _) => IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // The number, and the line down to the next.
                     SizedBox(
-                      width: 32,
+                      width: 52,
                       child: Column(
                         children: [
-                          number(i),
-                          if (i < steps.length - 1)
+                          node(i, t),
+                          if (!last)
                             Expanded(
-                              child: AnimatedContainer(
-                                duration: duration,
-                                width: 1.6,
-                                color: i < lit ? _C.blue : _C.navy.withValues(alpha: 0.25),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                child: AnimatedContainer(
+                                  duration: duration,
+                                  width: 2,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(1),
+                                    color: i < lit ? lime.withValues(alpha: 0.7) : Colors.white.withValues(alpha: 0.16),
+                                  ),
+                                ),
                               ),
                             ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    icon(i, 48),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 20),
                     Expanded(
                       child: Padding(
-                        padding: EdgeInsets.only(top: 2, bottom: i < steps.length - 1 ? 26 : 0),
+                        padding: EdgeInsets.only(top: 3, bottom: last ? 0 : (across ? 34 : 28)),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(steps[i].title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _C.ink)),
-                            const SizedBox(height: 4),
-                            Text(steps[i].text, style: const TextStyle(fontSize: 14, height: 1.45, color: _C.body)),
+                            Text(
+                              'STEP 0${i + 1}',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.6,
+                                color: lime.withValues(alpha: 0.6 + 0.4 * t),
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              steps[i].title,
+                              style: TextStyle(
+                                fontSize: across ? 19 : 17.5,
+                                fontWeight: FontWeight.w700,
+                                height: 1.3,
+                                color: Colors.white.withValues(alpha: 0.8 + 0.2 * t),
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              _noWidow(steps[i].text),
+                              style: TextStyle(
+                                fontSize: across ? 14.5 : 14,
+                                height: 1.55,
+                                color: Colors.white.withValues(alpha: 0.58 + 0.24 * t),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -3879,61 +3725,87 @@ class _StepsState extends State<_Steps> {
                   ],
                 ),
               ),
-          ],
+            ),
+          ),
         ),
       );
     }
-    // On one white card, as the green design has the steps; down the
-    // page on a phone, straight on the mint-white.
-    final card = layout.stepsInRow
-        ? Container(
-            padding: const EdgeInsets.fromLTRB(12, 16, 12, 28),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.9),
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: Colors.white),
-              boxShadow: _C.shadow(alpha: 0.07, blur: 32, dy: 14),
-            ),
-            child: body,
-          )
-        : body;
+
+    final intro = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _Eyebrow('HOW IT WORKS', color: lime),
+        const SizedBox(height: 16),
+        Semantics(
+          header: true,
+          child: _heading('Get started in 3 simple steps', accent: '3 simple steps', size: layout.titleSize, color: Colors.white, gold: lime),
+        ),
+        const SizedBox(height: 16),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Text(
+            _noWidow('From signing up to reaching your goals, everything stays in one place.'),
+            style: _bodyText(layout, color: Colors.white.withValues(alpha: 0.78)),
+          ),
+        ),
+      ],
+    );
+    final timeline = Column(children: [for (var i = 0; i < steps.length; i++) step(i)]);
+
+    /// A soft round glow of [color], fading out to its edge.
+    Widget glow(Color color, double size) => IgnorePointer(
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)])),
+          ),
+        );
+    final pad = layout.wide ? 56.0 : (layout.medium ? 40.0 : 24.0);
+    // The Recommended plan's deep green, lit by soft glows in two corners;
+    // the words on the left, the steps down the right (all down it on a
+    // phone).
+    final panel = Container(
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(layout.wide ? 32 : 26),
+        gradient: _C.planDeep,
+        boxShadow: _C.shadow(alpha: 0.16, blur: 44, dy: 22),
+      ),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Positioned(right: -140, top: -180, child: glow(lime.withValues(alpha: 0.16), 480)),
+          Positioned(left: -160, bottom: -200, child: glow(const Color(0xFF2FA14F).withValues(alpha: 0.24), 460)),
+          Padding(
+            padding: EdgeInsets.all(pad),
+            child: across
+                ? Row(
+                    children: [
+                      Expanded(flex: 5, child: intro),
+                      SizedBox(width: layout.wide ? 64 : 40),
+                      Expanded(flex: 6, child: timeline),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [intro, const SizedBox(height: 32), timeline],
+                  ),
+          ),
+        ],
+      ),
+    );
     return Padding(
       padding: EdgeInsets.symmetric(vertical: layout.section * 0.6),
-      child: _Frame(layout: layout, child: Column(children: [heading, SizedBox(height: layout.wide ? 36 : 28), card])),
+      child: _Frame(layout: layout, child: panel),
     );
   }
 }
 
-/// The line through the steps' numbers, curving gently up and down between
-/// them: gold up to the one [lit], [rest] after it.
-class _StepLine extends CustomPainter {
-  final int count;
-  final int lit;
-  final Color done;
-  final Color rest;
-
-  const _StepLine({required this.count, required this.lit, required this.done, required this.rest});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final y = size.height / 2, step = size.width / count;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < count - 1; i++) {
-      final a = Offset(step * (i + 0.5), y), b = Offset(step * (i + 1.5), y);
-      final bend = (i.isEven ? -1 : 1) * size.height * 0.42;
-      final path = Path()
-        ..moveTo(a.dx, a.dy)
-        ..cubicTo(a.dx + step * 0.35, a.dy + bend, b.dx - step * 0.35, b.dy + bend, b.dx, b.dy);
-      canvas.drawPath(path, paint..color = i < lit ? done : rest);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_StepLine old) => old.count != count || old.lit != lit || old.done != done || old.rest != rest;
-}
+/// The members' plans section (_Plans), hidden for now while the page
+/// offers organisations their plans (the user's call, 2026-12-08). Kept, not
+/// removed: set true to bring it back.
+const _showMemberPlans = false;
 
 // ─── Plans ─────────────────────────────────────────────────────────────────
 
@@ -4183,6 +4055,306 @@ class _PlanCard extends StatelessWidget {
                     ),
                     SizedBox(width: 5),
                     Icon(Icons.auto_awesome_rounded, size: 11, color: _C.badgeText),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// ─── Plans for organisations ───────────────────────────────────────────────
+
+/// Plans for organisations: what Health Pro offers a gym, pool, studio or
+/// centre that joins it, all as the team sets it (Admin -> Organisation
+/// plans): the section's eyebrow, heading (its end in colour), line and
+/// button (to Register your organisation), and up to 4 plans in their order,
+/// each a card in the members' plans' look (_PlanCard): its icon, name and
+/// who it's for, a badge, its price (Ngultrum and how often, Free, or Ask
+/// us; a price it was struck through; a note), what it includes (ticks) and
+/// doesn't (crossed out), and its button (Register your organisation, or the
+/// team's link); the one that stands out deep green. Left out when the team
+/// hides it or has no plan showing (and while they load, or can't).
+class _OrgPlans extends ConsumerWidget {
+  final _Layout layout;
+  final VoidCallback onRegister;
+
+  const _OrgPlans({required this.layout, required this.onRegister});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final page = ref.watch(organisationPlansPageProvider).valueOrNull ?? const OrganisationPlansPage();
+    final plans = ref.watch(shownOrganisationPlansProvider).valueOrNull ?? const <OrganisationPlan>[];
+    if (!page.visible || plans.isEmpty) return const SizedBox.shrink();
+    final beside = layout.wide && plans.length <= 3;
+    final inRow = layout.medium && plans.length > 1;
+    final intro = _Intro(
+      layout: layout,
+      eyebrow: page.eyebrow,
+      title: page.title,
+      accent: page.titleAccent,
+      // A little smaller beside the cards, so its last words keep to one line there.
+      titleSize: beside ? layout.titleSize * 0.82 : null,
+      text: page.intro,
+      action: page.buttonLabel == null ? null : _Button(label: page.buttonLabel!, look: _Look.deep, onPressed: onRegister),
+    );
+    final cards = [
+      for (final (i, plan) in plans.indexed)
+        _RevealItem(
+          order: i,
+          child: HoverLift(
+            radius: 24,
+            child: _OrgPlanCard(
+              plan: plan,
+              icon: OrganisationPlanIcons.of(plan.icon, i),
+              stretch: inRow,
+              onPressed: () {
+                final link = plan.buttonUri;
+                link == null ? onRegister() : openExternal(context, link);
+              },
+            ),
+          ),
+        ),
+    ];
+    // One plan alone keeps a card's width, not the whole row's.
+    final Widget row = plans.length == 1
+        ? Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: cards.single))
+        : inRow
+            ? IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [for (final (i, card) in cards.indexed) ...[if (i > 0) const SizedBox(width: 18), Expanded(child: card)]],
+                ),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [for (final (i, card) in cards.indexed) ...[if (i > 0) const SizedBox(height: 18), card]],
+              );
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: layout.section * 0.5),
+      child: _Frame(
+        layout: layout,
+        child: beside
+            ? Row(children: [SizedBox(width: 330, child: intro), const SizedBox(width: 44), Expanded(child: row)])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [intro, const SizedBox(height: 28), row]),
+      ),
+    );
+  }
+}
+
+/// One plan for organisations, as _PlanCard: its icon, name and who it's
+/// for, its price (and what it was, and a note), what it includes and
+/// doesn't, and its button; white with an outlined button, or the one that
+/// stands out deep green with a lime button. Its badge sits on its top
+/// edge: gold on the deep green one, mint on a white one.
+class _OrgPlanCard extends StatelessWidget {
+  final OrganisationPlan plan;
+  final IconData icon;
+
+  /// In a row, every card as tall as the tallest (the button at the foot).
+  final bool stretch;
+  final VoidCallback onPressed;
+
+  const _OrgPlanCard({required this.plan, required this.icon, required this.stretch, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final featured = plan.featured;
+    final fore = featured ? Colors.white : _C.ink;
+    final soft = featured ? Colors.white.withValues(alpha: 0.72) : _C.body;
+    final faint = featured ? Colors.white.withValues(alpha: 0.45) : _C.body.withValues(alpha: 0.6);
+    Widget point(String text, {required bool included}) => Padding(
+          padding: const EdgeInsets.only(bottom: 9),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 18,
+                height: 18,
+                margin: const EdgeInsets.only(top: 1),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: included
+                      ? (featured ? const Color(0xFF4CCB7E) : _C.gold)
+                      : (featured ? Colors.white.withValues(alpha: 0.14) : _C.line),
+                ),
+                child: Icon(included ? Icons.check_rounded : Icons.close_rounded, size: 12, color: included ? Colors.white : faint),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _noWidow(text),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.4,
+                    color: included ? soft : faint,
+                    decoration: included ? null : TextDecoration.lineThrough,
+                    decorationColor: faint,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          margin: const EdgeInsets.only(top: 14),
+          padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
+          decoration: BoxDecoration(
+            color: featured ? null : Colors.white.withValues(alpha: 0.85),
+            gradient: featured ? _C.planDeep : null,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: featured ? Colors.white.withValues(alpha: 0.3) : Colors.white, width: featured ? 1.4 : 1),
+            boxShadow: featured
+                ? [
+                    BoxShadow(color: _C.navyBlue.withValues(alpha: 0.34), blurRadius: 40, spreadRadius: -8, offset: const Offset(0, 22)),
+                    BoxShadow(color: _C.navyBlue.withValues(alpha: 0.14), blurRadius: 12, offset: const Offset(0, 4)),
+                  ]
+                : _C.shadow(alpha: 0.08, blur: 26, dy: 10),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: featured ? Colors.white.withValues(alpha: 0.2) : _C.goldSoft),
+                    child: Icon(icon, size: 22, color: featured ? Colors.white : _C.navy),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(plan.name, style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800, color: fore)),
+                        if (plan.tagline != null)
+                          Text(plan.tagline!, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: soft)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(height: 1, color: featured ? Colors.white.withValues(alpha: 0.16) : _C.line),
+              const SizedBox(height: 16),
+              // What it was, struck through, and how much less it is now.
+              if (plan.comparePriceLabel != null) ...[
+                Row(
+                  children: [
+                    Text(
+                      plan.comparePriceLabel!.replaceAll(' ', '\u00A0'),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: faint,
+                        decoration: TextDecoration.lineThrough,
+                        decorationColor: faint,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: featured ? Colors.white.withValues(alpha: 0.16) : _C.mint,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'Save ${((1 - plan.price! / plan.comparePrice!) * 100).round()}%',
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: featured ? Colors.white : _C.mintText),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+              ],
+              // The price large and how often after it, kept on one line.
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: plan.priceLabel.replaceAll(' ', '\u00A0'),
+                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: fore),
+                    ),
+                    if (plan.periodLabel != null)
+                      TextSpan(
+                        text: '\u00A0${plan.periodLabel!.replaceAll(' ', '\u00A0')}',
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: soft),
+                      ),
+                  ],
+                ),
+              ),
+              if (plan.priceNote != null) ...[
+                const SizedBox(height: 4),
+                Text(plan.priceNote!, style: TextStyle(fontSize: 12.5, color: soft)),
+              ],
+              const SizedBox(height: 14),
+              for (final text in plan.features) point(text, included: true),
+              for (final text in plan.excluded) point(text, included: false),
+              if (stretch) const Spacer() else const SizedBox(height: 14),
+              if (stretch) const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: _Button(
+                  label: plan.buttonText,
+                  look: featured ? _Look.gold : _Look.outline,
+                  compact: true,
+                  icon: switch (plan.buttonUri?.scheme) {
+                    'mailto' => Icons.mail_outline_rounded,
+                    'tel' => Icons.call_outlined,
+                    _ => Icons.arrow_forward_rounded,
+                  },
+                  onPressed: onPressed,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (plan.badge != null)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                // Gold, a spark either side, as the design's badge; mint on a white card.
+                decoration: BoxDecoration(
+                  gradient: featured ? _C.badge : null,
+                  color: featured ? null : _C.mint,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: Colors.white.withValues(alpha: featured ? 0.6 : 1)),
+                  boxShadow: featured
+                      ? [BoxShadow(color: const Color(0xFFEFBC46).withValues(alpha: 0.45), blurRadius: 12, offset: const Offset(0, 4))]
+                      : _C.shadow(alpha: 0.08, blur: 10, dy: 3),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.auto_awesome_rounded, size: 11, color: featured ? _C.badgeText : _C.mintText),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        plan.badge!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.3,
+                          color: featured ? _C.badgeText : _C.mintText,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Icon(Icons.auto_awesome_rounded, size: 11, color: featured ? _C.badgeText : _C.mintText),
                   ],
                 ),
               ),

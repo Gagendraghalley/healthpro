@@ -53,13 +53,10 @@ class _PlatformShellState extends ConsumerState<PlatformShell> {
   final _scaffold = GlobalKey<ScaffoldState>();
 
   /// A section opened (or closed, with null) by hand since the last page.
-  /// They all start closed.
+  /// Otherwise the section holding the page is open, from the first page on
+  /// (folded, a staff member's Check-in and Members were out of sight).
   String? _opened;
-  bool _openedByHand = true;
-
-  /// Whether the person has opened or closed a section yet: until then, going
-  /// from page to page leaves them all closed.
-  bool _touched = false;
+  bool _openedByHand = false;
 
   /// What the search finds without asking the services: the menu's pages
   /// and shortcuts, as of the last build.
@@ -101,7 +98,7 @@ class _PlatformShellState extends ConsumerState<PlatformShell> {
   @override
   void didUpdateWidget(PlatformShell oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.location != widget.location && _touched) _openedByHand = false;
+    if (oldWidget.location != widget.location) _openedByHand = false;
   }
 
   @override
@@ -146,7 +143,6 @@ class _PlatformShellState extends ConsumerState<PlatformShell> {
           openSection: open,
           inDrawer: inDrawer,
           onToggleSection: (key) => setState(() {
-            _touched = true;
             _openedByHand = true;
             _opened = open == key ? null : key;
           }),
@@ -237,6 +233,9 @@ ServiceNav? adminNav(PlatformAccess access, {int pending = 0}) {
         if (access.can(PlatformPermission.reviews))
           const NavDestination(
               label: 'Health Pro reviews', icon: Icons.reviews_outlined, art: Art3D.speechBalloon, route: CoreRoutes.adminReviews),
+        if (access.can(PlatformPermission.plans))
+          const NavDestination(
+              label: 'Organisation plans', icon: Icons.workspace_premium_outlined, art: Art3D.priceTag, route: CoreRoutes.adminPlans),
       ]),
     ],
   );
@@ -417,14 +416,12 @@ class _PlatformSidebarState extends ConsumerState<PlatformSidebar> {
                           if (widget.platformPages) ...[
                             SideNavTile(
                               icon: Icons.space_dashboard_rounded,
-                              art: Art3D.house,
                               label: 'Overview',
                               selected: location == CoreRoutes.home,
                               onTap: () => _open(CoreRoutes.home),
                             ),
                             SideNavTile(
                               icon: Icons.apps_rounded,
-                              art: Art3D.puzzle,
                               label: 'Modules',
                               selected: location == CoreRoutes.services,
                               onTap: () => _open(CoreRoutes.services),
@@ -440,7 +437,6 @@ class _PlatformSidebarState extends ConsumerState<PlatformSidebar> {
                             const SideNavHeading('My Health Pro'),
                           SideNavTile(
                             icon: Icons.dashboard_rounded,
-                            art: Art3D.idCard,
                             label: 'My dashboard',
                             selected: location == CoreRoutes.myQr,
                             onTap: () => _open(CoreRoutes.myQr),
@@ -448,7 +444,6 @@ class _PlatformSidebarState extends ConsumerState<PlatformSidebar> {
                           for (final item in widget.memberItems)
                             SideNavTile(
                               icon: item.icon,
-                              art: item.art,
                               label: item.title,
                               selected: location == item.route,
                               onTap: () => _open(item.route!),
@@ -627,9 +622,6 @@ class SideNavTile extends StatefulWidget {
 
   final bool external;
 
-  /// Its 3D icon, in place of [icon].
-  final Art3D? art;
-
   /// One of a group's pages: set in under the group's heading, a size smaller.
   final bool nested;
 
@@ -638,7 +630,6 @@ class SideNavTile extends StatefulWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.art,
     this.nested = false,
     this.selected = false,
     this.badge = 0,
@@ -667,10 +658,9 @@ class _SideNavTileState extends State<SideNavTile> {
     final nested = widget.nested && !folded;
     final iconSize = nested ? _MenuGrid.childIcon : _MenuGrid.icon;
     final inset = nested ? _MenuGrid.childInset : _MenuGrid.inset;
-    final Widget glyph = widget.art != null
-        ? Art3DIcon(widget.art!, size: iconSize, fallback: widget.icon, fallbackColor: iconColor)
-        : SizedBox.square(
-            dimension: iconSize, child: Center(child: Icon(widget.icon, size: nested ? 18 : 20, color: iconColor)));
+    // Flat: one set of icons across the menu, the bar and the pages.
+    final Widget glyph = SizedBox.square(
+        dimension: iconSize, child: Center(child: Icon(widget.icon, size: nested ? 18 : 20, color: iconColor)));
     final Widget content;
     if (folded) {
       content = Center(
@@ -800,7 +790,6 @@ class ServiceSection extends ConsumerWidget {
     Widget page(NavDestination d, {bool nested = false}) => SideNavTile(
           icon: d.icon,
           label: d.label,
-          art: d.art,
           nested: nested,
           external: d.isExternal,
           badge: d.badge,
@@ -968,20 +957,19 @@ class _GroupHeadingState extends State<_GroupHeading> {
               padding: const EdgeInsets.fromLTRB(_MenuGrid.column - tile / 2, 7, 10, 7),
               child: Row(
                 children: [
-                  if (s.art != null)
-                    Art3DIcon(s.art!, size: tile, fallback: s.icon, fallbackColor: color)
-                  else
-                    AnimatedContainer(
-                      duration: Motion.of(context, Motion.hover),
-                      curve: Motion.ease,
-                      width: tile,
-                      height: tile,
-                      decoration: BoxDecoration(
-                        color: here ? color : color.withValues(alpha: ink.dark ? 0.2 : 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(s.icon ?? Icons.folder_outlined, size: 15, color: here ? Colors.white : color),
+                  // Flat, as every icon in the menu and on the pages (the 3D
+                  // art is for search results and cards).
+                  AnimatedContainer(
+                    duration: Motion.of(context, Motion.hover),
+                    curve: Motion.ease,
+                    width: tile,
+                    height: tile,
+                    decoration: BoxDecoration(
+                      color: here ? color : color.withValues(alpha: ink.dark ? 0.2 : 0.12),
+                      borderRadius: BorderRadius.circular(8),
                     ),
+                    child: Icon(s.icon ?? Icons.folder_outlined, size: 15, color: here ? Colors.white : color),
+                  ),
                   const SizedBox(width: _MenuGrid.label - _MenuGrid.column - tile / 2),
                   Expanded(
                     child: Text(

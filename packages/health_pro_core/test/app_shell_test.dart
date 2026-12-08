@@ -135,9 +135,12 @@ void main() {
     expect(find.text('New'), findsNothing);
   });
 
-  testWidgets("every service starts closed; opened, the page's is marked, and it follows the page", (tester) async {
+  testWidgets("the page's service starts open, its page marked; the others closed; it follows the page", (tester) async {
     await showShell(tester, const [shop, cafe], at: '/cafe/orders');
-    expect(inMenu('Cafe orders'), findsNothing, reason: 'closed until opened');
+    expect(inMenu('Cafe orders'), findsOneWidget, reason: 'open with its page');
+    await tester.tap(inMenu('Cafe'));
+    await tester.pumpAndSettle();
+    expect(inMenu('Cafe orders'), findsNothing, reason: 'closed by hand');
     await tester.tap(inMenu('Cafe'));
     // Its lines come in one after another.
     for (var i = 0; i < 10; i++) {
@@ -177,9 +180,7 @@ void main() {
     final many = [for (var i = 1; i <= 20; i++) _Service('s$i', 'Service $i')];
     await showShell(tester, many, at: '/s7/orders');
     expect(find.text('20'), findsOneWidget, reason: 'how many, by the heading');
-    await tester.tap(inMenu('Service 7'));
-    await tester.pumpAndSettle();
-    expect(inMenu('Service 7 orders'), findsOneWidget);
+    expect(inMenu('Service 7 orders'), findsOneWidget, reason: 'open with its page');
     expect(find.descendant(of: find.byType(PlatformSidebar), matching: find.textContaining('orders')), findsOneWidget,
         reason: "only the open service's pages");
     await tester.enterText(find.widgetWithText(TextField, 'Find a service'), 'service 1');
@@ -207,9 +208,7 @@ void main() {
   testWidgets("the Health Pro team get Administration, as a section like a service's", (tester) async {
     await showShell(tester, const [shop], at: '/admin', team: true);
     expect(inMenu('ADMINISTRATION'), findsOneWidget);
-    await tester.tap(inMenu('Health Pro admin'));
-    await tester.pumpAndSettle();
-    expect(selected(tester, 'Admin home'), isTrue);
+    expect(selected(tester, 'Admin home'), isTrue, reason: 'open with its page');
     expect(inMenu('Users'), findsOneWidget);
   });
 
@@ -243,8 +242,7 @@ void main() {
     expect(find.byType(PlatformSidebar), findsNothing);
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    await tester.tap(inMenu('Shop'));
-    await tester.pumpAndSettle();
+    // Shop is open: the page is one of its own.
     await tester.tap(inMenu('Work'));
     await tester.pumpAndSettle();
     expect(inMenu('Shop orders'), findsOneWidget);

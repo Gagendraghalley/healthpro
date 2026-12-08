@@ -20,6 +20,7 @@ GymSubscription sub(
       id: id ?? '$member-$status-$from-$to',
       venueId: 'g1',
       memberId: member,
+      gymMemberId: member,
       memberName: member,
       planName: plan,
       durationDays: 30,
@@ -59,6 +60,32 @@ void main() {
     expect(standing.expired, 2);
     expect(standing.waiting, 1);
     expect(standing.members, 5);
+  });
+
+  test('members are counted by registration, as the Members page lists them', () {
+    GymSubscription onAccount(GymSubscription s, String account, {String? registered}) => GymSubscription(
+          id: '${s.id}-acct',
+          venueId: s.venueId,
+          memberId: account,
+          gymMemberId: registered,
+          memberName: s.memberName,
+          planName: s.planName,
+          durationDays: s.durationDays,
+          price: s.price,
+          status: s.status,
+          startDate: s.startDate,
+          endDate: s.endDate,
+          requestedAt: s.requestedAt,
+        );
+    final subs = [
+      sub('ana', from: -5, to: 2), // a desk renewal
+      onAccount(sub('ana', from: -40, to: -6), 'ana-account', registered: 'ana'), // moved into the register
+      onAccount(sub('test', from: -5, to: 20), 'test-account'), // an account's package, never registered
+    ];
+    final standing = memberStanding(subs, today);
+    expect(standing.active, 1);
+    expect(standing.members, 1);
+    expect(endingWithin(subs, today, 30).map((s) => s.gymMemberId), ['ana']);
   });
 
   test('ending soon: within the window, not renewed, soonest first', () {
