@@ -81,6 +81,7 @@ export 'src/widgets/motion.dart';
 export 'src/widgets/open_from_link.dart';
 export 'src/widgets/page_actions.dart';
 export 'src/widgets/person_avatar.dart';
+export 'src/widgets/print_logo.dart';
 export 'src/widgets/receipt_printer.dart';
 export 'src/widgets/service_cards.dart';
 export 'src/widgets/responsive.dart';

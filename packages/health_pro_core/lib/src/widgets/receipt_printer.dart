@@ -7,6 +7,7 @@ import '../utils/friendly_error.dart';
 import '../utils/print_stub.dart' if (dart.library.js_interop) '../utils/print_web.dart';
 import '../utils/receipt_print.dart';
 import 'feedback.dart';
+import 'print_logo.dart';
 
 /// This device's receipt printer (a normal printer until one is chosen),
 /// kept on the device: each computer or phone at the desk has its own.
@@ -50,6 +51,7 @@ class ReceiptPrinterController extends Notifier<ReceiptPrinter> {
 /// window opens with it sized for the roll (or a page, as [pageHtml] when
 /// given). Says what went wrong, e.g. pop-ups blocked.
 void printReceipt(BuildContext context, WidgetRef ref, PrintedReceipt receipt, {String? pageHtml}) {
+  PrintLogo.load(); // Normally read already, as the receipt showed.
   final printer = ref.read(receiptPrinterProvider);
   try {
     PagePrinter.printHtml(!printer.isThermal && pageHtml != null ? pageHtml : receiptHtml(receipt, printer));
@@ -74,6 +76,7 @@ class _ReceiptPrinterDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    PrintLogo.load();
     final brand = context.brand;
     final chosen = ref.watch(receiptPrinterProvider);
     return AlertDialog(
@@ -147,6 +150,7 @@ class PrintReceiptButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!PagePrinter.available) return const SizedBox.shrink();
+    PrintLogo.load(); // The logo, ready for the tap.
     final printer = ref.watch(receiptPrinterProvider);
     return Row(
       mainAxisSize: MainAxisSize.min,

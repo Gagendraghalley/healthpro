@@ -83,7 +83,7 @@ class _ReceiptDialogState extends ConsumerState<ReceiptDialog> {
 }
 
 /// The receipt as paper: always white with dark ink, whatever the app's
-/// theme, so its picture prints and reads like one.
+/// theme, so its picture prints and reads like one. Health Pro's logo heads it.
 class ReceiptPaper extends StatelessWidget {
   final Receipt receipt;
 
@@ -112,6 +112,9 @@ class ReceiptPaper extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Health Pro's logo heads every bill; the paper is white in both themes.
+            const Align(alignment: Alignment.centerLeft, child: HealthProLogo(height: 36, onDark: false)),
+            const SizedBox(height: 12),
             Text(r.gymName, style: const TextStyle(color: _ink, fontSize: 19, fontWeight: FontWeight.w800)),
             if (contact.isNotEmpty) ...[
               const SizedBox(height: 3),

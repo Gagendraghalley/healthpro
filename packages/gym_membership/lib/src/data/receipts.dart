@@ -147,7 +147,8 @@ class Receipt {
         note: isRefunded ? 'Refunded' : null,
       );
 
-  /// The receipt as a page to print: the paper's lines, in plain HTML.
+  /// The receipt as a page to print: the paper's lines, in plain HTML, under
+  /// Health Pro's logo.
   String get html {
     String e(String s) => s
         .replaceAll('&', '&amp;')
@@ -160,6 +161,7 @@ class Receipt {
 <style>
   body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #0B1530; margin: 0; }
   .paper { max-width: 420px; margin: 24px auto; padding: 24px; border: 1px solid #D8DEE9; border-radius: 12px; }
+  .logo { display: block; margin-bottom: 10px; }
   h1 { font-size: 20px; margin: 0 0 4px; }
   .contact { color: #5B6478; font-size: 12px; margin-bottom: 16px; }
   .title { display: flex; justify-content: space-between; font-weight: 700; border-top: 2px solid #0B1530;
@@ -173,7 +175,7 @@ class Receipt {
   .foot { text-align: center; color: #5B6478; font-size: 12px; margin-top: 18px; }
   @media print { .paper { border: none; margin: 0 auto; } }
 </style></head><body><div class="paper">
-<h1>${e(gymName)}</h1>${contact.isEmpty ? '' : '<div class="contact">$contact</div>'}
+${printLogoImg(heightMm: 11)}<h1>${e(gymName)}</h1>${contact.isEmpty ? '' : '<div class="contact">$contact</div>'}
 <div class="title"><span>RECEIPT ${e(number)}</span><span>${e(formatMoment(paidAt))}</span></div>
 <table>$rows</table>
 <div class="amount"><span>Amount</span><span>${e(formatNu(amount))}</span></div>

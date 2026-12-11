@@ -5,12 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../access/access.dart';
 import '../access/permission_gate.dart';
 import '../org_plans/billing_widgets.dart';
+import '../org_plans/invoice_print.dart';
+import '../org_plans/invoice_view.dart';
 import '../org_plans/organisation_billing.dart';
 import '../org_plans/organisation_plans.dart';
 import '../org_plans/subscription_income.dart';
 import '../theme/brand.dart';
 import '../utils/bhutan_time.dart';
 import '../utils/formatters.dart';
+import '../utils/launch.dart';
 import '../utils/validators.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
@@ -550,6 +553,19 @@ class _InvoiceDetailsState extends ConsumerState<_InvoiceDetails> {
                 onPressed: _busy ? null : () => downloadInvoice(context, i, settings),
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
                 label: const Text('Download PDF'),
+              ),
+              // The invoice as paper, to print; and on WhatsApp, to the owner's phone when it is known.
+              OutlinedButton.icon(
+                onPressed: () => showInvoiceDocument(context, i, settings, whatsAppTo: i.billToPhone),
+                icon: const Icon(Icons.print_outlined, size: 18),
+                label: const Text('View & print'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => i.billToPhone == null
+                    ? shareOnWhatsApp(context, invoiceMessage(i, settings))
+                    : openWhatsApp(context, i.billToPhone!, message: invoiceMessage(i, settings)),
+                icon: const Icon(Icons.chat_outlined, size: 18),
+                label: const Text('WhatsApp'),
               ),
               if (widget.canEdit && i.isOpen) ...[
                 OutlinedButton.icon(

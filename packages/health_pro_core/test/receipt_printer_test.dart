@@ -55,6 +55,23 @@ void main() {
     expect(page, isNot(contains('<script>')), reason: 'a page keeps its paper size');
   });
 
+  testWidgets("Health Pro's logo heads every printed bill: the app's own picture, inside the page", (tester) async {
+    addTearDown(() => printLogoUri = null);
+    final r = PrintedReceipt.test('Peak Fitness', DateTime.utc(2026, 12, 11));
+    expect(receiptHtml(r, ReceiptPrinter.page), isNot(contains('<img')), reason: 'not read yet: printed without it');
+
+    await tester.runAsync(PrintLogo.load);
+    expect(printLogoUri, startsWith('data:image/webp;base64,'));
+    for (final printer in ReceiptPrinter.values) {
+      expect(receiptHtml(r, printer), contains('<img class="logo" alt="Health Pro" src="data:image/webp;base64,'));
+    }
+    expect(receiptHtml(r, ReceiptPrinter.thermal58), contains('height: 9.0mm; width: 28.1mm; filter: grayscale(1)'),
+        reason: 'sized before it loads, so the roll is measured right; in greys');
+
+    final png = await tester.runAsync(PrintLogo.png);
+    expect(png!.take(4), [0x89, 0x50, 0x4E, 0x47], reason: 'a PNG, for the invoice PDF');
+  });
+
   testWidgets('the receipt printer to choose: a normal printer or a thermal roll', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(ProviderScope(

@@ -757,9 +757,13 @@ Everything, always, plus: **Set up your service / Register another** (choose the
 suggests that type's facilities, and ends with **Your Health Pro plan**: one of the plans shown on the Welcome page,
 required while any show; a Welcome page plan card's button comes with its plan chosen; "Being verified" until
 approved; a getting-started checklist on the new dashboard) and **Roles & permissions** for the organisation.
-**Plan & billing** (`/manage/:id/plan`; gym menu → Team & settings, or Manage): the plan, its price, where it stands
-(Paid up, Ends soon, Lapsed, Not paid yet, Free, No plan) and until when; its invoices (open, overdue, paid, cancelled;
-each opens and downloads as a PDF) and how to pay. With no plan yet (an organisation from before plans), the owner
+**Plan & billing** (`/manage/:id/plan`; gym menu → Team & settings, or Manage): the plan card (its price, where it
+stands: Paid up, Ends soon, Lapsed, Not paid yet, Free, No plan; billing cycle, paid until, customer since; a bar of
+the paid stretch with the days left; Contact the team by email); **Amount due** (the open total, by when, View
+invoice, how to pay); **Billing history** (a table on a wide screen: invoice, period, issued, due, amount, status, PDF
+and WhatsApp on the row; rows on a phone). An invoice opens as paper (`org_plans/invoice_view.dart`), as a receipt
+does: Print (this device's receipt printer: an A4 invoice on a normal printer, the till layout on a roll), Download
+PDF (Share PDF on a phone) and Share on WhatsApp (the invoice as a message, to a chat they pick). With no plan yet (an organisation from before plans), the owner
 chooses one there, once; after that only the team changes it. Owners are told (bell, push and email): their plan when
 the team sets it, each invoice sent or cancelled, each payment received (and until when they're paid), 14, 7, 3 and 1
 days before the plan runs out, the day it does, a week after, and the day after an invoice was due unpaid.
@@ -801,7 +805,7 @@ days, lapsed, not paid yet, or owing), All, On a plan, No plan; totals; every in
 one fills in the plan, price, the next stretch from where it's paid until, the day it's due (Invoice details' days to
 pay), and who it's for (its first owner, their email, its first place's phone); one invoice per stretch. Send (or
 Make and send) tells the owners (bell, push) and emails them and the invoice's own address; Download PDF gives a
-one-page invoice to send by hand; Record payment records the payment against it (at least its amount) and it is paid;
+one-page invoice to send by hand; View & print opens it as paper to print; WhatsApp sends it to the invoice's phone; Record payment records the payment against it (at least its amount) and it is paid;
 voiding that payment opens it again; Void (with a reason; not a paid one) tells owners who were sent it. Never changed
 or deleted. **Invoice details**: name, address, email, phone, TPN, how to pay, a note at the foot, days to pay. The
 team (`revenue.view`) is told when an organisation chooses a plan, when one's plan is set, 14 days before a plan runs
@@ -891,7 +895,10 @@ All dates are Bhutan dates (Asia/Thimphu), both ends included.
   before the print window opens), so no blank paper feeds. It goes through the browser's print window: the printer is
   connected to the device (USB or Bluetooth) with its driver; in the print window choose it, Margins None, no headers.
   Chosen from the gear beside every Print, or the Counter's cash drawer menu → Receipt printer; Print a test. Website
-  only (the phone apps share the picture).
+  only (the phone apps share the picture). The print window waits for the page (and its logo) to load, then prints.
+- **Health Pro's logo heads every bill**: receipts (gym, Sales & counter, the customer's bill), invoices on screen,
+  printed (page and roll; in greys on a roll) and in the PDF. Always the app's own picture (`HealthProLogo`); printed
+  pages get it inside the page (`PrintLogo`, `widgets/print_logo.dart`, read as a receipt shows).
 - **Offers & discounts** (`gym.plans`): percentage or amount off (e.g. Student 10%, Couple Nu. 500). The desk picks an
   offer or takes less **with a reason**. Every sale keeps its full price (`gym_subscriptions.list_price`, from
   `gym_package_price`) and the discount; receipts show both; the month's discounts are listed and those without a

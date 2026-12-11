@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 import 'package:health_pro_core/src/admin/billing_screen.dart';
 import 'package:health_pro_core/src/org_plans/invoice_pdf.dart';
+import 'package:health_pro_core/src/org_plans/invoice_print.dart';
+import 'package:health_pro_core/src/org_plans/invoice_view.dart';
 import 'package:health_pro_core/src/org_plans/venue_plan_screen.dart';
 
 const laptop = Size(1280, 900);
@@ -221,6 +223,33 @@ void main() {
       expect(String.fromCharCodes(bytes!.take(5)), '%PDF-');
       expect(invoiceFileName(invoice(7)), 'Health Pro invoice INV-0007 Peak Fitness');
     });
+
+    test('an invoice to print or send on WhatsApp, as a receipt is', () {
+      const from = BillingSettings(issuerEmail: 'team@healthpro.bt', taxNumber: '100200', howToPay: 'mBoB 200000000');
+      final open = invoice(7, due: '2099-01-01');
+      final paid = invoice(8, paid: true);
+
+      final message = invoiceMessage(open, from);
+      expect(message, contains('Invoice INV-0007 · 11 Dec 2026'));
+      expect(message, contains('Amount: *Nu. 1,500*'));
+      expect(message, contains('How to pay: mBoB 200000000'));
+      expect(invoiceMessage(paid, from), contains('Status: Paid on 15 Dec 2026 · receipt HP-0004'));
+      expect(invoiceMessage(paid, from), isNot(contains('How to pay')));
+
+      final roll = receiptHtml(invoicePrinted(paid, from), ReceiptPrinter.thermal80);
+      expect(roll, contains('Invoice No.</td><td class="r">INV-0008'));
+      expect(roll, contains('Date</td><td class="r">11 Dec 2026</td>'), reason: 'a day, no time');
+      expect(roll, contains('TOTAL PAID'));
+      expect(roll, contains('TPN 100200'));
+      expect(roll, isNot(contains('Please come again')));
+
+      final page = invoiceHtml(open, from);
+      expect(page, contains('INV-0007'));
+      expect(page, contains('Amount due'));
+      expect(page, contains('Please write INV-0007 with your payment.'));
+      expect(page, isNot(contains('class="stamp')));
+      expect(invoiceHtml(paid, from), contains('class="stamp paid"'));
+    });
   });
 
   group('Admin -> Plans & invoices', () {
@@ -317,9 +346,20 @@ void main() {
       expect(find.text('Growth'), findsOneWidget);
       expect(find.text('Nu. 1,500 each month'), findsOneWidget);
       expect(find.textContaining('in 9 days'), findsOneWidget);
+      expect(find.text('9 days left'), findsOneWidget);
+      expect(find.text('Amount due'), findsOneWidget);
       expect(find.text('mBoB 200000000 (Innovates)'), findsOneWidget);
-      expect(find.text('INV-0007 · Nu. 1,500'), findsOneWidget);
+      expect(find.text('Billing history'), findsOneWidget);
+      expect(find.text('INV-0007'), findsOneWidget);
       expect(find.text('Choose your plan'), findsNothing);
+
+      // An invoice opens as paper, with its PDF and WhatsApp (Print is on the website only).
+      await tapInView(tester, find.text('INV-0007'));
+      expect(find.byType(InvoicePaper), findsOneWidget);
+      expect(find.descendant(of: find.byType(InvoicePaper), matching: find.text('INVOICE')), findsOneWidget);
+      expect(find.descendant(of: find.byType(InvoicePaper), matching: find.text('Due by 26 Dec 2026')), findsNothing);
+      expect(find.text('Share PDF'), findsOneWidget);
+      expect(find.text('Share on WhatsApp'), findsOneWidget);
     });
 
     testWidgets('only the owner', (tester) async {

@@ -841,8 +841,8 @@ class _SaleDialog extends ConsumerWidget {
   }
 }
 
-/// A sale's receipt as a till prints it: the place and how to reach it,
-/// SALES RECEIPT with its number, date, cashier and customer, the items in
+/// A sale's receipt as a till prints it: Health Pro's logo, the place and
+/// how to reach it, SALES RECEIPT with its number, date, cashier and customer, the items in
 /// columns (Qty, Rate, Amount; the rate under the name when narrow), the
 /// sums, the total between double rules, the payment (and [cashGiven]'s
 /// change), the void if it was voided, and a thank-you.
@@ -856,6 +856,7 @@ class SaleReceipt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    PrintLogo.load(); // The printed receipt's logo, ready for Print.
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
     const figures = [FontFeature.tabularFigures()];
@@ -902,6 +903,9 @@ class SaleReceipt extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Health Pro's logo heads every bill.
+          const Center(child: HealthProLogo(height: 34)),
+          const SizedBox(height: 10),
           Text(place, textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink.heading)),
           if (contact.isNotEmpty)
             Padding(
@@ -1319,6 +1323,8 @@ class _CustomerBill extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const Center(child: HealthProLogo(height: 30)),
+          const SizedBox(height: 8),
           Text(place, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: ink.heading)),
           Text(customer == null || customer!.trim().isEmpty ? 'Your bill' : 'Bill for ${customer!.trim()}',
               textAlign: TextAlign.center, style: TextStyle(color: brand.muted)),

@@ -21,6 +21,10 @@ Future<void> callPhone(BuildContext context, String phone) => openExternal(conte
 Future<void> openWhatsApp(BuildContext context, String phone, {String? message}) =>
     openExternal(context, whatsAppLink(phone, message: message));
 
+/// WhatsApp with [message] typed in, to send to whichever chat they pick.
+Future<void> shareOnWhatsApp(BuildContext context, String message) =>
+    openExternal(context, Uri.https('wa.me', '/', {'text': message}));
+
 /// `wa.me/<the number's digits>`, with `?text=` when there's a [message].
 Uri whatsAppLink(String phone, {String? message}) => Uri.https(
       'wa.me',

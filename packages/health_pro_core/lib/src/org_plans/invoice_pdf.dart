@@ -3,20 +3,23 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../widgets/print_logo.dart';
 import 'organisation_billing.dart';
 import 'subscription_income.dart';
 
 /// An invoice as a PDF on one A4 page, to download, print or send: who it's
 /// from (the invoice details) and to, what it's for, the amount, when it's
-/// due, how to pay, and Paid or Voided across it when it is.
+/// due, how to pay, and Paid or Voided across it when it is. The Health
+/// Pro logo heads it.
 Future<Uint8List> invoicePdf(SubscriptionInvoice invoice, BillingSettings from) async {
   final fonts = await _fonts();
+  final logo = await PrintLogo.png();
   final doc = pw.Document(
     title: 'Invoice ${invoice.number}',
     author: from.issuerName,
     theme: fonts == null ? null : pw.ThemeData.withFont(base: fonts.$1, bold: fonts.$2),
   );
-  doc.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(48), build: (_) => _page(invoice, from)));
+  doc.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(48), build: (_) => _page(invoice, from, logo)));
   return doc.save();
 }
 
@@ -44,7 +47,7 @@ const _line = PdfColor.fromInt(0xFFE5E7EB);
 const _paper = PdfColor.fromInt(0xFFF6F8F6);
 const _red = PdfColor.fromInt(0xFFC62828);
 
-pw.Widget _page(SubscriptionInvoice i, BillingSettings from) {
+pw.Widget _page(SubscriptionInvoice i, BillingSettings from, Uint8List? logo) {
   final covers = i.periodEnd == null
       ? 'One time, from ${_longDay.format(i.periodStart)}'
       : '${_longDay.format(i.periodStart)} to ${_longDay.format(i.periodEnd!)}';
@@ -75,7 +78,14 @@ pw.Widget _page(SubscriptionInvoice i, BillingSettings from) {
           children: [
             pw.Expanded(
               child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                pw.Text(from.issuerName, style: pw.TextStyle(fontSize: 20, color: _green, fontWeight: pw.FontWeight.bold)),
+                if (logo != null) ...[
+                  // HealthProLogo.aspectRatio.
+                  pw.Image(pw.MemoryImage(logo), height: 42, width: 42 * 1169 / 375),
+                  pw.SizedBox(height: 8),
+                ],
+                if (logo == null || from.issuerName != 'Health Pro')
+                  pw.Text(from.issuerName,
+                      style: pw.TextStyle(fontSize: logo == null ? 20 : 12, color: logo == null ? _green : _ink, fontWeight: pw.FontWeight.bold)),
                 pw.SizedBox(height: 6),
                 lines([from.issuerAddress, from.issuerEmail, from.issuerPhone, if (from.taxNumber != null) 'TPN ${from.taxNumber}'],
                     size: 9.5),

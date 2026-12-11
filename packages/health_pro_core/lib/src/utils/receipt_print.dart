@@ -1,6 +1,24 @@
 import 'bhutan_time.dart';
 import 'formatters.dart';
 
+/// The Health Pro logo as a `data:` URI, for every printed bill: a print
+/// window is a blank page that can't load the app's pictures, so the logo
+/// goes inside it. Read once by PrintLogo.load (widgets/print_logo.dart);
+/// until then pages print without it.
+String? printLogoUri;
+
+/// The logo as an `<img>` [heightMm] tall (its width set too, so the page is
+/// laid out before the picture loads: a roll's length is measured then); ''
+/// until it's read. [thermal]: in greys, as a thermal printer prints it.
+String printLogoImg({double heightMm = 12, bool thermal = false}) {
+  final uri = printLogoUri;
+  if (uri == null) return '';
+  // HealthProLogo.aspectRatio.
+  final width = (heightMm * 1169 / 375).toStringAsFixed(1);
+  final grey = thermal ? 'filter: grayscale(1) contrast(1.4);' : '';
+  return '<img class="logo" alt="Health Pro" src="$uri" style="height: ${heightMm}mm; width: ${width}mm; $grey">';
+}
+
 /// The printer this device prints receipts on: a normal printer (a page),
 /// or a thermal receipt printer and the width of its roll. Each device keeps
 /// its own (receiptPrinterProvider).
@@ -34,8 +52,8 @@ typedef PrintedItem = ({String name, int quantity, int unitPrice});
 
 /// A receipt as it prints, whatever printed it: the place and how to reach
 /// it, its [title] and number and when, who and what for, the items sold,
-/// the sums before the total, the total, how it was paid, and a [note]
-/// (refunded, voided).
+/// the sums before the total, the total, how it was paid, a [note]
+/// (refunded, voided) and the [footer].
 class PrintedReceipt {
   final String place;
   final String? contact;
@@ -43,7 +61,14 @@ class PrintedReceipt {
 
   /// The receipt's number alone: '000012'.
   final String number;
+
+  /// What the number is: 'Receipt No.', 'Invoice No.'.
+  final String numberLabel;
   final DateTime at;
+
+  /// [at] prints with its time; a day alone (an invoice's date) without.
+  final bool withTime;
+  final String footer;
   final List<(String, String)> details;
   final List<PrintedItem> items;
   final List<(String, String)> sums;
@@ -59,6 +84,9 @@ class PrintedReceipt {
     required this.total,
     this.contact,
     this.title = 'Receipt',
+    this.numberLabel = 'Receipt No.',
+    this.withTime = true,
+    this.footer = 'Thank you! Please come again.',
     this.details = const [],
     this.items = const [],
     this.sums = const [],
@@ -106,11 +134,13 @@ String receiptHtml(PrintedReceipt receipt, ReceiptPrinter printer) {
       ? '<tr><th>Item</th><th class="q">Qty</th><th class="r">Amount</th></tr>'
       : '<tr><th>Item</th><th class="q">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>';
   final details = [
-    ('Receipt No.', r.number),
-    ('Date', '${formatDate(BhutanTime.toBhutan(r.at))}, ${formatTime(r.at)}'),
+    (r.numberLabel, r.number),
+    ('Date', r.withTime ? '${formatDate(BhutanTime.toBhutan(r.at))}, ${formatTime(r.at)}' : formatDate(r.at)),
     ...r.details,
   ];
+  final logo = printLogoImg(heightMm: roll58 ? 9 : 11, thermal: printer.isThermal);
   final body = '''<div class="paper">
+${logo.isEmpty ? '' : '<div class="c">$logo</div>'}
 <div class="c"><div class="place">${e(r.place)}</div>${r.contact == null ? '' : '<div class="small">${e(r.contact!)}</div>'}</div>
 <div class="title">${e(r.title.toUpperCase())}</div>
 <table class="kv">${rows(details)}</table>
@@ -122,7 +152,7 @@ ${r.sums.isEmpty ? '' : '<table class="kv">${rows(r.sums)}</table>'}
 <div class="double"></div>
 ${r.payment.isEmpty ? '' : '<table class="kv">${rows(r.payment)}</table><div class="rule"></div>'}
 ${r.note == null ? '' : '<div class="note">${e(r.note!.toUpperCase())}</div>'}
-<div class="c foot">Thank you! Please come again.<div class="small">Powered by Health Pro</div></div>
+<div class="c foot">${e(r.footer)}<div class="small">Powered by Health Pro</div></div>
 </div>''';
   final style = printer.isThermal
       ? '''
@@ -159,6 +189,7 @@ ${r.note == null ? '' : '<div class="note">${e(r.note!.toUpperCase())}</div>'}
 <style>$style
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   .c { text-align: center; }
+  .logo { display: inline-block; margin-bottom: 1.5mm; }
   .small { font-size: 0.85em; }
   .title { text-align: center; font-weight: 800; letter-spacing: 0.15em; margin: 2mm 0 1.5mm; padding: 1mm 0; }
   table { width: 100%; border-collapse: collapse; }
