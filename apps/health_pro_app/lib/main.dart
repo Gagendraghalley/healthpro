@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_membership/gym_membership.dart';
 import 'package:health_pro_core/health_pro_core.dart';
+import 'package:sales_counter/sales_counter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Every module in this build. Adding a service: its package, one line here,
@@ -9,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// app_modules (Admin -> Modules).
 const modules = <HealthProModule>[
   GymModule(),
+  SalesModule(),
 ];
 
 Future<void> main() async {

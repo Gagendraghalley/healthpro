@@ -53,6 +53,11 @@ abstract class HealthProModule {
   /// For players and members: what the module offers them.
   List<ModuleMenuItem> playerMenuItems([WidgetRef? ref]) => const [];
 
+  /// Where someone starts after signing in who runs no service and isn't on
+  /// the Health Pro team: the module's page of what they've joined (e.g. My
+  /// services). The first enabled module's wins; with none, My dashboard.
+  String? get memberHomeRoute => null;
+
   /// What the signed-in person is at each of this service's venues besides
   /// its staff (venue_staff gives those): e.g. a trainer a gym verified, a
   /// gym's member. The account menu and My dashboard show them by venue

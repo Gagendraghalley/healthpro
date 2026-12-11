@@ -189,6 +189,9 @@ class VenueDraft {
   final List<String> facilities;
   final List<String> videos;
 
+  /// The Health Pro plan its organisation goes on (registering only).
+  final String? planId;
+
   const VenueDraft({
     required this.type,
     required this.name,
@@ -207,6 +210,7 @@ class VenueDraft {
     this.openingHours,
     this.facilities = const [],
     this.videos = const [],
+    this.planId,
   });
 
   Map<String, dynamic> toJson() {
@@ -229,6 +233,7 @@ class VenueDraft {
       'opening_hours': openingHours?.toJson(),
       'facilities': facilities,
       'videos': videos,
+      if (planId != null) 'plan_id': planId,
     };
   }
 }

@@ -40,6 +40,9 @@ abstract final class CoreRoutes {
 
   /// The venue's organisation's roles, and what each may do there.
   static const venueRoles = '/manage/:id/roles';
+
+  /// The venue's organisation's plan and invoices, for its owners.
+  static const venuePlan = '/manage/:id/plan';
   static const venueRoleNew = '/manage/:id/roles/new';
   static const venueRole = '/manage/:id/roles/:roleId';
 
@@ -68,6 +71,12 @@ abstract final class CoreRoutes {
   /// What Health Pro offers organisations, as the Welcome page shows it.
   static const adminPlans = '/admin/plans';
 
+  /// What organisations paid Health Pro for their plans, split 80/20.
+  static const adminIncome = '/admin/income';
+
+  /// Each organisation's plan, where it stands, and its invoices.
+  static const adminBilling = '/admin/billing';
+
   static String adminUserFor(String id) => '/admin/users/$id';
 
   /// Users: everyone, or the people who work at [organisation]'s venues.
@@ -88,12 +97,18 @@ abstract final class CoreRoutes {
 
   static String adminOrganisationFor(String id) => '/admin/organisations/$id';
 
-  static String registerVenueFor(String type) => '/register-venue/$type';
+  /// Register a place of [type]; [plan] chosen already (from the Welcome page's plans).
+  static String registerVenueFor(String type, {String? plan}) =>
+      plan == null ? '/register-venue/$type' : '/register-venue/$type?plan=${Uri.encodeQueryComponent(plan)}';
+
+  /// Register your organisation, with [plan] chosen already.
+  static String registerVenueWithPlan(String plan) => '$registerVenue?plan=${Uri.encodeQueryComponent(plan)}';
   static String venueManageFor(String id) => '/manage/$id';
   static String editVenueFor(String id) => '/manage/$id/edit';
   /// With [open], that person (by user id) opens.
   static String venueStaffFor(String id, {String? open}) => withOpen('/manage/$id/staff', open);
   static String venueRolesFor(String id) => '/manage/$id/roles';
+  static String venuePlanFor(String id) => '/manage/$id/plan';
   static String venueRoleNewFor(String id) => '/manage/$id/roles/new';
   static String venueRoleFor(String id, String roleId) => '/manage/$id/roles/$roleId';
 

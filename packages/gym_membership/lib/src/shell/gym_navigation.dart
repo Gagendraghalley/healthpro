@@ -23,13 +23,9 @@ bool answersJoinRequests(VenueAccess a, GymSettings? settings) =>
     a.can(GymPermission.register) &&
     (settings == null || !settings.managersAnswerJoins || VenueRole.hasEverything(a.role) || a.role == VenueRole.manager);
 
-/// The menu groups' own colours, beside the brand's.
-const _violet = Color(0xFF7C5CDB);
-const _teal = Color(0xFF0E9384);
-
 /// Gym management's section of the side menu: the gym (with a switcher for
-/// someone at several), then its pages as their role there allows, in groups
-/// (Front desk, Requests, Training, Sales & money, Stock, Team & settings);
+/// someone at several), then its pages as their role there allows, in three
+/// groups (Front desk, Money, Team & settings);
 /// and its shortcuts. For someone with no gym yet, the way to set one up.
 ServiceNav gymNavigation(WidgetRef ref, String location,
     {required String name, required IconData icon, required Color color}) {
@@ -76,8 +72,9 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
   final followUps = a.can(GymPermission.register)
       ? (ref.watch(gymEnquiriesProvider(id)).valueOrNull ?? const <GymEnquiry>[]).where((e) => e.needsActionOn(today)).length
       : 0;
-  // Small groups, each opening and closing under its heading: the day's
-  // work first, then what's waiting, training, money, stock and the team.
+  // Three groups anyone can read, each opening and closing under its heading:
+  // the desk's day (people coming in, classes), money (what's paid, sold and
+  // bought), and the team and its settings. A count shows on a closed group.
   final sections = [
     NavSection(items: [
       NavDestination(
@@ -96,10 +93,6 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
         NavDestination(label: 'Members', icon: Icons.groups_outlined, art: Art3D.person, route: GymRoutes.membersFor(id), notUnder: [register]),
       if (a.can(GymPermission.register))
         NavDestination(label: 'Register member', icon: Icons.person_add_alt_1_outlined, art: Art3D.memo, route: register),
-      if (a.can(GymPermission.register))
-        NavDestination(label: 'Service QR code', icon: Icons.qr_code_2_rounded, art: Art3D.phoneScan, route: GymRoutes.gymQrFor(id)),
-    ]),
-    NavSection(title: 'Requests', icon: Icons.inbox_rounded, art: Art3D.inbox, color: BrandColors.amber, items: [
       if (answersJoins)
         NavDestination(
             label: 'Join requests',
@@ -107,13 +100,6 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
             art: Art3D.handshake,
             route: GymRoutes.requestsFor(id),
             badge: waiting),
-      if (a.can(GymPermission.payments))
-        NavDestination(
-            label: 'Payments to confirm',
-            icon: Icons.fact_check_outlined,
-            art: Art3D.creditCard,
-            route: GymRoutes.paymentsFor(id),
-            badge: toConfirm),
       if (a.can(GymPermission.register))
         NavDestination(
             label: 'Enquiries & trials',
@@ -121,10 +107,33 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
             art: Art3D.speechBalloon,
             route: GymRoutes.enquiriesFor(id),
             badge: followUps),
-    ]),
-    NavSection(title: 'Training', icon: Icons.directions_run_rounded, art: Art3D.runner, color: _violet, items: [
       if (a.can(GymPermission.classes))
         NavDestination(label: 'Classes', icon: Icons.event_note_outlined, art: Art3D.calendar, route: GymRoutes.classesFor(id)),
+      if (a.can(GymPermission.register))
+        NavDestination(label: 'Service QR code', icon: Icons.qr_code_2_rounded, art: Art3D.phoneScan, route: GymRoutes.gymQrFor(id)),
+    ]),
+    NavSection(title: 'Money', icon: Icons.account_balance_wallet_rounded, art: Art3D.moneyBag, color: BrandColors.green, items: [
+      if (a.can(GymPermission.payments))
+        NavDestination(
+            label: 'Payments to confirm',
+            icon: Icons.fact_check_outlined,
+            art: Art3D.creditCard,
+            route: GymRoutes.paymentsFor(id),
+            badge: toConfirm),
+      if (a.can(VenuePermission.income))
+        NavDestination(label: 'Payments & income', icon: Icons.payments_outlined, art: Art3D.coin, route: GymRoutes.incomeFor(id)),
+      if (a.can(VenuePermission.income))
+        NavDestination(label: 'Expenses & profit', icon: Icons.receipt_long_outlined, art: Art3D.receipt, route: GymRoutes.expensesFor(id)),
+      if (a.can(GymPermission.plans))
+        NavDestination(label: 'Memberships & packages', icon: Icons.sell_outlined, art: Art3D.tickets, route: GymRoutes.plansFor(id)),
+      if (a.can(GymPermission.plans))
+        NavDestination(label: 'Offers & discounts', icon: Icons.local_offer_outlined, art: Art3D.priceTag, route: GymRoutes.offersFor(id)),
+      if (a.can(GymPermission.inventory))
+        NavDestination(label: 'Suppliers', icon: Icons.storefront_outlined, art: Art3D.truck, route: GymRoutes.suppliersFor(id)),
+    ]),
+    NavSection(title: 'Team & settings', icon: Icons.settings_rounded, art: Art3D.gear, color: BrandColors.blue, items: [
+      if (a.can(VenuePermission.staff))
+        NavDestination(label: 'Staff', icon: Icons.badge_outlined, art: Art3D.officeWorker, route: CoreRoutes.venueStaffFor(id)),
       if (a.can(GymPermission.trainers))
         NavDestination(
             label: 'Trainers',
@@ -132,24 +141,6 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
             art: Art3D.biceps,
             route: GymRoutes.gymTrainersFor(id),
             badge: trainersWaiting),
-    ]),
-    NavSection(title: 'Sales & money', icon: Icons.account_balance_wallet_rounded, art: Art3D.moneyBag, color: BrandColors.green, items: [
-      if (a.can(GymPermission.plans))
-        NavDestination(label: 'Memberships & packages', icon: Icons.sell_outlined, art: Art3D.tickets, route: GymRoutes.plansFor(id)),
-      if (a.can(GymPermission.plans))
-        NavDestination(label: 'Offers & discounts', icon: Icons.local_offer_outlined, art: Art3D.priceTag, route: GymRoutes.offersFor(id)),
-      if (a.can(VenuePermission.income))
-        NavDestination(label: 'Payments & income', icon: Icons.payments_outlined, art: Art3D.coin, route: GymRoutes.incomeFor(id)),
-      if (a.can(VenuePermission.income))
-        NavDestination(label: 'Expenses & profit', icon: Icons.receipt_long_outlined, art: Art3D.receipt, route: GymRoutes.expensesFor(id)),
-    ]),
-    NavSection(title: 'Stock', icon: Icons.inventory_2_rounded, art: Art3D.package, color: _teal, items: [
-      if (a.can(GymPermission.inventory))
-        NavDestination(label: 'Suppliers', icon: Icons.storefront_outlined, art: Art3D.truck, route: GymRoutes.suppliersFor(id)),
-    ]),
-    NavSection(title: 'Team & settings', icon: Icons.settings_rounded, art: Art3D.gear, color: BrandColors.blue, items: [
-      if (a.can(VenuePermission.staff))
-        NavDestination(label: 'Staff', icon: Icons.badge_outlined, art: Art3D.officeWorker, route: CoreRoutes.venueStaffFor(id)),
       if (a.can(VenuePermission.roles))
         NavDestination(label: 'Roles & permissions', icon: Icons.verified_user_outlined, art: Art3D.key, route: CoreRoutes.venueRolesFor(id)),
       if (a.can(VenuePermission.edit))
@@ -158,6 +149,8 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
         NavDestination(label: 'Membership settings', icon: Icons.card_membership_rounded, art: Art3D.knobs, route: GymRoutes.settingsFor(id)),
       if (a.can(GymPermission.activity))
         NavDestination(label: 'Activity log', icon: Icons.manage_history_rounded, art: Art3D.notepad, route: GymRoutes.activityFor(id)),
+      if (a.role == 'owner')
+        NavDestination(label: 'Plan & billing', icon: Icons.workspace_premium_outlined, art: Art3D.receipt, route: CoreRoutes.venuePlanFor(id)),
     ]),
   ];
   return ServiceNav(

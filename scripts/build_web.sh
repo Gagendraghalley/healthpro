@@ -1,9 +1,3 @@
-#!/usr/bin/env bash
-# Builds the website into apps/health_pro_app/build/web, here or on a host
-# without Flutter (Cloudflare Pages fetches it first).
-# Settings: apps/health_pro_app/env.json when it's there (your computer);
-# otherwise the host's variables SUPABASE_URL and SUPABASE_ANON_KEY (and,
-# optionally, VAPID_PUBLIC_KEY for push notifications).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -236,6 +236,15 @@ ServiceNav? adminNav(PlatformAccess access, {int pending = 0}) {
         if (access.can(PlatformPermission.plans))
           const NavDestination(
               label: 'Organisation plans', icon: Icons.workspace_premium_outlined, art: Art3D.priceTag, route: CoreRoutes.adminPlans),
+        if (access.can(PlatformPermission.revenue))
+          const NavDestination(
+              label: 'Subscription income',
+              icon: Icons.account_balance_wallet_outlined,
+              art: Art3D.moneyBag,
+              route: CoreRoutes.adminIncome),
+        if (access.can(PlatformPermission.revenue))
+          const NavDestination(
+              label: 'Plans & invoices', icon: Icons.receipt_long_outlined, art: Art3D.receipt, route: CoreRoutes.adminBilling),
       ]),
     ],
   );
@@ -427,20 +436,12 @@ class _PlatformSidebarState extends ConsumerState<PlatformSidebar> {
                               onTap: () => _open(CoreRoutes.services),
                             ),
                           ],
-                          // Everyone's own: their dashboard (their QR code for
-                          // the front desk, and what the services keep for
-                          // them). Their alerts are the bell at the top.
-                          if (widget.platformPages ||
-                              widget.services.isNotEmpty ||
-                              widget.memberItems.isNotEmpty ||
-                              widget.admin != null)
-                            const SideNavHeading('My Health Pro'),
-                          SideNavTile(
-                            icon: Icons.dashboard_rounded,
-                            label: 'My dashboard',
-                            selected: location == CoreRoutes.myQr,
-                            onTap: () => _open(CoreRoutes.myQr),
-                          ),
+                          // Everyone's own pages, as the services give them
+                          // (My services, where they start, then Services). My
+                          // dashboard is no longer in the menu (the user's
+                          // call, 10 Dec 2026). Their alerts are the bell at
+                          // the top.
+                          if (widget.memberItems.isNotEmpty) const SideNavHeading('My Health Pro'),
                           for (final item in widget.memberItems)
                             SideNavTile(
                               icon: item.icon,
@@ -617,6 +618,10 @@ class SideNavTile extends StatefulWidget {
   final bool selected;
   final int badge;
 
+  /// A dot and a word at the end of the line (a cash drawer Open); folded, a
+  /// dot on the icon when it's on.
+  final NavStatus? status;
+
   /// The bar's and icon's colour when it's open: the service's.
   final Color accent;
 
@@ -633,6 +638,7 @@ class SideNavTile extends StatefulWidget {
     this.nested = false,
     this.selected = false,
     this.badge = 0,
+    this.status,
     this.accent = BrandColors.orange,
     this.external = false,
   });
@@ -655,6 +661,9 @@ class _SideNavTileState extends State<SideNavTile> {
     final iconColor = selected ? accent : text;
     final badgeColor = context.brand.accent;
     final badge = widget.badge;
+    final status = widget.status;
+    final lit = status?.on ?? false;
+    final statusColor = lit ? context.brand.success : ink.faint;
     final nested = widget.nested && !folded;
     final iconSize = nested ? _MenuGrid.childIcon : _MenuGrid.icon;
     final inset = nested ? _MenuGrid.childInset : _MenuGrid.inset;
@@ -664,7 +673,8 @@ class _SideNavTileState extends State<SideNavTile> {
     final Widget content;
     if (folded) {
       content = Center(
-        child: Badge(isLabelVisible: badge > 0, backgroundColor: badgeColor, smallSize: 8, child: glyph),
+        child: Badge(
+            isLabelVisible: badge > 0 || lit, backgroundColor: badge > 0 ? badgeColor : statusColor, smallSize: 8, child: glyph),
       );
     } else {
       content = Row(
@@ -692,6 +702,12 @@ class _SideNavTileState extends State<SideNavTile> {
           ),
           if (widget.external)
             Icon(Icons.open_in_new_rounded, size: 14, color: ink.dark ? Colors.white.withValues(alpha: 0.45) : ink.faint),
+          if (status != null) ...[
+            const SizedBox(width: 6),
+            Container(width: 6, height: 6, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)),
+            const SizedBox(width: 5),
+            Text(status.label, style: TextStyle(color: ink.label, fontSize: 12, fontWeight: FontWeight.w500)),
+          ],
           if (badge > 0)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
@@ -747,7 +763,7 @@ class _SideNavTileState extends State<SideNavTile> {
       child: Semantics(
         button: true,
         selected: selected,
-        label: folded ? (badge > 0 ? '${widget.label}, $badge' : widget.label) : null,
+        label: folded ? [widget.label, if (badge > 0) '$badge', if (status != null) status.label].join(', ') : null,
         child: folded ? Tooltip(message: widget.label, preferBelow: false, child: tile) : tile,
       ),
     );
@@ -793,6 +809,7 @@ class ServiceSection extends ConsumerWidget {
           nested: nested,
           external: d.isExternal,
           badge: d.badge,
+          status: d.status,
           accent: nav.color,
           selected: d.isOpenAt(location),
           onTap: () => _go(d),
@@ -814,7 +831,7 @@ class ServiceSection extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (scope != null)
-                    CollapsibleItem(index: line++, child: _ScopeSwitcher(scope: scope, color: nav.color, onOpen: onOpen)),
+                    CollapsibleItem(index: line++, child: _ScopeSwitcher(scope: scope, onOpen: onOpen)),
                   for (final s in nav.sections)
                     if (s.title == null)
                       for (final d in s.items) CollapsibleItem(index: line++, child: page(d))
@@ -854,8 +871,10 @@ class ServiceSection extends ConsumerWidget {
     );
   }
 
-  /// Folded: the service's icon; its pages in a menu beside it.
+  /// Folded: the service's icon, plain, on a soft square while it's in use;
+  /// its pages in a menu beside it.
   Widget _foldedTile(BuildContext context, bool active) {
+    final ink = SideInk.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Tooltip(
@@ -868,7 +887,13 @@ class ServiceSection extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Center(
-                  child: ServiceIconTile(icon: nav.icon, color: context.brand.themed(nav.color), filled: true, size: 38)),
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(color: active ? ink.sectionOpen : null, borderRadius: BorderRadius.circular(10)),
+                  child: Icon(nav.icon, size: 21, color: active ? ink.strong : ink.label),
+                ),
+              ),
             ),
           ),
         ),
@@ -898,7 +923,7 @@ class ServiceSection extends ConsumerWidget {
               enabled: false,
               height: 34,
               child: Row(children: [
-                Icon(s.icon ?? Icons.folder_outlined, size: 16, color: context.brand.themed(s.color ?? nav.color)),
+                Icon(s.icon ?? Icons.folder_outlined, size: 16, color: context.brand.muted),
                 const SizedBox(width: 8),
                 Text(s.title!, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
               ]),
@@ -912,9 +937,9 @@ class ServiceSection extends ConsumerWidget {
   }
 }
 
-/// A group's heading in a service's section: its icon on a tile of its
-/// colour (solid while one of its pages is open), its name in bold and a
-/// chevron; closed, its pages' counts together.
+/// A group's heading in a service's section: its icon, plain (darker while
+/// one of its pages is open), its name in bold and a chevron; closed, its
+/// pages' counts together.
 class _GroupHeading extends StatefulWidget {
   final NavSection section;
   final Color color;
@@ -959,16 +984,9 @@ class _GroupHeadingState extends State<_GroupHeading> {
                 children: [
                   // Flat, as every icon in the menu and on the pages (the 3D
                   // art is for search results and cards).
-                  AnimatedContainer(
-                    duration: Motion.of(context, Motion.hover),
-                    curve: Motion.ease,
-                    width: tile,
-                    height: tile,
-                    decoration: BoxDecoration(
-                      color: here ? color : color.withValues(alpha: ink.dark ? 0.2 : 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(s.icon ?? Icons.folder_outlined, size: 15, color: here ? Colors.white : color),
+                  SizedBox.square(
+                    dimension: tile,
+                    child: Center(child: Icon(s.icon ?? Icons.folder_outlined, size: 19, color: here ? ink.strong : ink.label)),
                   ),
                   const SizedBox(width: _MenuGrid.label - _MenuGrid.column - tile / 2),
                   Expanded(
@@ -1126,8 +1144,11 @@ class _ServiceHeaderState extends State<_ServiceHeader> {
                 padding: const EdgeInsets.fromLTRB(_MenuGrid.column - _tile / 2, 8, 10, 8),
                 child: Row(
                   children: [
-                    // Always glossy, the service's own 3D tile.
-                    ServiceIconTile(icon: nav.icon, color: context.brand.themed(nav.color), filled: true, size: _tile),
+                    // Plain, like every icon in the menu.
+                    SizedBox.square(
+                      dimension: _tile,
+                      child: Center(child: Icon(nav.icon, size: 20, color: widget.active || widget.open ? ink.strong : ink.label)),
+                    ),
                     const SizedBox(width: _MenuGrid.label - _MenuGrid.column - _tile / 2),
                     Expanded(
                       child: Column(
@@ -1182,10 +1203,9 @@ class _ServiceHeaderState extends State<_ServiceHeader> {
 /// another.
 class _ScopeSwitcher extends StatelessWidget {
   final ServiceScope scope;
-  final Color color;
   final ValueChanged<String> onOpen;
 
-  const _ScopeSwitcher({required this.scope, required this.color, required this.onOpen});
+  const _ScopeSwitcher({required this.scope, required this.onOpen});
 
   @override
   Widget build(BuildContext context) {
@@ -1195,7 +1215,6 @@ class _ScopeSwitcher extends StatelessWidget {
     // On the menu's grid: the initials on the icon column (inside the card's
     // edge), the name where every name starts.
     const avatar = 28.0;
-    final tile = ServiceIconTile.muted(context.brand.themed(color));
     final card = Container(
       margin: const EdgeInsets.only(bottom: 4),
       padding: const EdgeInsets.fromLTRB(_MenuGrid.column - avatar / 2 - 1, 8, 8, 8),
@@ -1206,25 +1225,17 @@ class _ScopeSwitcher extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // The gym's initials on a glossy 3D tile, like the service's.
+          // The organisation's initials on a plain square.
           Container(
             width: avatar,
             height: avatar,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: ServiceIconTile.gloss(tile),
+              color: ink.sectionOpen,
               borderRadius: BorderRadius.circular(8),
-              boxShadow: [
-                BoxShadow(color: tile.withValues(alpha: 0.28), blurRadius: 6, offset: const Offset(0, 2)),
-              ],
+              border: Border.all(color: ink.wellEdge),
             ),
-            foregroundDecoration: ServiceIconTile.shine(BorderRadius.circular(8)),
-            child: Text(initials,
-                style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11.5,
-                    shadows: ServiceIconTile.raised(tile, avatar))),
+            child: Text(initials, style: TextStyle(color: ink.strong, fontWeight: FontWeight.w700, fontSize: 11.5)),
           ),
           const SizedBox(width: _MenuGrid.label - _MenuGrid.column - avatar / 2),
           Expanded(

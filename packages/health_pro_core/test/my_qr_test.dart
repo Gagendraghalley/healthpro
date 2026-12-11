@@ -18,7 +18,7 @@ void main() {
     });
   });
 
-  testWidgets('My dashboard: their QR code on white in both themes, with their name, details and updates', (tester) async {
+  testWidgets('My dashboard: their greeting and updates; their QR code and details are on their profile', (tester) async {
     for (final (theme, size) in [(AppTheme.light, const Size(390, 844)), (AppTheme.dark, const Size(1440, 1000))]) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -37,27 +37,18 @@ void main() {
         child: MaterialApp(theme: theme, home: const MyQrScreen()),
       ));
       await tester.pumpAndSettle();
-      final qr = tester.widget<QrImageView>(find.byType(QrImageView));
-      expect(qr.backgroundColor, Colors.white);
-      expect(tester.getSize(find.byType(QrImageView)).width, 176, reason: 'small on the page; Enlarge shows it big');
-      expect(find.text('Sonam Choden'), findsNWidgets(2), reason: 'on the pass, and in My details');
-      for (final label in ['Enlarge', 'Copy', 'Share', 'Save', 'My details', 'sonam@x.bt', 'Not added']) {
-        expect(find.text(label), findsWidgets, reason: label);
+      expect(find.byType(QrImageView), findsNothing, reason: 'the QR code is on their profile');
+      for (final label in ['Enlarge', 'My details', 'Using your QR code', 'sonam@x.bt']) {
+        expect(find.text(label), findsNothing, reason: label);
       }
+      expect(find.textContaining('Your QR code is on your profile'), findsOneWidget);
       expect(find.text('Latest updates'), findsOneWidget);
       expect(find.text('1 new'), findsOneWidget, reason: 'beside the title');
       expect(find.text('1 new update'), findsNothing, reason: 'not on the welcome band: the bar has the bell');
       expect(find.text('Payment confirmed'), findsOneWidget);
       expect(find.textContaining(', Sonam'), findsOneWidget, reason: 'greeted by first name');
-      expect(find.text('Get a new QR code'), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
-    // Enlarge: the code big, for the desk's scanner.
-    await tester.ensureVisible(find.text('Enlarge'));
-    await tester.tap(find.text('Enlarge'));
-    await tester.pumpAndSettle();
-    expect(find.text('Show this at the front desk'), findsOneWidget);
-    expect(tester.getSize(find.byType(QrImageView).last).width, greaterThanOrEqualTo(260), reason: 'big enough to scan');
   });
 
   testWidgets('Install app: nothing outside a browser (the phone apps are installed already)', (tester) async {

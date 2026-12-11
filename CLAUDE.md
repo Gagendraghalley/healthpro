@@ -1,13 +1,16 @@
 # Health Pro
 
 One platform for every kind of health business in Bhutan (renamed from SportsHub; the repo folder is still `sporthubs`).
-Flutter app for web, Android and iOS. Supabase is the only backend. Gym membership is the only module, and it runs
+Flutter app for web, Android and iOS. Supabase is the only backend. Gym membership is the main module, and it runs
 every organisation type (gym, pool, cycling, wellness...): the `venue_types` master, Admin → Service types.
+Sales & counter runs beside it for every organisation (price list, cash shifts, sales); it serves no venue type.
 
 Dart pub workspace (`flutter pub get` once, at the root):
 - `apps/health_pro_app`: thin shell; `lib/main.dart` lists the modules.
 - `packages/health_pro_core`: the platform (auth, shell and menu, roles, venues, theme, widgets).
 - `packages/gym_membership`: the gym module. Imports only `health_pro_core`.
+- `packages/sales_counter`: Sales & counter (`/sales/:id...`). Imports only `health_pro_core`; never the gym module
+  (the gym Dashboard reads counter sales from `payments`, `module_key = 'sales_counter'`).
 
 ## Keep token use low
 - Don't explore to get oriented. Use the map below, `grep -rn` for the symbol, then Read only those lines (`offset`/`limit`).
@@ -50,11 +53,15 @@ packages/health_pro_core/lib/src/
   people/         my_qr_screen (My dashboard, /my-qr), person_qr
   theme/          brand.dart (BrandColors, LightColors, Brand.pick), app_theme, theme_mode, phone_size
   widgets/        dashboard_kit, motion (Motion, reduceMotion), common (AsyncValueView), feedback (runAction),
-                  data_grid, app_page, form_fields, searchable_dropdown, art3d (Art3D: 3D icons for search,
-                  shortcuts and cards, assets/icons3d/, Fluent Emoji 3D, MIT; every menu entry, ServiceAction and
-                  SearchHit gets an `art:`; the side menu and top bar draw the flat `icon`)
+                  data_grid, export_button (Export to Excel), app_page, form_fields, searchable_dropdown,
+                  art3d (Art3D: 3D icons for search, shortcuts and cards, assets/icons3d/, Fluent Emoji 3D, MIT; every
+                  menu entry, ServiceAction and SearchHit gets an `art:`; the side menu and top bar draw the flat `icon`)
   app_reviews/    Health Pro reviews (members review Health Pro; the team shows them on the Welcome page)
-  org_plans/      Organisation plans (the team sets them in Admin → Organisation plans; the Welcome page shows them)
+  org_plans/      Organisation plans (the team sets them in Admin → Organisation plans; the Welcome page shows them);
+                  subscription_income (what organisations paid Health Pro, split 80% Innovates / 20% developer;
+                  Admin → Subscription income; payments are voided, never changed or deleted);
+                  organisation_billing (each organisation's plan, invoices INV-0001, reminders; Admin → Plans &
+                  invoices, billing_screen in admin/), venue_plan_screen (owner's Plan & billing), invoice_pdf
   assistant/ push/ pwa/ notifications/ payments/ admin/ profiles/ utils/
 packages/gym_membership/lib/src/
   gym_routes.dart (every /gyms path), gym_module.dart, gym_permissions.dart

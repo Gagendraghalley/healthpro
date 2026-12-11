@@ -119,13 +119,13 @@ function joinDates(dates: string[]): string {
   return all.length <= 1 ? (all[0] ?? '') : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`;
 }
 
-interface Row {
+export interface Row {
   label: string;
   value: string;
   link?: { href: string; text: string } | null;
 }
 
-interface Layout {
+export interface Layout {
   subject: string;
   preheader: string;
   heading: string;
@@ -239,7 +239,12 @@ export function classEmail(kind: ClassEmailKind, d: ClassDetails, site: string):
       footer,
     };
   }
-  return { subject: layout.subject, text: text(greeting, layout), html: html(greeting, layout) };
+  return renderEmail(greeting, layout);
+}
+
+/** [l] as an email, plain text and HTML: the class emails' look, for the plan emails too. */
+export function renderEmail(greeting: string, l: Layout): RenderedEmail {
+  return { subject: l.subject, text: text(greeting, l), html: html(greeting, l) };
 }
 
 function text(greeting: string, l: Layout): string {

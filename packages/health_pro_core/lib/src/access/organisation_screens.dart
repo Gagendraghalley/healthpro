@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../admin/billing_screen.dart' show SetOrganisationPlanDialog;
 import '../masters/service_type_screens.dart' show ServiceTypeIcon;
+import '../org_plans/billing_widgets.dart';
+import '../org_plans/organisation_billing.dart';
+import '../org_plans/organisation_plans.dart';
+import '../utils/bhutan_time.dart';
 import '../router/core_routes.dart';
 import '../theme/brand.dart';
 import '../venues/venue.dart';
@@ -44,7 +49,7 @@ class _AdminOrganisationsScreenState extends ConsumerState<AdminOrganisationsScr
       builder: (context, access) => AppPage(
         title: 'Organisations',
         floatingActionButton: FloatingActionButton.extended(
-          onPressed: _new,
+          onPressed: () => _new(access.can(PlatformPermission.revenueRecord)),
           icon: const Icon(Icons.add_business_outlined),
           label: const Text('New organisation'),
         ),
@@ -92,17 +97,22 @@ class _AdminOrganisationsScreenState extends ConsumerState<AdminOrganisationsScr
     );
   }
 
-  Future<void> _new() async {
-    final draft = await showAppDialog<_OrganisationDraft>(context: context, builder: (_) => const _OrganisationDialog());
+  /// [canSetPlan]: the dialog offers the plan it goes on.
+  Future<void> _new(bool canSetPlan) async {
+    final draft =
+        await showAppDialog<_OrganisationDraft>(context: context, builder: (_) => _OrganisationDialog(canSetPlan: canSetPlan));
     if (draft == null || !mounted) return;
     String? id;
-    final ok = await runAction(context, () async {
+    await runAction(context, () async {
       id = await ref
           .read(accessRepositoryProvider)
           .saveOrganisation(name: draft.name, description: draft.description, serviceType: draft.serviceType);
+      if (draft.planId != null) await ref.read(organisationBillingRepositoryProvider).putOnPlan(id!, draft.planId!);
     }, success: 'Organisation made');
-    if (!ok || !mounted) return;
+    // Made, even if its plan wasn't set (the error says so): open it.
+    if (id == null || !mounted) return;
     ref.invalidate(organisationsProvider);
+    ref.invalidate(organisationBillingProvider);
     context.push(CoreRoutes.adminOrganisationFor(id!));
   }
 }
@@ -294,6 +304,10 @@ class AdminOrganisationScreen extends ConsumerWidget {
                           )
                         : _VenuesTable(venues: list, onMove: (v) => _moveOut(context, ref, org, v)),
                   ),
+                  if (access.can(PlatformPermission.revenue)) ...[
+                    const SectionTitle('Health Pro plan'),
+                    _PlanCard(organisationId: org.id, canEdit: access.can(PlatformPermission.revenueRecord)),
+                  ],
                   if (access.can(PlatformPermission.users) || access.can(PlatformPermission.roles))
                     const SectionTitle('People and roles'),
                   if (access.can(PlatformPermission.users))
@@ -483,7 +497,64 @@ class _OrganisationDraft {
   final String? description;
   final String serviceType;
 
-  const _OrganisationDraft(this.name, this.description, this.serviceType);
+  /// The plan a new one goes on from today, if chosen.
+  final String? planId;
+
+  const _OrganisationDraft(this.name, this.description, this.serviceType, [this.planId]);
+}
+
+/// The organisation's plan and where it stands, with Set plan; its invoices
+/// are under Admin -> Plans & invoices.
+class _PlanCard extends ConsumerWidget {
+  final String organisationId;
+  final bool canEdit;
+
+  const _PlanCard({required this.organisationId, required this.canEdit});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final brand = context.brand;
+    return AsyncValueView<List<OrganisationBilling>>(
+      value: ref.watch(organisationBillingProvider),
+      loading: const LoadingSkeleton.rows(),
+      onRetry: () => ref.invalidate(organisationBillingProvider),
+      data: (all) {
+        final org = all.where((o) => o.organisationId == organisationId).firstOrNull;
+        if (org == null) return const SizedBox.shrink();
+        return SectionCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Expanded(child: Text(org.planTitle, style: context.text.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+                PlanStandingChip(standing: org.standing),
+              ]),
+              if (org.hasPlan) Text(org.priceLabel, style: TextStyle(color: brand.body)),
+              const SizedBox(height: 4),
+              Text(planStandingLine(org, BhutanTime.today()), style: TextStyle(color: planStandingColor(context, org.standing))),
+              const SizedBox(height: 12),
+              Wrap(spacing: 10, runSpacing: 10, children: [
+                if (canEdit)
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final saved = await showAppDialog<bool>(context: context, builder: (_) => SetOrganisationPlanDialog(organisation: org));
+                      if (saved == true) ref.invalidate(organisationBillingProvider);
+                    },
+                    icon: const Icon(Icons.workspace_premium_outlined, size: 18),
+                    label: Text(org.hasPlan ? 'Change plan' : 'Set plan'),
+                  ),
+                TextButton.icon(
+                  onPressed: () => context.push(CoreRoutes.adminBilling),
+                  icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                  label: Text(org.openInvoices == 0 ? 'Plans & invoices' : '${org.openInvoices} open ${org.openInvoices == 1 ? 'invoice' : 'invoices'}'),
+                ),
+              ]),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// An organisation's name, its service type (one has to be chosen) and
@@ -491,7 +562,10 @@ class _OrganisationDraft {
 class _OrganisationDialog extends ConsumerStatefulWidget {
   final Organisation? current;
 
-  const _OrganisationDialog({this.current});
+  /// A new one: offer the plan it goes on.
+  final bool canSetPlan;
+
+  const _OrganisationDialog({this.current, this.canSetPlan = false});
 
   @override
   ConsumerState<_OrganisationDialog> createState() => _OrganisationDialogState();
@@ -502,6 +576,7 @@ class _OrganisationDialogState extends ConsumerState<_OrganisationDialog> {
   late final _name = TextEditingController(text: widget.current?.name ?? '');
   late final _description = TextEditingController(text: widget.current?.description ?? '');
   late String? _type = widget.current?.serviceType;
+  String? _plan;
 
   @override
   void dispose() {
@@ -540,6 +615,7 @@ class _OrganisationDialogState extends ConsumerState<_OrganisationDialog> {
                 maxLines: 3,
                 decoration: const InputDecoration(labelText: 'About it'),
               ),
+              if (widget.current == null && widget.canSetPlan) _planField(),
             ],
           ),
         ),
@@ -550,11 +626,34 @@ class _OrganisationDialogState extends ConsumerState<_OrganisationDialog> {
           onPressed: () {
             if (!_form.currentState!.validate()) return;
             final about = _description.text.trim();
-            Navigator.pop(context, _OrganisationDraft(_name.text.trim(), about.isEmpty ? null : about, _type!));
+            Navigator.pop(context, _OrganisationDraft(_name.text.trim(), about.isEmpty ? null : about, _type!, _plan));
           },
           child: Text(widget.current == null ? 'Make' : 'Save'),
         ),
       ],
+    );
+  }
+
+  /// The Health Pro plan a new one goes on from today, or none yet.
+  Widget _planField() {
+    final plans = ref.watch(allOrganisationPlansProvider).valueOrNull ?? const <OrganisationPlan>[];
+    return DropdownButtonFormField<String?>(
+      key: ValueKey('plans-${plans.length}'),
+      initialValue: _plan,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Health Pro plan',
+        helperText: 'From today, at its price. Change it, or its price, under Plans & invoices.',
+      ),
+      items: [
+        const DropdownMenuItem(value: null, child: Text('None yet')),
+        for (final p in plans)
+          DropdownMenuItem(
+            value: p.id,
+            child: Text([p.name, p.priceLabel, if (p.periodLabel != null) p.periodLabel!, if (!p.active) '(hidden)'].join(' ')),
+          ),
+      ],
+      onChanged: (v) => setState(() => _plan = v),
     );
   }
 

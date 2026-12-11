@@ -257,3 +257,243 @@ String greetingAt(DateTime bhutanNow) {
   if (bhutanNow.hour < 17) return 'Good afternoon';
   return 'Good evening';
 }
+
+// ─── The owner's dashboard ──────────────────────────────────────────────────
+
+/// What came in over the periods an owner watches: membership payments and
+/// the counter's sales (the Sales & counter module) together, completed
+/// payments only.
+class SalesPulse {
+  final int today;
+  final int yesterday;
+  final int countToday;
+
+  /// The last 7 days, today included.
+  final int week;
+
+  /// The 1st to today, and the same days of last month.
+  final int month;
+  final int lastMonthToDate;
+  final int membershipsMonth;
+  final int counterMonth;
+  final Map<PaymentMethod, int> monthByMethod;
+
+  /// Each of the last 7 days, oldest first.
+  final List<RevenuePoint> days;
+
+  const SalesPulse({
+    required this.today,
+    required this.yesterday,
+    required this.countToday,
+    required this.week,
+    required this.month,
+    required this.lastMonthToDate,
+    required this.membershipsMonth,
+    required this.counterMonth,
+    required this.monthByMethod,
+    required this.days,
+  });
+
+  /// Today against yesterday (0.12 is 12% more); null with nothing yesterday.
+  double? get dayChange => yesterday == 0 ? null : (today - yesterday) / yesterday;
+
+  /// This month so far against the same days of last month.
+  double? get monthChange => lastMonthToDate == 0 ? null : (month - lastMonthToDate) / lastMonthToDate;
+}
+
+SalesPulse salesPulse({required Iterable<Payment> memberships, Iterable<Payment> counter = const [], required DateTime today}) {
+  final paid = [...memberships, ...counter].where((p) => p.isCompleted).toList();
+  final counterIds = {for (final p in counter) p.id};
+  final yesterday = DateTime(today.year, today.month, today.day - 1);
+  final weekStart = DateTime(today.year, today.month, today.day - 6);
+  final monthStart = DateTime(today.year, today.month, 1);
+  final lastStart = DateTime(today.year, today.month - 1, 1);
+  final lastLength = DateTime(today.year, today.month, 0).day;
+  final lastEnd = DateTime(lastStart.year, lastStart.month, today.day < lastLength ? today.day : lastLength);
+  var onDay = 0, before = 0, count = 0, week = 0, month = 0, last = 0, members = 0, sold = 0;
+  final byMethod = <PaymentMethod, int>{};
+  for (final p in paid) {
+    final day = _bhutanDay(p.createdAt);
+    if (day == today) {
+      onDay += p.amount;
+      count++;
+    }
+    if (day == yesterday) before += p.amount;
+    if (!day.isBefore(weekStart) && !day.isAfter(today)) week += p.amount;
+    if (!day.isBefore(monthStart) && !day.isAfter(today)) {
+      month += p.amount;
+      byMethod[p.method] = (byMethod[p.method] ?? 0) + p.amount;
+      if (counterIds.contains(p.id)) {
+        sold += p.amount;
+      } else {
+        members += p.amount;
+      }
+    } else if (!day.isBefore(lastStart) && !day.isAfter(lastEnd)) {
+      last += p.amount;
+    }
+  }
+  return SalesPulse(
+    today: onDay,
+    yesterday: before,
+    countToday: count,
+    week: week,
+    month: month,
+    lastMonthToDate: last,
+    membershipsMonth: members,
+    counterMonth: sold,
+    monthByMethod: byMethod,
+    days: revenueSeries(paid, today, RevenueRange.week),
+  );
+}
+
+/// The member lists on the owner's dashboard.
+enum DeskList {
+  expiring('Expiring soon'),
+  expired('Expired'),
+  joined('New this month'),
+  all('All members');
+
+  const DeskList(this.label);
+  final String label;
+}
+
+/// One registered member with where their package stands, for the owner's
+/// dashboard lists.
+class DeskMember {
+  final String id;
+  final String name;
+  final String? phone;
+  final String? code;
+  final String? photoUrl;
+  final DateTime? joinedOn;
+
+  /// Their paid package that ends last: running, to come, or ended.
+  final GymSubscription? latest;
+
+  /// The last day paid for, renewals included, while one is running or to come.
+  final DateTime? paidUntil;
+
+  const DeskMember({
+    required this.id,
+    required this.name,
+    this.phone,
+    this.code,
+    this.photoUrl,
+    this.joinedOn,
+    this.latest,
+    this.paidUntil,
+  });
+
+  bool get isActive => paidUntil != null;
+
+  /// Days still paid for, [today] included: 1 on the last day.
+  int? daysLeftOn(DateTime today) => paidUntil == null ? null : BhutanTime.daysBetween(today, paidUntil!) + 1;
+
+  /// Days since their last package ended, when none runs now.
+  int? daysSinceEndOn(DateTime today) =>
+      paidUntil != null || latest?.endDate == null ? null : BhutanTime.daysBetween(latest!.endDate!, today);
+}
+
+/// Every registered member (and anyone with a package at the desk not in
+/// [registered] yet), with their package's standing on [today].
+List<DeskMember> deskMembers(Iterable<GymMember> registered, Iterable<GymSubscription> subs, DateTime today) {
+  final byMember = _byMember(subs);
+  DeskMember of(String id, String name, String? phone, String? code, String? photo, DateTime? joined) {
+    final list = byMember[id] ?? const <GymSubscription>[];
+    DateTime? until;
+    GymSubscription? latest;
+    for (final s in list) {
+      if ((s.isCurrentOn(today) || s.isUpcomingOn(today)) && (until == null || s.endDate!.isAfter(until))) until = s.endDate;
+      if ((s.status == SubscriptionStatus.active || s.status == SubscriptionStatus.expired) &&
+          s.endDate != null &&
+          (latest == null || s.endDate!.isAfter(latest.endDate!))) {
+        latest = s;
+      }
+    }
+    return DeskMember(
+        id: id, name: name, phone: phone, code: code, photoUrl: photo, joinedOn: joined, latest: latest, paidUntil: until);
+  }
+
+  final seen = <String>{};
+  return [
+    for (final m in registered)
+      if (seen.add(m.id)) of(m.id, m.fullName, m.phone, m.code, m.avatarUrl, m.joinedOn),
+    for (final e in byMember.entries)
+      if (seen.add(e.key))
+        of(e.key, e.value.first.memberDisplayName, e.value.first.memberPhone, e.value.first.memberCode, null, null),
+  ];
+}
+
+/// [members] in each list: packages ending within [within] days (soonest
+/// first), ended (latest first), joined this month (newest first), and
+/// everyone (A to Z).
+Map<DeskList, List<DeskMember>> deskLists(List<DeskMember> members, DateTime today, {int within = 30}) {
+  int byName(DeskMember a, DeskMember b) => a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  return {
+    DeskList.expiring: members.where((m) => m.isActive && m.daysLeftOn(today)! <= within).toList()
+      ..sort((a, b) => a.paidUntil!.compareTo(b.paidUntil!)),
+    DeskList.expired: members.where((m) => !m.isActive && m.latest != null).toList()
+      ..sort((a, b) => b.latest!.endDate!.compareTo(a.latest!.endDate!)),
+    DeskList.joined: members
+        .where((m) => m.joinedOn != null && m.joinedOn!.year == today.year && m.joinedOn!.month == today.month)
+        .toList()
+      ..sort((a, b) => b.joinedOn!.compareTo(a.joinedOn!)),
+    DeskList.all: [...members]..sort(byName),
+  };
+}
+
+/// Where the members stand on [today], for the dashboard's health bar.
+class MemberHealth {
+  final int healthy;
+  final int endingThisWeek;
+  final int expired;
+  final int noPackage;
+
+  const MemberHealth({required this.healthy, required this.endingThisWeek, required this.expired, required this.noPackage});
+
+  int get active => healthy + endingThisWeek;
+  int get total => healthy + endingThisWeek + expired + noPackage;
+}
+
+MemberHealth memberHealth(Iterable<DeskMember> members, DateTime today) {
+  var healthy = 0, ending = 0, expired = 0, none = 0;
+  for (final m in members) {
+    if (m.isActive) {
+      if (m.daysLeftOn(today)! <= 7) {
+        ending++;
+      } else {
+        healthy++;
+      }
+    } else if (m.latest != null) {
+      expired++;
+    } else {
+      none++;
+    }
+  }
+  return MemberHealth(healthy: healthy, endingThisWeek: ending, expired: expired, noPackage: none);
+}
+
+/// A package's sales this month.
+class PackageSales {
+  final String name;
+  final int sold;
+  final int amount;
+
+  const PackageSales({required this.name, required this.sold, required this.amount});
+}
+
+/// Packages sold (started or renewed) from the 1st to [today], best first.
+List<PackageSales> packageSalesThisMonth(Iterable<GymSubscription> subs, DateTime today) {
+  final monthStart = DateTime(today.year, today.month, 1);
+  final totals = <String, (int, int)>{};
+  for (final s in subs) {
+    final at = s.activatedAt;
+    if (at == null || (s.status != SubscriptionStatus.active && s.status != SubscriptionStatus.expired)) continue;
+    final day = _bhutanDay(at);
+    if (day.isBefore(monthStart) || day.isAfter(today)) continue;
+    final (n, a) = totals[s.planName] ?? (0, 0);
+    totals[s.planName] = (n + 1, a + s.price);
+  }
+  return [for (final e in totals.entries) PackageSales(name: e.key, sold: e.value.$1, amount: e.value.$2)]
+    ..sort((a, b) => b.amount != a.amount ? b.amount.compareTo(a.amount) : b.sold.compareTo(a.sold));
+}

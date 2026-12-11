@@ -29,7 +29,14 @@ abstract final class PlatformPermission {
   /// Set the plans and prices for organisations on the Welcome page.
   static const plans = 'plans.manage';
 
-  static const all = [users, roles, masters, venuesVerify, modules, organisations, errors, reviews, plans];
+  /// See what organisations paid Health Pro for their plans, and its split:
+  /// 80% Innovates, 20% the developer.
+  static const revenue = 'revenue.view';
+
+  /// Record a subscription payment, or void a wrong one.
+  static const revenueRecord = 'revenue.record';
+
+  static const all = [users, roles, masters, venuesVerify, modules, organisations, errors, reviews, plans, revenue, revenueRecord];
 }
 
 /// Running one venue (the core's; modules add their own, e.g. gym.check_in).

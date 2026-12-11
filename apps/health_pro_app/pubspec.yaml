@@ -18,6 +18,8 @@ dependencies:
   # Modules: add a package here and one line in lib/main.dart.
   gym_membership:
     path: ../../packages/gym_membership
+  sales_counter:
+    path: ../../packages/sales_counter
 
 dev_dependencies:
   flutter_test:

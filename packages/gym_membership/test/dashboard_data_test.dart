@@ -194,4 +194,42 @@ void main() {
     expect(greetingAt(DateTime(2026, 11, 7, 13)), 'Good afternoon');
     expect(greetingAt(DateTime(2026, 11, 7, 19)), 'Good evening');
   });
+
+  test("the owner's sales pulse: memberships and the counter, refunds left out", () {
+    Payment pay(String id, String module, int amount, int offset, {String status = 'completed'}) => Payment(
+          id: id,
+          venueId: 'g1',
+          moduleKey: module,
+          amount: amount,
+          method: PaymentMethod.cash,
+          status: status,
+          createdAt: bhutanMidnightUtc(day(offset)).add(const Duration(hours: 5)),
+        );
+    final p = salesPulse(
+      memberships: [pay('a', gymModuleKey, 1500, 0), pay('b', gymModuleKey, 3000, -1), pay('c', gymModuleKey, 1000, -40)],
+      counter: [pay('d', 'sales_counter', 200, 0), pay('e', 'sales_counter', 900, 0, status: 'refunded')],
+      today: today,
+    );
+    expect(p.today, 1700);
+    expect(p.countToday, 2);
+    expect(p.yesterday, 3000);
+    expect(p.week, 4700);
+    expect(p.membershipsMonth, 4500);
+    expect(p.counterMonth, 200);
+    expect(p.days.last.amount, 1700);
+  });
+
+  test("the owner's member lists", () {
+    final members = deskMembers(const [], [
+      sub('ending', from: -20, to: 2),
+      sub('later', from: -2, to: 40),
+      sub('gone', status: SubscriptionStatus.expired, from: -60, to: -5),
+    ], today);
+    final lists = deskLists(members, today);
+    expect([for (final m in lists[DeskList.expiring]!) m.id], ['ending']);
+    expect([for (final m in lists[DeskList.expired]!) m.id], ['gone']);
+    expect(lists[DeskList.expired]!.single.daysSinceEndOn(today), 5);
+    final health = memberHealth(members, today);
+    expect([health.healthy, health.endingThisWeek, health.expired, health.noPackage], [1, 1, 1, 0]);
+  });
 }

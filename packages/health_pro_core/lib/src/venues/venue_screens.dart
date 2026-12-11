@@ -7,6 +7,8 @@ import '../access/access.dart';
 import '../auth/auth_repository.dart';
 import '../module/module_providers.dart';
 import '../module/health_pro_module.dart';
+import '../org_plans/organisation_plans.dart';
+import '../org_plans/venue_plan_screen.dart' show PlanOptionCard;
 import '../router/core_routes.dart';
 import '../shell/app_shell.dart';
 import '../theme/brand.dart';
@@ -39,7 +41,10 @@ List<VenueType> registrableTypes(List<VenueType> types, List<HealthProModule> mo
 /// that the enabled modules run (a gym, a pool, a wellness centre...), as a
 /// grid of cards under a short header and what happens after registering.
 class RegisterVenueScreen extends ConsumerWidget {
-  const RegisterVenueScreen({super.key});
+  /// The plan chosen on the Welcome page, carried to the form.
+  final String? planId;
+
+  const RegisterVenueScreen({super.key, this.planId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -99,7 +104,7 @@ class RegisterVenueScreen extends ConsumerWidget {
                         _KindCard(
                           kind: kind,
                           onTap: () {
-                            final form = CoreRoutes.registerVenueFor(kind.key);
+                            final form = CoreRoutes.registerVenueFor(kind.key, plan: planId);
                             context.push(signedIn ? form : CoreRoutes.signInFor(form));
                           },
                         ),
@@ -275,7 +280,10 @@ class VenueFormScreen extends ConsumerStatefulWidget {
   final String? type;
   final String? venueId;
 
-  const VenueFormScreen({super.key, this.type, this.venueId}) : assert(type != null || venueId != null);
+  /// Registering: the plan chosen already (from the Welcome page).
+  final String? planId;
+
+  const VenueFormScreen({super.key, this.type, this.venueId, this.planId}) : assert(type != null || venueId != null);
 
   @override
   ConsumerState<VenueFormScreen> createState() => _VenueFormScreenState();
@@ -298,6 +306,10 @@ class _VenueFormScreenState extends ConsumerState<VenueFormScreen> {
   OpeningHours? _hours;
   List<String> _facilities = const [];
   List<String> _videos = const [];
+  late String? _plan = widget.planId;
+
+  /// Shown once they try to send it without a plan.
+  bool _planMissing = false;
   bool _filled = false;
   bool _busy = false;
 
@@ -349,10 +361,19 @@ class _VenueFormScreenState extends ConsumerState<VenueFormScreen> {
         openingHours: _hours,
         facilities: _facilities,
         videos: _videos,
+        planId: _editing ? null : _plan,
       );
 
   Future<void> _submit(String type) async {
+    final plans = _editing ? const <OrganisationPlan>[] : ref.read(shownOrganisationPlansProvider).valueOrNull ?? const [];
+    // A plan chosen once that's no longer offered is chosen again.
+    if (_plan != null && plans.isNotEmpty && !plans.any((p) => p.id == _plan)) _plan = null;
+    setState(() => _planMissing = plans.isNotEmpty && _plan == null);
     if (!_form.currentState!.validate()) return;
+    if (_planMissing) {
+      showFeedback(context, 'Choose your Health Pro plan.', problem: true);
+      return;
+    }
     if (!OpeningHoursEditor.valid(_hours)) {
       showFeedback(context, 'Check the opening hours: one closes before it opens.', problem: true);
       return;
@@ -497,6 +518,7 @@ class _VenueFormScreenState extends ConsumerState<VenueFormScreen> {
               maxLength: 1000,
               decoration: const InputDecoration(labelText: 'Cancellation and refund policy'),
             ),
+            if (!_editing) ..._planStep(context),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _busy ? null : () => _submit(type),
@@ -506,6 +528,39 @@ class _VenueFormScreenState extends ConsumerState<VenueFormScreen> {
         ),
       ),
     );
+  }
+
+  /// Registering: choose one of the plans Health Pro offers (when it offers
+  /// any). The organisation goes on it from today; the team sends invoices.
+  List<Widget> _planStep(BuildContext context) {
+    final brand = context.brand;
+    final plans = ref.watch(shownOrganisationPlansProvider).valueOrNull ?? const <OrganisationPlan>[];
+    if (plans.isEmpty) return const [];
+    return [
+      const SectionTitle('Your Health Pro plan'),
+      Text(
+        'What Health Pro costs your organisation. The Health Pro team sends your invoices, and you are reminded before '
+        'it runs out. To change it later, ask the team.',
+        style: TextStyle(color: brand.muted, height: 1.4),
+      ),
+      const SizedBox(height: 12),
+      for (final plan in plans)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: PlanOptionCard(
+            plan: plan,
+            selected: _plan == plan.id,
+            onTap: _busy
+                ? null
+                : () => setState(() {
+                      _plan = plan.id;
+                      _planMissing = false;
+                    }),
+          ),
+        ),
+      if (_planMissing)
+        Text('Choose your plan', style: TextStyle(color: brand.danger, fontSize: 12.5, fontWeight: FontWeight.w600)),
+    ];
   }
 }
 
@@ -962,6 +1017,16 @@ class VenueManageScreen extends ConsumerWidget {
                       title: 'Roles & permissions',
                       subtitle: 'Your organisation\'s roles, and what each can do',
                       onTap: () => context.push(CoreRoutes.venueRolesFor(venue.id)),
+                    ),
+                  ),
+                if (a.role == 'owner')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: MenuTile(
+                      icon: Icons.workspace_premium_outlined,
+                      title: 'Plan & billing',
+                      subtitle: 'Your Health Pro plan, its invoices and how to pay',
+                      onTap: () => context.push(CoreRoutes.venuePlanFor(venue.id)),
                     ),
                   ),
               ],

@@ -32,11 +32,11 @@ import '../widgets/motion.dart';
 import '../widgets/welcome_band.dart';
 import 'person_qr.dart';
 
-/// The signed-in person's own dashboard, where members and trainers start,
-/// for their own reference: their Health Pro QR code (to show at the front
-/// desk of any gym, enlarge, copy, share or save), their details, what each
-/// service keeps for them ([HealthProModule.buildMemberDashboard]: their
-/// gyms, packages and visits) and their latest updates.
+/// The signed-in person's own dashboard, where members and trainers start:
+/// where they're staff or a trainer, what each service keeps for them
+/// ([HealthProModule.buildMemberDashboard]: their gyms, packages and visits)
+/// and their latest updates. Their QR code and details are on their profile
+/// (Account, [MyQrSection]).
 class MyQrScreen extends ConsumerWidget {
   const MyQrScreen({super.key});
 
@@ -58,7 +58,7 @@ class _Dashboard extends ConsumerWidget {
 
   const _Dashboard({required this.me});
 
-  /// From this width the QR code stays at the side, the rest beside it.
+  /// From this width their roles sit at the side, the rest beside them.
   static const _besideFrom = 1000.0;
 
   /// [items] arriving one after another from [from], a gap between them.
@@ -80,7 +80,9 @@ class _Dashboard extends ConsumerWidget {
     // Their review of Health Pro, once they are a member somewhere.
     final review = [if (ref.watch(canReviewAppProvider).valueOrNull == true) const ReviewHealthProCard()];
     const start = Duration(milliseconds: 120);
-    final deep = DeepTone.of(context);
+    // Where they're what, once they're more than a member somewhere.
+    final myRoles = [if (roles != null && hasRolesBeyondMember(roles)) _MyRoles(groups: roles)];
+    final main = [...sections, ...review, const _Updates()];
     return ListView(
       padding: pagePadding(context),
       children: [
@@ -88,38 +90,24 @@ class _Dashboard extends ConsumerWidget {
         const SizedBox(height: 22),
         LayoutBuilder(
           builder: (context, constraints) {
-            final pass = _QrPass(me: me, deep: deep, roleLine: roles == null ? 'Health Pro member' : roleSummary(roles));
-            // Where they're what, once they're more than a member somewhere.
-            final myRoles = [if (roles != null && hasRolesBeyondMember(roles)) _MyRoles(groups: roles)];
-            if (constraints.maxWidth < _besideFrom) {
+            if (myRoles.isEmpty || constraints.maxWidth < _besideFrom) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: _arriving(from: start, [
-                  Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: pass)),
-                  ...myRoles,
-                  ...sections,
-                  ...review,
-                  const _Updates(),
-                  const _MyDetails(),
-                  const _QrTips(),
-                ]),
+                children: _arriving(from: start, [...myRoles, ...main]),
               );
             }
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: 330,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: _arriving(from: start, [pass, ...myRoles, const _MyDetails(), const _QrTips()]),
-                  ),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _arriving(from: start, main)),
                 ),
                 const SizedBox(width: 24),
-                Expanded(
+                SizedBox(
+                  width: 340,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: _arriving(from: start + Motion.stagger, [...sections, ...review, const _Updates()]),
+                    children: _arriving(from: start + Motion.stagger, myRoles),
                   ),
                 ),
               ],
@@ -128,6 +116,38 @@ class _Dashboard extends ConsumerWidget {
         ),
       ],
     );
+  }
+}
+
+/// Their QR code as a pass (enlarge, copy, share or save it) and how it
+/// works, getting a new one: on their profile (Account), not their
+/// dashboard. Beside each other on a wide page, one under the other on a
+/// phone.
+class MyQrSection extends ConsumerWidget {
+  const MyQrSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(myPersonProvider).valueOrNull;
+    if (me == null) return const SizedBox.shrink();
+    final roles = ref.watch(myRoleGroupsProvider);
+    final pass = _QrPass(me: me, deep: DeepTone.of(context), roleLine: roles == null ? 'Health Pro member' : roleSummary(roles));
+    return LayoutBuilder(builder: (context, constraints) {
+      if (constraints.maxWidth < 760) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 360), child: pass)),
+            const SizedBox(height: 20),
+            const _QrTips(),
+          ],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [SizedBox(width: 330, child: pass), const SizedBox(width: 20), const Expanded(child: _QrTips())],
+      );
+    });
   }
 }
 
@@ -148,7 +168,7 @@ class _Hero extends ConsumerWidget {
     return WelcomeBand(
       eyebrow: '${_weekdays[now.weekday - 1]}, ${formatDate(now)}',
       title: '${greeting(now)}, ${firstName(me.name)}',
-      subtitle: 'Your memberships, visits and updates in one place.',
+      subtitle: 'Your memberships, visits and updates in one place. Your QR code is on your profile.',
       leading: BandAvatar(
           initial: BandAvatar.initialOf(me.name),
           size: wide ? 68 : 52,
@@ -866,93 +886,6 @@ class _RoleChip extends StatelessWidget {
       ),
     );
     return route == null ? chip : Tooltip(message: 'Open as ${role.name.toLowerCase()}', child: chip);
-  }
-}
-
-/// What Health Pro knows them by: their name, email, phone and dzongkhag,
-/// and the way to change them.
-class _MyDetails extends ConsumerWidget {
-  const _MyDetails();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(myProfileProvider).valueOrNull;
-    if (profile == null) return const SizedBox.shrink();
-    final rows = [
-      _Detail(icon: Icons.badge_outlined, label: 'Name', value: profile.displayName),
-      _Detail(icon: Icons.mail_outline_rounded, label: 'Email', value: profile.email),
-      _Detail(icon: Icons.phone_outlined, label: 'Phone', value: profile.phone),
-      _Detail(icon: Icons.place_outlined, label: 'Dzongkhag', value: profile.dzongkhag),
-    ];
-    return ConsoleCard(
-      icon: Icons.person_outline_rounded,
-      title: 'My details',
-      trailing: ConsoleLink(label: 'Edit', onPressed: () => context.go(CoreRoutes.editProfile)),
-      child: Column(
-        children: [
-          for (final (i, row) in rows.indexed) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, color: context.brand.glassBorder),
-            row,
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// A detail: what it is, small, over its value ('Not added' in grey without
-/// one).
-class _Detail extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String? value;
-
-  const _Detail({required this.icon, required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = ConsoleInk.of(context);
-    final brand = context.brand;
-    final has = value != null && value!.trim().isNotEmpty;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: brand.accent.withValues(alpha: ink.dark ? 0.14 : 0.08),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, size: 18, color: ink.dark ? brand.accent : brand.accentText),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(color: brand.muted, fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 0.2),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  has ? value!.trim() : 'Not added',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: has ? ink.heading : brand.muted,
-                    fontSize: 14.5,
-                    fontWeight: has ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

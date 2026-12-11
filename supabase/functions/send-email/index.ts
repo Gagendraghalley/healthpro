@@ -1,6 +1,8 @@
 // Sends the emails the database queues (private.email_outbox, migration
 // 20261119000001): about a class someone has a place in, when it's booked,
-// changed by the gym, or cancelled by the gym.
+// changed by the gym, or cancelled by the gym; and to an organisation's
+// owners about its Health Pro plan (20261211000001): an invoice, and the
+// plan running out.
 //
 //   { send: true }    -> { sent, failed }   (the database, when it queues some)
 //   { setup: true }   -> { configured }     (scripts/deploy_supabase.sh, each deploy)
@@ -19,6 +21,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { deliver, type Outgoing, SmtpSession, smtpFromEnv } from '../_shared/smtp.ts';
 import { classEmail, type ClassDetails, type ClassEmailKind } from './class_emails.ts';
+import { planEmail, type PlanEmailKind } from './plan_emails.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -26,8 +29,8 @@ const json = (body: unknown, status = 200) =>
 interface Queued {
   id: string;
   to: string;
-  kind: ClassEmailKind;
-  data: ClassDetails;
+  kind: ClassEmailKind | PlanEmailKind;
+  data: Record<string, unknown>;
 }
 
 Deno.serve(async (req) => {
@@ -71,7 +74,10 @@ Deno.serve(async (req) => {
     const unreadable: { id: string; error: string }[] = [];
     for (const q of batch) {
       try {
-        outgoing.push({ id: q.id, mail: { to: q.to, ...classEmail(q.kind, q.data, site) } });
+        const mail = q.kind === 'plan_invoice' || q.kind === 'plan_reminder'
+          ? planEmail(q.kind, q.data as never, site)
+          : classEmail(q.kind, q.data as unknown as ClassDetails, site);
+        outgoing.push({ id: q.id, mail: { to: q.to, ...mail } });
       } catch (e) {
         unreadable.push({ id: q.id, error: `Could not write it: ${e instanceof Error ? e.message : e}` });
       }

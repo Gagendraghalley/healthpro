@@ -22,7 +22,10 @@
 # cancelled on its own through class_days_test.sql, and organisation types (a pool or a
 # yoga studio run like a gym) through organisation_types_test.sql, and members' reviews of Health Pro
 # (shown or hidden by the team) through app_reviews_test.sql, and the plans for organisations on the
-# Welcome page through organisation_plans_test.sql.
+# Welcome page through organisation_plans_test.sql, and the Sales & counter module (price list, cash shifts,
+# sales and voids) through sales_counter_test.sql, and what organisations pay Health Pro for their plans (split
+# 80% Innovates, 20% the developer; voided, never changed) through subscription_income_test.sql, and each organisation's
+# plan, its invoices and the reminders before it runs out through organisation_billing_test.sql.
 # Needs PostgreSQL 14+ installed (brew install postgresql). Touches nothing else.
 #
 #   scripts/test_database.sh
@@ -72,5 +75,8 @@ db -f tests/database/delete_member_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASS
 db -f tests/database/organisation_types_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/app_reviews_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/organisation_plans_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/sales_counter_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/subscription_income_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/organisation_billing_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 echo "Applying supabase/seed.sql (local test data)"
 db -f supabase/seed.sql

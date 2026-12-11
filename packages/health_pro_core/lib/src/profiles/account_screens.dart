@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../auth/auth_repository.dart';
 import '../legal/legal_pages.dart';
+import '../people/my_qr_screen.dart';
 import '../router/core_routes.dart';
 import '../theme/brand.dart';
 import '../theme/theme_mode.dart';
@@ -21,8 +22,9 @@ import 'profile.dart';
 import 'profile_repository.dart';
 
 /// The signed-in user's page: who they are (a cover in their theme's colours,
-/// their initials, member code and details), how the app looks, signing out
-/// and deleting the account.
+/// their initials, member code and details), their Health Pro QR code (to
+/// show at any service's front desk), how the app looks, signing out and
+/// deleting the account.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
@@ -42,10 +44,12 @@ class AccountScreen extends ConsumerWidget {
           padding: pagePadding(context),
           children: [
             const FadeSlideIn(
-              child: _Heading(title: 'Account settings', note: 'Your profile, how Health Pro looks, and signing in.'),
+              child: _Heading(title: 'Account settings', note: 'Your profile, your QR code, how Health Pro looks, and signing in.'),
             ),
             if (p != null) ...[
               FadeSlideIn(delay: const Duration(milliseconds: 60), child: _ProfileHero(profile: p)),
+              gap,
+              const FadeSlideIn(delay: Duration(milliseconds: 90), child: MyQrSection()),
               gap,
             ],
             LayoutBuilder(

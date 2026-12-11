@@ -156,27 +156,32 @@ class GymModule extends HealthProModule {
   @override
   Widget? buildMemberDashboard(BuildContext context) => const MyGymsDashboard();
 
-  /// A person's own pages, in the side menu under their dashboard: Find
-  /// services (every organisation on Health Pro, to join with their one
-  /// account), My gym (the places they've joined, in full), and a trainer's
-  /// page.
+  /// Where someone who runs no service starts after signing in: My services.
+  @override
+  String get memberHomeRoute => GymRoutes.my;
+
+  /// A person's own pages, in the side menu under My Health Pro: My services
+  /// (the places they've joined, in full; where they start), Services (every
+  /// organisation on Health Pro, to join with their one account), and a
+  /// trainer's pages.
   @override
   List<ModuleMenuItem> playerMenuItems([WidgetRef? ref]) {
     final training = ref?.watch(myTrainingProvider).valueOrNull;
     return [
-      const ModuleMenuItem(
-        title: 'Services',
-        subtitle: 'Services, pools, cycling, wellness and more near you: join any with your one account',
-        icon: Icons.travel_explore_rounded,
-        art: Art3D.magnifier,
-        route: GymRoutes.gyms,
-      ),
+      // My services first: where people start (memberHomeRoute).
       const ModuleMenuItem(
         title: 'My services',
         subtitle: "Every service you've joined: your package and days left, photos, where it is and its trainers",
         icon: Icons.fitness_center_rounded,
         art: Art3D.liftingWeights,
         route: GymRoutes.my,
+      ),
+      const ModuleMenuItem(
+        title: 'Services',
+        subtitle: 'Services, pools, cycling, wellness and more near you: join any with your one account',
+        icon: Icons.travel_explore_rounded,
+        art: Art3D.magnifier,
+        route: GymRoutes.gyms,
       ),
       if (training?.profile != null)
         ModuleMenuItem(

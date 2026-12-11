@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 import 'package:health_pro_core/src/profiles/account_screens.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Account extends Fake implements ProfileRepository {
@@ -26,7 +27,8 @@ class _Account extends Fake implements ProfileRepository {
 void main() {
   const me = Profile(id: 'u1', fullName: 'Pema Dorji', role: 'user', memberCode: '4K7P9Q', email: 'pema@sportshub.bt');
 
-  Future<void> show(WidgetTester tester, Widget page, Size size, {Profile profile = me, _Account? account, bool router = false}) async {
+  Future<void> show(WidgetTester tester, Widget page, Size size,
+      {Profile profile = me, _Account? account, bool router = false, ThemeData? theme}) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -36,6 +38,8 @@ void main() {
         myProfileProvider.overrideWith((ref) async => profile),
         currentUserIdProvider.overrideWithValue('u1'),
         profileRepositoryProvider.overrideWithValue(account ?? _Account()),
+        myPersonProvider.overrideWith((ref) async => const MyPerson(id: 'p1', qrToken: 'abc', name: 'Pema Dorji')),
+        enabledModulesProvider.overrideWith((ref) async => const <HealthProModule>[]),
       ],
       child: router
           ? MaterialApp.router(
@@ -45,7 +49,7 @@ void main() {
                 GoRoute(path: CoreRoutes.account, builder: (_, __) => const Text('Account page')),
               ]),
             )
-          : MaterialApp(theme: AppTheme.light, home: page),
+          : MaterialApp(theme: theme ?? AppTheme.light, home: page),
     ));
     await tester.pumpAndSettle();
   }
@@ -62,9 +66,30 @@ void main() {
     });
   }
 
+  testWidgets('Account: their QR code on white in both themes, to enlarge, copy, share or save', (tester) async {
+    for (final (theme, size) in [(AppTheme.light, const Size(390, 1800)), (AppTheme.dark, const Size(1440, 1800))]) {
+      await show(tester, const AccountScreen(), size, theme: theme);
+      final qr = tester.widget<QrImageView>(find.byType(QrImageView));
+      expect(qr.backgroundColor, Colors.white);
+      expect(tester.getSize(find.byType(QrImageView)).width, 176, reason: 'small on the page; Enlarge shows it big');
+      for (final label in ['Enlarge', 'Copy', 'Share', 'Save', 'Using your QR code', 'Get a new QR code']) {
+        expect(find.text(label), findsWidgets, reason: label);
+      }
+      expect(tester.takeException(), isNull);
+    }
+    // Enlarge: the code big, for the desk's scanner.
+    await tester.ensureVisible(find.text('Enlarge'));
+    await tester.tap(find.text('Enlarge'));
+    await tester.pumpAndSettle();
+    expect(find.text('Show this at the front desk'), findsOneWidget);
+    expect(tester.getSize(find.byType(QrImageView).last).width, greaterThanOrEqualTo(260), reason: 'big enough to scan');
+  });
+
   for (final width in [1180.0, 390.0]) {
     testWidgets('Account: the terms and privacy row opens each over the page at $width wide', (tester) async {
       await show(tester, const AccountScreen(), Size(width, 1800));
+      // Under the QR code, further down on a phone.
+      await tester.scrollUntilVisible(find.text('Terms and privacy'), 300, scrollable: find.byType(Scrollable).first);
       expect(find.text('Terms and privacy'), findsOneWidget);
       final privacy = find.widgetWithText(OutlinedButton, 'Privacy policy');
       await tester.ensureVisible(privacy);

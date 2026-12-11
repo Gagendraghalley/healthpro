@@ -331,10 +331,10 @@ void main() {
     ], at: '/gyms/${nav.gymId}/manage');
     await nav.openGym(tester);
     // Closed, its group counts those waiting; open, the page does.
-    expect(nav.groupBadge('Training', 1), findsOneWidget);
-    await nav.openGroup(tester, 'Training');
+    expect(nav.groupBadge('Team & settings', 1), findsOneWidget);
+    await nav.openGroup(tester, 'Team & settings');
     expect(nav.inMenu('Trainers'), findsOneWidget);
-    expect(nav.groupBadge('Training', 1), findsNothing);
+    expect(nav.groupBadge('Team & settings', 1), findsNothing);
     expect(nav.inMenu('Trainer profile'), findsOneWidget);
   });
 

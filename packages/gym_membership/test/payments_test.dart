@@ -228,9 +228,10 @@ void main() {
         gymSettingsProvider.overrideWith((ref, id) async => GymSettings.defaults(id)),
       ]);
       await nav.openGym(tester);
-      expect(nav.groupBadge('Requests', 2), findsOneWidget, reason: 'closed, its group counts them');
-      await nav.openGroup(tester, 'Requests');
+      expect(nav.groupBadge('Money', 2), findsOneWidget, reason: 'closed, its group counts them');
+      await nav.openGroup(tester, 'Money');
       expect(nav.inMenu('Payments to confirm'), findsOneWidget);
+      await nav.openGroup(tester, 'Front desk');
       expect(nav.inMenu('Join requests'), findsOneWidget);
       await nav.openGroup(tester, 'Team & settings');
       expect(nav.inMenu('Membership settings'), findsOneWidget);
@@ -244,8 +245,12 @@ void main() {
         gymSettingsProvider.overrideWith((ref, id) async => GymSettings(venueId: id, joinApproval: JoinApproval.managers)),
       ], at: '/gyms/${nav.gymId}/manage');
       await nav.openGym(tester);
-      await nav.openGroup(tester, 'Requests');
+      await nav.openGroup(tester, 'Money');
       expect(nav.inMenu('Payments to confirm'), findsOneWidget, reason: 'they take payments');
+      // Their role says 'Front desk' too, over the gym; the group's heading is below.
+      await tester.tap(nav.inMenu('Front desk').last);
+      await tester.pumpAndSettle();
+      expect(nav.inMenu('Check-in'), findsOneWidget);
       expect(nav.inMenu('Join requests'), findsNothing);
       expect(nav.inMenu('Membership settings'), findsNothing, reason: "they don't edit the gym");
     });

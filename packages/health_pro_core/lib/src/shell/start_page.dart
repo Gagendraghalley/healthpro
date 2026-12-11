@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../access/access.dart';
 import '../access/access_repository.dart';
+import '../module/health_pro_module.dart';
 import '../module/module_providers.dart';
 import '../router/core_routes.dart';
 import '../venues/venue_repository.dart';
@@ -19,18 +20,24 @@ import 'service_nav.dart';
 bool hasPlatformPages(PlatformAccess access) => access.isActive && access.isSuperAdmin;
 
 /// Where someone starts who isn't the super admin: the first page they've
-/// been given (a service they work in, then Administration), or, for a
-/// member, their Health Pro QR code, to show at the front desk. Null while
-/// that's still loading.
+/// been given (a service they work in, so an owner lands on their business's
+/// Dashboard; then Administration), or, for everyone else, My services (a
+/// module's [HealthProModule.memberHomeRoute], the user's call, 10 Dec 2026);
+/// My dashboard only with no module offering one. Null while any of that is
+/// still loading, a reload too: just after signing in, the list from before
+/// (none) would send an owner to My services.
 String? assignedStart(WidgetRef ref) {
   final access = ref.watch(myAccessProvider);
   final venues = ref.watch(myVenuesProvider);
   final modules = ref.watch(enabledModulesProvider);
-  if ([access, venues, modules].any((v) => v.isLoading && !v.hasValue)) return null;
+  if ([access, venues, modules].any((v) => v.isLoading)) return null;
   for (final s in serviceNavs(ref, CoreRoutes.home)) {
     if (s.nav.isSetUp && s.nav.homeRoute != null) return s.nav.homeRoute;
   }
-  return adminNav(access.valueOrNull ?? PlatformAccess.none)?.homeRoute ?? CoreRoutes.myQr;
+  final memberHome = (modules.valueOrNull ?? const <HealthProModule>[])
+      .map((m) => m.memberHomeRoute)
+      .firstWhere((r) => r != null, orElse: () => null);
+  return adminNav(access.valueOrNull ?? PlatformAccess.none)?.homeRoute ?? memberHome ?? CoreRoutes.myQr;
 }
 
 /// One of the platform's own pages: the super admin sees [child]; anyone

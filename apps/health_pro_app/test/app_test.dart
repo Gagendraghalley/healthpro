@@ -51,8 +51,13 @@ class FakeProfiles extends Fake implements ProfileRepository {
 }
 
 class FakeVenues extends Fake implements VenueRepository {
+  FakeVenues({this.owner = false});
+
+  /// Whether the signed-in person owns Peak Fitness.
+  final bool owner;
+
   @override
-  Future<List<MyVenue>> myVenues() async => const [];
+  Future<List<MyVenue>> myVenues() async => owner ? [MyVenue(peak, VenueRole.owner)] : const [];
 
   static final peak = Venue.fromJson({
     'id': 'g1',
@@ -93,7 +98,8 @@ class FakeAccess extends Fake implements AccessRepository {
   Future<PlatformAccess> myAccess() async => PlatformAccess(isSuperAdmin: superAdmin, isActive: true, permissions: const {});
 }
 
-Future<ProviderContainer> pumpApp(WidgetTester tester, {String? userId, bool gymOn = true, bool superAdmin = false}) async {
+Future<ProviderContainer> pumpApp(WidgetTester tester,
+    {String? userId, bool gymOn = true, bool superAdmin = false, bool owner = false}) async {
   tester.view.physicalSize = const Size(900, 3000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -104,7 +110,7 @@ Future<ProviderContainer> pumpApp(WidgetTester tester, {String? userId, bool gym
     authRepositoryProvider.overrideWithValue(FakeAuth(userId)),
     moduleRepositoryProvider.overrideWithValue(FakeModules(gymOn: gymOn)),
     profileRepositoryProvider.overrideWithValue(FakeProfiles()),
-    venueRepositoryProvider.overrideWithValue(FakeVenues()),
+    venueRepositoryProvider.overrideWithValue(FakeVenues(owner: owner)),
     gymRepositoryProvider.overrideWithValue(FakeGym()),
     notificationRepositoryProvider.overrideWithValue(FakeNotifications()),
     accessRepositoryProvider.overrideWithValue(FakeAccess(superAdmin: superAdmin)),
@@ -207,15 +213,20 @@ void main() {
     expect(find.textContaining('Work at a service?'), findsOneWidget);
   });
 
-  testWidgets("anyone else given nothing (a member) starts at their QR code, without the platform's pages", (tester) async {
+  testWidgets("anyone else given nothing (a member) starts at My services, without the platform's pages", (tester) async {
     final container = await pumpApp(tester, userId: 'u1');
     final router = container.read(appRouterProvider);
-    expect(router.routerDelegate.currentConfiguration.uri.path, CoreRoutes.myQr);
+    expect(router.routerDelegate.currentConfiguration.uri.path, GymRoutes.my);
     expect(find.text('Overview'), findsNothing);
     expect(find.text('Set up your service'), findsNothing);
     router.go(CoreRoutes.services);
     await tester.pumpAndSettle();
-    expect(router.routerDelegate.currentConfiguration.uri.path, CoreRoutes.myQr, reason: "My services is the super admin's");
+    expect(router.routerDelegate.currentConfiguration.uri.path, GymRoutes.my, reason: "Modules is the super admin's");
+  });
+
+  testWidgets("an owner starts at their business's Dashboard, not My services", (tester) async {
+    final container = await pumpApp(tester, userId: 'u1', owner: true);
+    expect(container.read(appRouterProvider).routerDelegate.currentConfiguration.uri.path, GymRoutes.dashboardFor('g1'));
   });
 
   testWidgets('pages of a module that is off send users to their start', (tester) async {
@@ -223,10 +234,10 @@ void main() {
     container.read(appRouterProvider).go(GymRoutes.gyms);
     await tester.pumpAndSettle();
     expect(container.read(appRouterProvider).routerDelegate.currentConfiguration.uri.path, CoreRoutes.myQr,
-        reason: 'home, which for someone given nothing is their QR code');
+        reason: 'home: with the gym module off, nothing offers My services, so My dashboard');
   });
 
-  test('main.dart registers the gym service', () {
-    expect(modules.map((m) => m.key), ['gym_membership']);
+  test('main.dart registers the gym service, then Sales & counter', () {
+    expect(modules.map((m) => m.key), ['gym_membership', 'sales_counter']);
   });
 }

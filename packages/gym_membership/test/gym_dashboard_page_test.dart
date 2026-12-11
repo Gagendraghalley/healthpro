@@ -3,10 +3,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_membership/gym_membership.dart';
 import 'package:gym_membership/src/dashboard/gym_dashboard_page.dart';
+import 'package:gym_membership/src/data/follow_ups.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
-/// A gym with a few members, a week of check-ins and payments, as the
-/// database would give them: no Supabase needed.
+/// Sales & counter, turned on (its own package; only its key matters here).
+class _Counter extends HealthProModule {
+  const _Counter();
+  @override
+  String get key => 'sales_counter';
+  @override
+  String get name => 'Sales & counter';
+  @override
+  String get description => 'The counter';
+  @override
+  IconData get icon => Icons.point_of_sale_rounded;
+}
+
+/// A gym with four registered members (one package ending in 3 days, one in
+/// 20, one ended, one with only a request), a week of check-ins, membership
+/// payments and a sale at the counter, as the database would give them: no
+/// Supabase needed.
 List<Override> sampleGym({required String role, bool newGym = false}) {
   final today = BhutanTime.today();
   DateTime day(int offset) => DateTime(today.year, today.month, today.day + offset);
@@ -18,13 +34,14 @@ List<Override> sampleGym({required String role, bool newGym = false}) {
     'verification_status': 'verified',
     'created_at': '2026-11-01T00:00:00Z',
   });
-  GymSubscription sub(String id, String name, String status, int? from, int? to, {int activatedDaysAgo = 3}) =>
+  GymSubscription sub(String id, String member, String name, String status, int? from, int? to, {int activatedDaysAgo = 0}) =>
       GymSubscription(
         id: id,
         venueId: 'g1',
-        memberId: name,
-        gymMemberId: name,
+        memberId: member,
+        gymMemberId: member,
         memberName: name,
+        memberPhone: '+9751712345${id.substring(1)}',
         planName: 'Monthly',
         durationDays: 30,
         price: 1500,
@@ -35,38 +52,46 @@ List<Override> sampleGym({required String role, bool newGym = false}) {
         activatedAt: status == SubscriptionStatus.pending ? null : DateTime.now().toUtc().subtract(Duration(days: activatedDaysAgo)),
       );
   final subs = [
-    sub('s1', 'Tshering Wangchuk', SubscriptionStatus.active, -10, 19),
-    sub('s2', 'Pema Dema', SubscriptionStatus.active, -27, 2),
-    sub('s3', 'Karma Lhamo', SubscriptionStatus.expired, -60, -31, activatedDaysAgo: 60),
-    sub('s4', 'Sonam Choden', SubscriptionStatus.pending, null, null, activatedDaysAgo: 0),
+    sub('s1', 'm1', 'Tshering Wangchuk', SubscriptionStatus.active, -10, 19),
+    sub('s2', 'm2', 'Pema Dema', SubscriptionStatus.active, -27, 2),
+    sub('s3', 'm3', 'Karma Lhamo', SubscriptionStatus.expired, -60, -31, activatedDaysAgo: 60),
+    sub('s4', 'm4', 'Sonam Choden', SubscriptionStatus.pending, null, null),
   ];
+  GymMember member(String id, String name, String joined) => GymMember.fromJson({
+        'id': id, 'venue_id': 'g1', 'code': 'C$id', 'qr_token': '0123456789abcdef0123456789abcdef', 'full_name': name,
+        'phone': '+97517000$id'.replaceAll('m', '0'), 'joined_on': joined, 'created_at': '2026-10-01T04:00:00Z',
+      });
   final checkIns = [
     for (var i = 0; i < 5; i++)
       GymCheckIn(
         id: 'c$i',
         venueId: 'g1',
-        memberId: 'Tshering Wangchuk',
+        memberId: 'm1',
         memberName: 'Tshering Wangchuk',
         checkedInAt: DateTime.now().toUtc().subtract(Duration(hours: 3 + 20 * i)),
       ),
   ];
-  final payments = [
-    for (var i = 0; i < 7; i++)
-      Payment.fromJson({
-        'id': 'p$i',
+  Payment pay(String id, String module, int amount, int daysAgo, String method, {String? payer}) => Payment.fromJson({
+        'id': id,
         'venue_id': 'g1',
-        'module_key': gymModuleKey,
-        'reference_id': 's${i % 2 + 1}',
-        'amount': 1500 * (i % 3 + 1),
-        'method': i.isEven ? 'mbob' : 'cash',
+        'module_key': module,
+        'amount': amount,
+        'method': method,
         'status': 'completed',
-        'created_at': bhutanMidnightUtc(day(-i)).add(const Duration(hours: 4)).toIso8601String(),
-      }),
+        'receipt_no': int.parse(id.substring(1)) + 1,
+        'payer_name': payer,
+        'created_at': bhutanMidnightUtc(day(-daysAgo)).add(const Duration(hours: 4)).toIso8601String(),
+      });
+  final payments = [
+    // Today 1,500; yesterday 3,000; the 7 days 19,500.
+    for (var i = 0; i < 7; i++) pay('p$i', gymModuleKey, 1500 * (i % 3 + 1), i, i.isEven ? 'mbob' : 'cash', payer: 'Tshering Wangchuk'),
+    pay('p9', 'sales_counter', 250, 0, 'cash'),
   ];
   // Front desk's default permissions (20261108000003_gym_permissions.sql,
-  // and gym.register from 20261108000004); the owner has everything.
+  // gym.register from 20261108000004, sales.counter from 20261210000001);
+  // the owner has everything.
   final permissions = role == VenueRole.staff
-      ? const {GymPermission.register, GymPermission.members, GymPermission.payments, GymPermission.checkIn}
+      ? const {GymPermission.register, GymPermission.members, GymPermission.payments, GymPermission.checkIn, 'sales.counter'}
       : const <String>{};
   final manages = VenueAccess(venue, role, permissions: permissions).can(VenuePermission.income);
   return [
@@ -74,7 +99,8 @@ List<Override> sampleGym({required String role, bool newGym = false}) {
     venueAccessProvider.overrideWith((ref, id) async => VenueAccess(venue, role, permissions: permissions)),
     myVenuesProvider.overrideWith((ref) async => [MyVenue(venue, role, permissions: permissions)]),
     myProfileProvider.overrideWith((ref) async => Profile.fromJson({'id': 'u1', 'full_name': 'Kinley Dorji'})),
-    gymSubscriptionsProvider.overrideWith((ref, id) async => subs),
+    enabledModulesProvider.overrideWith((ref) async => const [_Counter()]),
+    gymSubscriptionsProvider.overrideWith((ref, id) async => newGym ? const <GymSubscription>[] : subs),
     gymDashboardProvider.overrideWith((ref, id) async => GymDashboard(
           pending: 1,
           active: 2,
@@ -83,14 +109,14 @@ List<Override> sampleGym({required String role, bool newGym = false}) {
           incomeThisMonth: manages ? 13500 : null,
         )),
     gymRecentCheckInsProvider.overrideWith((ref, id) async => checkIns),
-    venuePaymentsProvider.overrideWith((ref, q) async => payments),
+    venuePaymentsProvider.overrideWith((ref, q) async => [for (final p in payments) if (p.moduleKey == q.moduleKey) p]),
     gymMembersProvider.overrideWith((ref, id) async => [
-          if (!newGym)
-            GymMember.fromJson({
-              'id': 'gm1', 'venue_id': 'g1', 'code': '4K7P9Q', 'qr_token': '0123456789abcdef0123456789abcdef',
-              'full_name': 'Tshering Wangchuk', 'phone': '+97517123456', 'joined_on': '2026-10-01',
-              'created_at': '2026-10-01T04:00:00Z',
-            }),
+          if (!newGym) ...[
+            member('m1', 'Tshering Wangchuk', '2026-10-01'),
+            member('m2', 'Pema Dema', '2026-10-01'),
+            member('m3', 'Karma Lhamo', '2026-09-01'),
+            member('m4', 'Sonam Choden', BhutanTime.formatIsoDate(today)),
+          ],
         ]),
     gymPlansProvider.overrideWith((ref, q) async => newGym
         ? const <GymPlan>[]
@@ -100,6 +126,10 @@ List<Override> sampleGym({required String role, bool newGym = false}) {
           if (!newGym) VenueStaffMember(venueId: 'g1', userId: 'u2', role: 'staff', name: 'Pema'),
         ]),
     unreadCountProvider.overrideWithValue(0),
+    // Two people waiting to join and an online payment to confirm.
+    gymWaitingRequestsProvider.overrideWith((ref, id) async => newGym ? 0 : 2),
+    gymWaitingPaymentsProvider.overrideWith((ref, id) async => newGym ? 0 : 1),
+    gymEnquiriesProvider.overrideWith((ref, id) async => const <GymEnquiry>[]),
   ];
 }
 
@@ -130,37 +160,82 @@ void main() {
         await showDashboard(tester, size, dark: dark);
         expect(tester.takeException(), isNull);
         expect(find.textContaining('Kinley'), findsWidgets);
-        expect(find.text('Total members'), findsOneWidget);
-        expect(find.text('Income this month'), findsOneWidget);
-        await tester.scrollUntilVisible(find.text('Revenue overview'), 300, scrollable: find.byType(Scrollable).first);
+        // On a phone the shortcuts and what needs attention come first.
+        await tester.scrollUntilVisible(find.text('SALES TODAY'), 300, scrollable: find.byType(Scrollable).first);
+        await tester.scrollUntilVisible(find.text('Members'), 300, scrollable: find.byType(Scrollable).first);
+        await tester.scrollUntilVisible(find.text('Latest sales'), 300, scrollable: find.byType(Scrollable).first);
         expect(tester.takeException(), isNull);
       });
     }
   }
 
-  testWidgets('the numbers come from the records', (tester) async {
+  testWidgets('sales come from the records: memberships and the counter together', (tester) async {
     await showDashboard(tester, tall);
-    // 3 people have had a membership (one expired); 1 more only asked.
-    expect(find.text('3'), findsWidgets);
-    expect(find.text('2 active now'), findsOneWidget);
-    expect(find.text('Nu. 13,500'), findsOneWidget);
-    // Pema's plan ends in 3 days.
-    expect(find.textContaining('Pema'), findsWidgets);
-    expect(find.text('3 days left'), findsOneWidget);
-    // Members no longer ask to join in the app: nothing waits for payment.
-    expect(find.textContaining('waiting for payment'), findsNothing);
+    // 1,500 in memberships and 250 at the counter today; 3,000 yesterday.
+    expect(find.text('Nu. 1,750'), findsOneWidget);
+    expect(find.text('2 payments today · memberships and the counter'), findsOneWidget);
+    expect(find.text('Nu. 19,750'), findsWidgets, reason: 'the last 7 days');
+    expect(find.text('Counter sales'), findsOneWidget);
+    expect(find.text('Latest sales'), findsOneWidget);
+    expect(find.text('Walk-in'), findsOneWidget, reason: 'the counter sale, with no name');
+    expect(find.textContaining('Counter · Receipt 10'), findsOneWidget);
   });
 
-  testWidgets("shortcuts for the desk, as the role allows; the gym's pages stay in the platform's menu", (tester) async {
+  testWidgets('members to act on: ending soon first, then ended, new and everyone', (tester) async {
+    await showDashboard(tester, tall);
+    // Pema's package ends in 3 days, Tshering's in 20.
+    expect(find.text('3 days left'), findsOneWidget);
+    expect(find.text('20 days left'), findsOneWidget);
+    expect(find.text('Karma Lhamo'), findsNothing, reason: 'ended: on its own list');
+    expect(find.textContaining("Pema Dema's package ends"), findsOneWidget);
+    await tester.tap(find.text('Expired'));
+    await tester.pumpAndSettle();
+    expect(find.text('Karma Lhamo'), findsOneWidget);
+    expect(find.text('Ended 31 days ago'), findsOneWidget);
+    await tester.tap(find.text('New this month'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sonam Choden'), findsOneWidget);
+    expect(find.text('No package'), findsWidgets);
+    await tester.tap(find.text('All members'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Find by name, phone or member code'), 'pema');
+    await tester.pumpAndSettle();
+    expect(find.text('Pema Dema'), findsOneWidget);
+    expect(find.text('20 days left'), findsNothing, reason: "Tshering's row is filtered out (his name stays under Latest sales)");
+    // Membership health: 2 of 4 active, 1 ending this week, 1 ended, 1 with no package.
+    expect(find.text('active of 4 members'), findsOneWidget);
+    expect(find.text('Packages sold this month'), findsOneWidget);
+    expect(find.text('Monthly · 2 sold'), findsOneWidget);
+    expect(find.text('1 member has no package yet'), findsOneWidget);
+  });
+
+  testWidgets('the day at the door', (tester) async {
+    await showDashboard(tester, tall);
+    expect(find.text('At the door'), findsOneWidget);
+    expect(find.text('4 today · 5 in the last 7 days'), findsOneWidget);
+  });
+
+  testWidgets("the page's own shortcuts, as the role allows; the gym's pages stay in the platform's menu", (tester) async {
     await showDashboard(tester, computer);
-    for (final shortcut in ['Check in', 'Register member', 'Find a member', 'New package', 'Add staff']) {
-      expect(find.text(shortcut), findsOneWidget, reason: shortcut);
+    for (final button in ['New sale', 'Check in', 'Register member', 'Income', 'Reports']) {
+      expect(find.text(button), findsOneWidget, reason: button);
     }
+    expect(find.text('Plans and prices'), findsOneWidget, reason: 'Packages, with its hint');
     expect(find.byType(PlatformSidebar), findsNothing, reason: 'no menu of its own');
-    await showDashboard(tester, computer, role: VenueRole.staff);
-    expect(find.text('Register member'), findsOneWidget);
-    expect(find.text('New package'), findsNothing);
-    expect(find.text('Add staff'), findsNothing);
+  });
+
+  testWidgets('what needs attention, each a tap from the page that deals with it; the members at a glance', (tester) async {
+    await showDashboard(tester, tall);
+    expect(find.text('Needs your attention'), findsOneWidget);
+    expect(find.text('4 things to do'), findsOneWidget);
+    expect(find.text('2 requests to join'), findsOneWidget);
+    expect(find.text('1 payment to confirm'), findsOneWidget);
+    expect(find.text("You're all caught up"), findsNothing);
+    expect(find.textContaining('vs yesterday'), findsOneWidget, reason: "today's trend says what it's against");
+    for (final kpi in ['Active members', 'Check-ins today', 'Joined this month']) {
+      expect(find.text(kpi), findsOneWidget, reason: kpi);
+    }
+    expect(find.text('of 4 registered'), findsOneWidget);
   });
 
   testWidgets('a new gym: getting it ready, step by step, from its own records', (tester) async {
@@ -172,37 +247,31 @@ void main() {
     expect(find.text('Add your service staff'), findsOneWidget);
     // An established gym: nothing left to set up.
     await showDashboard(tester, computer);
-    expect(find.text('Get your gym ready'), findsNothing);
+    expect(find.text('Get your service ready'), findsNothing);
   });
 
-  testWidgets('check-ins over the week, and what needs the desk now', (tester) async {
-    await showDashboard(tester, tall);
-    expect(find.text('Check-in activity'), findsOneWidget);
-    expect(find.text('5 check-ins in the last 7 days'), findsOneWidget);
-    // Pema's package ends in 3 days.
-    expect(find.textContaining("Pema Dema's package ends"), findsOneWidget);
-  });
-
-  testWidgets('front desk staff see no revenue or income', (tester) async {
-    await showDashboard(tester, computer, role: VenueRole.staff);
+  testWidgets('front desk staff see the door, not the money', (tester) async {
+    await showDashboard(tester, tall, role: VenueRole.staff);
     expect(tester.takeException(), isNull);
-    expect(find.text('Revenue overview'), findsNothing);
-    expect(find.text('Income this month'), findsNothing);
-    expect(find.text('Registered members'), findsOneWidget);
-    expect(find.text('Income'), findsNothing);
+    expect(find.text('SALES TODAY'), findsNothing);
+    expect(find.text('Latest sales'), findsNothing);
+    expect(find.text('Payments & income'), findsNothing);
+    expect(find.text('TODAY AT THE DOOR'), findsOneWidget);
+    expect(find.text('Active members'), findsOneWidget);
+    expect(find.text('Monthly · 2 sold'), findsOneWidget);
+    expect(find.text('Nu. 3,000'), findsNothing, reason: 'package counts, not takings');
+    for (final button in ['New sale', 'Register member', 'Check in']) {
+      expect(find.text(button), findsOneWidget, reason: button);
+    }
+    for (final shortcut in ['Income', 'Plans and prices']) {
+      expect(find.text(shortcut), findsNothing, reason: '$shortcut: not theirs');
+    }
+    expect(find.text('Joined this month'), findsNothing, reason: 'the band has the members');
   });
 
   test('chart steps are round numbers', () {
     expect([for (final max in [0, 4500, 13500, 999]) 4 * niceStep(max / 4)], [1000, 6000, 16000, 1000]);
     expect(compactNu(1500), '1.5k');
     expect(compactNu(16000), '16k');
-  });
-
-  testWidgets('the revenue range switches', (tester) async {
-    await showDashboard(tester, computer);
-    expect(find.text('Payments, last 7 days'), findsOneWidget);
-    await tester.tap(find.text('1Y'));
-    await tester.pumpAndSettle();
-    expect(find.text('Payments, last 12 months'), findsOneWidget);
   });
 }

@@ -9,7 +9,6 @@ import '../data/gym_repository.dart';
 import '../data/receipts.dart';
 import '../data/registered_member.dart';
 import '../gym_permissions.dart';
-import '../widgets/export_button.dart';
 import '../widgets/gym_widgets.dart';
 import '../widgets/receipt_view.dart';
 

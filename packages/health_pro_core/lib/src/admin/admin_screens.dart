@@ -102,6 +102,20 @@ class AdminScreen extends ConsumerWidget {
               subtitle: 'What Health Pro offers organisations, on the welcome page',
               onTap: () => context.push(CoreRoutes.adminPlans),
             ),
+          if (access.can(PlatformPermission.revenue))
+            MenuTile(
+              icon: Icons.account_balance_wallet_outlined,
+              title: 'Subscription income',
+              subtitle: 'What organisations paid for their plans: 80% Innovates, 20% the developer',
+              onTap: () => context.push(CoreRoutes.adminIncome),
+            ),
+          if (access.can(PlatformPermission.revenue))
+            MenuTile(
+              icon: Icons.receipt_long_outlined,
+              title: 'Plans & invoices',
+              subtitle: "Each organisation's plan, when it runs out, and its invoices",
+              onTap: () => context.push(CoreRoutes.adminBilling),
+            ),
         ];
         return AppPage(
           title: 'Health Pro admin',

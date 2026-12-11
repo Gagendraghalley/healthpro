@@ -1,0 +1,203 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:health_pro_core/health_pro_core.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'sales_models.dart';
+
+/// Every Supabase call of Sales & counter. Reads go to the tables (Row Level
+/// Security decides what each person sees: their own sales and shifts at the
+/// counter, all of them with sales.manage); writes go through the
+/// permission-checked functions of 20261210000001_sales_counter.sql (and
+/// 20261210000002_sales_drawer_pins.sql: drawer PINs).
+class SalesRepository {
+  SalesRepository(this._client);
+  final SupabaseClient _client;
+
+  static const _sale = '*, lines:sale_lines(item_id, name, unit_price, quantity), seller:profiles!sales_sold_by_fkey(full_name)';
+  static const _shift =
+      '*, opener:profiles!sales_shifts_opened_by_fkey(full_name), closer:profiles!sales_shifts_closed_by_fkey(full_name)';
+
+  Future<List<SalesItem>> items(String venueId) async {
+    final rows = await _client.from('sales_items').select().eq('venue_id', venueId).order('name');
+    return rows.map(SalesItem.fromJson).toList();
+  }
+
+  Future<String> saveItem(String venueId, Map<String, dynamic> details, {String? itemId}) async =>
+      await _client.rpc('sales_save_item', params: {'venue_id': venueId, 'item_id': itemId, 'details': details}) as String;
+
+  Future<void> deleteItem(String itemId) => _client.rpc('sales_delete_item', params: {'item_id': itemId});
+
+  /// Sales from [from] up to (not including) [to], newest first.
+  Future<List<Sale>> sales(String venueId, {required DateTime from, required DateTime to}) async {
+    final rows = await _client
+        .from('sales')
+        .select(_sale)
+        .eq('venue_id', venueId)
+        .gte('created_at', from.toUtc().toIso8601String())
+        .lt('created_at', to.toUtc().toIso8601String())
+        .order('created_at', ascending: false)
+        .limit(2000);
+    return rows.map(Sale.fromJson).toList();
+  }
+
+  Future<Sale> sale(String saleId) async => Sale.fromJson(await _client.from('sales').select(_sale).eq('id', saleId).single());
+
+  Future<List<Sale>> shiftSales(String shiftId) async {
+    final rows = await _client.from('sales').select(_sale).eq('shift_id', shiftId).order('created_at', ascending: false);
+    return rows.map(Sale.fromJson).toList();
+  }
+
+  /// The signed-in person's open shift at [venueId], if any.
+  Future<SalesShift?> myOpenShift(String venueId, String userId) async {
+    final row = await _client
+        .from('sales_shifts')
+        .select(_shift)
+        .eq('venue_id', venueId)
+        .eq('opened_by', userId)
+        .isFilter('closed_at', null)
+        .maybeSingle();
+    return row == null ? null : SalesShift.fromJson(row);
+  }
+
+  /// The last 90 days of shifts they may see, newest first.
+  Future<List<SalesShift>> shifts(String venueId) async {
+    final since = DateTime.now().toUtc().subtract(const Duration(days: 90));
+    final rows = await _client
+        .from('sales_shifts')
+        .select(_shift)
+        .eq('venue_id', venueId)
+        .gte('opened_at', since.toIso8601String())
+        .order('opened_at', ascending: false)
+        .limit(500);
+    return rows.map(SalesShift.fromJson).toList();
+  }
+
+  /// Opens the caller's cash drawer with their own [pin]; its id. A missing,
+  /// wrong or locked PIN throws a [StateError] that says so (and the tries
+  /// left).
+  Future<String> openShift(String venueId, int openingCash, String pin) async {
+    final answer = Map<String, dynamic>.from(
+        await _client.rpc('sales_open_shift', params: {'venue_id': venueId, 'opening_cash': openingCash, 'pin': pin}) as Map);
+    final id = answer['shift_id'] as String?;
+    if (id == null) throw StateError(drawerPinRefusal(answer));
+    return id;
+  }
+
+  /// The caller's own PIN at [venueId]: set or not, locked or not.
+  Future<DrawerPinStatus> myPin(String venueId) async =>
+      DrawerPinStatus.fromJson(Map<String, dynamic>.from(await _client.rpc('sales_my_pin', params: {'venue_id': venueId}) as Map));
+
+  /// For the owner: everyone who sells at [venueId] and their PIN.
+  Future<List<DrawerPin>> drawerPins(String venueId) async {
+    final rows = await _client.rpc('sales_drawer_pins', params: {'venue_id': venueId}) as List;
+    return [for (final r in rows) DrawerPin.fromJson(Map<String, dynamic>.from(r as Map))];
+  }
+
+  /// The owner sets [userId]'s PIN (their own too).
+  Future<void> setPin(String venueId, String userId, String pin) =>
+      _client.rpc('sales_set_pin', params: {'venue_id': venueId, 'user_id': userId, 'pin': pin});
+
+  /// The owner removes [userId]'s PIN: no drawer opens for them until a new one is set.
+  Future<void> removePin(String venueId, String userId) =>
+      _client.rpc('sales_remove_pin', params: {'venue_id': venueId, 'user_id': userId});
+
+  /// Closes [shiftId] with the closer's own [pin]: counted less expected
+  /// (below 0 when cash is short). A missing, wrong or locked PIN throws a
+  /// [StateError] that says so, and the drawer stays open.
+  Future<int> closeShift(String shiftId, int countedCash, String pin, {String? note}) async {
+    final answer = Map<String, dynamic>.from(await _client.rpc('sales_close_shift',
+        params: {'shift_id': shiftId, 'counted_cash': countedCash, 'pin': pin, 'note': note}) as Map);
+    final difference = answer['difference'] as num?;
+    if (difference == null) throw StateError(drawerPinRefusal(answer));
+    return difference.toInt();
+  }
+
+  /// The sale's id.
+  Future<String> recordSale(
+    String venueId,
+    Cart cart, {
+    required PaymentMethod method,
+    String? reference,
+    String? customerName,
+  }) async =>
+      await _client.rpc('sales_record_sale', params: {
+        'venue_id': venueId,
+        'details': {
+          'lines': [for (final l in cart.lines) l.toJson()],
+          'discount': cart.discount,
+          'method': method.value,
+          'reference': reference?.trim() ?? '',
+          'customer_name': customerName?.trim() ?? '',
+        },
+      }) as String;
+
+  Future<void> voidSale(String saleId, String reason) =>
+      _client.rpc('sales_void_sale', params: {'sale_id': saleId, 'reason': reason});
+
+  /// The organisation's bank QR and account for paying by QR at the counter,
+  /// as its owner set them in Membership settings; null if neither is set.
+  Future<CounterPayQr?> payQr(String venueId) async {
+    final row = await _client
+        .from('gym_settings')
+        .select('bank_name, account_number, account_name, payment_qr_path')
+        .eq('venue_id', venueId)
+        .maybeSingle();
+    return CounterPayQr.fromSettings(row, (path) => _client.storage.from('gym-payment-qr').getPublicUrl(path));
+  }
+}
+
+final salesRepositoryProvider = Provider<SalesRepository>((ref) => SalesRepository(ref.watch(supabaseProvider)));
+
+final salesItemsProvider =
+    FutureProvider.family<List<SalesItem>, String>((ref, venueId) => ref.watch(salesRepositoryProvider).items(venueId));
+
+/// A venue's sales over Bhutan days [from] to [to], both included.
+final salesProvider = FutureProvider.family<List<Sale>, ({String venueId, DateTime from, DateTime to})>(
+  (ref, q) => ref.watch(salesRepositoryProvider).sales(
+        q.venueId,
+        from: _midnightUtc(q.from),
+        to: _midnightUtc(DateTime(q.to.year, q.to.month, q.to.day + 1)),
+      ),
+);
+
+/// The moment Bhutan [date] starts, in UTC.
+DateTime _midnightUtc(DateTime date) => DateTime.utc(date.year, date.month, date.day).subtract(BhutanTime.offset);
+
+/// The sales of the 90 days to today: what the overview and history work from.
+({String venueId, DateTime from, DateTime to}) recentSalesQuery(String venueId, DateTime today) =>
+    (venueId: venueId, from: SalesPeriod.quarter.from(today), to: today);
+
+final myOpenShiftProvider = FutureProvider.family<SalesShift?, String>((ref, venueId) async {
+  final me = ref.watch(currentUserIdProvider);
+  if (me == null) return null;
+  return ref.watch(salesRepositoryProvider).myOpenShift(venueId, me);
+});
+
+/// The signed-in person's own cash drawer PIN at an organisation.
+final myDrawerPinProvider = FutureProvider.family<DrawerPinStatus, String>((ref, venueId) {
+  ref.watch(currentUserIdProvider);
+  return ref.watch(salesRepositoryProvider).myPin(venueId);
+});
+
+/// For the owner: everyone who sells at an organisation and their PIN.
+final drawerPinsProvider =
+    FutureProvider.family<List<DrawerPin>, String>((ref, venueId) => ref.watch(salesRepositoryProvider).drawerPins(venueId));
+
+final salesShiftsProvider =
+    FutureProvider.family<List<SalesShift>, String>((ref, venueId) => ref.watch(salesRepositoryProvider).shifts(venueId));
+
+/// The organisation's bank QR for paying at the counter; null until it's set.
+final counterPayQrProvider =
+    FutureProvider.family<CounterPayQr?, String>((ref, venueId) => ref.watch(salesRepositoryProvider).payQr(venueId));
+
+final shiftSalesProvider =
+    FutureProvider.family<List<Sale>, String>((ref, shiftId) => ref.watch(salesRepositoryProvider).shiftSales(shiftId));
+
+/// After a sale, a void or a shift: everything that shows them reloads.
+void refreshSales(WidgetRef ref, String venueId) {
+  ref.invalidate(salesProvider);
+  ref.invalidate(myOpenShiftProvider(venueId));
+  ref.invalidate(salesShiftsProvider(venueId));
+  ref.invalidate(shiftSalesProvider);
+  ref.invalidate(venuePaymentsProvider);
+}

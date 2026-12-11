@@ -10,8 +10,10 @@ import '../access/role_screens.dart';
 import '../access/user_screens.dart';
 import '../admin/admin_screens.dart';
 import '../admin/app_errors_screen.dart';
+import '../admin/billing_screen.dart';
 import '../admin/app_reviews_screen.dart';
 import '../admin/organisation_plans_screen.dart';
+import '../admin/subscription_income_screen.dart';
 import '../masters/master_screens.dart';
 import '../masters/service_type_screens.dart';
 import '../auth/auth_repository.dart';
@@ -22,6 +24,7 @@ import '../errors/error_reporter.dart';
 import '../legal/legal_pages.dart';
 import '../module/module_providers.dart';
 import '../notifications/notifications_screen.dart';
+import '../org_plans/venue_plan_screen.dart';
 import '../people/my_qr_screen.dart';
 import '../profiles/account_screens.dart';
 import '../shell/app_shell.dart';
@@ -132,10 +135,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(path: CoreRoutes.editProfile, builder: (_, __) => const EditProfileScreen()),
           GoRoute(path: CoreRoutes.notifications, builder: (_, __) => const NotificationsScreen()),
           GoRoute(path: CoreRoutes.myQr, builder: (_, __) => const MyQrScreen()),
-          GoRoute(path: CoreRoutes.registerVenue, builder: (_, __) => const RegisterVenueScreen()),
+          GoRoute(path: CoreRoutes.registerVenue, builder: (_, s) => RegisterVenueScreen(planId: s.uri.queryParameters['plan'])),
           GoRoute(
             path: CoreRoutes.registerVenueForm,
-            builder: (_, s) => VenueFormScreen(type: s.pathParameters['type']),
+            builder: (_, s) => VenueFormScreen(type: s.pathParameters['type'], planId: s.uri.queryParameters['plan']),
           ),
           GoRoute(path: CoreRoutes.manage, builder: (_, __) => const MyVenuesScreen()),
           GoRoute(path: CoreRoutes.venueManage, builder: (_, s) => VenueManageScreen(venueId: s.pathParameters['id']!)),
@@ -144,6 +147,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               path: CoreRoutes.venueStaff,
               builder: (_, s) => VenueStaffScreen(venueId: s.pathParameters['id']!, openId: s.uri.queryParameters[openParam])),
           GoRoute(path: CoreRoutes.venueRoles, builder: (_, s) => VenueRolesScreen(venueId: s.pathParameters['id']!)),
+          GoRoute(path: CoreRoutes.venuePlan, builder: (_, s) => VenuePlanScreen(venueId: s.pathParameters['id']!)),
           // Before ':roleId', so 'new' isn't taken for a role's id.
           GoRoute(
             path: CoreRoutes.venueRoleNew,
@@ -186,6 +190,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(path: CoreRoutes.adminErrors, builder: (_, __) => const AdminErrorsScreen()),
           GoRoute(path: CoreRoutes.adminReviews, builder: (_, __) => const AdminAppReviewsScreen()),
           GoRoute(path: CoreRoutes.adminPlans, builder: (_, __) => const AdminOrganisationPlansScreen()),
+          GoRoute(path: CoreRoutes.adminIncome, builder: (_, __) => const AdminSubscriptionIncomeScreen()),
+          GoRoute(path: CoreRoutes.adminBilling, builder: (_, __) => const AdminBillingScreen()),
           for (final m in modules) ...m.routes,
         ],
       ),

@@ -1,0 +1,1920 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:health_pro_core/health_pro_core.dart';
+
+import '../data/sales_models.dart';
+import '../data/sales_repository.dart';
+import '../sales_permissions.dart';
+import '../sales_routes.dart';
+import '../shell/sales_navigation.dart';
+import 'pos_kit.dart';
+import 'sales_widgets.dart';
+
+/// The point of sale, laid out like a till: the price list as keys by
+/// category (found by name), the ticket being rung up beside it (behind a
+/// bar on a phone) with the total on the till's display, the bill and the
+/// bank QR to show the customer, then taking the payment: cash with the
+/// change to give, or by QR with the journal number. A sale needs the
+/// person's cash shift open.
+class CounterScreen extends StatelessWidget {
+  final String venueId;
+
+  const CounterScreen({super.key, required this.venueId});
+
+  @override
+  Widget build(BuildContext context) => SalesStaffPage(
+        venueId: venueId,
+        title: 'Counter',
+        permission: SalesPermission.counter,
+        builder: (context, access) => _Counter(access: access),
+      );
+}
+
+class _Counter extends ConsumerStatefulWidget {
+  final VenueAccess access;
+
+  const _Counter({required this.access});
+
+  @override
+  ConsumerState<_Counter> createState() => _CounterState();
+}
+
+class _CounterState extends ConsumerState<_Counter> {
+  Cart _cart = Cart.empty;
+  String _query = '';
+  String? _category;
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  final _discount = TextEditingController();
+  final _customer = TextEditingController();
+  bool _charging = false;
+
+  /// On a phone: the ticket in place of the price list.
+  bool _ticket = false;
+
+  String get _id => widget.access.venue.id;
+
+  @override
+  void dispose() {
+    for (final c in [_search, _discount, _customer]) {
+      c.dispose();
+    }
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _add(SalesItem item) {
+    HapticFeedback.selectionClick();
+    setState(() => _cart = _cart.add(item));
+  }
+
+  void _setQuantity(int index, int quantity) => setState(() {
+        _cart = _cart.setQuantity(index, quantity);
+        if (_cart.isEmpty) {
+          _discount.clear();
+          _ticket = false;
+        }
+      });
+
+  void _setDiscount(String text) => setState(() => _cart = _cart.withDiscount(int.tryParse(text.trim()) ?? 0));
+
+  void _clear() => setState(() {
+        _cart = Cart.empty;
+        _discount.clear();
+        _customer.clear();
+        _ticket = false;
+      });
+
+  /// Enter in the search: the item named exactly, or the only one found, goes on the ticket.
+  void _addFound(List<SalesItem> shown) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return;
+    final exact = shown.where((i) => i.name.toLowerCase() == q);
+    final pick = exact.isNotEmpty ? exact.first : (shown.length == 1 ? shown.first : null);
+    if (pick == null) return;
+    _add(pick);
+    _search.clear();
+    setState(() => _query = '');
+    _searchFocus.requestFocus();
+  }
+
+  Future<void> _addCustom() async {
+    final line = await showAppDialog<CartLine>(context: context, builder: (_) => const _CustomLineDialog());
+    if (line != null) setState(() => _cart = _cart.addCustom(line.name, line.price, quantity: line.quantity));
+  }
+
+  void _showCustomer() =>
+      showCustomerBill(context, venueId: _id, place: widget.access.venue.name, cart: _cart, customer: _customer.text);
+
+  Future<void> _charge() async {
+    if (_cart.isEmpty || _charging) return;
+    if (!_cart.discountFits) {
+      showFeedback(context, "A discount can't take the whole price.", problem: true);
+      return;
+    }
+    final pay = await showAppDialog<_Payment>(context: context, builder: (_) => _PayDialog(venueId: _id, cart: _cart));
+    if (pay == null || !mounted) return;
+    setState(() => _charging = true);
+    final repo = ref.read(salesRepositoryProvider);
+    Sale? sale;
+    final ok = await runAction(context, () async {
+      final id = await repo.recordSale(_id, _cart, method: pay.method, reference: pay.reference, customerName: _customer.text);
+      sale = await repo.sale(id);
+    });
+    if (!mounted) return;
+    setState(() => _charging = false);
+    if (!ok) return;
+    refreshSales(ref, _id);
+    _clear();
+    if (sale != null) await showSale(context, ref, sale!, canVoid: false, title: 'Sale recorded', cashGiven: pay.cashGiven);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPage(
+      title: 'Counter',
+      body: AsyncValueView<SalesShift?>(
+        value: ref.watch(myOpenShiftProvider(_id)),
+        onRetry: () => ref.invalidate(myOpenShiftProvider(_id)),
+        data: (shift) => shift == null ? _closed(context) : _open(context, shift),
+      ),
+    );
+  }
+
+  /// No shift open: the till is locked (its display dark, a lock on it), the
+  /// three steps to start, and the key that opens it.
+  Widget _closed(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    Widget step(int n, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: brand.accent.withValues(alpha: brand.isLight ? 0.1 : 0.2), shape: BoxShape.circle),
+            child: Text('$n', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: brand.accentText)),
+          ),
+          const SizedBox(width: 8),
+          Text(text, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: ink.body)),
+        ]);
+    return ListView(
+      padding: pagePadding(context, top: 48),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: FadeSlideIn(
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: ink.card,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: brand.glassBorder),
+                  boxShadow: ink.shadow,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PosDisplay(
+                      radius: null,
+                      padding: const EdgeInsets.fromLTRB(28, 28, 28, 26),
+                      child: Row(children: [
+                        Container(
+                          width: 58,
+                          height: 58,
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(18)),
+                          child: Icon(Icons.lock_rounded, size: 28, color: PosDisplay.strong(context)),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            PosEyebrow('COUNTER LOCKED', color: PosDisplay.soft(context)),
+                            const SizedBox(height: 4),
+                            Text("Your cash drawer isn't open",
+                                style: TextStyle(fontSize: 22, height: 1.2, fontWeight: FontWeight.w800, color: PosDisplay.strong(context))),
+                          ]),
+                        ),
+                      ]),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(28, 22, 28, 26),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Count the cash in the drawer and open it here. Every sale you ring up goes on it; when you close it, '
+                            'you count the cash again and see whether it matches.',
+                            style: TextStyle(color: brand.muted, height: 1.45),
+                          ),
+                          const SizedBox(height: 18),
+                          Wrap(spacing: 20, runSpacing: 10, children: [
+                            step(1, 'Count the cash'),
+                            step(2, 'Type your PIN'),
+                            step(3, 'Start selling'),
+                          ]),
+                          const SizedBox(height: 24),
+                          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                            SizedBox(
+                              width: 260,
+                              child: PosPrimaryButton(
+                                label: 'Open cash drawer',
+                                icon: Icons.lock_open_rounded,
+                                height: 54,
+                                onPressed: () => openShift(context, ref, _id),
+                              ),
+                            ),
+                            if (widget.access.can(SalesPermission.manage))
+                              TextButton(
+                                onPressed: () => context.go(SalesRoutes.overviewFor(_id)),
+                                child: const Text('See the sales overview'),
+                              ),
+                          ]),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _open(BuildContext context, SalesShift shift) {
+    final items = ref.watch(salesItemsProvider(_id));
+    final shiftSales = ref.watch(shiftSalesProvider(shift.id)).valueOrNull ?? const <Sale>[];
+    final drawer = _DrawerButton(
+      shift: shift,
+      sales: shiftSales,
+      onClose: () => closeShift(context, ref, shift, shiftSales),
+      onAll: () => context.go(SalesRoutes.shiftsFor(_id)),
+    );
+    return LayoutBuilder(builder: (context, c) {
+      final wide = c.maxWidth >= 960;
+      final catalogue = AsyncValueView<List<SalesItem>>(
+        value: items,
+        onRetry: () => ref.invalidate(salesItemsProvider(_id)),
+        data: (all) => _Catalogue(
+          items: all.where((i) => i.isActive).toList(),
+          cart: _cart,
+          query: _query,
+          category: _category,
+          search: _search,
+          searchFocus: _searchFocus,
+          canManage: widget.access.can(SalesPermission.manage),
+          venueId: _id,
+          drawer: drawer,
+          onQuery: (q) => setState(() => _query = q),
+          onSubmit: _addFound,
+          onCategory: (cat) => setState(() => _category = cat),
+          onAdd: _add,
+          onCustom: _addCustom,
+        ),
+      );
+      Widget ticket({required bool till}) => _Ticket(
+            cart: _cart,
+            discount: _discount,
+            customer: _customer,
+            charging: _charging,
+            till: till,
+            onQuantity: _setQuantity,
+            onDiscount: _setDiscount,
+            onClear: _clear,
+            onCharge: _charge,
+            onShowCustomer: _showCustomer,
+            onBack: till ? null : () => setState(() => _ticket = false),
+          );
+      if (wide) {
+        // A till: the keys on the left, the ticket as a full-height panel on the right.
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: Padding(padding: pagePadding(context, top: 16, bottom: 0).copyWith(right: 20), child: catalogue)),
+            SizedBox(width: c.maxWidth >= 1280 ? 420 : 380, child: ticket(till: true)),
+          ],
+        );
+      }
+      final showTicket = _ticket && !_cart.isEmpty;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: Motion.of(context, Motion.dropdown),
+              switchInCurve: Motion.ease,
+              layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, if (current != null) current]),
+              child: showTicket
+                  ? KeyedSubtree(key: const ValueKey('ticket'), child: ticket(till: false))
+                  : Padding(key: const ValueKey('items'), padding: pagePadding(context, top: 12, bottom: 0), child: catalogue),
+            ),
+          ),
+          _TicketBar(
+            cart: _cart,
+            charging: _charging,
+            showingTicket: showTicket,
+            onToggle: () => setState(() => _ticket = !_ticket),
+            onCharge: _charge,
+          ),
+        ],
+      );
+    });
+  }
+}
+
+/// The person's cash drawer, as a till shows it: open since when, the cash
+/// that should be in it and how many sales. Its menu has the figures, every
+/// cash drawer, and closing this one.
+class _DrawerButton extends StatelessWidget {
+  final SalesShift shift;
+  final List<Sale> sales;
+  final VoidCallback onClose;
+  final VoidCallback onAll;
+
+  const _DrawerButton({required this.shift, required this.sales, required this.onClose, required this.onAll});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final summary = summarizeSales(sales);
+    final drawer = expectedCash(shift, sales);
+    const figures = [FontFeature.tabularFigures()];
+    Widget fact(String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Expanded(child: Text(label, style: TextStyle(color: brand.muted))),
+            const SizedBox(width: 16),
+            Text(value, style: TextStyle(fontWeight: FontWeight.w800, color: ink.heading, fontFeatures: figures)),
+          ]),
+        );
+    return PopupMenuButton<VoidCallback>(
+      tooltip: 'Your cash drawer',
+      position: PopupMenuPosition.under,
+      onSelected: (action) => action(),
+      itemBuilder: (_) => [
+        PopupMenuItem<VoidCallback>(
+          enabled: false,
+          child: SizedBox(
+            width: 240,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              fact('Sales', '${summary.count}'),
+              fact('Taken', formatNu(summary.total)),
+              fact('Cash in the drawer', formatNu(drawer)),
+            ]),
+          ),
+        ),
+        const PopupMenuDivider(),
+        PopupMenuItem<VoidCallback>(value: onAll, child: const _MenuRow(icon: Icons.history_rounded, label: 'All cash drawers')),
+        PopupMenuItem<VoidCallback>(value: onClose, child: const _MenuRow(icon: Icons.lock_outline_rounded, label: 'Close cash drawer')),
+      ],
+      child: Container(
+        height: 52,
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+        decoration: BoxDecoration(
+          color: ink.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: brand.glassBorder),
+          boxShadow: brand.isLight ? brand.cardShadow : null,
+        ),
+        child: Row(children: [
+          // The till, its light on: open.
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: brand.success.withValues(alpha: brand.isLight ? 0.1 : 0.16), borderRadius: BorderRadius.circular(10)),
+            child: Stack(alignment: Alignment.center, children: [
+              Icon(Icons.point_of_sale_rounded, size: 19, color: brand.readable(brand.success)),
+              const Positioned(right: 5, top: 5, child: LiveDot(size: 7)),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Cash drawer open since ${formatTime(shift.openedAt)}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: ink.heading)),
+                Text(
+                  '${formatNu(drawer)} in the drawer · ${summary.count} ${summary.count == 1 ? 'sale' : 'sales'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: brand.muted, fontFeatures: figures),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          Icon(Icons.expand_more_rounded, color: brand.muted),
+        ]),
+      ),
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _MenuRow({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Icon(icon, size: 20, color: ConsoleInk.of(context).heading),
+        const SizedBox(width: 12),
+        Text(label),
+      ]);
+}
+
+/// The price list as a till's keys: a search (Enter rings up what it finds)
+/// beside the cash drawer, the categories as coloured tabs, the items as
+/// colour-coded keys, and a key for something not on it.
+class _Catalogue extends StatelessWidget {
+  final List<SalesItem> items;
+  final Cart cart;
+  final String query;
+  final String? category;
+  final TextEditingController search;
+  final FocusNode searchFocus;
+  final bool canManage;
+  final String venueId;
+  final Widget drawer;
+  final ValueChanged<String> onQuery;
+  final ValueChanged<List<SalesItem>> onSubmit;
+  final ValueChanged<String?> onCategory;
+  final ValueChanged<SalesItem> onAdd;
+  final VoidCallback onCustom;
+
+  const _Catalogue({
+    required this.items,
+    required this.cart,
+    required this.query,
+    required this.category,
+    required this.search,
+    required this.searchFocus,
+    required this.canManage,
+    required this.venueId,
+    required this.drawer,
+    required this.onQuery,
+    required this.onSubmit,
+    required this.onCategory,
+    required this.onAdd,
+    required this.onCustom,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final groups = itemsByCategory(items);
+    final q = query.trim().toLowerCase();
+    final shown = [
+      for (final e in groups.entries)
+        if (category == null || e.key == category)
+          for (final i in e.value)
+            if (q.isEmpty || i.name.toLowerCase().contains(q) || (i.category ?? '').toLowerCase().contains(q)) i,
+    ];
+    final inCart = {for (final l in cart.lines) if (l.itemId != null) l.itemId!: l.quantity};
+    final searchField = DecoratedBox(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), boxShadow: brand.isLight ? brand.cardShadow : null),
+      child: TextField(
+        controller: search,
+        focusNode: searchFocus,
+        textInputAction: TextInputAction.done,
+        decoration: InputDecoration(
+          prefixIcon: const Icon(Icons.search_rounded),
+          hintText: 'Find an item',
+          suffixIcon: query.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear the search',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () {
+                    search.clear();
+                    onQuery('');
+                  },
+                ),
+        ),
+        onChanged: onQuery,
+        onSubmitted: (_) => onSubmit(shown),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, c) => c.maxWidth >= 760
+              ? Row(children: [Expanded(child: searchField), const SizedBox(width: 12), SizedBox(width: 330, child: drawer)])
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [drawer, const SizedBox(height: 10), searchField]),
+        ),
+        if (groups.length > 1) ...[
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 42,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _CategoryTab(label: 'All', count: items.length, selected: category == null, onTap: () => onCategory(null)),
+                for (final k in groups.keys)
+                  _CategoryTab(label: k, count: groups[k]!.length, selected: category == k, onTap: () => onCategory(k)),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        if (items.isEmpty) ...[
+          Text(
+            canManage
+                ? 'Nothing on the price list yet. Add what you sell, or ring up something else below.'
+                : 'Nothing on the price list yet: ask the owner to add what you sell. You can still ring up something else.',
+            style: TextStyle(color: brand.muted),
+          ),
+          if (canManage)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => context.go(SalesRoutes.itemsFor(venueId, add: true)),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add to the price list'),
+              ),
+            ),
+          const SizedBox(height: 8),
+        ] else if (shown.isEmpty) ...[
+          Text('Nothing on the price list matches "${query.trim()}".', style: TextStyle(color: brand.muted)),
+          const SizedBox(height: 12),
+        ],
+        Expanded(
+          child: LayoutBuilder(builder: (context, c) {
+            // A phone fits three keys a row; a till as many as fit.
+            final compact = c.maxWidth < 560;
+            return GridView.builder(
+              padding: const EdgeInsets.only(bottom: 16),
+              gridDelegate: compact
+                  ? const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisExtent: 118, mainAxisSpacing: 10, crossAxisSpacing: 10)
+                  : const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 196, mainAxisExtent: 136, mainAxisSpacing: 14, crossAxisSpacing: 14),
+              itemCount: shown.length + 1,
+              itemBuilder: (context, i) {
+                if (i == shown.length) return _CustomTile(compact: compact, onTap: onCustom);
+                final item = shown[i];
+                return _ItemTile(item: item, count: inCart[item.id] ?? 0, compact: compact, onTap: () => onAdd(item));
+              },
+            );
+          }),
+        ),
+      ],
+    );
+  }
+}
+
+/// A category on the counter: its name and how many items; the one chosen
+/// filled in the theme's colour, the rest plain outlines.
+class _CategoryTab extends StatelessWidget {
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CategoryTab({required this.label, required this.count, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final text = selected ? Colors.white : ink.heading;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: AnimatedContainer(
+        duration: Motion.of(context, Motion.hover),
+        curve: Motion.ease,
+        decoration: ShapeDecoration(
+          gradient: selected ? posKeyFill(brand) : null,
+          color: selected ? null : ink.card,
+          shape: StadiumBorder(side: BorderSide(color: selected ? Colors.transparent : brand.glassBorder)),
+          shadows: selected
+              ? [BoxShadow(color: brand.accent.withValues(alpha: 0.28), blurRadius: 14, spreadRadius: -6, offset: const Offset(0, 6))]
+              : null,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: text)),
+                const SizedBox(width: 8),
+                Container(
+                  constraints: const BoxConstraints(minWidth: 24),
+                  height: 24,
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selected ? Colors.white.withValues(alpha: 0.2) : ink.tint,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text('$count',
+                      style: TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w800, color: selected ? Colors.white : brand.muted, fontFeatures: const [FontFeature.tabularFigures()])),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A till key: the item's initials, its name and price on a white card;
+/// once it's on the ticket, outlined in the theme's colour, its initials lit
+/// and how many in a badge.
+class _ItemTile extends StatelessWidget {
+  final SalesItem item;
+  final int count;
+  final bool compact;
+  final VoidCallback onTap;
+
+  const _ItemTile({required this.item, required this.count, required this.compact, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final picked = count > 0;
+    final r = compact ? 14.0 : 16.0;
+    return Pressable(
+      child: HoverLift(
+        radius: r,
+        lift: 3,
+        child: AnimatedContainer(
+          duration: Motion.of(context, Motion.hover),
+          curve: Motion.ease,
+          decoration: BoxDecoration(
+            color: picked ? Color.alphaBlend(brand.accent.withValues(alpha: brand.isLight ? 0.05 : 0.1), ink.card) : ink.card,
+            borderRadius: BorderRadius.circular(r),
+            boxShadow: brand.isLight ? brand.cardShadow : null,
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(r),
+            border: Border.all(color: picked ? brand.accent : brand.glassBorder, width: picked ? 1.6 : 1),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(r),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: compact ? const EdgeInsets.fromLTRB(10, 10, 8, 10) : const EdgeInsets.fromLTRB(14, 14, 12, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    PosMonogram(name: item.name, size: compact ? 28 : 36, lit: picked),
+                    const Spacer(),
+                    if (picked)
+                      PopIn(
+                        key: ValueKey(count),
+                        child: Container(
+                          constraints: BoxConstraints(minWidth: compact ? 24 : 28),
+                          height: compact ? 22 : 26,
+                          padding: const EdgeInsets.symmetric(horizontal: 7),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: brand.accent, borderRadius: BorderRadius.circular(13)),
+                          child: Text('×$count',
+                              style: TextStyle(
+                                  fontSize: compact ? 11.5 : 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  fontFeatures: const [FontFeature.tabularFigures()])),
+                        ),
+                      ),
+                  ]),
+                  const Spacer(),
+                  Text(item.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: compact ? 13 : 14.5, height: 1.25, fontWeight: FontWeight.w700, color: ink.heading)),
+                  SizedBox(height: compact ? 3 : 4),
+                  Text(formatNu(item.price),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: compact ? 13 : 15,
+                          fontWeight: FontWeight.w800,
+                          color: picked ? brand.accentText : ink.body,
+                          fontFeatures: const [FontFeature.tabularFigures()])),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The key for something not on the price list: a dashed outline, an add sign.
+class _CustomTile extends StatelessWidget {
+  final bool compact;
+  final VoidCallback onTap;
+
+  const _CustomTile({required this.compact, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final r = compact ? 14.0 : 16.0;
+    final badge = compact ? 32.0 : 40.0;
+    return Pressable(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(r),
+          child: CustomPaint(
+            painter: PosDashedOutline(color: brand.fieldBorder, radius: r),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: badge,
+                    height: badge,
+                    decoration: BoxDecoration(color: brand.accent.withValues(alpha: brand.isLight ? 0.1 : 0.2), shape: BoxShape.circle),
+                    child: Icon(Icons.add_rounded, color: brand.accentText, size: compact ? 20 : 24),
+                  ),
+                  SizedBox(height: compact ? 6 : 10),
+                  Text('Something else',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: compact ? 12.5 : 14, fontWeight: FontWeight.w700, color: brand.accentText)),
+                  Text('Not on the list',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 11 : 12, color: brand.muted)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The ticket being rung up, as a till's order panel: its lines with their
+/// steppers, a customer and a discount behind their own keys, the total, the
+/// bill and QR to show the customer, and (at a [till]) the button that takes
+/// the money. [onBack] on a phone.
+class _Ticket extends StatefulWidget {
+  final Cart cart;
+  final TextEditingController discount;
+  final TextEditingController customer;
+  final bool charging;
+  final bool till;
+  final void Function(int index, int quantity) onQuantity;
+  final ValueChanged<String> onDiscount;
+  final VoidCallback onClear;
+  final VoidCallback onCharge;
+  final VoidCallback onShowCustomer;
+  final VoidCallback? onBack;
+
+  const _Ticket({
+    required this.cart,
+    required this.discount,
+    required this.customer,
+    required this.charging,
+    required this.till,
+    required this.onQuantity,
+    required this.onDiscount,
+    required this.onClear,
+    required this.onCharge,
+    required this.onShowCustomer,
+    this.onBack,
+  });
+
+  @override
+  State<_Ticket> createState() => _TicketState();
+}
+
+class _TicketState extends State<_Ticket> {
+  bool _customerOpen = false;
+  bool _discountOpen = false;
+
+  @override
+  void didUpdateWidget(_Ticket old) {
+    super.didUpdateWidget(old);
+    // A new sale starts with both closed.
+    if (widget.cart.isEmpty && !old.cart.isEmpty) {
+      _discountOpen = false;
+      if (widget.customer.text.isEmpty) _customerOpen = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final cart = widget.cart;
+    final enabled = !widget.charging;
+    final name = widget.customer.text.trim();
+    const figures = [FontFeature.tabularFigures()];
+    Widget money(String label, String value, {Color? color}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Expanded(child: Text(label, style: TextStyle(color: brand.muted, fontWeight: FontWeight.w500))),
+            Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color ?? ink.heading, fontFeatures: figures)),
+          ]),
+        );
+    // A small square key in the header: the bill for the customer.
+    Widget headerKey({required IconData icon, required String tip, required VoidCallback? onTap}) => Tooltip(
+          message: tip,
+          child: Material(
+            color: ink.tint,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: brand.glassBorder)),
+                child: Icon(icon, size: 20, color: ink.heading),
+              ),
+            ),
+          ),
+        );
+    return Container(
+      decoration: BoxDecoration(
+        color: ink.card,
+        border: widget.till ? Border(left: BorderSide(color: brand.glassBorder)) : null,
+        boxShadow: widget.till
+            ? [BoxShadow(color: Colors.black.withValues(alpha: brand.isLight ? 0.06 : 0.25), blurRadius: 28, offset: const Offset(-8, 0))]
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The panel runs up under the page's see-through top bar; its header starts below it.
+          Padding(
+            padding: EdgeInsets.fromLTRB(widget.onBack == null ? 20 : 8, MediaQuery.paddingOf(context).top + 16, 16, 10),
+            child: Row(children: [
+              if (widget.onBack != null) ...[
+                IconButton(tooltip: 'Add more items', icon: const Icon(Icons.arrow_back_rounded), onPressed: widget.onBack),
+                const SizedBox(width: 4),
+              ],
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text('Current sale', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: ink.heading)),
+                  const SizedBox(height: 1),
+                  Text(cart.isEmpty ? 'Nothing rung up yet' : '${cart.count} ${cart.count == 1 ? 'item' : 'items'}',
+                      style: TextStyle(fontSize: 12.5, color: brand.muted)),
+                ]),
+              ),
+              if (!cart.isEmpty) ...[
+                headerKey(
+                  icon: Icons.qr_code_2_rounded,
+                  tip: 'Show the customer: their bill and the QR code to pay',
+                  onTap: enabled ? widget.onShowCustomer : null,
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: enabled ? widget.onClear : null,
+                  style: TextButton.styleFrom(foregroundColor: brand.danger, minimumSize: const Size(0, 40)),
+                  icon: const Icon(Icons.delete_sweep_outlined, size: 20),
+                  label: const Text('Clear'),
+                ),
+              ],
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Row(children: [
+              Expanded(
+                child: _OptionKey(
+                  icon: Icons.person_outline_rounded,
+                  label: name.isEmpty ? 'Add customer' : name,
+                  set: name.isNotEmpty,
+                  open: _customerOpen,
+                  onTap: enabled ? () => setState(() => _customerOpen = !_customerOpen) : null,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _OptionKey(
+                  icon: Icons.local_offer_outlined,
+                  label: cart.discount > 0 ? '${formatNu(cart.discount)} off' : 'Add discount',
+                  set: cart.discount > 0,
+                  open: _discountOpen,
+                  onTap: enabled ? () => setState(() => _discountOpen = !_discountOpen) : null,
+                ),
+              ),
+            ]),
+          ),
+          AnimatedSize(
+            duration: Motion.of(context, Motion.dropdown),
+            curve: Motion.ease,
+            alignment: Alignment.topCenter,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_customerOpen)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: TextField(
+                      controller: widget.customer,
+                      autofocus: name.isEmpty,
+                      enabled: enabled,
+                      maxLength: 100,
+                      textInputAction: TextInputAction.done,
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => setState(() => _customerOpen = false),
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
+                        labelText: 'Customer (optional)',
+                        counterText: '',
+                      ),
+                    ),
+                  ),
+                if (_discountOpen)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: MoneyField(
+                      controller: widget.discount,
+                      label: 'Discount',
+                      hint: '0',
+                      optional: true,
+                      autofocus: widget.discount.text.isEmpty,
+                      onChanged: widget.onDiscount,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: brand.glassBorder),
+          Expanded(
+            child: cart.isEmpty
+                ? Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(color: ink.tint, shape: BoxShape.circle),
+                          child: Icon(Icons.shopping_basket_outlined, size: 32, color: brand.muted),
+                        ),
+                        const SizedBox(height: 12),
+                        Text('No items yet', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: ink.heading)),
+                        const SizedBox(height: 4),
+                        Text('Tap an item to add it to the sale.', textAlign: TextAlign.center, style: TextStyle(color: brand.muted)),
+                      ]),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                    itemCount: cart.lines.length,
+                    separatorBuilder: (_, __) => Divider(height: 1, color: brand.glassBorder),
+                    itemBuilder: (context, i) => _TicketLine(
+                      key: ValueKey(cart.lines[i].itemId ?? 'other-$i-${cart.lines[i].name}'),
+                      line: cart.lines[i],
+                      enabled: enabled,
+                      onQuantity: (q) => widget.onQuantity(i, q),
+                    ),
+                  ),
+          ),
+          Container(
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: brand.glassBorder))),
+            padding: EdgeInsets.fromLTRB(16, 12, 16, widget.till ? 18 : 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Column(children: [
+                    money('Subtotal', formatNu(cart.subtotal)),
+                    if (cart.discount > 0)
+                      money('Discount', '− ${formatNu(cart.discount)}', color: cart.discountFits ? brand.success : brand.danger),
+                  ]),
+                ),
+                const SizedBox(height: 10),
+                // The till's display: what's to pay, big.
+                PosDisplay(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      PosEyebrow('TOTAL', color: PosDisplay.soft(context)),
+                      if (cart.discount > 0 && cart.discountFits) ...[
+                        const SizedBox(height: 2),
+                        Text('${formatNu(cart.discount)} off', style: TextStyle(fontSize: 12.5, color: PosDisplay.soft(context), fontFeatures: figures)),
+                      ],
+                    ]),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(formatNu(cart.total),
+                            maxLines: 1,
+                            style: TextStyle(
+                                fontSize: 32,
+                                height: 1.1,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.5,
+                                color: PosDisplay.strong(context),
+                                fontFeatures: figures)),
+                      ),
+                    ),
+                  ]),
+                ),
+                if (widget.till) ...[
+                  const SizedBox(height: 12),
+                  _ChargeButton(cart: cart, charging: widget.charging, onCharge: widget.onCharge),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A soft key on the ticket: who the sale is for, or its discount; tinted
+/// once it's set, and opening its field below.
+class _OptionKey extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool set;
+  final bool open;
+  final VoidCallback? onTap;
+
+  const _OptionKey({required this.icon, required this.label, required this.set, required this.open, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final active = set || open;
+    final color = active ? brand.accentText : ink.heading;
+    return Material(
+      color: active ? brand.accent.withValues(alpha: brand.isLight ? 0.08 : 0.16) : ink.tint,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.only(left: 12, right: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: active ? brand.accent.withValues(alpha: 0.4) : brand.glassBorder),
+          ),
+          child: Row(children: [
+            Icon(icon, size: 19, color: active ? brand.accentText : brand.muted),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(label,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: color)),
+            ),
+            Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: brand.muted),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A ticket line: its name and price each, a stepper, and its total.
+class _TicketLine extends StatelessWidget {
+  final CartLine line;
+  final bool enabled;
+  final ValueChanged<int> onQuantity;
+
+  const _TicketLine({super.key, required this.line, required this.enabled, required this.onQuantity});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    const figures = [FontFeature.tabularFigures()];
+    final last = line.quantity == 1;
+    Widget step(IconData icon, String tip, int to, {Color? color}) => Tooltip(
+          message: tip,
+          child: InkWell(
+            onTap: enabled ? () => onQuantity(to) : null,
+            customBorder: const CircleBorder(),
+            child: SizedBox(width: 34, height: 34, child: Icon(icon, size: 18, color: color ?? ink.heading)),
+          ),
+        );
+    return FadeSlideIn(
+      offset: 10,
+      duration: Motion.dropdown,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(line.name,
+                  maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ink.heading)),
+              const SizedBox(height: 2),
+              Text('${formatNu(line.price)} each', style: TextStyle(fontSize: 12.5, color: brand.muted, fontFeatures: figures)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: ink.tint,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: brand.glassBorder),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              step(last ? Icons.delete_outline_rounded : Icons.remove_rounded, last ? 'Take it off' : 'One less', line.quantity - 1,
+                  color: last ? brand.danger : null),
+              SizedBox(
+                width: 28,
+                child: Text('${line.quantity}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink.heading, fontFeatures: figures)),
+              ),
+              step(Icons.add_rounded, 'One more', line.quantity + 1),
+            ]),
+          ),
+          SizedBox(
+            width: 88,
+            child: Text(formatNu(line.total),
+                textAlign: TextAlign.right,
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink.heading, fontFeatures: figures)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _ChargeButton extends StatelessWidget {
+  final Cart cart;
+  final bool charging;
+  final VoidCallback onCharge;
+  final bool compact;
+
+  const _ChargeButton({required this.cart, required this.charging, required this.onCharge, this.compact = false});
+
+  @override
+  Widget build(BuildContext context) => PosPrimaryButton(
+        label: cart.isEmpty ? 'Charge' : 'Charge ${formatNu(cart.total)}',
+        icon: Icons.payments_rounded,
+        height: compact ? 54 : 64,
+        busy: charging,
+        onPressed: cart.isEmpty || !cart.discountFits ? null : onCharge,
+      );
+}
+
+/// On a phone, under the price list: how many items (tap to see the ticket,
+/// or go back to the items), and Charge with the total.
+class _TicketBar extends StatelessWidget {
+  final Cart cart;
+  final bool charging;
+  final bool showingTicket;
+  final VoidCallback onToggle;
+  final VoidCallback onCharge;
+
+  const _TicketBar({required this.cart, required this.charging, required this.showingTicket, required this.onToggle, required this.onCharge});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: ink.card,
+        border: Border(top: BorderSide(color: brand.glassBorder)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: brand.isLight ? 0.06 : 0.3), blurRadius: 16, offset: const Offset(0, -4))],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Row(children: [
+            Expanded(
+              flex: 2,
+              child: Material(
+                color: ink.tint,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  onTap: cart.isEmpty ? null : onToggle,
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    height: 54,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: brand.glassBorder)),
+                    child: Row(children: [
+                      Stack(clipBehavior: Clip.none, children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(color: ink.card, borderRadius: BorderRadius.circular(10), border: Border.all(color: brand.glassBorder)),
+                          child: Icon(showingTicket ? Icons.grid_view_rounded : Icons.receipt_long_rounded, color: brand.accentText, size: 20),
+                        ),
+                        if (!cart.isEmpty)
+                          Positioned(
+                            right: -7,
+                            top: -7,
+                            child: PopIn(
+                              key: ValueKey(cart.count),
+                              child: Container(
+                                constraints: const BoxConstraints(minWidth: 20),
+                                height: 20,
+                                padding: const EdgeInsets.symmetric(horizontal: 5),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(color: brand.accent, borderRadius: BorderRadius.circular(10)),
+                                child: Text('${cart.count}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white)),
+                              ),
+                            ),
+                          ),
+                      ]),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Text(
+                            showingTicket ? 'Add more' : (cart.isEmpty ? 'Nothing yet' : 'See the sale'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: brand.muted),
+                          ),
+                          Text('${cart.count} ${cart.count == 1 ? 'item' : 'items'}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, color: ink.heading)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(flex: 3, child: _ChargeButton(cart: cart, charging: charging, onCharge: onCharge, compact: true)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// How the sale was paid, from [_PayDialog].
+typedef _Payment = ({PaymentMethod method, String reference, int? cashGiven});
+
+/// Taking the money, as a till does: the total, how they pay, then the cash
+/// handed over on a number pad (or the keyboard) with quick notes and the
+/// change to give, or the organisation's bank QR with the amount and the
+/// journal number. At a computer the pad sits beside the total.
+class _PayDialog extends StatefulWidget {
+  final String venueId;
+  final Cart cart;
+
+  const _PayDialog({required this.venueId, required this.cart});
+
+  @override
+  State<_PayDialog> createState() => _PayDialogState();
+}
+
+class _PayDialogState extends State<_PayDialog> {
+  static const _methods = [PaymentMethod.cash, PaymentMethod.mbob, PaymentMethod.bank, PaymentMethod.other];
+
+  PaymentMethod _method = PaymentMethod.cash;
+  String _given = '';
+  final _reference = TextEditingController();
+  bool _finished = false;
+
+  int get _total => widget.cart.total;
+  int? get _cash => int.tryParse(_given);
+  bool get _short => _method == PaymentMethod.cash && _cash != null && _cash! < _total;
+
+  @override
+  void dispose() {
+    _reference.dispose();
+    super.dispose();
+  }
+
+  void _tender(int amount) => setState(() => _given = '$amount');
+
+  /// A key on the pad: digits, back one digit, or clear.
+  void _key(String key) => setState(() {
+        if (key == _Keypad.back) {
+          _given = _given.isEmpty ? '' : _given.substring(0, _given.length - 1);
+        } else if (key == _Keypad.clear) {
+          _given = '';
+        } else {
+          final next = '$_given$key'.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+          if (next.length <= 8) _given = next;
+        }
+      });
+
+  void _done() {
+    if (_short || _finished) return;
+    _finished = true;
+    final cash = _method == PaymentMethod.cash;
+    Navigator.pop<_Payment>(context, (method: _method, reference: cash ? '' : _reference.text.trim(), cashGiven: cash ? _cash : null));
+  }
+
+  /// Typing at a till: digits, Backspace and Delete on the cash; Enter completes.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (_method != PaymentMethod.cash || event is KeyUpEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
+      _done();
+    } else if (key == LogicalKeyboardKey.backspace) {
+      _key(_Keypad.back);
+    } else if (key == LogicalKeyboardKey.delete) {
+      _key(_Keypad.clear);
+    } else if (event.character != null && RegExp(r'^\d$').hasMatch(event.character!)) {
+      _key(event.character!);
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// At a computer, the width of the till's display down the left.
+  static const _side = 330.0;
+
+  String get _itemsNote {
+    final cart = widget.cart;
+    return '${cart.count} ${cart.count == 1 ? 'item' : 'items'}${cart.discount > 0 ? ' · ${formatNu(cart.discount)} off' : ''}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final wide = MediaQuery.sizeOf(context).width >= 760;
+    final header = Row(children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text('Take payment', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: ink.heading)),
+          if (wide) Text('Choose how they pay, then complete the sale.', style: TextStyle(fontSize: 13, color: brand.muted)),
+        ]),
+      ),
+      IconButton(tooltip: 'Back to the sale', icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(context)),
+    ]);
+    final details = AnimatedSize(
+      duration: Motion.of(context, Motion.dropdown),
+      curve: Motion.ease,
+      alignment: Alignment.topCenter,
+      child: _details(context, wide),
+    );
+    final complete = PosPrimaryButton(
+      label: 'Complete sale',
+      icon: Icons.check_circle_rounded,
+      height: wide ? 62 : 56,
+      onPressed: _short ? null : _done,
+    );
+    return Dialog(
+      insetPadding: EdgeInsets.symmetric(horizontal: wide ? 24 : 12, vertical: wide ? 24 : 16),
+      clipBehavior: Clip.antiAlias,
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: wide ? 920 : 500),
+          child: SingleChildScrollView(
+            child: wide
+                // The till's display down the left (what's to pay and the
+                // ticket), the ways to pay and the cash at the right.
+                ? Stack(children: [
+                    const Positioned(
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: _side,
+                      child: PosDisplay(radius: null, padding: EdgeInsets.zero, child: SizedBox.expand()),
+                    ),
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SizedBox(width: _side, child: Padding(padding: const EdgeInsets.all(28), child: _summary(context))),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 20, 20, 24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              header,
+                              const SizedBox(height: 18),
+                              const PosEyebrow('HOW THEY PAY'),
+                              const SizedBox(height: 10),
+                              _methodKeys(columns: 4, height: 82),
+                              const SizedBox(height: 18),
+                              details,
+                              const SizedBox(height: 16),
+                              complete,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ])
+                : Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        header,
+                        const SizedBox(height: 6),
+                        _due(),
+                        const SizedBox(height: 12),
+                        _methodKeys(columns: 2, height: 52),
+                        const SizedBox(height: 12),
+                        details,
+                        const SizedBox(height: 14),
+                        complete,
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// At a computer, on the till's display: what's to pay, big, and the
+  /// ticket under it (the first lines, then how many more).
+  Widget _summary(BuildContext context) {
+    final cart = widget.cart;
+    final strong = PosDisplay.strong(context);
+    final soft = PosDisplay.soft(context);
+    final rule = Container(height: 1, color: PosDisplay.rule(context));
+    const figures = [FontFeature.tabularFigures()];
+    const shown = 6;
+    Widget money(String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Expanded(child: Text(label, style: TextStyle(color: soft))),
+            Text(value, style: TextStyle(fontWeight: FontWeight.w700, color: strong, fontFeatures: figures)),
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      PosEyebrow('TO PAY', color: soft),
+      const SizedBox(height: 6),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(formatNu(_total),
+            maxLines: 1,
+            style: TextStyle(fontSize: 46, height: 1.05, fontWeight: FontWeight.w800, letterSpacing: -1, color: strong, fontFeatures: figures)),
+      ),
+      const SizedBox(height: 6),
+      Text(_itemsNote, style: TextStyle(color: soft, fontFeatures: figures)),
+      const SizedBox(height: 22),
+      rule,
+      const SizedBox(height: 12),
+      for (final l in cart.lines.take(shown))
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            Container(
+              constraints: const BoxConstraints(minWidth: 28),
+              height: 24,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+              child: Text('${l.quantity}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: strong, fontFeatures: figures)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: strong)),
+            ),
+            const SizedBox(width: 10),
+            Text(formatNu(l.total), style: TextStyle(fontWeight: FontWeight.w700, color: strong, fontFeatures: figures)),
+          ]),
+        ),
+      if (cart.lines.length > shown)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('and ${cart.lines.length - shown} more', style: TextStyle(color: soft)),
+        ),
+      if (cart.discount > 0) ...[
+        const SizedBox(height: 12),
+        rule,
+        const SizedBox(height: 10),
+        money('Subtotal', formatNu(cart.subtotal)),
+        money('Discount', '− ${formatNu(cart.discount)}'),
+      ],
+    ]);
+  }
+
+  /// On a phone: what's to pay, on the till's display.
+  Widget _due() {
+    final soft = PosDisplay.soft(context);
+    return PosDisplay(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            PosEyebrow('TO PAY', color: soft),
+            const SizedBox(height: 2),
+            Text(_itemsNote, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: soft)),
+          ]),
+        ),
+        const SizedBox(width: 12),
+        Text(formatNu(_total),
+            style: TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                color: PosDisplay.strong(context),
+                fontFeatures: const [FontFeature.tabularFigures()])),
+      ]),
+    );
+  }
+
+  Widget _methodKeys({required int columns, required double height}) => LayoutBuilder(builder: (context, c) {
+        const gap = 10.0;
+        final width = (c.maxWidth - (columns - 1) * gap) / columns;
+        return Wrap(spacing: gap, runSpacing: gap, children: [
+          for (final m in _methods)
+            _MethodTile(method: m, width: width, height: height, selected: _method == m, onTap: () => setState(() => _method = m)),
+        ]);
+      });
+
+  Widget _details(BuildContext context, bool wide) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    if (_method == PaymentMethod.cash) {
+      final cash = _cash;
+      final tone = _short ? brand.danger : brand.success;
+      final notes = [null, ...quickCash(_total)];
+      return Column(
+        key: const ValueKey('cash'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The till's display: the cash handed over, edged in the theme's colour once typed.
+          AnimatedContainer(
+            duration: Motion.of(context, Motion.hover),
+            padding: EdgeInsets.symmetric(horizontal: 18, vertical: wide ? 12 : 9),
+            decoration: BoxDecoration(
+              color: ink.tint,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: cash == null ? brand.glassBorder : brand.accent.withValues(alpha: 0.55), width: cash == null ? 1 : 1.5),
+            ),
+            child: Row(children: [
+              const PosEyebrow('CASH RECEIVED'),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(formatNu(cash ?? 0),
+                      maxLines: 1,
+                      style: TextStyle(
+                          fontSize: wide ? 34 : 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          color: cash == null ? brand.muted : ink.heading,
+                          fontFeatures: const [FontFeature.tabularFigures()])),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 10),
+          Row(children: [
+            for (final (i, a) in notes.indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: _NoteKey(
+                  label: a == null ? 'Exact' : formatNu(a),
+                  note: wide,
+                  selected: cash != null && cash == (a ?? _total),
+                  onTap: () => _tender(a ?? _total),
+                ),
+              ),
+            ],
+          ]),
+          const SizedBox(height: 10),
+          _Keypad(keyHeight: wide ? 54 : 46, onKey: _key),
+          if (cash != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
+              decoration: BoxDecoration(
+                color: tone.withValues(alpha: brand.isLight ? 0.08 : 0.12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: tone.withValues(alpha: 0.3)),
+              ),
+              child: Row(children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(color: tone.withValues(alpha: brand.isLight ? 0.14 : 0.22), borderRadius: BorderRadius.circular(10)),
+                  child: Icon(_short ? Icons.error_outline_rounded : Icons.savings_rounded, size: 20, color: brand.readable(tone)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(_short ? 'Still to pay' : 'Change to give',
+                      style: TextStyle(fontWeight: FontWeight.w700, color: brand.readable(tone))),
+                ),
+                Text(formatNu((cash - _total).abs()),
+                    style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        color: brand.readable(tone),
+                        fontFeatures: const [FontFeature.tabularFigures()])),
+              ]),
+            ),
+          ],
+        ],
+      );
+    }
+    final reference = TextField(
+      controller: _reference,
+      maxLength: 100,
+      decoration: InputDecoration(
+        labelText: _method == PaymentMethod.mbob ? 'Journal number' : 'Reference',
+        helperText: _method == PaymentMethod.other ? null : 'From the payment message on their phone',
+        counterText: '',
+      ),
+    );
+    if (_method == PaymentMethod.other) return KeyedSubtree(key: const ValueKey('other'), child: reference);
+    return Column(
+      key: ValueKey(_method),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PayQrPanel(venueId: widget.venueId, amount: _total, size: wide ? 190 : 170),
+        const SizedBox(height: 14),
+        reference,
+      ],
+    );
+  }
+}
+
+/// A way to pay, as a big key: plain, outlined in the theme's colour when
+/// chosen; icon and name side by side when the key is short.
+class _MethodTile extends StatelessWidget {
+  final PaymentMethod method;
+  final double width;
+  final double height;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _MethodTile({required this.method, required this.width, required this.height, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final tone = brand.accent;
+    final short = height < 64;
+    final icon = AnimatedContainer(
+      duration: Motion.of(context, Motion.hover),
+      width: short ? 30 : 40,
+      height: short ? 30 : 40,
+      decoration: BoxDecoration(
+        gradient: selected ? posKeyFill(brand) : null,
+        color: selected ? null : ink.tint,
+        borderRadius: BorderRadius.circular(short ? 9 : 12),
+      ),
+      child: Icon(methodIcon(method), size: short ? 17 : 21, color: selected ? Colors.white : brand.muted),
+    );
+    final label = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(method.label,
+          maxLines: 1, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: selected ? brand.accentText : ink.heading)),
+    );
+    return SizedBox(
+      width: width,
+      height: height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), boxShadow: brand.isLight && !selected ? brand.cardShadow : null),
+        child: Material(
+          color: selected ? tone.withValues(alpha: brand.isLight ? 0.06 : 0.14) : ink.card,
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: Motion.of(context, Motion.hover),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: selected ? tone : brand.glassBorder, width: selected ? 2 : 1),
+              ),
+              child: short
+                  ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [icon, const SizedBox(width: 10), Flexible(child: label)])
+                  : Column(mainAxisAlignment: MainAxisAlignment.center, children: [icon, const SizedBox(height: 8), label]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A quick amount of cash: exact, or the next note up; a banknote beside it
+/// when there's room ([note]).
+class _NoteKey extends StatelessWidget {
+  final String label;
+  final bool note;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _NoteKey({required this.label, required this.note, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    return Material(
+      color: selected ? brand.accent.withValues(alpha: brand.isLight ? 0.08 : 0.2) : ink.card,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: Motion.of(context, Motion.hover),
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: selected ? brand.accent : brand.fieldBorder, width: selected ? 2 : 1),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (note) ...[
+                Icon(Icons.payments_outlined, size: 16, color: selected ? brand.accentText : brand.muted),
+                const SizedBox(width: 6),
+              ],
+              Text(label,
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800, color: selected ? brand.accentText : ink.heading, fontFeatures: const [FontFeature.tabularFigures()])),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A till's number pad: 1 to 9, 00, 0 and back (held, it clears).
+class _Keypad extends StatelessWidget {
+  static const back = 'back';
+  static const clear = 'clear';
+  static const _rows = [
+    ['1', '2', '3'],
+    ['4', '5', '6'],
+    ['7', '8', '9'],
+    ['00', '0', back],
+  ];
+
+  final double keyHeight;
+  final ValueChanged<String> onKey;
+
+  const _Keypad({required this.keyHeight, required this.onKey});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final light = brand.isLight;
+    // Raised like a till's keys: white on a firmer edge below, in the light.
+    Widget key(String k) => DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: light
+                ? [
+                    BoxShadow(color: brand.fieldBorder, offset: const Offset(0, 2)),
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 4)),
+                  ]
+                : null,
+          ),
+          child: Material(
+            color: k == back
+                ? (light ? Color.alphaBlend(brand.danger.withValues(alpha: 0.06), ink.card) : brand.danger.withValues(alpha: 0.14))
+                : (light ? ink.card : ink.tint),
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onKey(k);
+              },
+              onLongPress: k == back ? () => onKey(clear) : null,
+              child: Container(
+                height: keyHeight,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: brand.glassBorder)),
+                child: k == back
+                    ? Tooltip(message: 'Back a digit (hold to clear)', child: Icon(Icons.backspace_outlined, color: brand.danger))
+                    : Text(k,
+                        style: TextStyle(
+                            fontSize: 22, fontWeight: FontWeight.w700, color: ink.heading, fontFeatures: const [FontFeature.tabularFigures()])),
+              ),
+            ),
+          ),
+        );
+    return Column(children: [
+      for (final (i, row) in _rows.indexed) ...[
+        if (i > 0) const SizedBox(height: 8),
+        Row(children: [
+          for (final (j, k) in row.indexed) ...[
+            if (j > 0) const SizedBox(width: 8),
+            Expanded(child: key(k)),
+          ],
+        ]),
+      ],
+    ]);
+  }
+}
+
+/// Something not on the price list: its name, price and how many.
+class _CustomLineDialog extends StatefulWidget {
+  const _CustomLineDialog();
+
+  @override
+  State<_CustomLineDialog> createState() => _CustomLineDialogState();
+}
+
+class _CustomLineDialogState extends State<_CustomLineDialog> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _price = TextEditingController();
+  final _quantity = TextEditingController(text: '1');
+
+  @override
+  void dispose() {
+    for (final c in [_name, _price, _quantity]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _add() {
+    if (!_form.currentState!.validate()) return;
+    Navigator.pop(
+      context,
+      CartLine(name: _name.text.trim(), price: int.parse(_price.text.trim()), quantity: int.parse(_quantity.text.trim())),
+    );
+  }
+
+  /// One more or one less, from 1 to 1,000.
+  void _step(int by) => setState(() => _quantity.text = '${((int.tryParse(_quantity.text.trim()) ?? 1) + by).clamp(1, 1000)}');
+
+  @override
+  Widget build(BuildContext context) {
+    final quantity = int.tryParse(_quantity.text.trim()) ?? 1;
+    return PosDialog(
+      icon: Icons.add_rounded,
+      title: 'Something else',
+      subtitle: "Not on the price list: say what it is and what it costs. It's sold this once.",
+      width: 440,
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        PosPrimaryButton(label: 'Add to sale', expand: false, height: 48, onPressed: _add),
+      ],
+      child: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _name,
+              autofocus: true,
+              maxLength: 80,
+              decoration: const InputDecoration(labelText: 'What is it? *', hintText: 'A swim cap, a locker for the day...'),
+              validator: (v) => (v ?? '').trim().isEmpty ? 'Name what you are selling' : null,
+            ),
+            const SizedBox(height: 4),
+            MoneyField(controller: _price, label: 'Price *', min: 1, large: true),
+            const SizedBox(height: 16),
+            // How many, with a till's minus and plus either side.
+            TextFormField(
+              controller: _quantity,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()]),
+              onChanged: (_) => setState(() {}),
+              onFieldSubmitted: (_) => _add(),
+              decoration: InputDecoration(
+                labelText: 'How many *',
+                prefixIcon: IconButton(tooltip: 'One less', icon: const Icon(Icons.remove_rounded), onPressed: quantity > 1 ? () => _step(-1) : null),
+                suffixIcon: IconButton(tooltip: 'One more', icon: const Icon(Icons.add_rounded), onPressed: () => _step(1)),
+              ),
+              validator: (v) => Validators.wholeNumber(v, min: 1, max: 1000, what: 'How many'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -110,7 +110,7 @@ Future<void> openGym(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// A group of the gym's pages ('Requests') starts closed: open it from its
+/// A group of the gym's pages ('Money') starts closed: open it from its
 /// heading.
 Future<void> openGroup(WidgetTester tester, String heading) async {
   await tester.ensureVisible(inMenu(heading));
@@ -139,7 +139,10 @@ void main() {
     for (final label in ['Overview', 'Modules']) {
       expect(inMenu(label), findsNothing, reason: "$label: the super admin's");
     }
-    expect(inMenu('My dashboard'), findsOneWidget, reason: "everyone's own: their QR code and their gyms");
+    expect(inMenu('My dashboard'), findsNothing, reason: 'not in the menu: My Health Pro is Services and My services');
+    expect(inMenu('Services'), findsOneWidget, reason: 'every organisation on Health Pro');
+    expect(tester.getTopLeft(inMenu('My services')).dy, lessThan(tester.getTopLeft(inMenu('Services')).dy),
+        reason: 'My services first: where people start');
     expect(inMenu('My services'), findsOneWidget, reason: "every service they've joined, in full");
     for (final label in ['My QR code', 'My gyms', 'Notifications']) {
       expect(inMenu(label), findsNothing, reason: '$label: on the dashboard, or the bell at the top');
@@ -149,13 +152,14 @@ void main() {
       expect(inMenu(label), findsOneWidget, reason: label);
     }
     final groups = {
-      'Front desk': ['Check-in', 'Members', 'Register member', 'Service QR code'],
-      'Requests': ['Join requests', 'Payments to confirm'],
-      'Training': ['Classes', 'Trainers'],
-      'Sales & money': ['Memberships & packages', 'Payments & income'],
-      'Stock': ['Suppliers'],
-      'Team & settings': ['Staff', 'Roles & permissions', 'Service settings', 'Membership settings'],
+      'Front desk': ['Check-in', 'Members', 'Register member', 'Join requests', 'Classes', 'Service QR code'],
+      'Money': ['Payments to confirm', 'Payments & income', 'Memberships & packages', 'Suppliers'],
+      'Team & settings': ['Staff', 'Trainers', 'Roles & permissions', 'Service settings', 'Membership settings'],
     };
+    // Three groups, no more: the old Requests, Training, Sales & money and Stock are folded in.
+    for (final gone in ['Requests', 'Training', 'Sales & money', 'Stock']) {
+      expect(inMenu(gone), findsNothing, reason: gone);
+    }
     // One open at a time, as with the services: opening one closes the last.
     var (previous, previousPage) = ('', '');
     for (final MapEntry(key: heading, value: pages) in groups.entries) {
@@ -250,7 +254,7 @@ void main() {
     for (final label in ['Overview', 'Modules', 'Service management', 'Set up your service', 'ADMINISTRATION']) {
       expect(inMenu(label), findsNothing, reason: label);
     }
-    expect(inMenu('My dashboard'), findsOneWidget, reason: "a member's own");
+    expect(inMenu('My dashboard'), findsNothing, reason: 'not in the menu');
     expect(inMenu('My services'), findsOneWidget, reason: "a member's own");
     for (final label in ['My QR code', 'My gyms', 'Notifications']) {
       expect(inMenu(label), findsNothing, reason: '$label: on the dashboard, or the bell at the top');

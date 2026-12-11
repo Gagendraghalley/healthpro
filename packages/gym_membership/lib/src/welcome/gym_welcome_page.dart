@@ -3027,16 +3027,6 @@ LatLng? _middleOf(List<Venue> places) {
   }
   return LatLng(lat / places.length, lng / places.length);
 }
-
-/// Organisations near you: the visitor's town at night (the town of the
-/// area the page shows, chosen or where they are; Thimphu's streets under
-/// "Bhutan's" until that's known), its real streets tipped back into the
-/// distance in the logo's navy, a pin on every place on Health Pro there
-/// (each opens its page) and Health Pro's own over the town's centre (it
-/// opens Find services), with the town's name in gold as its title and how
-/// many places are there ("1 place in Chang Lam · 10 in Thimphu") at its
-/// left on a computer, the map a low band (the user's call), else over its
-/// near end; in a fine frame of the logo's gold running into its blue.
 class _TownBand extends ConsumerWidget {
   final _Layout layout;
   final VoidCallback onFindGym;
@@ -4119,7 +4109,8 @@ class _OrgPlans extends ConsumerWidget {
               stretch: inRow,
               onPressed: () {
                 final link = plan.buttonUri;
-                link == null ? onRegister() : openExternal(context, link);
+                // Register your organisation with this plan chosen already.
+                link == null ? context.push(CoreRoutes.registerVenueWithPlan(plan.id)) : openExternal(context, link);
               },
             ),
           ),

@@ -11,3 +11,4 @@ workspace:
   - apps/health_pro_app
   - packages/health_pro_core
   - packages/gym_membership
+  - packages/sales_counter

@@ -36,6 +36,9 @@ class NavDestination {
   /// Its 3D icon in the side menu and the search; [icon] where there's none.
   final Art3D? art;
 
+  /// How what's there stands, at the end of its line: a cash drawer Open or Closed.
+  final NavStatus? status;
+
   const NavDestination({
     required this.label,
     required this.icon,
@@ -46,6 +49,7 @@ class NavDestination {
     this.alsoUnder = const [],
     this.notUnder = const [],
     this.badge = 0,
+    this.status,
   }) : assert((route == null) != (externalUrl == null), 'Give a route or an externalUrl');
 
   bool get isExternal => externalUrl != null;
@@ -58,6 +62,15 @@ class NavDestination {
     if (notUnder.any(under)) return false;
     return under(route!) || alsoUnder.any(under);
   }
+}
+
+/// A word beside a page in the menu after a small dot: green when [on]
+/// (open, live), else grey.
+class NavStatus {
+  final String label;
+  final bool on;
+
+  const NavStatus(this.label, {this.on = false});
 }
 
 /// Some of a service's pages under a heading ('Front desk', 'Business') that

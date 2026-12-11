@@ -97,9 +97,10 @@ void main() {
 
   testWidgets('the super admin: the platform, then each service, then Administration', (tester) async {
     await showShell(tester, const [shop, _Service('cafe', 'Cafe', setUp: false)], team: true);
-    for (final label in ['Overview', 'Modules', 'My dashboard', 'SERVICES', 'Shop', 'Cafe', 'ADMINISTRATION']) {
+    for (final label in ['Overview', 'Modules', 'SERVICES', 'Shop', 'Cafe', 'ADMINISTRATION']) {
       expect(inMenu(label), findsOneWidget, reason: label);
     }
+    expect(inMenu('My dashboard'), findsNothing, reason: 'not in the menu');
     expect(selected(tester, 'Overview'), isTrue);
     expect(find.descendant(of: find.byType(PlatformSidebar), matching: find.text('Developed by Innovates', findRichText: true)),
         findsOneWidget, reason: 'the company, at the foot');
@@ -111,7 +112,7 @@ void main() {
     for (final label in ['Overview', 'Modules']) {
       expect(inMenu(label), findsNothing, reason: "$label: the super admin's");
     }
-    expect(inMenu('My dashboard'), findsOneWidget, reason: "everyone's own");
+    expect(inMenu('My dashboard'), findsNothing, reason: 'not in the menu');
     expect(inMenu('Notifications'), findsNothing, reason: 'the bell at the top');
     expect(inMenu('Shop'), findsOneWidget, reason: 'a service they work in');
     expect(inMenu('Cafe'), findsNothing, reason: 'one they could only start');
@@ -415,5 +416,19 @@ void main() {
     expect(members.isOpenAt('/g/membership'), isFalse);
     const staff = NavDestination(label: 'Staff', icon: Icons.badge, route: '/manage/g/staff', alsoUnder: ['/g/staff']);
     expect(staff.isOpenAt('/g/staff/x'), isTrue);
+  });
+
+  testWidgets("a page's status shows at the end of its line", (tester) async {
+    Future<void> tile(NavStatus? status) => tester.pumpWidget(MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(body: SideNavTile(icon: Icons.wallet, label: 'Cash drawer', onTap: () {}, status: status)),
+        ));
+    await tile(const NavStatus('Open', on: true));
+    expect(find.text('Open'), findsOneWidget);
+    await tile(const NavStatus('Closed'));
+    expect(find.text('Closed'), findsOneWidget);
+    await tile(null);
+    expect(find.text('Cash drawer'), findsOneWidget);
+    expect(find.text('Open'), findsNothing);
   });
 }
