@@ -610,6 +610,23 @@ class _MembersTable extends StatelessWidget {
               );
             },
           ),
+        // Their last package's invoice, to send on WhatsApp (the receipt opens with the button).
+        GridColumn(
+          key: 'invoice',
+          label: '',
+          width: 48,
+          showFrom: 520,
+          alignEnd: true,
+          cell: (context, r) {
+            final paid = r.subs.where((s) => s.paymentId != null).firstOrNull;
+            if (paid == null) return const SizedBox.shrink();
+            return IconButton(
+              tooltip: 'Package invoice: send on WhatsApp',
+              icon: Icon(Icons.receipt_long_outlined, color: brand.muted),
+              onPressed: () => showReceipt(context, paid.paymentId!),
+            );
+          },
+        ),
         GridColumn.actions(cell: (context, r) => GridOpenButton(onPressed: () => onOpen(r.member))),
       ],
     );
@@ -1591,7 +1608,10 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     SubscriptionStatusChip(subscription: s),
-                    if (s.paymentId != null) ReceiptButton(paymentId: s.paymentId!),
+                    if (s.paymentId != null) ...[
+                      ReceiptButton(paymentId: s.paymentId!),
+                      PackageInvoiceButton(paymentId: s.paymentId!),
+                    ],
                   ],
                 ),
               ),

@@ -96,6 +96,9 @@ tests/functions/        Deno tests for the Edge Functions
   Supabase `project_id`, `@sportshub.bt` test emails. The website is the Cloudflare Pages project `myhealthpro`
   (https://myhealthpro.pages.dev).
 - User-facing name is "Health Pro". Ground booking was removed: don't mention grounds or tournaments.
+- People see "organisation" (the business) and "branch" (one of its places), never "venue", in the app and in database
+  messages; code, tables, routes and permission keys keep `venue`. Packages and members are the organisation's
+  (every branch); payments, visits and receipt numbers are the branch's.
 - Never tie gym-module code to the 'gym' type: use `gymModuleRuns(venue)` in Dart and `venues.module_key =
   'gym_membership'` in SQL, so every organisation type works. New types come from the master, not code.
 - The menu is service-driven: gym pages go in `gym_navigation.dart`, never straight into the core sidebar.

@@ -49,6 +49,10 @@ class _CounterState extends ConsumerState<_Counter> {
   final _searchFocus = FocusNode();
   final _discount = TextEditingController();
   final _customer = TextEditingController();
+  final _phone = TextEditingController();
+
+  /// The organisation's member it's sold to: their name and phone go on it.
+  CounterMember? _member;
   bool _charging = false;
 
   /// On a phone: the ticket in place of the price list.
@@ -58,7 +62,7 @@ class _CounterState extends ConsumerState<_Counter> {
 
   @override
   void dispose() {
-    for (final c in [_search, _discount, _customer]) {
+    for (final c in [_search, _discount, _customer, _phone]) {
       c.dispose();
     }
     _searchFocus.dispose();
@@ -84,7 +88,16 @@ class _CounterState extends ConsumerState<_Counter> {
         _cart = Cart.empty;
         _discount.clear();
         _customer.clear();
+        _phone.clear();
+        _member = null;
         _ticket = false;
+      });
+
+  /// A member picked for the sale (null: none); what was typed goes.
+  void _setMember(CounterMember? member) => setState(() {
+        _member = member;
+        _customer.clear();
+        _phone.clear();
       });
 
   /// Enter in the search: the item named exactly, or the only one found, goes on the ticket.
@@ -106,12 +119,19 @@ class _CounterState extends ConsumerState<_Counter> {
   }
 
   void _showCustomer() =>
-      showCustomerBill(context, venueId: _id, place: widget.access.venue.name, cart: _cart, customer: _customer.text);
+      showCustomerBill(context, venueId: _id, place: widget.access.venue.name, cart: _cart, customer: _member?.fullName ?? _customer.text);
 
   Future<void> _charge() async {
     if (_cart.isEmpty || _charging) return;
     if (!_cart.discountFits) {
       showFeedback(context, "A discount can't take the whole price.", problem: true);
+      return;
+    }
+    // A walk-in's phone, for their receipt on WhatsApp: '+97517123456'.
+    final typed = _member == null ? _phone.text.trim() : '';
+    final phone = typed.isEmpty ? null : Validators.normalizePhone(typed);
+    if (typed.isNotEmpty && phone == null) {
+      showFeedback(context, "Enter the customer's phone number, e.g. 17123456.", problem: true);
       return;
     }
     final pay = await showAppDialog<_Payment>(context: context, builder: (_) => _PayDialog(venueId: _id, cart: _cart));
@@ -120,7 +140,12 @@ class _CounterState extends ConsumerState<_Counter> {
     final repo = ref.read(salesRepositoryProvider);
     Sale? sale;
     final ok = await runAction(context, () async {
-      final id = await repo.recordSale(_id, _cart, method: pay.method, reference: pay.reference, customerName: _customer.text);
+      final id = await repo.recordSale(_id, _cart,
+          method: pay.method,
+          reference: pay.reference,
+          customerName: _member == null ? _customer.text : null,
+          customerPhone: phone,
+          memberId: _member?.id);
       sale = await repo.sale(id);
     });
     if (!mounted) return;
@@ -279,6 +304,10 @@ class _CounterState extends ConsumerState<_Counter> {
             cart: _cart,
             discount: _discount,
             customer: _customer,
+            phone: _phone,
+            member: _member,
+            venueId: _id,
+            onMember: _setMember,
             charging: _charging,
             till: till,
             onQuantity: _setQuantity,
@@ -369,6 +398,11 @@ class _DrawerButton extends StatelessWidget {
         ),
         const PopupMenuDivider(),
         PopupMenuItem<VoidCallback>(value: onAll, child: const _MenuRow(icon: Icons.history_rounded, label: 'All cash drawers')),
+        if (PagePrinter.available)
+          PopupMenuItem<VoidCallback>(
+            value: () => showReceiptPrinterSetup(context),
+            child: const _MenuRow(icon: Icons.print_outlined, label: 'Receipt printer'),
+          ),
         PopupMenuItem<VoidCallback>(value: onClose, child: const _MenuRow(icon: Icons.lock_outline_rounded, label: 'Close cash drawer')),
       ],
       child: Container(
@@ -766,13 +800,18 @@ class _CustomTile extends StatelessWidget {
 }
 
 /// The ticket being rung up, as a till's order panel: its lines with their
-/// steppers, a customer and a discount behind their own keys, the total, the
-/// bill and QR to show the customer, and (at a [till]) the button that takes
-/// the money. [onBack] on a phone.
+/// steppers, a customer (one of the organisation's members from a dropdown,
+/// or a walk-in's name and phone) and a discount behind their own keys, the
+/// total, the bill and QR to show the customer, and (at a [till]) the button
+/// that takes the money. [onBack] on a phone.
 class _Ticket extends StatefulWidget {
   final Cart cart;
   final TextEditingController discount;
   final TextEditingController customer;
+  final TextEditingController phone;
+  final CounterMember? member;
+  final String venueId;
+  final ValueChanged<CounterMember?> onMember;
   final bool charging;
   final bool till;
   final void Function(int index, int quantity) onQuantity;
@@ -786,6 +825,10 @@ class _Ticket extends StatefulWidget {
     required this.cart,
     required this.discount,
     required this.customer,
+    required this.phone,
+    required this.member,
+    required this.venueId,
+    required this.onMember,
     required this.charging,
     required this.till,
     required this.onQuantity,
@@ -810,7 +853,7 @@ class _TicketState extends State<_Ticket> {
     // A new sale starts with both closed.
     if (widget.cart.isEmpty && !old.cart.isEmpty) {
       _discountOpen = false;
-      if (widget.customer.text.isEmpty) _customerOpen = false;
+      if (widget.customer.text.isEmpty && widget.phone.text.isEmpty && widget.member == null) _customerOpen = false;
     }
   }
 
@@ -820,7 +863,9 @@ class _TicketState extends State<_Ticket> {
     final ink = ConsoleInk.of(context);
     final cart = widget.cart;
     final enabled = !widget.charging;
-    final name = widget.customer.text.trim();
+    final typedPhone = widget.phone.text.trim();
+    final name = widget.member?.fullName ??
+        switch (widget.customer.text.trim()) { '' => typedPhone.isEmpty ? '' : formatPhone(Validators.normalizePhone(typedPhone) ?? typedPhone), final n => n };
     const figures = [FontFeature.tabularFigures()];
     Widget money(String label, String value, {Color? color}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
@@ -925,21 +970,17 @@ class _TicketState extends State<_Ticket> {
                 if (_customerOpen)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: TextField(
-                      controller: widget.customer,
-                      autofocus: name.isEmpty,
-                      enabled: enabled,
-                      maxLength: 100,
-                      textInputAction: TextInputAction.done,
-                      onChanged: (_) => setState(() {}),
-                      onSubmitted: (_) => setState(() => _customerOpen = false),
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
-                        labelText: 'Customer (optional)',
-                        counterText: '',
-                      ),
-                    ),
+                    child: widget.member != null
+                        ? _ChosenMember(member: widget.member!, onRemove: enabled ? () => widget.onMember(null) : null)
+                        : _CustomerFields(
+                            venueId: widget.venueId,
+                            name: widget.customer,
+                            phone: widget.phone,
+                            enabled: enabled,
+                            onMember: widget.onMember,
+                            onTyped: () => setState(() {}),
+                            onDone: () => setState(() => _customerOpen = false),
+                          ),
                   ),
                 if (_discountOpen)
                   Padding(
@@ -1004,9 +1045,10 @@ class _TicketState extends State<_Ticket> {
                   ]),
                 ),
                 const SizedBox(height: 10),
-                // The till's display: what's to pay, big.
+                // The till's display: what's to pay.
                 PosDisplay(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                  padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
+                  radius: 14,
                   child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                     Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                       PosEyebrow('TOTAL', color: PosDisplay.soft(context)),
@@ -1023,8 +1065,8 @@ class _TicketState extends State<_Ticket> {
                         child: Text(formatNu(cart.total),
                             maxLines: 1,
                             style: TextStyle(
-                                fontSize: 32,
-                                height: 1.1,
+                                fontSize: 24,
+                                height: 1.15,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.5,
                                 color: PosDisplay.strong(context),
@@ -1087,6 +1129,137 @@ class _OptionKey extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// The member the sale is for: their name, card code and phone, and taking
+/// them off it.
+class _ChosenMember extends StatelessWidget {
+  final CounterMember member;
+  final VoidCallback? onRemove;
+
+  const _ChosenMember({required this.member, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: brand.accent.withValues(alpha: brand.isLight ? 0.06 : 0.14),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: brand.accent.withValues(alpha: 0.4)),
+      ),
+      child: Row(children: [
+        PosMonogram(name: member.fullName, lit: true),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(member.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, color: ink.heading)),
+            Text('Member · ${member.code} · ${formatPhone(member.phone)}',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: brand.muted)),
+          ]),
+        ),
+        IconButton(tooltip: 'Remove member', icon: const Icon(Icons.close_rounded, size: 20), onPressed: onRemove),
+      ]),
+    );
+  }
+}
+
+/// Who the sale is for: one of the organisation's members from a dropdown
+/// (searched by name, card code or phone), or a walk-in's name and phone,
+/// both optional. The phone is where the receipt can go on WhatsApp.
+class _CustomerFields extends ConsumerWidget {
+  final String venueId;
+  final TextEditingController name;
+  final TextEditingController phone;
+  final bool enabled;
+  final ValueChanged<CounterMember?> onMember;
+  final VoidCallback onTyped;
+  final VoidCallback onDone;
+
+  const _CustomerFields({
+    required this.venueId,
+    required this.name,
+    required this.phone,
+    required this.enabled,
+    required this.onMember,
+    required this.onTyped,
+    required this.onDone,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final brand = context.brand;
+    final found = ref.watch(counterMembersProvider(venueId));
+    final members = found.valueOrNull ?? const <CounterMember>[];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SearchableDropdown<String>(
+          options: [for (final m in members) DropdownOption(m.id, m.fullName, detail: '${m.code} · ${localPhone(m.phone)}')],
+          onChanged: enabled && members.isNotEmpty
+              ? (id) {
+                  final m = members.where((m) => m.id == id).firstOrNull;
+                  if (m != null) onMember(m);
+                }
+              : null,
+          hint: found.isLoading
+              ? 'Loading members…'
+              : found.hasError
+                  ? "Members couldn't load"
+                  : members.isEmpty
+                      ? 'No members yet'
+                      : 'Choose a member',
+          searchHint: 'Name, card code or phone',
+          decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.badge_outlined, size: 20), labelText: 'Member'),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(children: [
+            Expanded(child: Divider(color: brand.glassBorder)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text('or a walk-in customer', style: TextStyle(fontSize: 12, color: brand.muted, fontWeight: FontWeight.w600)),
+            ),
+            Expanded(child: Divider(color: brand.glassBorder)),
+          ]),
+        ),
+        TextField(
+          controller: name,
+          enabled: enabled,
+          maxLength: 100,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          onChanged: (_) => onTyped(),
+          decoration: const InputDecoration(
+            isDense: true,
+            prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
+            labelText: 'Name (optional)',
+            counterText: '',
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: phone,
+          enabled: enabled,
+          maxLength: 20,
+          keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.done,
+          onChanged: (_) => onTyped(),
+          onSubmitted: (_) => onDone(),
+          decoration: const InputDecoration(
+            isDense: true,
+            prefixIcon: Icon(Icons.phone_outlined, size: 20),
+            labelText: 'Phone (optional)',
+            helperText: 'Their receipt can go to it on WhatsApp.',
+            counterText: '',
+          ),
+        ),
+      ],
     );
   }
 }

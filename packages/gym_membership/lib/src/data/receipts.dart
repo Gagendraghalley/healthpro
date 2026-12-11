@@ -121,16 +121,31 @@ class Receipt {
     );
   }
 
-  /// The receipt as a WhatsApp message.
+  /// The receipt as a WhatsApp message: for a package, its invoice (paid).
   String get message => [
         '*$gymName*',
-        'Receipt $number · ${formatMoment(paidAt)}',
+        '${planName == null ? 'Receipt' : 'Package invoice'} $number · ${formatDate(BhutanTime.toBhutan(paidAt))}, ${formatTime(paidAt)}',
         '',
         for (final (label, value) in lines) '$label: $value',
         'Amount: *${formatNu(amount)}*${isRefunded ? ' (refunded)' : ''}',
+        if (!isRefunded) 'Status: Paid',
         '',
         'Thank you!',
       ].join('\n');
+
+  /// The receipt as this device's receipt printer prints it (a thermal roll);
+  /// a normal printer prints [html].
+  PrintedReceipt get printed => PrintedReceipt(
+        place: gymName,
+        contact: switch ([gymAddress, gymPhone, gymEmail].whereType<String>().join(' · ')) { '' => null, final c => c },
+        title: planName == null ? 'Receipt' : 'Package invoice',
+        number: receiptNumber(receiptNo),
+        at: paidAt,
+        details: lines,
+        totalLabel: 'Amount',
+        total: amount,
+        note: isRefunded ? 'Refunded' : null,
+      );
 
   /// The receipt as a page to print: the paper's lines, in plain HTML.
   String get html {

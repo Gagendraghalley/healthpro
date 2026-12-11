@@ -119,6 +119,8 @@ class SalesRepository {
     required PaymentMethod method,
     String? reference,
     String? customerName,
+    String? customerPhone,
+    String? memberId,
   }) async =>
       await _client.rpc('sales_record_sale', params: {
         'venue_id': venueId,
@@ -128,8 +130,17 @@ class SalesRepository {
           'method': method.value,
           'reference': reference?.trim() ?? '',
           'customer_name': customerName?.trim() ?? '',
+          'customer_phone': customerPhone?.trim() ?? '',
+          'member_id': memberId ?? '',
         },
       }) as String;
+
+  /// Every member of the organisation (every branch's), by name: the till's
+  /// customer dropdown.
+  Future<List<CounterMember>> members(String venueId) async {
+    final rows = await _client.rpc('sales_members', params: {'venue_id': venueId}) as List;
+    return [for (final r in rows) CounterMember.fromJson(Map<String, dynamic>.from(r as Map))];
+  }
 
   Future<void> voidSale(String saleId, String reason) =>
       _client.rpc('sales_void_sale', params: {'sale_id': saleId, 'reason': reason});
@@ -189,6 +200,10 @@ final salesShiftsProvider =
 /// The organisation's bank QR for paying at the counter; null until it's set.
 final counterPayQrProvider =
     FutureProvider.family<CounterPayQr?, String>((ref, venueId) => ref.watch(salesRepositoryProvider).payQr(venueId));
+
+/// The organisation's members, for the till's customer dropdown.
+final counterMembersProvider = FutureProvider.autoDispose.family<List<CounterMember>, String>(
+    (ref, venueId) => ref.watch(salesRepositoryProvider).members(venueId));
 
 final shiftSalesProvider =
     FutureProvider.family<List<Sale>, String>((ref, shiftId) => ref.watch(salesRepositoryProvider).shiftSales(shiftId));

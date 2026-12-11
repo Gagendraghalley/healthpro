@@ -252,7 +252,7 @@ void main() {
 
     testWidgets('super admins see everything', (tester) async {
       await showAdmin(tester, const PlatformAccess(isSuperAdmin: true, isActive: true, permissions: {}));
-      for (final t in ['Users', 'Roles and permissions', 'Master data', 'Venues to verify', 'Modules']) {
+      for (final t in ['Users', 'Roles and permissions', 'Master data', 'Organisations to verify', 'Modules']) {
         expect(find.text(t), findsOneWidget, reason: t);
       }
       // Organisations and organisation plans are tabs of Master data.

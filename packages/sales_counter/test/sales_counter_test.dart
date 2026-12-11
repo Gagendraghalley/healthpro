@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 import 'package:sales_counter/sales_counter.dart';
 import 'package:sales_counter/src/screens/counter_screen.dart';
+import 'package:sales_counter/src/screens/sales_widgets.dart' show SaleReceipt;
 import 'package:sales_counter/src/screens/sales_overview_screen.dart';
 import 'package:sales_counter/src/screens/shifts_screen.dart';
 import 'package:sales_counter/src/shell/sales_navigation.dart';
@@ -15,6 +16,9 @@ class _FakeRepo implements SalesRepository {
   Cart? cart;
   PaymentMethod? method;
   String? reference;
+  String? customerName;
+  String? customerPhone;
+  String? memberId;
   String? openedWithPin;
 
   /// The PIN that opens the drawer; any other is refused.
@@ -28,12 +32,19 @@ class _FakeRepo implements SalesRepository {
   }
 
   @override
-  Future<String> recordSale(String venueId, Cart cart, {required PaymentMethod method, String? reference, String? customerName}) async {
+  Future<String> recordSale(String venueId, Cart cart,
+      {required PaymentMethod method, String? reference, String? customerName, String? customerPhone, String? memberId}) async {
     this.cart = cart;
     this.method = method;
     this.reference = reference;
+    this.customerName = customerName;
+    this.customerPhone = customerPhone;
+    this.memberId = memberId;
     return 'new';
   }
+
+  @override
+  Future<List<CounterMember>> members(String venueId) async => const [deki];
 
   @override
   Future<Sale> sale(String saleId) async => Sale(
@@ -46,6 +57,9 @@ class _FakeRepo implements SalesRepository {
         total: cart!.total,
         method: method!,
         reference: reference == null || reference!.isEmpty ? null : reference,
+        customerName: memberId == deki.id ? deki.fullName : (customerName == null || customerName!.trim().isEmpty ? null : customerName),
+        customerPhone: memberId == deki.id ? deki.phone : customerPhone,
+        memberId: memberId,
         sellerName: 'Dawa Desk',
         createdAt: DateTime.now().toUtc(),
         lines: [for (final l in cart!.lines) SaleLine(itemId: l.itemId, name: l.name, unitPrice: l.price, quantity: l.quantity)],
@@ -54,6 +68,8 @@ class _FakeRepo implements SalesRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+const deki = CounterMember(id: 'm1', fullName: 'Deki Wangmo', code: 'K7P2QX', phone: '+97517310011');
 
 const water = SalesItem(id: 'i1', venueId: _venueId, name: 'Bottled water', category: 'Drinks', price: 30);
 const pass = SalesItem(id: 'i2', venueId: _venueId, name: 'Day pass', category: 'Services', price: 250);
@@ -106,23 +122,46 @@ void main() {
     });
   });
 
-  test("a till's helpers: the notes a customer hands over, the bill's text", () {
+  test("a till's helpers: the notes a customer hands over", () {
     expect(quickCash(280), [300, 500, 1000]);
     expect(quickCash(300), [500, 1000]);
     expect(quickCash(1000), [2000]);
     expect(quickCash(0), isEmpty);
-    final bill = billText(
-      place: 'Druk Pool',
+  });
+
+  test("a sale's receipt on WhatsApp and on a thermal roll: its lines, discount, total, payment and change", () {
+    final s = Sale(
+      id: 's',
+      venueId: _venueId,
+      shiftId: 's1',
       receiptNo: 7,
-      lines: [(name: 'Day pass', quantity: 2, unitPrice: 250)],
+      customerName: 'Deki Wangmo',
+      subtotal: 500,
       discount: 20,
       total: 480,
-      method: PaymentMethod.mbob,
-      reference: '12345',
+      method: PaymentMethod.cash,
+      sellerName: 'Dawa Desk',
+      createdAt: DateTime.utc(2026, 12, 11, 4, 30),
+      lines: const [SaleLine(itemId: 'i2', name: 'Day pass', unitPrice: 250, quantity: 2)],
     );
-    expect(bill, contains('Druk Pool\nReceipt 7'));
-    expect(bill, contains('2 x Day pass @ Nu. 250 = Nu. 500'));
-    expect(bill, contains('Discount: -Nu. 20\nTotal: Nu. 480\nPaid: mBoB (12345)'));
+    final message = saleMessage('Druk <Pool>', s);
+    expect(message, startsWith('*Druk <Pool>*\nSales receipt No. 7\n11 Dec 2026, 10:30 AM\nCustomer: Deki Wangmo'));
+    expect(message, contains('Day pass\n   2 × Nu. 250 = Nu. 500'));
+    expect(message, contains('Discount: -Nu. 20\n*TOTAL: Nu. 480*\nPaid by: Cash'));
+    final roll = receiptHtml(salePrinted('Druk <Pool>', s, cashGiven: 500, contact: 'Thimphu'), ReceiptPrinter.thermal80);
+    expect(roll, contains('Druk &lt;Pool&gt;</div><div class="small">Thimphu'));
+    expect(roll, contains('SALES RECEIPT'));
+    expect(roll, contains('Receipt No.</td><td class="r">7'));
+    expect(roll, contains('Date</td><td class="r">11 Dec 2026, 10:30 AM'));
+    expect(roll, contains('Cashier</td><td class="r">Dawa'));
+    expect(roll, contains('<td>Day pass</td><td class="q">2</td><td class="r">250</td><td class="r">500</td>'));
+    expect(roll, contains('Change</td><td class="r">Nu. 20'));
+    expect(roll, contains('width: 72mm'));
+    expect(roll, contains("size: 80mm ' + mm + 'mm"), reason: 'a page as long as the receipt');
+    final voided = receiptHtml(salePrinted('Druk Pool', Sale(id: 'v', venueId: _venueId, shiftId: 's1', subtotal: 1, total: 1,
+        method: PaymentMethod.cash, createdAt: DateTime.utc(2026), isVoided: true, voidReason: 'Mistake')), ReceiptPrinter.page);
+    expect(voided, contains('VOIDED: MISTAKE'));
+    expect(voided, contains('max-width: 420px'));
   });
 
   test("the bank QR comes from the organisation's payment settings, or nothing", () {
@@ -276,10 +315,9 @@ void main() {
           expect(repo.method, PaymentMethod.cash);
           expect(repo.cart!.total, 280);
           expect(find.text('Sale recorded'), findsOneWidget);
-          expect(find.text('Receipt No. 7'), findsOneWidget);
+          expect(find.descendant(of: find.byType(SaleReceipt), matching: find.text('7')), findsOneWidget, reason: 'its receipt number');
           expect(find.text('Change'), findsOneWidget);
-          await tester.ensureVisible(find.text('Scan to keep the bill'));
-          expect(find.bySemanticsLabel('QR code of the bill'), findsOneWidget);
+          expect(find.bySemanticsLabel('QR code of the bill'), findsNothing, reason: 'the receipt has no QR');
           await tester.tap(find.text('Next sale'));
           await tester.pumpAndSettle();
           expect(find.text('Charge'), findsOneWidget);
@@ -319,6 +357,89 @@ void main() {
       expect(repo.method, PaymentMethod.mbob);
       expect(repo.reference, '554433');
       expect(find.text('Sale recorded'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    Future<void> payCash(WidgetTester tester) async {
+      await tester.tap(find.text('Charge Nu. 250'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nu. 500'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Complete sale'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a member picked at the till: the sale is theirs, its receipt goes to their WhatsApp', (tester) async {
+      final repo = _FakeRepo();
+      await show(tester, const CounterScreen(venueId: _venueId), const Size(1440, 1000), repo: repo);
+      await tester.tap(find.text('Day pass'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add customer'));
+      await tester.pumpAndSettle();
+      // The organisation's members in a dropdown, searched by name, card code or phone.
+      await tester.tap(find.text('Choose a member'));
+      await tester.pumpAndSettle();
+      expect(find.text('K7P2QX · 17310011'), findsOneWidget);
+      await tester.enterText(find.descendant(of: find.byKey(SearchableDropdown.menuKey), matching: find.byType(TextField)), '1731');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deki Wangmo'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Remove member'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Phone (optional)'), findsNothing, reason: "a member's own phone is used");
+      await payCash(tester);
+      expect(repo.memberId, 'm1');
+      expect(repo.customerName, isNull, reason: 'the database copies the member\'s name');
+      expect(find.text('Sale recorded'), findsOneWidget);
+      // A till's receipt: its number, date, cashier, customer and their phone, the items in columns.
+      expect(find.text('SALES RECEIPT'), findsOneWidget);
+      for (final t in ['Receipt No.', 'Cashier', 'Dawa', 'Customer', 'Phone', '17310011', 'QTY', 'RATE', 'AMOUNT', 'TOTAL']) {
+        expect(find.descendant(of: find.byType(SaleReceipt), matching: find.text(t)), findsOneWidget, reason: t);
+      }
+      expect(find.byTooltip('Send to Deki on WhatsApp'), findsOneWidget);
+      expect(find.text('Print'), findsNothing, reason: 'printing is on the website');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("a walk-in's name and phone go on the sale; a phone that isn't one is refused", (tester) async {
+      final repo = _FakeRepo();
+      await show(tester, const CounterScreen(venueId: _venueId), const Size(1440, 1000), repo: repo);
+      await tester.tap(find.text('Day pass'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add customer'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Name (optional)'), 'Tashi');
+      await tester.enterText(find.widgetWithText(TextField, 'Phone (optional)'), '12ab');
+      await tester.tap(find.text('Charge Nu. 250'));
+      await tester.pumpAndSettle();
+      expect(find.text('Take payment'), findsNothing);
+      expect(find.text("Enter the customer's phone number, e.g. 17123456."), findsOneWidget);
+      expect(repo.cart, isNull);
+      // The notice goes, and with it what it covered.
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Phone (optional)'), '17 12 34 56');
+      await tester.pumpAndSettle();
+      await payCash(tester);
+      expect(repo.customerName, 'Tashi');
+      expect(repo.customerPhone, '+97517123456');
+      expect(repo.memberId, isNull);
+      expect(find.byTooltip('Send to Tashi on WhatsApp'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no phone on the sale: WhatsApp asks for the number first', (tester) async {
+      await show(tester, const CounterScreen(venueId: _venueId), const Size(1440, 1000), repo: _FakeRepo());
+      await tester.tap(find.text('Day pass'));
+      await tester.pumpAndSettle();
+      await payCash(tester);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'WhatsApp'));
+      await tester.pumpAndSettle();
+      expect(find.text('Send the receipt on WhatsApp'), findsOneWidget);
+      expect(find.text('Choose in WhatsApp'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, "Customer's phone"), '12ab');
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter their phone number, e.g. 17123456.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

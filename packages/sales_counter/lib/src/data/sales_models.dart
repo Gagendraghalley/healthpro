@@ -76,6 +76,10 @@ class Sale {
   final String shiftId;
   final int? receiptNo;
   final String? customerName;
+
+  /// The organisation's member it was sold to; where its receipt goes.
+  final String? memberId;
+  final String? customerPhone;
   final int subtotal;
   final int discount;
   final int total;
@@ -100,6 +104,8 @@ class Sale {
     this.discount = 0,
     this.receiptNo,
     this.customerName,
+    this.memberId,
+    this.customerPhone,
     this.reference,
     this.isVoided = false,
     this.voidReason,
@@ -125,6 +131,8 @@ class Sale {
         shiftId: json['shift_id'] as String,
         receiptNo: (json['receipt_no'] as num?)?.toInt(),
         customerName: json['customer_name'] as String?,
+        memberId: json['member_id'] as String?,
+        customerPhone: json['customer_phone'] as String?,
         subtotal: (json['subtotal'] as num).toInt(),
         discount: (json['discount'] as num?)?.toInt() ?? 0,
         total: (json['total'] as num).toInt(),
@@ -304,31 +312,78 @@ class CounterPayQr {
   }
 }
 
-/// A bill as plain text, for the QR on a receipt the customer scans to keep
-/// it: where, which receipt, when, each line, the total and how it was paid.
-/// Descriptive only: it pays nothing.
-String billText({
-  required String place,
-  required List<({String name, int quantity, int unitPrice})> lines,
-  required int total,
-  int discount = 0,
-  int? receiptNo,
-  DateTime? at,
-  PaymentMethod? method,
-  String? reference,
-  String? customer,
-}) =>
-    [
-      place,
-      if (receiptNo != null) 'Receipt $receiptNo',
-      if (at != null) formatMoment(at),
-      if (customer != null && customer.trim().isNotEmpty) 'To ${customer.trim()}',
-      '',
-      for (final l in lines) '${l.quantity} x ${l.name} @ ${formatNu(l.unitPrice)} = ${formatNu(l.unitPrice * l.quantity)}',
-      if (discount > 0) 'Discount: -${formatNu(discount)}',
-      'Total: ${formatNu(total)}',
-      if (method != null) 'Paid: ${method.label}${reference == null || reference.trim().isEmpty ? '' : ' (${reference.trim()})'}',
-    ].join('\n');
+/// 'Pema' from 'Pema Dema'.
+String firstWord(String name) => name.trim().split(RegExp(r'\s+')).first;
+
+/// A Bhutan number as people say it ('17123456'); any other as it is.
+String localPhone(String phone) => phone.startsWith('+975') ? phone.substring(4) : phone;
+
+/// One of the organisation's members, chosen at the till to sell to
+/// (sales_members): their receipt can go to their phone.
+class CounterMember {
+  final String id;
+  final String fullName;
+  final String code;
+  final String phone;
+
+  const CounterMember({required this.id, required this.fullName, required this.code, required this.phone});
+
+  factory CounterMember.fromJson(Map<String, dynamic> json) => CounterMember(
+        id: json['id'] as String,
+        fullName: json['full_name'] as String,
+        code: json['code'] as String,
+        phone: json['phone'] as String,
+      );
+}
+
+/// [sale]'s receipt from [place] as a WhatsApp message, laid out as the
+/// printed one: the place, its number and date, the customer, each line, the
+/// sums, the total, how it was paid and a thank-you.
+String saleMessage(String place, Sale sale) {
+  const rule = '------------------------------';
+  return [
+    '*$place*',
+    'Sales receipt${sale.receiptNo == null ? '' : ' No. ${sale.receiptNo}'}',
+    '${formatDate(BhutanTime.toBhutan(sale.createdAt))}, ${formatTime(sale.createdAt)}',
+    if (sale.customerName != null) 'Customer: ${sale.customerName}',
+    rule,
+    for (final l in sale.lines) '${l.name}\n   ${l.quantity} × ${formatNu(l.unitPrice)} = ${formatNu(l.total)}',
+    rule,
+    if (sale.discount > 0) ...['Subtotal: ${formatNu(sale.subtotal)}', 'Discount: -${formatNu(sale.discount)}'],
+    '*TOTAL: ${formatNu(sale.total)}*${sale.isVoided ? ' (voided)' : ''}',
+    'Paid by: ${sale.method.label}${sale.reference == null ? '' : ' (Ref. ${sale.reference})'}',
+    rule,
+    'Thank you! Please come again.',
+  ].join('\n');
+}
+
+/// [sale]'s receipt from [place] (how to reach it: [contact]) as this
+/// device's receipt printer prints it; [cashGiven] (just rung up, in cash)
+/// adds the cash and change.
+PrintedReceipt salePrinted(String place, Sale sale, {int? cashGiven, String? contact}) => PrintedReceipt(
+      place: place,
+      contact: contact,
+      title: 'Sales receipt',
+      number: sale.receiptNo == null ? '-' : '${sale.receiptNo}',
+      at: sale.createdAt,
+      details: [
+        if (sale.sellerName != null) ('Cashier', firstWord(sale.sellerName!)),
+        if (sale.customerName != null) ('Customer', sale.customerName!),
+        if (sale.customerPhone != null) ('Phone', localPhone(sale.customerPhone!)),
+      ],
+      items: [for (final l in sale.lines) (name: l.name, quantity: l.quantity, unitPrice: l.unitPrice)],
+      sums: sale.discount > 0 ? [('Subtotal', formatNu(sale.subtotal)), ('Discount', '- ${formatNu(sale.discount)}')] : const [],
+      total: sale.total,
+      payment: [
+        ('Paid with', sale.method.label),
+        if (sale.reference != null) ('Reference', sale.reference!),
+        if (cashGiven != null && cashGiven >= sale.total && sale.method == PaymentMethod.cash && !sale.isVoided) ...[
+          ('Cash received', formatNu(cashGiven)),
+          ('Change', formatNu(cashGiven - sale.total)),
+        ],
+      ],
+      note: sale.isVoided ? 'Voided${sale.voidReason == null ? '' : ': ${sale.voidReason}'}' : null,
+    );
 
 // ─── Reports ───────────────────────────────────────────────────────────────
 

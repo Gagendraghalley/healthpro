@@ -750,7 +750,8 @@ class _VenueRolesSection extends ConsumerWidget {
           trailing: TextButton.icon(
             onPressed: () => _give(context, ref, null),
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Add to an organisation'),
+            // Under the heading, so it fits a phone.
+            label: const Text('Add'),
           ),
         ),
         if (user.venueRoles.isEmpty)

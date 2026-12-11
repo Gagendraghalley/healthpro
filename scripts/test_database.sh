@@ -23,7 +23,8 @@
 # yoga studio run like a gym) through organisation_types_test.sql, and members' reviews of Health Pro
 # (shown or hidden by the team) through app_reviews_test.sql, and the plans for organisations on the
 # Welcome page through organisation_plans_test.sql, and the Sales & counter module (price list, cash shifts,
-# sales and voids) through sales_counter_test.sql, and what organisations pay Health Pro for their plans (split
+# sales and voids) through sales_counter_test.sql, and a sale's customer (a member picked at the till, or a
+# walk-in's phone, for the receipt on WhatsApp) through sales_customers_test.sql, and what organisations pay Health Pro for their plans (split
 # 80% Innovates, 20% the developer; voided, never changed) through subscription_income_test.sql, and each organisation's
 # plan, its invoices and the reminders before it runs out through organisation_billing_test.sql, and roles working by
 # their rights, never their names (a role the team makes answers join requests and is told like Manager), through
@@ -78,6 +79,7 @@ db -f tests/database/organisation_types_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR
 db -f tests/database/app_reviews_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/organisation_plans_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/sales_counter_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/sales_customers_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/subscription_income_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/organisation_billing_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/organisation_members_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'

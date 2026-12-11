@@ -113,10 +113,27 @@ void main() {
       expect(r.fileName, isNot(contains('<')));
     });
 
-    test('as a WhatsApp message', () {
-      expect(r.message, startsWith('*Peak <Fitness> & Co*\nReceipt No. 000012'));
-      expect(r.message, contains('Amount: *${formatNu(4500)}*'));
+    test("as a WhatsApp message: a package's invoice, paid", () {
+      expect(r.message, startsWith('*Peak <Fitness> & Co*\nPackage invoice No. 000012 · ${formatDate(BhutanTime.toBhutan(r.paidAt))}'));
+      expect(r.message, contains('Amount: *${formatNu(4500)}*\nStatus: Paid'));
       expect(r.message, contains('Reference: JRN 123456789'));
+      final refunded = Receipt.fromJson({...receiptJson, 'status': 'refunded'});
+      expect(refunded.message, contains('(refunded)'));
+      expect(refunded.message, isNot(contains('Status: Paid')));
+      expect(Receipt.fromJson({...receiptJson, 'plan_name': null}).message, contains('\nReceipt No. 000012'));
+    });
+
+    test('on a thermal roll: its width, its lines, black only, words escaped', () {
+      final roll = receiptHtml(r.printed, ReceiptPrinter.thermal58);
+      expect(roll, contains('width: 48mm'));
+      expect(roll, contains('Peak &lt;Fitness&gt; &amp; Co'));
+      expect(roll, contains('PACKAGE INVOICE'));
+      expect(roll, contains('Receipt No.</td><td class="r">000012'));
+      expect(roll, contains('Received from'));
+      expect(roll, contains('AMOUNT'));
+      expect(roll, isNot(contains('#5B6478')));
+      expect(receiptHtml(r.printed, ReceiptPrinter.thermal80), contains('width: 72mm'));
+      expect(receiptHtml(Receipt.fromJson({...receiptJson, 'status': 'refunded'}).printed, ReceiptPrinter.thermal80), contains('REFUNDED'));
     });
 
     test('as a page to print, its words escaped', () {
@@ -144,7 +161,7 @@ void main() {
       expect(find.text('RECEIPT No. 000012'), findsOneWidget);
       expect(find.text('Dawa Desk'), findsOneWidget);
       expect(find.text(formatNu(4500)), findsOneWidget);
-      expect(find.text('WhatsApp'), findsOneWidget);
+      expect(find.text('Send invoice on WhatsApp'), findsOneWidget);
       expect(find.text('Share'), findsOneWidget, reason: 'a phone shares the picture');
       expect(find.text('Print'), findsNothing, reason: 'printing is on the website');
     });

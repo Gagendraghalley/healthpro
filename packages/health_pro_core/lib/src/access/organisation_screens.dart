@@ -131,7 +131,7 @@ class _OrganisationsTable extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final brand = context.brand;
     final types = ref.watch(venueTypesProvider).valueOrNull ?? const <VenueType>[];
-    String venues(Organisation o) => o.venueCount == 1 ? '1 venue' : '${o.venueCount} venues';
+    String venues(Organisation o) => o.venueCount == 1 ? '1 branch' : '${o.venueCount} branches';
     String? typeName(Organisation o) => o.serviceType == null ? null : venueTypeName(types, o.serviceType!);
     return DataGrid<Organisation>(
       rows: organisations,

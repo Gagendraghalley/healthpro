@@ -8,8 +8,9 @@ import '../data/receipts.dart';
 import 'member_card.dart' show cardPicture;
 
 /// Opens [paymentId]'s receipt: the paper, and printing it (on the
-/// website), saving or sharing its picture, and (for the gym's staff,
-/// not [forMember]) sending it to the member on WhatsApp.
+/// website, on this device's receipt printer), saving or sharing its
+/// picture, and (for the gym's staff, not [forMember]) sending it to the
+/// member on WhatsApp (a package's invoice).
 Future<void> showReceipt(BuildContext context, String paymentId, {bool forMember = false}) => showAppDialog<void>(
     context: context, builder: (_) => ReceiptDialog(paymentId: paymentId, forMember: forMember));
 
@@ -44,14 +45,6 @@ class _ReceiptDialogState extends ConsumerState<ReceiptDialog> {
     }
   }
 
-  void _print(Receipt r) {
-    try {
-      PagePrinter.printHtml(r.html);
-    } catch (e) {
-      showFeedback(context, friendlyError(e), problem: true);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final receipt = ref.watch(gymReceiptProvider(widget.paymentId));
@@ -70,12 +63,7 @@ class _ReceiptDialogState extends ConsumerState<ReceiptDialog> {
       actionsOverflowButtonSpacing: 8,
       actions: [
         if (receipt.valueOrNull case final r?) ...[
-          if (PagePrinter.available)
-            TextButton.icon(
-              onPressed: () => _print(r),
-              icon: const Icon(Icons.print_outlined, size: 18),
-              label: const Text('Print'),
-            ),
+          PrintReceiptButton(receipt: () => r.printed, pageHtml: () => r.html),
           TextButton.icon(
             onPressed: _busy ? null : () => _picture(r),
             icon: Icon(kIsWeb ? Icons.download_rounded : Icons.ios_share_rounded, size: 18),
@@ -85,7 +73,7 @@ class _ReceiptDialogState extends ConsumerState<ReceiptDialog> {
             TextButton.icon(
               onPressed: () => openWhatsApp(context, r.memberPhone!, message: r.message),
               icon: const Icon(Icons.chat_outlined, size: 18),
-              label: const Text('WhatsApp'),
+              label: Text(r.planName == null ? 'WhatsApp' : 'Send invoice on WhatsApp'),
             ),
         ],
         FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
@@ -199,4 +187,25 @@ class ReceiptButton extends StatelessWidget {
         icon: const Icon(Icons.receipt_long_outlined),
         onPressed: () => showReceipt(context, paymentId),
       );
+}
+
+/// A package's invoice straight to the member on WhatsApp (its receipt,
+/// paid), in one tap: read as the row shows, so the chat opens on the tap
+/// itself. While it loads, or if it can't be read, it opens the receipt.
+class PackageInvoiceButton extends ConsumerWidget {
+  final String paymentId;
+
+  const PackageInvoiceButton({super.key, required this.paymentId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final receipt = ref.watch(gymReceiptProvider(paymentId)).valueOrNull;
+    return IconButton(
+      tooltip: 'Send invoice on WhatsApp',
+      icon: const Icon(Icons.chat_outlined),
+      onPressed: () => receipt?.memberPhone == null
+          ? showReceipt(context, paymentId)
+          : openWhatsApp(context, receipt!.memberPhone!, message: receipt.message),
+    );
+  }
 }

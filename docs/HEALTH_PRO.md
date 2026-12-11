@@ -283,13 +283,25 @@ Suggested questions are answered by the app without the AI and don't count.
   (required). The team (`organisations.manage`) renames, creates and moves venues between organisations.
 - **Venue** (`venues`): one place. Has a type (`venues.type`) and a module (`venues.module_key = 'gym_membership'`).
   Unverified venues are hidden from everyone but their staff, admins and venue verifiers. A newly registered one shows
-  "Being verified" until Admin → Venues to verify approves it or sends it back.
+  "Being verified" until Admin → Organisations to verify approves it or sends it back.
 - **Venue profile** (Service settings; `register_venue`, `update_venue`): name, place (dzongkhag/gewog/village),
   phone, WhatsApp, email, contact person, map location (must be in Bhutan; tap the map or "Use where I'm standing"),
   opening hours per day (closed, or one or two time ranges), facilities (the type's suggested ones plus its own),
   video links (YouTube/Facebook, up to 10), one promotional video (MP4/MOV/WebM, up to 20 MB), up to 30 photos, bank
   payment details. Changing photos, videos, facilities or hours doesn't send a sent-back venue for checking again.
-- **Price range** is computed from packages on sale (`gym_price_ranges()`), never typed.
+- **Price range** is computed from the organisation's packages on sale (`gym_price_ranges()`), never typed.
+- **Packages and members are the organisation's**, not one branch's (migration 20261211000004). One package list
+  (and offers) for every branch: each branch shows and sells it, and whoever has `gym.plans` at any branch changes
+  it. A member is registered once, at their **home branch** (`gym_members.venue_id`, also on their packages and
+  pauses), and checks in, renews, pauses and books classes at any branch; every branch's staff see them as their role
+  there allows. Visits stay with the branch they came to, payments (income, receipt numbers) with the branch that took
+  them. Trainers, settings, classes, enquiries and expenses stay per branch; a member's trainer is from their home
+  branch. Helpers: `organisation_branches(venue)`, `has_permission_in_organisation(venue, perm)`,
+  `is_staff_in_organisation(venue)`, `gym_organisation_member(venue, person)`; Dart `organisationBranchesProvider`.
+  People registered at two branches before this keep both; check-in uses the one whose package covers today.
+- **Wording:** people see **organisation** (the business) and **branch** (one of its places), never "venue", in the
+  app and in the database's messages (migration 20261211000005). Code, tables, routes and permission keys keep
+  `venue`.
 - **Service types** (`venue_types`, Admin → Master data → Service types): key, module, name, description, icon, colour, cover
   photo (`service-type-photos` bucket; picked as a cover: at most 1200 across, and on the website a PNG is made a JPEG,
   `PhotoJpeg`, since the browser keeps a PNG as PNG: one came to 2.6 MB), suggested facilities, order on Services, "Show before there are any"
@@ -302,7 +314,7 @@ Suggested questions are answered by the app without the AI and don't count.
 - **Never tie gym code to the 'gym' type.** Dart: `gymModuleRuns(venue)` (`gym_repository.dart`). SQL:
   `venues.module_key = 'gym_membership'`.
 - **Test data live for now:** 39 verified "(Test)" places in 13 dzongkhags (migration 20261128000002; remove with
-  `supabase/remove_test_services.sql`), and four real biking businesses waiting in Venues to verify (20261128000003).
+  `supabase/remove_test_services.sql`), and four real biking businesses waiting in Organisations to verify (20261128000003).
   Verify one only after it agrees to join. Three shown "(Test)" Health Pro reviews, with no member behind them, for the
   Welcome page's quote card (migration 20261202000002; remove with `supabase/remove_sample_reviews.sql`).
 
@@ -319,8 +331,9 @@ Everyone reads rows that are on; `masters.manage` adds, renames and turns rows o
 - **Account** (`auth.users` + `profiles`): email plus a 6-digit code the person chooses (no passwords), or Google.
   `profiles.role = 'admin'` is a **super admin** (can do everything).
 - **Person** (`people`): everyone Health Pro knows, with an account or not. Each has **one personal QR code**
-  (`healthpro:member:<random token>`) that works at every gym. A gym's member (`gym_members`) is a person at that gym
-  (`person_id`); one person can be at many gyms, each package running to its own end.
+  (`healthpro:member:<random token>`) that works at every gym. A member (`gym_members`) is a person in an
+  organisation (`person_id`), registered at one branch and a member at all of them; one person can be in many
+  organisations, each package running to its own end.
 - **Accounts join their person by confirmed email only** (`my_person`), never by phone: nobody has proved a phone
   number is theirs.
 
@@ -417,7 +430,7 @@ All URLs are under `/#/`.
 | `/manage`, `/manage/:id`, `/manage/:id/edit`, `/manage/:id/staff`, `/manage/:id/roles`, `/manage/:id/roles/new`, `/manage/:id/roles/:roleId` | a venue's Manage, settings, staff, roles |
 | `/manage/:id/plan` | Plan & billing: the venue's organisation's plan, invoices and how to pay (owners only) |
 | `/admin` | Admin home |
-| `/admin/venues` | Venues to verify |
+| `/admin/venues` | Organisations to verify |
 | `/admin/modules` | Modules (services on/off) |
 | `/admin/users`, `/admin/users/:id` | users |
 | `/admin/roles`, `/admin/roles/new`, `/admin/roles/:id` | roles and permissions |
@@ -697,8 +710,9 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   through; `venue.income`); Recent activity. Counter sales count only when Sales & counter is on. Members are counted as the Members page lists them, by registration (also
   in Reports and Ask AI); a package left on an account alone (never moved into the register) isn't counted.
 - **Counter** (`sales.counter`): open their cash drawer with the cash counted in it, ring up items from the price list
-  (or something not on it), a discount, the customer's name, how they paid, then **Charge**: a numbered receipt. Close
-  the cash drawer with the cash counted: matches, short or over. Their own sales and cash drawers only.
+  (or something not on it), a discount, the customer (a member from a dropdown, or a walk-in's name and phone), how
+  they paid, then **Charge**: a numbered receipt to print or send on WhatsApp. Close the cash drawer with
+  the cash counted: matches, short or over. Their own sales and cash drawers only.
 - **Check-in**: camera, USB scanner or the 6-character member code. Checked in: photo, days left, medical notes. Not
   checked in: the reason and a Renew button. Paused members refused. Not a member here yet: **Add to this gym**. A
   verified trainer's QR records **Trainer arrived**. Check: an ended package is refused; one ending today is let in;
@@ -708,9 +722,11 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   paid, offer or lower price with a reason. Expiry computed. After saving: QR card (Download, Share, WhatsApp) and
   receipt. Check: joining 8 Nov 2026 for 3 months expires 8 Feb 2027.
 - **Members**: search, status filters with counts, sort, table or cards, Export to Excel; "Ending in 7 days" and
-  "Ended" lists with WhatsApp reminders ("Reminded yesterday" for a week).
+  "Ended" lists with WhatsApp reminders ("Reminded yesterday" for a week). Each row with a paid package has its
+  invoice (the receipt opens, Send invoice on WhatsApp).
 - **A member's page**: edit, New card, receipts, history, progress and plans, assign trainer, birthday wish, Renew,
-  Pause / Resume / Take back, Delete member.
+  Pause / Resume / Take back, Delete member. Each paid package: its receipt, and **Send invoice on WhatsApp** in one
+  tap (the package invoice, paid, as a message to the member's phone).
 - **Requests**: Join requests (Add = filled form, saving approves; Decline with a note), Payments to confirm (Confirm or
   Not found), Enquiries & trials.
 - **Classes**: who's booked each day; book members in, take them out (not after the class), register a newcomer.
@@ -752,7 +768,7 @@ Check: nobody can give a permission they don't have; a gym always keeps an owner
 ### 7.8 Health Pro admin (menu → Administration)
 
 Admin home, Overview and Modules (each module and its numbers); **Users** (new user, team roles, turn off);
-**Roles & permissions** (Health Pro-wide and "Whose roles"); **Venues to verify**; **Master data**, a tab each for
+**Roles & permissions** (Health Pro-wide and "Whose roles"); **Organisations to verify**; **Master data**, a tab each for
 **Places** (dzongkhags, gewogs, villages), **Service types**, **Organisations** (service type required; move venues)
 and **Organisation plans**, each tab shown only with its permission; **Services on/off**; **App errors** (page, count, last seen);
 **Health Pro reviews** (members' reviews of Health Pro, waiting first, with who wrote them: Show on welcome page or
@@ -817,6 +833,8 @@ All dates are Bhutan dates (Asia/Thimphu), both ends included.
 - **Renew** starts on the day the current package ends (dates don't drift: 8 Feb, 8 May, 8 Aug), or today if it has
   already ended. The receipt opens straight after.
 - The daily job ends packages past their date.
+- **One package list per organisation:** a branch sells any of them; a sale or renewal at a branch is that branch's
+  payment (`gym_renew_member(..., at_venue)`), while the package stays on the member's home branch.
 - Old account-based memberships (`gym_subscriptions.member_id`) still work underneath; migration 20261118000015 moved
   them into the desk register (`gym_register_account_members()`).
 
@@ -831,18 +849,19 @@ All dates are Bhutan dates (Asia/Thimphu), both ends included.
 - Needs `gym.register`; if a membership is still running, paused or to come, also `gym.payments`, a red warning
   ("still active until …, N days left") and a tick before **Delete anyway** (the database refuses it unconfirmed).
 - An online payment waiting must be confirmed or rejected first.
-- Removes them from that gym with everything there (packages, visits, pause, trainer, progress, plans, goals, class
-  bookings, follow-ups). Their account and other gyms stay; payments stay in income and receipts; the activity log
+- Removes them from the organisation (every branch) with everything there (packages, visits, pause, trainer,
+  progress, plans, goals, class bookings, follow-ups). Their account and other organisations stay; payments stay in income and receipts; the activity log
   keeps the name. A person with no account and no other gym is forgotten, and their photo file removed.
 
 ### 8.4 Check-in and QR codes
-- Recorded only if a package at that gym covers today and the member isn't paused.
+- Recorded at the branch they came to, only if a package in that organisation covers today and the member isn't
+  paused. Any branch of the organisation checks them in.
 - Any QR works at the desk: the personal one (`healthpro:member:<token>`), an old gym card
   (`sportshub:gym-member:<token>`) or an old account code (`sportshub:member:<account id>`). **Never rename the
   `sportshub:` prefixes**: cards are printed.
 - Or type the 6-character member code (USB scanners type into the same box).
 - Cards hold only the token: no phone, birthday or medical notes. New card / Get a new QR code stops the old one.
-- At a gym where the person isn't a member: Not a member here yet → Add to this gym (form filled from their last gym
+- At an organisation where the person isn't a member: Not a member here yet → Add to this gym (form filled from their last gym
   or account, `gym_person_details`); the photo is taken again (each gym's photos are private).
 - Trainers: one attendance record per gym per Bhutan day.
 
@@ -860,8 +879,19 @@ All dates are Bhutan dates (Asia/Thimphu), both ends included.
   once per gym (nor one the desk already recorded). Staff with `gym.payments` are told; **Confirm** starts the
   package like a desk renewal and records a bank payment with the JRN; **Not found** needs a note. An ended package
   can't check in until a payment is confirmed. Online payments get no discounts.
-- **Receipts:** every payment gets the gym's next number (1, 2, 3… per gym, `payments.receipt_no`,
-  `venue_receipt_counters`). Print, Save picture, Share, WhatsApp (`gym_payment_receipt`).
+- **Receipts:** every payment gets the next number of the branch that took it (1, 2, 3… per branch, `payments.receipt_no`,
+  `venue_receipt_counters`). Print (this device's receipt printer), Save picture, Share, Send invoice on WhatsApp
+  (`gym_payment_receipt`; a package's message reads "Package invoice No. 000012", Status: Paid).
+- **Receipt printer** (each device's own, kept on it: `receiptPrinterProvider`, `widgets/receipt_printer.dart`): Normal
+  printer (a page, the default), Thermal 58 mm or Thermal 80 mm. Every receipt prints as a till receipt (`receiptHtml`,
+  `utils/receipt_print.dart`): the place and contact, its title (SALES RECEIPT, PACKAGE INVOICE), Receipt No., Date and
+  details, an item table (Qty, Rate, Amount; on 58 mm the rate goes under the name), sums, the total between double
+  rules, the payment, a thank-you. A thermal receipt is black only, in fixed type sizes (8.5 pt on 58 mm, 10 pt on
+  80 mm), at the roll's print width (48 or 72 mm), on a page as wide as the roll and as long as the receipt (measured
+  before the print window opens), so no blank paper feeds. It goes through the browser's print window: the printer is
+  connected to the device (USB or Bluetooth) with its driver; in the print window choose it, Margins None, no headers.
+  Chosen from the gear beside every Print, or the Counter's cash drawer menu → Receipt printer; Print a test. Website
+  only (the phone apps share the picture).
 - **Offers & discounts** (`gym.plans`): percentage or amount off (e.g. Student 10%, Couple Nu. 500). The desk picks an
   offer or takes less **with a reason**. Every sale keeps its full price (`gym_subscriptions.list_price`, from
   `gym_package_price`) and the discount; receipts show both; the month's discounts are listed and those without a
@@ -972,9 +1002,21 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
 - **QR to pay**: the organisation's bank-issued QR image and account from Membership settings (`gym_settings`, read
   only; image in the public `gym-payment-qr` bucket) with the amount, for the customer to type into the bank app. The
   ticket's QR button shows the customer their bill and that QR. Without a QR set, it says where to add one.
-- **Receipt**: after a sale (and in Receipts) the sale shows as a receipt: the place, receipt number, lines, total,
-  how it was paid (cash received and change just after a cash sale), and a QR of the bill as text ("Scan to keep the
-  bill"). That QR pays nothing; paying by QR always uses the bank's own image.
+- **Receipt**: after a sale (and in Receipts) the sale shows as a till receipt (`SaleReceipt`): the place, its address
+  and phone, SALES RECEIPT, Receipt No., Date, Cashier, Customer and Phone, the items in columns (Qty, Rate, Amount;
+  the rate under the name when narrow), subtotal and discount, the TOTAL between double rules, how it was paid (cash
+  received and change just after a cash sale) and a thank-you. No QR on it: the customer keeps the bill by WhatsApp
+  or print, and paying by QR always uses the bank's own image (the ticket's QR button).
+- **The customer** (20261211000006, 20261211000007): Add customer on the ticket opens a **Member** dropdown of the
+  organisation's members (every branch's; `sales_members`, `sales.counter`), searched by name, card code or phone;
+  picking one puts them on the sale (`sales.member_id`), and the database copies their name and phone. Otherwise, "or a
+  walk-in customer": a name and a phone, both optional (17123456 becomes +97517123456; `sales.customer_phone`). Check:
+  another organisation's members are neither listed nor sold to; a removed member's sale keeps the name and phone.
+- **Sending and printing a receipt**: Sale recorded (and any sale in Receipts) has Print (this device's receipt
+  printer, 8.6; its settings in the square key beside it) and **WhatsApp**, two equal buttons under the receipt.
+  WhatsApp goes straight to the sale's phone; with no phone on the sale, it asks for the customer's number first (or
+  Choose in WhatsApp). The message is laid out as the receipt
+  (number, date, customer, lines, discount, TOTAL, how it was paid, a thank-you). Not for a voided sale.
 - **Voids**, not deletes: `sales.manage` only, with a reason (3 to 300 characters); the payment becomes `refunded` and
   leaves every total.
 - **Cash drawer PINs** (20261210000002): each person opens and closes a cash drawer with their own 4-digit PIN; a sale
@@ -1017,7 +1059,7 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 ### 9.2 Key relationships
 - `organisations 1–n venues`; `venues.type → venue_types.key`; `venues.module_key → app_modules.key`.
 - `venues 1–n venue_staff (user, role)`; `roles n–n permissions` via `role_permissions`.
-- `people 1–n gym_members` (one per gym); `gym_members 1–n gym_subscriptions`, `gym_check_ins`,
+- `people 1–n gym_members` (one per organisation, at their home branch); `gym_members 1–n gym_subscriptions`, `gym_check_ins`,
   `gym_membership_pauses`, `gym_class_bookings`, measurements, goals, plans.
 - `payments.receipt_no` unique per venue (from `venue_receipt_counters`).
 - `trainer_profiles 1–n gym_trainers (per gym)`, `trainer_slots`, `trainer_check_ins`; `trainer_links` member ↔ trainer.
@@ -1026,7 +1068,7 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 
 | Area | Functions |
 |---|---|
-| Members | `gym_register_member`, `gym_add_membership`, `gym_renew_member`, `gym_pause_member`, `gym_resume_member`, `gym_delete_member`, `gym_person_details`, `gym_register_account_members`, `gym_activate_subscription`, `gym_package_price` |
+| Members | `gym_register_member`, `gym_add_membership` and `gym_renew_member` (`at_venue`: the branch paid), `gym_organisation_member`, `gym_pause_member`, `gym_resume_member`, `gym_delete_member`, `gym_person_details`, `gym_register_account_members`, `gym_activate_subscription`, `gym_package_price` |
 | Check-in | `gym_check_in_member`, `gym_check_in_by_code`, `gym_check_in_account` |
 | Joining | `gym_request_to_join`, `gym_decline_join_request`, `my_gyms`, `my_person` |
 | Payments | `gym_claim_payment`, `gym_confirm_payment_claim`, `gym_reject_payment_claim`, `gym_payment_receipt` |
@@ -1043,11 +1085,11 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Subscription income | `record_subscription_payment` (numbers it, splits it 80/20, tells `revenue.view` and the owners; `invoice_id` pays that invoice), `void_subscription_payment` (reason required, once; its invoice opens again), `subscription_organisations`; a trigger (`subscription_payments_kept`) refuses every other change and every delete |
 | Organisation billing | `register_venue` (`plan_id`), `choose_organisation_plan` (owner, while none), `set_organisation_plan`, `organisation_billing`, `organisation_plan_of_venue`, `create_subscription_invoice`, `send_subscription_invoice`, `void_subscription_invoice`, `save_billing_settings`, `organisation_plan_reminders`; helpers `organisation_paid_until`, `organisation_plan_standing`, `notify_organisation_owners`; a trigger (`subscription_invoices_kept`) refuses other changes and every delete |
 | Push | `push_claim_notification` |
-| Sales & counter | `sales_save_item`, `sales_delete_item`, `sales_open_shift`, `sales_close_shift` (both take the PIN), `sales_record_sale`, `sales_void_sale`, `sales_set_pin`, `sales_remove_pin`, `sales_drawer_pins`, `sales_my_pin` |
+| Sales & counter | `sales_save_item`, `sales_delete_item`, `sales_open_shift`, `sales_close_shift` (both take the PIN), `sales_record_sale` (member or phone), `sales_members`, `sales_void_sale`, `sales_set_pin`, `sales_remove_pin`, `sales_drawer_pins`, `sales_my_pin` |
 | Daily | `gym_daily_maintenance`, `gym_birthday_wishes`, `gym_coaching_nudges` |
 
 ### 9.4 Security patterns
-- Members see only their own memberships, check-ins and payments. Staff see what their role allows at that gym.
+- Members see only their own memberships, check-ins and payments. Staff see the members and packages of their whole organisation, as their role at their branch allows (`has_permission_in_organisation`).
 - Owners pass every venue check; super admins and team permission holders pass platform checks.
 - Unverified venues are hidden from all but their staff, admins and verifiers.
 - Money, status, roles and master data change only through the functions above.
@@ -1287,7 +1329,8 @@ Deploys need the user's tokens, so **the user runs them**.
   in `tests/database/*_test.sql`.
 - **Membership expiry:** same date N months later; keep Dart and SQL in step (8.1).
 - **Never rename:** the `sportshub:` QR prefixes, the Supabase `project_id`, the `@sportshub.bt` test emails.
-- **Naming:** user-facing name is "Health Pro". No grounds, no tournaments.
+- **Naming:** user-facing name is "Health Pro". No grounds, no tournaments. People see "organisation" (and "branch"
+  for one of its places), never "venue"; code and the database keep `venue`.
 - **Generic types:** `gymModuleRuns(venue)` / `venues.module_key = 'gym_membership'`, never the 'gym' type. New types
   come from the master, not code.
 - **Menu:** gym pages go in `gym_navigation.dart`, never straight into the core sidebar. Gate pages and actions with
@@ -1340,9 +1383,9 @@ All in `supabase/migrations/`, applied in order.
 | 7 Dec | `notify_team_of_reviews` |
 | 8 Dec | `organisation_plans`, `first_organisation_plans`, `profile_theme_mode` |
 | 10 Dec | `sales_counter`, `sales_drawer_pins`, `subscription_income` |
-| 11 Dec | `organisation_billing` |
+| 11 Dec | `organisation_billing`, `roles_by_permission`, `sales_messages_by_right`, `organisation_members`, `organisation_wording`, `sales_customers` |
 
-78 files. The next one takes the next timestamp after `20261211000001`.
+83 files. The next one takes the next timestamp after `20261211000006`.
 
 ---
 

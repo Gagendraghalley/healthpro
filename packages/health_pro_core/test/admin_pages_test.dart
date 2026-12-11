@@ -155,7 +155,7 @@ void main() {
       expect(find.text('Karma Choden Wangmo Dorji'), findsOneWidget);
       // From the organisation's page, it starts there; an organisation nobody works at says so.
       await show(tester, const AdminUsersScreen(organisationId: 'o2'), size);
-      expect(find.textContaining("Nobody works at Druk Wellness Cooperative of Eastern Bhutan's venues"), findsOneWidget);
+      expect(find.textContaining('Nobody works at Druk Wellness Cooperative of Eastern Bhutan yet'), findsOneWidget);
     });
 
     testWidgets('a user fits a $at', (tester) async {
@@ -234,7 +234,7 @@ void main() {
       expect(find.text('Peak Fitness Pvt Ltd'), findsNothing);
       await show(tester, const AdminOrganisationScreen(organisationId: 'o1'), size);
       expect(find.text('Peak Fitness Changzamtok'), findsOneWidget);
-      expect(find.text('Add a venue'), findsOneWidget);
+      expect(find.text('Add a branch'), findsOneWidget);
       expect(find.byTooltip('Delete organisation'), findsNothing, reason: 'it still has a venue');
       await centre(tester, find.text('Roles and permissions'));
       expect(find.text('Roles and permissions'), findsOneWidget);

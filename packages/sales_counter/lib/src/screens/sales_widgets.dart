@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:health_pro_core/health_pro_core.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../data/sales_models.dart';
 import '../data/sales_repository.dart';
@@ -727,8 +726,10 @@ class _CountResult extends StatelessWidget {
 }
 
 /// A sale as its receipt: where, when, its lines, discount, payment and who
-/// sold it, and the bill's QR for the customer to keep; voiding it with
-/// [canVoid]. [cashGiven] (just rung up, in cash) adds the cash and change.
+/// sold it; printing it on this
+/// device's receipt printer and sending it on WhatsApp (to the customer's
+/// phone when the sale has one); voiding it with [canVoid]. [cashGiven]
+/// (just rung up, in cash) adds the cash and change.
 /// Whether it was voided.
 Future<bool> showSale(BuildContext context, WidgetRef ref, Sale sale,
     {required bool canVoid, String title = 'Sale', int? cashGiven}) async {
@@ -761,38 +762,14 @@ class _SaleDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
-    final place = ref.watch(venueAccessProvider(sale.venueId)).valueOrNull?.venue.name ?? 'Health Pro';
+    final venue = ref.watch(venueAccessProvider(sale.venueId)).valueOrNull?.venue;
+    final place = venue?.name ?? 'Health Pro';
+    final contact = [
+      if (venue?.address?.trim().isNotEmpty ?? false) venue!.address!.trim(),
+      if (venue?.phone?.trim().isNotEmpty ?? false) formatPhone(venue!.phone!),
+    ].join(' · ');
     final given = sale.method == PaymentMethod.cash && !sale.isVoided ? cashGiven : null;
     const figures = [FontFeature.tabularFigures()];
-    Widget row(String label, String value, {bool strong = false, Color? color}) => Padding(
-          padding: EdgeInsets.symmetric(vertical: strong ? 6 : 3),
-          child: Row(children: [
-            Expanded(
-              child: Text(label,
-                  style: TextStyle(
-                      color: strong ? ink.heading : brand.muted,
-                      fontWeight: strong ? FontWeight.w800 : null,
-                      letterSpacing: strong ? 1.2 : null)),
-            ),
-            Text(value,
-                style: TextStyle(
-                    fontSize: strong ? 22 : 14,
-                    fontWeight: strong ? FontWeight.w900 : FontWeight.w600,
-                    color: color ?? ink.heading,
-                    fontFeatures: figures)),
-          ]),
-        );
-    final bill = billText(
-      place: place,
-      receiptNo: sale.receiptNo,
-      at: sale.createdAt,
-      customer: sale.customerName,
-      lines: [for (final l in sale.lines) (name: l.name, quantity: l.quantity, unitPrice: l.unitPrice)],
-      discount: sale.discount,
-      total: sale.total,
-      method: sale.method,
-      reference: sale.reference,
-    );
     final recorded = title == 'Sale recorded';
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
@@ -830,84 +807,12 @@ class _SaleDialog extends ConsumerWidget {
                   if (sale.isVoided) StatusChip(label: 'Voided', color: brand.danger, icon: Icons.block_rounded),
                 ]),
               const SizedBox(height: 16),
-              ReceiptPaper(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(place, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: ink.heading)),
-                    if (sale.receiptNo != null)
-                      Text('Receipt No. ${sale.receiptNo}',
-                          textAlign: TextAlign.center, style: TextStyle(color: brand.muted, fontWeight: FontWeight.w600, fontFeatures: figures)),
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        formatMoment(sale.createdAt),
-                        if (sale.sellerName != null) 'sold by ${firstWord(sale.sellerName!)}',
-                        if (sale.customerName != null) 'to ${sale.customerName}',
-                      ].join(' · '),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: brand.muted, fontSize: 12.5),
-                    ),
-                    const DashedLine(),
-                    for (final l in sale.lines)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(l.name, style: TextStyle(fontWeight: FontWeight.w700, color: ink.heading)),
-                              Text('${l.quantity} × ${formatNu(l.unitPrice)}',
-                                  style: TextStyle(fontSize: 12.5, color: brand.muted, fontFeatures: figures)),
-                            ]),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(formatNu(l.total), style: TextStyle(fontWeight: FontWeight.w700, color: ink.heading, fontFeatures: figures)),
-                        ]),
-                      ),
-                    const DashedLine(),
-                    if (sale.discount > 0) ...[
-                      row('Subtotal', formatNu(sale.subtotal)),
-                      row('Discount', '− ${formatNu(sale.discount)}', color: brand.success),
-                    ],
-                    row('TOTAL', formatNu(sale.total), strong: true),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2, bottom: 2),
-                      child: Row(children: [
-                        Text('Paid with', style: TextStyle(color: brand.muted)),
-                        const SizedBox(width: 8),
-                        MethodBadge(sale.method),
-                        const Spacer(),
-                        if (sale.reference != null)
-                          Flexible(
-                            child: Text('Ref. ${sale.reference}',
-                                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: brand.muted, fontSize: 13)),
-                          ),
-                      ]),
-                    ),
-                    if (given != null && given >= sale.total) ...[
-                      row('Cash received', formatNu(given)),
-                      row('Change', formatNu(given - sale.total), color: brand.success),
-                    ],
-                    if (sale.isVoided) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(color: brand.danger.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-                        child: Text(
-                          'Voided${sale.voidedAt == null ? '' : ' ${formatMoment(sale.voidedAt!)}'}: ${sale.voidReason ?? ''}',
-                          style: TextStyle(color: brand.danger, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ] else ...[
-                      const DashedLine(),
-                      Center(child: BillQr(data: bill)),
-                      const SizedBox(height: 6),
-                      Text('Scan to keep the bill', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: brand.muted)),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
+              ReceiptPaper(child: SaleReceipt(sale: sale, place: place, contact: contact, cashGiven: given)),
+              if (!sale.isVoided) ...[
+                const SizedBox(height: 10),
+                _ReceiptShare(sale: sale, place: place, contact: contact, cashGiven: given),
+              ],
+              const SizedBox(height: 12),
               // Straight on to the next customer: the key is in reach, and Enter presses it.
               if (recorded)
                 PosPrimaryButton(
@@ -932,6 +837,272 @@ class _SaleDialog extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A sale's receipt as a till prints it: the place and how to reach it,
+/// SALES RECEIPT with its number, date, cashier and customer, the items in
+/// columns (Qty, Rate, Amount; the rate under the name when narrow), the
+/// sums, the total between double rules, the payment (and [cashGiven]'s
+/// change), the void if it was voided, and a thank-you.
+class SaleReceipt extends StatelessWidget {
+  final Sale sale;
+  final String place;
+  final String contact;
+  final int? cashGiven;
+
+  const SaleReceipt({super.key, required this.sale, required this.place, this.contact = '', this.cashGiven});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    const figures = [FontFeature.tabularFigures()];
+    final given = cashGiven;
+    String amount(int nu) => formatNu(nu).replaceFirst('Nu. ', '');
+    final body = TextStyle(fontSize: 13.5, color: ink.heading, fontFeatures: figures);
+    final label = TextStyle(fontSize: 13.5, color: brand.muted);
+    final head = TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1, color: brand.muted);
+    Widget pair(String name, String value, {Color? color, bool strong = false}) => Padding(
+          padding: EdgeInsets.symmetric(vertical: strong ? 4 : 2),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name,
+                style: strong ? TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.2, color: ink.heading) : label),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(value,
+                  textAlign: TextAlign.right,
+                  style: strong
+                      ? TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: ink.heading, fontFeatures: figures)
+                      : body.copyWith(fontWeight: FontWeight.w600, color: color)),
+            ),
+          ]),
+        );
+    Widget doubleRule() => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(children: [
+            Container(height: 1.2, color: ink.heading),
+            const SizedBox(height: 2),
+            Container(height: 1.2, color: ink.heading),
+          ]),
+        );
+    return LayoutBuilder(builder: (context, size) {
+      // Too narrow for a Rate column: the rate goes under the item's name.
+      final wide = size.maxWidth >= 300;
+      Widget cells(Widget item, String qty, String? rate, String total, TextStyle style) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: item),
+              SizedBox(width: 40, child: Text(qty, textAlign: TextAlign.center, style: style)),
+              if (wide) SizedBox(width: 64, child: Text(rate ?? '', textAlign: TextAlign.right, style: style)),
+              SizedBox(width: 72, child: Text(total, textAlign: TextAlign.right, style: style)),
+            ],
+          );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(place, textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink.heading)),
+          if (contact.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(contact, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: brand.muted)),
+            ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: brand.fieldBorder))),
+            child: Text('SALES RECEIPT',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, letterSpacing: 2.4, color: ink.heading)),
+          ),
+          const SizedBox(height: 8),
+          pair('Receipt No.', sale.receiptNo == null ? '-' : '${sale.receiptNo}'),
+          pair('Date', '${formatDate(BhutanTime.toBhutan(sale.createdAt))}, ${formatTime(sale.createdAt)}'),
+          if (sale.sellerName != null) pair('Cashier', firstWord(sale.sellerName!)),
+          if (sale.customerName != null) pair('Customer', sale.customerName!),
+          if (sale.customerPhone != null) pair('Phone', localPhone(sale.customerPhone!)),
+          const DashedLine(height: 18),
+          cells(Text('ITEM', style: head), 'QTY', 'RATE', 'AMOUNT', head),
+          const SizedBox(height: 4),
+          for (final l in sale.lines)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: cells(
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(l.name, style: body.copyWith(fontWeight: FontWeight.w700)),
+                  if (!wide) Text('@ ${amount(l.unitPrice)}', style: TextStyle(fontSize: 12, color: brand.muted, fontFeatures: figures)),
+                ]),
+                '${l.quantity}',
+                amount(l.unitPrice),
+                amount(l.total),
+                body.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+          const DashedLine(height: 18),
+          if (sale.discount > 0) ...[
+            pair('Subtotal', formatNu(sale.subtotal)),
+            pair('Discount', '− ${formatNu(sale.discount)}', color: brand.success),
+          ],
+          doubleRule(),
+          pair('TOTAL', formatNu(sale.total), strong: true),
+          doubleRule(),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(children: [
+              Text('Paid by', style: label),
+              const Spacer(),
+              MethodBadge(sale.method),
+            ]),
+          ),
+          if (sale.reference != null) pair('Reference', sale.reference!),
+          if (given != null && given >= sale.total) ...[
+            pair('Cash received', formatNu(given)),
+            pair('Change', formatNu(given - sale.total), color: brand.success),
+          ],
+          if (sale.isVoided) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: brand.danger.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
+              child: Text(
+                'Voided${sale.voidedAt == null ? '' : ' ${formatMoment(sale.voidedAt!)}'}: ${sale.voidReason ?? ''}',
+                style: TextStyle(color: brand.danger, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+          const DashedLine(height: 18),
+          Text('Thank you! Please come again.',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ink.heading)),
+        ],
+      );
+    });
+  }
+}
+
+/// A receipt's two buttons, side by side and the same size: Print (this
+/// device's receipt printer, its settings in the square key between) and
+/// WhatsApp: straight to the customer's phone when the sale has one,
+/// otherwise to a number asked for then (or a chat chosen in WhatsApp).
+class _ReceiptShare extends ConsumerWidget {
+  final Sale sale;
+  final String place;
+  final String contact;
+  final int? cashGiven;
+
+  const _ReceiptShare({required this.sale, required this.place, required this.contact, this.cashGiven});
+
+  Future<void> _send(BuildContext context) async {
+    final phone = sale.customerPhone ?? await showAppDialog<String>(context: context, builder: (_) => const _WhatsAppNumberDialog());
+    if (phone == null || !context.mounted) return;
+    await openWhatsApp(context, phone, message: saleMessage(place, sale));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final phone = sale.customerPhone;
+    final who = phone == null ? null : (sale.customerName == null ? localPhone(phone) : firstWord(sale.customerName!));
+    const height = 46.0;
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+    final side = BorderSide(color: brand.fieldBorder);
+    final style = OutlinedButton.styleFrom(
+      minimumSize: const Size.fromHeight(height),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      shape: shape,
+      side: side,
+      foregroundColor: ink.heading,
+      textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+    );
+    return Row(children: [
+      if (PagePrinter.available) ...[
+        Expanded(
+          child: OutlinedButton.icon(
+            style: style,
+            onPressed: () => printReceipt(context, ref, salePrinted(place, sale, cashGiven: cashGiven, contact: contact.isEmpty ? null : contact)),
+            icon: const Icon(Icons.print_outlined, size: 19),
+            label: const Text('Print'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton.outlined(
+          tooltip: 'Receipt printer: ${ref.watch(receiptPrinterProvider).label}',
+          style: IconButton.styleFrom(fixedSize: const Size.square(height), shape: shape, side: side, foregroundColor: brand.muted),
+          icon: const Icon(Icons.settings_outlined, size: 19),
+          onPressed: () => showReceiptPrinterSetup(context),
+        ),
+        const SizedBox(width: 8),
+      ],
+      Expanded(
+        child: Tooltip(
+          message: who == null ? 'Send the receipt on WhatsApp' : 'Send to $who on WhatsApp',
+          child: OutlinedButton.icon(
+            style: style,
+            onPressed: () => _send(context),
+            icon: const Icon(Icons.chat_outlined, size: 19),
+            label: const Text('WhatsApp', maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// The number to send a receipt to on WhatsApp ('+97517123456'), or '' to
+/// choose the chat in WhatsApp.
+class _WhatsAppNumberDialog extends StatefulWidget {
+  const _WhatsAppNumberDialog();
+
+  @override
+  State<_WhatsAppNumberDialog> createState() => _WhatsAppNumberDialogState();
+}
+
+class _WhatsAppNumberDialogState extends State<_WhatsAppNumberDialog> {
+  final _phone = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _phone.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    final phone = Validators.normalizePhone(_phone.text.trim());
+    if (phone == null) {
+      setState(() => _error = 'Enter their phone number, e.g. 17123456.');
+      return;
+    }
+    Navigator.pop(context, phone);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Send the receipt on WhatsApp'),
+      content: SizedBox(
+        width: 360,
+        child: TextField(
+          controller: _phone,
+          autofocus: true,
+          maxLength: 20,
+          keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.send,
+          onChanged: (_) => setState(() => _error = null),
+          onSubmitted: (_) => _send(),
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+            labelText: "Customer's phone",
+            hintText: '17123456',
+            errorText: _error,
+            counterText: '',
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, ''), child: const Text('Choose in WhatsApp')),
+        FilledButton(onPressed: _send, child: const Text('Send')),
+      ],
     );
   }
 }
@@ -1029,35 +1200,6 @@ class DashedLine extends StatelessWidget {
           children: [for (var i = 0; i < dashes; i++) Container(width: 4, height: 1.2, color: color)],
         );
       }),
-    );
-  }
-}
-
-/// The bill as a QR code ([billText]): scanned, it shows the bill to keep.
-/// Never a payment code: paying by QR uses the bank's own ([PayQrPanel]).
-class BillQr extends StatelessWidget {
-  final String data;
-  final double size;
-
-  const BillQr({super.key, required this.data, this.size = 132});
-
-  static const _ink = Color(0xFF0B1530);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-      child: QrImageView(
-        data: data,
-        size: size,
-        padding: EdgeInsets.zero,
-        backgroundColor: Colors.white,
-        semanticsLabel: 'QR code of the bill',
-        eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: _ink),
-        dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: _ink),
-        errorStateBuilder: (_, __) => SizedBox(width: size, height: size),
-      ),
     );
   }
 }
@@ -1579,6 +1721,3 @@ class SaleTableHeader extends StatelessWidget {
         );
       });
 }
-
-/// 'Pema' from 'Pema Dema'.
-String firstWord(String name) => name.trim().split(RegExp(r'\s+')).first;
