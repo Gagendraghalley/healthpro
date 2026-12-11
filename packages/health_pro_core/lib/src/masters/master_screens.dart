@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../access/access.dart';
 import '../access/permission_gate.dart';
@@ -13,15 +12,15 @@ import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
-import '../widgets/page_actions.dart';
 import '../widgets/searchable_dropdown.dart';
 import 'location.dart';
+import 'master_tabs.dart';
 import 'master_repository.dart';
 
 /// Admin -> Master data: dzongkhags, gewogs and thromdes, and villages.
 /// Rows are turned off rather than deleted, so addresses keep pointing at
-/// them. The kinds of service have their own page (Service types), linked
-/// from here.
+/// them. Master data's first tab ([MasterTabs]); service types,
+/// organisations and organisation plans are the others.
 class AdminMastersScreen extends ConsumerStatefulWidget {
   const AdminMastersScreen({super.key});
 
@@ -65,7 +64,7 @@ class _AdminMastersScreenState extends ConsumerState<AdminMastersScreen> {
     return PermissionGate(
       title: 'Master data',
       permission: PlatformPermission.masters,
-      builder: (context, _) {
+      builder: (context, access) {
         final list = ref.watch(masterListProvider(_query));
         return AppPage(
           title: 'Master data',
@@ -79,16 +78,13 @@ class _AdminMastersScreenState extends ConsumerState<AdminMastersScreen> {
             child: ListView(
               padding: pagePadding(context, bottom: 96),
               children: [
-                PageActions(
-                  text: 'Places in Bhutan. The kinds of service (Gym, Swimming Pool...) are kept in Service types.',
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () => context.push(CoreRoutes.adminServiceTypes),
-                      style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                      icon: const Icon(Icons.category_outlined, size: 20),
-                      label: const Text('Service types'),
-                    ),
-                  ],
+                MasterTabs(access: access, route: CoreRoutes.adminMasters),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Text(
+                    'Places in Bhutan: dzongkhags, gewogs and thromdes, and villages, offered in every address form.',
+                    style: TextStyle(color: context.brand.muted),
+                  ),
                 ),
                 _filterBar(),
                 const SizedBox(height: 4),

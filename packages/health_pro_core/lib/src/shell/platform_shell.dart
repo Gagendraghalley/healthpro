@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../access/access.dart';
 import '../access/access_repository.dart';
 import '../admin/admin_repository.dart';
+import '../masters/master_tabs.dart';
 import '../module/module_providers.dart';
 import '../module/health_pro_module.dart';
 import '../push/push_notifications.dart';
@@ -189,6 +190,7 @@ final _pendingCountProvider = Provider<int>((ref) {
 /// allows. Null for those not on the team.
 ServiceNav? adminNav(PlatformAccess access, {int pending = 0}) {
   if (!access.isTeam) return null;
+  final masters = masterPagesFor(access);
   return ServiceNav(
     key: 'platform_admin',
     name: 'Health Pro admin',
@@ -205,12 +207,6 @@ ServiceNav? adminNav(PlatformAccess access, {int pending = 0}) {
         if (access.can(PlatformPermission.roles))
           const NavDestination(
               label: 'Roles & permissions', icon: Icons.verified_user_outlined, art: Art3D.key, route: CoreRoutes.adminRoles),
-        if (access.can(PlatformPermission.organisations))
-          const NavDestination(
-              label: 'Organisations',
-              icon: Icons.apartment_rounded,
-              art: Art3D.classicalBuilding,
-              route: CoreRoutes.adminOrganisations),
         if (access.can(PlatformPermission.venuesVerify))
           NavDestination(
               label: 'Venues to verify',
@@ -218,12 +214,15 @@ ServiceNav? adminNav(PlatformAccess access, {int pending = 0}) {
               art: Art3D.magnifier,
               route: CoreRoutes.adminVenues,
               badge: pending),
-        if (access.can(PlatformPermission.masters))
-          const NavDestination(
-              label: 'Master data', icon: Icons.account_tree_outlined, art: Art3D.cardFileBox, route: CoreRoutes.adminMasters),
-        if (access.can(PlatformPermission.masters))
-          const NavDestination(
-              label: 'Service types', icon: Icons.category_outlined, art: Art3D.puzzle, route: CoreRoutes.adminServiceTypes),
+        // Places, service types, organisations and organisation plans: one
+        // page with a tab each (MasterTabs), each tab its own permission.
+        if (masters.isNotEmpty)
+          NavDestination(
+              label: 'Master data',
+              icon: Icons.account_tree_outlined,
+              art: Art3D.cardFileBox,
+              route: masters.first.route,
+              alsoUnder: [for (final p in masters.skip(1)) p.route]),
         if (access.can(PlatformPermission.modules))
           const NavDestination(
               label: 'Services on/off', icon: Icons.toggle_on_outlined, art: Art3D.plug, route: CoreRoutes.adminModules),
@@ -233,9 +232,6 @@ ServiceNav? adminNav(PlatformAccess access, {int pending = 0}) {
         if (access.can(PlatformPermission.reviews))
           const NavDestination(
               label: 'Health Pro reviews', icon: Icons.reviews_outlined, art: Art3D.speechBalloon, route: CoreRoutes.adminReviews),
-        if (access.can(PlatformPermission.plans))
-          const NavDestination(
-              label: 'Organisation plans', icon: Icons.workspace_premium_outlined, art: Art3D.priceTag, route: CoreRoutes.adminPlans),
         if (access.can(PlatformPermission.revenue))
           const NavDestination(
               label: 'Subscription income',

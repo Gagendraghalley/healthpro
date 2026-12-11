@@ -2,7 +2,7 @@
 
 One platform for every kind of health business in Bhutan (renamed from SportsHub; the repo folder is still `sporthubs`).
 Flutter app for web, Android and iOS. Supabase is the only backend. Gym membership is the main module, and it runs
-every organisation type (gym, pool, cycling, wellness...): the `venue_types` master, Admin → Service types.
+every organisation type (gym, pool, cycling, wellness...): the `venue_types` master, Admin → Master data → Service types.
 Sales & counter runs beside it for every organisation (price list, cash shifts, sales); it serves no venue type.
 
 Dart pub workspace (`flutter pub get` once, at the root):

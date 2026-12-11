@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../access/access.dart';
 import '../access/permission_gate.dart';
+import '../router/core_routes.dart';
 import '../theme/brand.dart';
 import '../venues/venue_repository.dart';
 import '../venues/venue_type.dart';
@@ -12,8 +13,9 @@ import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
+import 'master_tabs.dart';
 
-/// Admin -> Service types: the kinds of health business on Health Pro (Gym,
+/// Admin -> Master data -> Service types: the kinds of health business on Health Pro (Gym,
 /// Swimming Pool, Cycling, Wellness Centre...), kept here, not in code. Each
 /// is offered on 'Register your organisation' and as a card on Services:
 /// its name, what it is, icon, colour and cover photo, its place in the
@@ -41,8 +43,8 @@ class _ServiceTypesScreenState extends ConsumerState<ServiceTypesScreen> {
     return PermissionGate(
       title: 'Service types',
       permission: PlatformPermission.masters,
-      builder: (context, _) => AppPage(
-        title: 'Service types',
+      builder: (context, access) => AppPage(
+        title: 'Master data',
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _edit(null),
           icon: const Icon(Icons.add_rounded),
@@ -53,6 +55,7 @@ class _ServiceTypesScreenState extends ConsumerState<ServiceTypesScreen> {
           child: ListView(
             padding: pagePadding(context, bottom: 96),
             children: [
+              MasterTabs(access: access, route: CoreRoutes.adminServiceTypes),
               Text(
                 'The kinds of service on Health Pro. Each one is a card on the Services page, in this order, and a '
                 'choice when an organisation registers. Packages, members, check-in and classes work the same for '

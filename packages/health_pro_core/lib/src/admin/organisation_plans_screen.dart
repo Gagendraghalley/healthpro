@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../access/access.dart';
 import '../access/permission_gate.dart';
+import '../masters/master_tabs.dart';
 import '../org_plans/organisation_plans.dart';
+import '../router/core_routes.dart';
 import '../theme/brand.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
@@ -13,7 +15,7 @@ import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/page_actions.dart';
 
-/// Admin -> Organisation plans: the Welcome page's section for organisations,
+/// Admin -> Master data -> Organisation plans: the Welcome page's section for organisations,
 /// all of it kept here. The section (whether it shows, its words and its
 /// button), then the plans in their order (move one up or down), each with
 /// its name, icon, badge, price, points and button. Up to 4 plans show at
@@ -55,8 +57,8 @@ class AdminOrganisationPlansScreen extends ConsumerWidget {
     return PermissionGate(
       title: 'Organisation plans',
       permission: PlatformPermission.plans,
-      builder: (context, _) => AppPage(
-        title: 'Organisation plans',
+      builder: (context, access) => AppPage(
+        title: 'Master data',
         body: AsyncValueView<List<OrganisationPlan>>(
           value: ref.watch(allOrganisationPlansProvider),
           onRetry: () => ref.invalidate(allOrganisationPlansProvider),
@@ -67,6 +69,7 @@ class AdminOrganisationPlansScreen extends ConsumerWidget {
             return ListView(
               padding: pagePadding(context),
               children: [
+                MasterTabs(access: access, route: CoreRoutes.adminPlans),
                 PageActions(
                   text: 'The section for organisations on the welcome page: its words, and the plans in this order. Up to 4 '
                       'plans show at once ($shown showing now). The app bills nothing: the cards only say what Health Pro '

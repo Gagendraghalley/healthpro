@@ -274,9 +274,14 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('master data leads to the service types, on a $at', (tester) async {
-      await show(tester, const AdminMastersScreen(), size);
-      expect(find.widgetWithText(OutlinedButton, 'Service types'), findsOneWidget);
+    testWidgets('master data has a tab for each master, on a $at', (tester) async {
+      for (final page in [const AdminMastersScreen(), const ServiceTypesScreen(), const AdminOrganisationsScreen()]) {
+        await show(tester, page, size);
+        for (final tab in ['Places', 'Service types', 'Organisations', 'Organisation plans']) {
+          expect(find.widgetWithText(Tab, tab), findsOneWidget, reason: '$tab on ${page.runtimeType}');
+        }
+        expect(tester.takeException(), isNull);
+      }
     });
 
     testWidgets("a venue's Roles & permissions fits a $at", (tester) async {

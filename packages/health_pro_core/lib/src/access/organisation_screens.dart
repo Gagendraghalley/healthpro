@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../admin/billing_screen.dart' show SetOrganisationPlanDialog;
+import '../masters/master_tabs.dart';
 import '../masters/service_type_screens.dart' show ServiceTypeIcon;
 import '../org_plans/billing_widgets.dart';
 import '../org_plans/organisation_billing.dart';
@@ -28,7 +29,7 @@ import 'access_repository.dart';
 import 'permission_gate.dart';
 import 'role_screens.dart' show refreshRoles;
 
-/// Admin -> Organisations: the businesses on Health Pro. Every venue belongs
+/// Admin -> Master data -> Organisations: the businesses on Health Pro. Every venue belongs
 /// to one; put a business's branches in one organisation, and its roles and
 /// permissions are the same at all of them.
 class AdminOrganisationsScreen extends ConsumerStatefulWidget {
@@ -47,7 +48,7 @@ class _AdminOrganisationsScreenState extends ConsumerState<AdminOrganisationsScr
       title: 'Organisations',
       permission: PlatformPermission.organisations,
       builder: (context, access) => AppPage(
-        title: 'Organisations',
+        title: 'Master data',
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _new(access.can(PlatformPermission.revenueRecord)),
           icon: const Icon(Icons.add_business_outlined),
@@ -66,6 +67,7 @@ class _AdminOrganisationsScreenState extends ConsumerState<AdminOrganisationsScr
               child: ListView(
                 padding: pagePadding(context, bottom: 96),
                 children: [
+                  MasterTabs(access: access, route: CoreRoutes.adminOrganisations),
                   const FormHint(
                     'Every venue belongs to an organisation: the business that runs it. A new venue gets one of its '
                     'own, named after it. Put a business\'s branches in one organisation, and its roles and '

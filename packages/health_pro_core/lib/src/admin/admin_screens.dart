@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../access/access.dart';
 import '../access/permission_gate.dart';
 import '../app_reviews/app_reviews.dart';
+import '../masters/master_tabs.dart';
 import '../module/app_module_row.dart';
 import '../module/module_providers.dart';
 import '../module/health_pro_module.dart';
@@ -36,6 +37,7 @@ class AdminScreen extends ConsumerWidget {
         final reviewsWaiting = access.can(PlatformPermission.reviews)
             ? ref.watch(allAppReviewsProvider).valueOrNull?.where((r) => r.status == AppReviewStatus.waiting).length
             : null;
+        final masters = masterPagesFor(access);
         final tiles = [
           if (access.can(PlatformPermission.users))
             MenuTile(
@@ -51,19 +53,12 @@ class AdminScreen extends ConsumerWidget {
               subtitle: "The team's roles, and venue roles: Health Pro-wide or an organisation's own",
               onTap: () => context.push(CoreRoutes.adminRoles),
             ),
-          if (access.can(PlatformPermission.organisations))
+          if (masters.isNotEmpty)
             MenuTile(
-              icon: Icons.apartment_rounded,
-              title: 'Organisations',
-              subtitle: 'The businesses that run venues, and their branches',
-              onTap: () => context.push(CoreRoutes.adminOrganisations),
-            ),
-          if (access.can(PlatformPermission.masters))
-            MenuTile(
-              icon: Icons.map_outlined,
+              icon: Icons.account_tree_outlined,
               title: 'Master data',
-              subtitle: 'Dzongkhags, gewogs and villages',
-              onTap: () => context.push(CoreRoutes.adminMasters),
+              subtitle: masters.map((p) => p.label).join(', '),
+              onTap: () => context.push(masters.first.route),
             ),
           if (access.can(PlatformPermission.venuesVerify))
             MenuTile(
@@ -94,13 +89,6 @@ class AdminScreen extends ConsumerWidget {
                   ? "Members' reviews of Health Pro, for the welcome page"
                   : '$reviewsWaiting waiting',
               onTap: () => context.push(CoreRoutes.adminReviews),
-            ),
-          if (access.can(PlatformPermission.plans))
-            MenuTile(
-              icon: Icons.workspace_premium_outlined,
-              title: 'Organisation plans',
-              subtitle: 'What Health Pro offers organisations, on the welcome page',
-              onTap: () => context.push(CoreRoutes.adminPlans),
             ),
           if (access.can(PlatformPermission.revenue))
             MenuTile(

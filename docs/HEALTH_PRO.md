@@ -47,7 +47,7 @@ places with the same account and the same personal QR code.
 - **Sales & counter (`sales_counter`) comes with every organisation**, whatever its type: a price list of products
   and services, sales at the counter from a cash drawer, voids and sales reports (8.14). It runs beside the gym module,
   never in its place: a venue's home stays the gym Dashboard.
-- **Types are data, not code.** The kinds of service come from the `venue_types` master (Admin → Service types).
+- **Types are data, not code.** The kinds of service come from the `venue_types` master (Admin → Master data → Service types).
   Adding a type needs no app update.
 - **Supabase is the only backend.** Database, security rules, server functions, daily jobs and Edge Functions.
   There is no other server.
@@ -68,7 +68,7 @@ Who uses it:
 | Front desk | Check-in, register members, requests, classes, trainers |
 | Manager | Everything the desk does, plus packages, offers, money, suppliers, staff, settings |
 | Owner | Everything at their organisation, always; register new places; roles & permissions |
-| Health Pro admin | Users, roles, organisations, venue verification, master data, service types, modules, app errors |
+| Health Pro admin | Users, roles, venue verification, master data (places, service types, organisations, organisation plans), modules, app errors |
 
 ---
 
@@ -100,7 +100,8 @@ packages/health_pro_core/lib/src/ the platform
   access/         roles, permissions (access.can), users, organisations
   venues/         venue model, repository and screens, venue_type (Service types master), profile fields,
                   OSM map, opening hours
-  masters/        locations (Master data), service_type_screens (each type's colour, photo, Coming soon)
+  masters/        locations (Master data), service_type_screens (each type's colour, photo, Coming soon), master_tabs
+                  (Master data's tabs)
   people/         my_qr_screen (My dashboard, /my-qr), person_qr
   theme/          brand.dart (BrandColors, LightColors, Brand.pick), app_theme, theme_mode, phone_size
   widgets/        dashboard_kit, motion, common (AsyncValueView), feedback (runAction), data_grid, app_page,
@@ -182,7 +183,9 @@ import only `health_pro_core`, never each other.
 2. **Services:** one collapsible section per service: its icon and colour, the person's role in it, the gym it is
    working on (a switcher for people at several gyms) and its pages under small headings, as their roles allow. The
    section in use opens, others fold to one line (from 7 services, a box to find one).
-3. **Administration** for the Health Pro team.
+3. **Administration** for the Health Pro team. **Master data** is one entry with a tab for each master: Places,
+   Service types, Organisations, Organisation plans (`masters/master_tabs.dart`). Each tab is its own page and route
+   with its own permission; a tab shows only to people who may open it, and the entry opens the first of them.
 4. The signed-in person: account, light/dark, sign out.
 
 Under **My Health Pro** the menu has only **My services** (first) and **Services** (Find services), and a trainer's
@@ -287,7 +290,7 @@ Suggested questions are answered by the app without the AI and don't count.
   video links (YouTube/Facebook, up to 10), one promotional video (MP4/MOV/WebM, up to 20 MB), up to 30 photos, bank
   payment details. Changing photos, videos, facilities or hours doesn't send a sent-back venue for checking again.
 - **Price range** is computed from packages on sale (`gym_price_ranges()`), never typed.
-- **Service types** (`venue_types`, Admin → Service types): key, module, name, description, icon, colour, cover
+- **Service types** (`venue_types`, Admin → Master data → Service types): key, module, name, description, icon, colour, cover
   photo (`service-type-photos` bucket; picked as a cover: at most 1200 across, and on the website a PNG is made a JPEG,
   `PhotoJpeg`, since the browser keeps a PNG as PNG: one came to 2.6 MB), suggested facilities, order on Services, "Show before there are any"
   (`show_when_empty`: card says Coming soon, or stays hidden until one place is verified), on/off. A type in use
@@ -411,12 +414,12 @@ All URLs are under `/#/`.
 | `/admin/modules` | Modules (services on/off) |
 | `/admin/users`, `/admin/users/:id` | users |
 | `/admin/roles`, `/admin/roles/new`, `/admin/roles/:id` | roles and permissions |
-| `/admin/masters` | master data (locations) |
-| `/admin/service-types` | service types |
-| `/admin/organisations`, `/admin/organisations/:id` | organisations |
+| `/admin/masters` | Master data: Places tab (locations) |
+| `/admin/service-types` | Master data: Service types tab |
+| `/admin/organisations`, `/admin/organisations/:id` | Master data: Organisations tab; an organisation |
 | `/admin/errors` | app errors |
 | `/admin/reviews` | Health Pro reviews (members' reviews of Health Pro: show or hide) |
-| `/admin/plans` | Organisation plans (the Welcome page's plans for organisations, and their section) |
+| `/admin/plans` | Master data: Organisation plans tab (the Welcome page's plans for organisations, and their section) |
 | `/admin/income` | Subscription income (what organisations paid Health Pro, split 80% Innovates, 20% the developer) |
 | `/admin/billing` | Plans & invoices (each organisation's plan and where it stands, and the invoices Health Pro sends) |
 
@@ -742,12 +745,13 @@ Check: nobody can give a permission they don't have; a gym always keeps an owner
 ### 7.8 Health Pro admin (menu → Administration)
 
 Admin home, Overview and Modules (each module and its numbers); **Users** (new user, team roles, turn off);
-**Roles & permissions** (Health Pro-wide and "Whose roles"); **Organisations** (service type required; move venues);
-**Venues to verify**; **Master data**; **Service types**; **Services on/off**; **App errors** (page, count, last seen);
+**Roles & permissions** (Health Pro-wide and "Whose roles"); **Venues to verify**; **Master data**, a tab each for
+**Places** (dzongkhags, gewogs, villages), **Service types**, **Organisations** (service type required; move venues)
+and **Organisation plans**, each tab shown only with its permission; **Services on/off**; **App errors** (page, count, last seen);
 **Health Pro reviews** (members' reviews of Health Pro, waiting first, with who wrote them: Show on welcome page or
 Hide; the "(Test)" samples say "sample, no member"). Everyone with `reviews.manage` is notified (bell and push, opens
 this page) of a new review, or a change to one already shown or hidden; not again while it still waits.
-**Organisation plans** (`plans.manage`): the Welcome page's section for organisations. The section (show it or not,
+**Organisation plans** (Master data tab, `plans.manage`): the Welcome page's section for organisations. The section (show it or not,
 eyebrow, heading and the words of it in colour, line, button or none) and the plans in order (up/down arrows), each
 with name, who it's for, icon (or by its place), badge, price (amount and how often, Free, or Ask us), a price it was,
 a note, up to 10 points included and 10 not, its button's words and where it goes, stands out (one at most), and on
@@ -783,6 +787,8 @@ offers the plan it goes on (with `revenue.record`); each organisation shows its 
 Check: only a super admin makes another super admin; nobody removes their own super admin.
 Check: a payment's shares always add up to its amount; a voided payment is in no total.
 Check: an invoice keeps its number and amount for ever; a paid invoice can't be voided; reminders are sent once.
+Check: Master data shows only the tabs the person may open; with one, no tabs; Organisations and Organisation plans
+are not menu entries of their own.
 
 ### 7.9 Turning the gym module on
 
