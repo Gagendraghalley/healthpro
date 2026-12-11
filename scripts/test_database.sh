@@ -25,7 +25,9 @@
 # Welcome page through organisation_plans_test.sql, and the Sales & counter module (price list, cash shifts,
 # sales and voids) through sales_counter_test.sql, and what organisations pay Health Pro for their plans (split
 # 80% Innovates, 20% the developer; voided, never changed) through subscription_income_test.sql, and each organisation's
-# plan, its invoices and the reminders before it runs out through organisation_billing_test.sql.
+# plan, its invoices and the reminders before it runs out through organisation_billing_test.sql, and roles working by
+# their rights, never their names (a role the team makes answers join requests and is told like Manager), through
+# roles_by_permission_test.sql.
 # Needs PostgreSQL 14+ installed (brew install postgresql). Touches nothing else.
 #
 #   scripts/test_database.sh
@@ -78,5 +80,7 @@ db -f tests/database/organisation_plans_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR
 db -f tests/database/sales_counter_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/subscription_income_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/organisation_billing_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/organisation_members_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/roles_by_permission_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 echo "Applying supabase/seed.sql (local test data)"
 db -f supabase/seed.sql

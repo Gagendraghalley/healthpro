@@ -1171,7 +1171,8 @@ class _ChargeButton extends StatelessWidget {
   Widget build(BuildContext context) => PosPrimaryButton(
         label: cart.isEmpty ? 'Charge' : 'Charge ${formatNu(cart.total)}',
         icon: Icons.payments_rounded,
-        height: compact ? 54 : 64,
+        // The app's standard button height; a little less on the phone's bar.
+        height: compact ? 48 : 52,
         busy: charging,
         onPressed: cart.isEmpty || !cart.discountFits ? null : onCharge,
       );

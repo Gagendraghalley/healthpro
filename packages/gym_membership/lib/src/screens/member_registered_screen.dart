@@ -30,9 +30,12 @@ class MemberRegisteredScreen extends ConsumerWidget {
       title: 'Member registered',
       permission: GymPermission.members,
       builder: (context, access) => AsyncValueView<GymMember?>(
-        value: ref.watch(gymMemberProvider(memberId)),
-        onRetry: () => ref.invalidate(gymMemberProvider(memberId)),
-        data: (m) => m == null || m.venueId != venueId
+        // A member of any branch of the organisation.
+        value: ref.watch(gymOrganisationMemberProvider((venueId: venueId, memberId: memberId))),
+        onRetry: () => ref
+          ..invalidate(gymMemberProvider(memberId))
+          ..invalidate(organisationBranchesProvider(venueId)),
+        data: (m) => m == null
             ? const AppPage(
                 title: 'Member registered',
                 body: EmptyState(icon: Icons.person_off_outlined, title: 'This member is not registered here'),

@@ -121,9 +121,9 @@ select public.gym_request_to_join(:'gym') as karma_req \gset
 select t.as_user('00000000-0000-0000-0000-000000000802');
 select t.eq((select count(*) from public.notifications where user_id = '00000000-0000-0000-0000-000000000802'
              and title = 'New request to join')::int, 0, 'managers only: the front desk isn''t told');
-select t.fails(format($$select public.gym_decline_join_request(%L)$$, :'karma_req'), 'owner and managers');
+select t.fails(format($$select public.gym_decline_join_request(%L)$$, :'karma_req'), 'approve join requests');
 select t.fails(format($$select public.gym_register_member(%L, '{"full_name":"Karma Tenzin","phone":"17800805"}',
-                        null, null, 0, null, null, null, %L)$$, :'gym', :'karma_req'), 'owner and managers');
+                        null, null, 0, null, null, null, %L)$$, :'gym', :'karma_req'), 'approve join requests');
 select t.as_user('00000000-0000-0000-0000-000000000803');
 select t.eq((select count(*) from public.notifications where user_id = '00000000-0000-0000-0000-000000000803'
              and title = 'New request to join')::int, 1, '...the manager is');

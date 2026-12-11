@@ -56,7 +56,7 @@ select public.set_venue_organisation(:'b1', :'chain');
 select public.set_venue_organisation(:'b2', :'chain');
 select public.delete_organisation(:'b2_own');
 select t.eq((select count(*) from public.organisations where id = :'b2_own')::int, 0, 'an empty organisation can be deleted');
-select t.fails(format($$select public.delete_organisation(%L)$$, :'chain'), '2 venues belong to it');
+select t.fails(format($$select public.delete_organisation(%L)$$, :'chain'), '2 branches belong to it');
 select t.fails(format($$select public.save_role(null, 'venue', 'Sneaky', null, true, '{}', %L)$$, :'chain'),
                'manage this organisation''s roles');
 
@@ -85,7 +85,7 @@ select t.eq(public.has_venue_permission(:'b1', 'gym.payments'), true, 'roles the
 select t.as_user('00000000-0000-0000-0000-000000000400');
 select t.fails(format($$select public.set_organisation_role(%L, %L, true, '{}')$$, :'chain', :'owner_role'), 'Owner role always');
 select t.fails(format($$select public.set_organisation_role(%L, %L, true, array['users.manage'])$$, :'chain', :'trainer'),
-               'aren''t for venue roles');
+               'aren''t for organisation roles');
 select public.set_organisation_role(:'chain', :'trainer', false, null);
 select t.as_user('00000000-0000-0000-0000-000000000402');
 select t.eq(public.is_venue_staff(:'b2'), false, 'a Health Pro-wide role turned off for an organisation gives nothing there');
@@ -106,7 +106,7 @@ select t.as_user('00000000-0000-0000-0000-000000000400');
 select t.fails(format($$select public.save_role(null, 'venue', 'manager', null, true, '{}', %L)$$, :'chain'),
                'Health Pro already has a manager role');
 select t.fails(format($$select public.save_role(null, 'platform', 'Boss of all', null, true, '{}', %L)$$, :'chain'),
-               'for its venues');
+               'for its branches');
 select public.save_role(null, 'venue', 'Till operator', 'Takes payments at the till', true, array['gym.payments'], :'chain')
   as till \gset
 select public.save_role(null, 'venue', 'Greeter', null, true, array['gym.check_in'], :'chain') as greeter \gset
@@ -124,7 +124,7 @@ select t.eq((select count(*) from public.roles where id = :'till')::int, 0, 'oth
 select t.eq((select count(*) from public.organisations)::int, 1, '...nor it');
 select t.fails(format($$select public.organisation_roles(%L)$$, :'chain'), 'organisation''s people');
 select t.fails(format($$select public.set_venue_staff_role(%L, %L, 'till_operator')$$, :'solo', '00000000-0000-0000-0000-000000000401'),
-               'Choose one of the venue roles');
+               'Choose one of the organisation roles');
 select t.eq(public.can_give_role(:'till', :'solo'), false, 'another organisation''s role can''t be given');
 select t.fails(format($$select public.save_role(%L, null, 'Hijack', null, true, array['gym.payments'])$$, :'till'),
                'manage this organisation''s roles');
@@ -132,9 +132,9 @@ select t.fails(format($$select public.set_organisation_role(%L, %L, true, array[
                'manage this organisation''s roles');
 reset role;
 select t.fails(format($$insert into public.venue_staff (venue_id, user_id, role) values (%L, %L, 'till_operator')$$,
-                      :'solo', '00000000-0000-0000-0000-000000000401'), 'isn''t one of this venue''s');
+                      :'solo', '00000000-0000-0000-0000-000000000401'), 'isn''t one of this organisation''s');
 select t.fails(format($$insert into public.venue_staff (venue_id, user_id, role) values (%L, %L, 'platform_admin')$$,
-                      :'solo', '00000000-0000-0000-0000-000000000401'), 'isn''t one of this venue''s');
+                      :'solo', '00000000-0000-0000-0000-000000000401'), 'isn''t one of this organisation''s');
 set role authenticated;
 
 select t.as_user('00000000-0000-0000-0000-000000000200');

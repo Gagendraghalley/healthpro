@@ -1444,9 +1444,12 @@ class GymMemberScreen extends ConsumerWidget {
       title: 'Member',
       permission: GymPermission.members,
       builder: (context, access) => AsyncValueView<GymMember?>(
-        value: ref.watch(gymMemberProvider(memberId)),
-        onRetry: () => ref.invalidate(gymMemberProvider(memberId)),
-        data: (m) => m == null || m.venueId != venueId
+        // A member of any branch of the organisation.
+        value: ref.watch(gymOrganisationMemberProvider((venueId: venueId, memberId: memberId))),
+        onRetry: () => ref
+          ..invalidate(gymMemberProvider(memberId))
+          ..invalidate(organisationBranchesProvider(venueId)),
+        data: (m) => m == null
             ? const AppPage(title: 'Member', body: EmptyState(icon: Icons.person_off_outlined, title: 'This member is not registered here'))
             : _MemberPage(member: m, access: access),
       ),
@@ -1627,7 +1630,8 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
                 if (medical != null) ...[const SizedBox(height: 12), medical],
                 MemberPaymentsWaiting(gymMemberId: m.id, canConfirm: a.can(GymPermission.payments)),
                 const SizedBox(height: 12),
-                MemberTrainerPicker(venueId: _venueId, gymMemberId: m.id, canChange: a.can(GymPermission.checkIn)),
+                // Trainers are their home branch's.
+                MemberTrainerPicker(venueId: m.venueId, gymMemberId: m.id, canChange: a.can(GymPermission.checkIn)),
                 const SectionTitle('Package'),
                 package,
                 const SectionTitle('Details'),
@@ -1786,7 +1790,7 @@ class _RenewDialogState extends ConsumerState<_RenewDialog> {
                   String? paymentId;
                   final ok = await runAction(
                     context,
-                    () async => paymentId = await ref.read(gymRepositoryProvider).renewMember(widget.member.id, _sale!),
+                    () async => paymentId = await ref.read(gymRepositoryProvider).renewMember(widget.member.id, _sale!, atVenueId: widget.venueId),
                     success: 'Package added',
                   );
                   if (!context.mounted) return;

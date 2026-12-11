@@ -181,7 +181,7 @@ Future<List<SearchHit>> _platformSearch(Ref ref, String q, PlatformAccess access
               icon: Icons.storefront_rounded,
               art: Art3D.officeBuilding,
               route: venueHomeRoute(modules, v.venue),
-              group: 'Your venues',
+              group: 'Your organisations',
             ),
       ];
   // The staff of the venues whose role lets them see Staff; with several
@@ -215,7 +215,7 @@ Future<List<SearchHit>> _platformSearch(Ref ref, String q, PlatformAccess access
           if (has([o.name, o.description]))
             SearchHit(
               title: o.name,
-              subtitle: o.venueCount == 1 ? '1 venue' : '${o.venueCount} venues',
+              subtitle: o.venueCount == 1 ? '1 branch' : '${o.venueCount} branches',
               icon: Icons.apartment_rounded,
               art: Art3D.classicalBuilding,
               route: CoreRoutes.adminOrganisationFor(o.id),
@@ -232,7 +232,7 @@ Future<List<SearchHit>> _platformSearch(Ref ref, String q, PlatformAccess access
               icon: Icons.fact_check_outlined,
               art: Art3D.magnifier,
               route: CoreRoutes.adminVenues,
-              group: 'Venues to verify',
+              group: 'Organisations to verify',
               color: BrandColors.blue,
             ),
       ];

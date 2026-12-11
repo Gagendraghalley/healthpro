@@ -18,14 +18,15 @@ String? gymIdInPath(String path) =>
     GymRoutes.gymIdIn(path) ?? RegExp(r'^/manage/([0-9a-fA-F-]{36})(/|$)').firstMatch(path)?.group(1);
 
 /// Whether [a] answers the gym's requests to join: whoever registers
-/// members, unless the gym ([settings]) leaves them to its owner and managers.
+/// members, unless the gym ([settings]) leaves them to roles that may
+/// approve them. By right, never by the role's name.
 bool answersJoinRequests(VenueAccess a, GymSettings? settings) =>
     a.can(GymPermission.register) &&
-    (settings == null || !settings.managersAnswerJoins || VenueRole.hasEverything(a.role) || a.role == VenueRole.manager);
+    (settings == null || !settings.managersAnswerJoins || a.can(GymPermission.approveJoins));
 
 /// Gym management's section of the side menu: the gym (with a switcher for
 /// someone at several), then its pages as their role there allows, in three
-/// groups (Front desk, Money, Team & settings);
+/// groups (Daily operations, Money, Team & settings);
 /// and its shortcuts. For someone with no gym yet, the way to set one up.
 ServiceNav gymNavigation(WidgetRef ref, String location,
     {required String name, required IconData icon, required Color color}) {
@@ -86,7 +87,7 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
       if (a.can(GymPermission.members))
         NavDestination(label: 'Reports & analytics', icon: Icons.insights_rounded, art: Art3D.barChart, route: GymRoutes.reportsFor(id)),
     ]),
-    NavSection(title: 'Front desk', icon: Icons.room_service_rounded, art: Art3D.bellhopBell, color: BrandColors.orange, items: [
+    NavSection(title: 'Daily operations', icon: Icons.room_service_rounded, art: Art3D.bellhopBell, color: BrandColors.orange, items: [
       if (a.can(GymPermission.checkIn))
         NavDestination(label: 'Check-in', icon: Icons.qr_code_scanner_rounded, art: Art3D.checkMark, route: GymRoutes.checkInFor(id)),
       if (a.can(GymPermission.members))

@@ -89,7 +89,7 @@ class SideMenuCollapsed extends Notifier<bool> {
   }
 }
 
-/// Which of a service's menu groups ('Front desk', 'Money') is open: one
+/// Which of a service's menu groups ('Daily operations', 'Money') is open: one
 /// at a time, as with the services themselves. All are closed by default; the
 /// one holding the page opens with it. One opened or closed by hand stays so
 /// until another page opens.

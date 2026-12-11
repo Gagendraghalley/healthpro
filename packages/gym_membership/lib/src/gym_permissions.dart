@@ -6,6 +6,11 @@ abstract final class GymPermission {
   /// reissue their cards (20261108000004_gym_registration.sql).
   static const register = 'gym.register';
 
+  /// Answer requests to join when the gym leaves them to those allowed
+  /// (Membership settings), not the whole front desk; with [register]
+  /// (20261211000002_roles_by_permission.sql).
+  static const approveJoins = 'gym.approve_joins';
+
   /// See members, their memberships and check-ins.
   static const members = 'gym.members';
 

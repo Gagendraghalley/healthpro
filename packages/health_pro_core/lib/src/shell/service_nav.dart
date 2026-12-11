@@ -73,7 +73,7 @@ class NavStatus {
   const NavStatus(this.label, {this.on = false});
 }
 
-/// Some of a service's pages under a heading ('Front desk', 'Business') that
+/// Some of a service's pages under a heading ('Daily operations', 'Business') that
 /// opens and closes them; a [title] of null for the first, unheaded ones,
 /// always shown.
 class NavSection {

@@ -98,7 +98,7 @@ Map<String, ModuleMenuItem> corePages({required bool signedIn}) => {
         'sign_in': const ModuleMenuItem(title: 'Sign in', icon: Icons.login_rounded, route: CoreRoutes.signIn),
       },
       'register_venue': const ModuleMenuItem(
-          title: 'Register your venue', icon: Icons.add_business_rounded, route: CoreRoutes.registerVenue),
+          title: 'Register your organisation', icon: Icons.add_business_rounded, route: CoreRoutes.registerVenue),
       if (signedIn)
         'account': const ModuleMenuItem(title: 'Your account', icon: Icons.person_rounded, route: CoreRoutes.account),
     };
@@ -119,7 +119,7 @@ const _checkIn = PublicReply.help(
   'your 6-character member code or find you by your phone number. It works while your package covers that day.',
 );
 const _ownGym = PublicReply.help(
-  'Sign up, then Register your venue, choose Gym and add your packages and prices. The Health Pro team checks '
+  'Sign up, then Register your organisation, choose Gym and add your packages and prices. The Health Pro team checks '
   'the service before visitors can see it; then add your staff and start registering members.',
   page: 'register_venue',
 );

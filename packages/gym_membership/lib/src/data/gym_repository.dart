@@ -28,15 +28,21 @@ bool gymModuleRuns(Venue venue) => venue.moduleKey == gymModuleKey || venue.type
 final gymRepositoryProvider = Provider<GymRepository>(
     (ref) => GymRepository(ref.watch(supabaseProvider)));
 
-/// A gym's plans: those on sale ([all] false, for members) or every one
-/// (for its owner and managers).
+/// [venueId] and the other branches of its organisation: its packages and
+/// members are the organisation's.
+final organisationBranchesProvider = FutureProvider.family<List<String>, String>(
+  (ref, venueId) => ref.watch(gymRepositoryProvider).organisationBranches(venueId),
+);
+
+/// A gym's plans, the organisation's at every branch: those on sale ([all]
+/// false, for members) or every one (for its owner and managers).
 final gymPlansProvider =
     FutureProvider.family<List<GymPlan>, ({String venueId, bool all})>(
   (ref, q) =>
       ref.watch(gymRepositoryProvider).plans(q.venueId, includeInactive: q.all),
 );
 
-/// Every membership at a gym, for its staff.
+/// Every membership in a gym's organisation (every branch), for its staff.
 final gymSubscriptionsProvider =
     FutureProvider.family<List<GymSubscription>, String>(
   (ref, venueId) =>
@@ -74,7 +80,7 @@ final gymDashboardProvider = FutureProvider.family<GymDashboard, String>(
   (ref, venueId) => ref.watch(gymRepositoryProvider).dashboard(venueId),
 );
 
-/// The members a gym registered at its front desk, by name.
+/// The members of a gym's organisation (registered at any branch), by name.
 final gymMembersProvider = FutureProvider.family<List<GymMember>, String>(
   (ref, venueId) => ref.watch(gymRepositoryProvider).registeredMembers(venueId),
 );
@@ -83,6 +89,15 @@ final gymMembersProvider = FutureProvider.family<List<GymMember>, String>(
 final gymMemberProvider = FutureProvider.autoDispose.family<GymMember?, String>(
   (ref, id) => ref.watch(gymRepositoryProvider).registeredMember(id),
 );
+
+/// Member [memberId], if they belong to [venueId]'s organisation (registered
+/// at it or another branch); null otherwise.
+final gymOrganisationMemberProvider =
+    FutureProvider.autoDispose.family<GymMember?, ({String venueId, String memberId})>((ref, q) async {
+  final m = await ref.watch(gymMemberProvider(q.memberId).future);
+  if (m == null || m.venueId == q.venueId) return m;
+  return (await ref.watch(organisationBranchesProvider(q.venueId).future)).contains(m.venueId) ? m : null;
+});
 
 /// A registered member's visits, newest first.
 final gymMemberCheckInsProvider =
@@ -301,9 +316,16 @@ class GymRepository {
   /// Members' photos: private, in a folder per gym.
   static const photoBucket = 'gym-member-photos';
 
+  /// [venueId] and the other branches of its organisation.
+  Future<List<String>> organisationBranches(String venueId) async {
+    final ids = await _client.rpc('organisation_branches', params: {'venue': venueId}) as List?;
+    return ids == null || ids.isEmpty ? [venueId] : [for (final id in ids) id as String];
+  }
+
+  /// The organisation's plans, made at any of its branches.
   Future<List<GymPlan>> plans(String venueId,
       {bool includeInactive = false}) async {
-    var query = _client.from('gym_plans').select().eq('venue_id', venueId);
+    var query = _client.from('gym_plans').select().inFilter('venue_id', await organisationBranches(venueId));
     if (!includeInactive) query = query.eq('is_active', true);
     final rows = await query.order('sort_order').order('price');
     return rows.map(GymPlan.fromJson).toList();
@@ -337,7 +359,7 @@ class GymRepository {
         .select(
             '*, member:profiles!gym_subscriptions_member_id_fkey($_memberFields), '
             'registered:gym_members!gym_subscriptions_gym_member_id_fkey($_registeredFields)')
-        .eq('venue_id', venueId)
+        .inFilter('venue_id', await organisationBranches(venueId))
         .order('requested_at', ascending: false)
         .limit(1000);
     return rows.map(GymSubscription.fromJson).toList();
@@ -405,7 +427,7 @@ class GymRepository {
     final rows = await _client
         .from('gym_members')
         .select(_gymMemberColumns)
-        .eq('venue_id', venueId)
+        .inFilter('venue_id', await organisationBranches(venueId))
         .order('full_name');
     return rows.map(GymMember.fromJson).toList();
   }
@@ -439,13 +461,14 @@ class GymRepository {
     return row == null ? null : GymMember.fromJson(row);
   }
 
-  /// The registered member whose card holds [qrToken], if this gym's.
+  /// The registered member whose card holds [qrToken], if this gym's
+  /// organisation's.
   Future<GymMember?> registeredMemberByCard(
       String venueId, String qrToken) async {
     final row = await _client
         .from('gym_members')
         .select(_gymMemberColumns)
-        .eq('venue_id', venueId)
+        .inFilter('venue_id', await organisationBranches(venueId))
         .eq('qr_token', qrToken)
         .maybeSingle();
     return row == null ? null : GymMember.fromJson(row);
@@ -957,8 +980,9 @@ class GymRepository {
 
   /// Sells a registered member another package: from the day after their
   /// current one ends, or today.
-  /// Sells [sale]; the payment's id (for its receipt), when they paid.
-  Future<String?> renewMember(String gymMemberId, PackageSale sale) async {
+  /// Sells [sale] at branch [atVenueId] (the payment and its receipt are
+  /// that branch's); the payment's id (for its receipt), when they paid.
+  Future<String?> renewMember(String gymMemberId, PackageSale sale, {String? atVenueId}) async {
     final result = await _client.rpc('gym_renew_member', params: {
       'gym_member_id': gymMemberId,
       'plan_id': sale.plan.id,
@@ -967,6 +991,7 @@ class GymRepository {
       'method': sale.method?.value,
       'reference': _clean(sale.reference),
       if (sale.discountDetails != null) 'discount': sale.discountDetails,
+      if (atVenueId != null) 'at_venue': atVenueId,
     });
     return (result as Map?)?['payment_id'] as String?;
   }
@@ -1014,12 +1039,13 @@ class GymRepository {
     return result['told'] == true;
   }
 
-  /// A gym's pauses running or planned, for its members list.
+  /// The pauses running or planned in a gym's organisation, for its members
+  /// list.
   Future<List<GymPause>> openPauses(String venueId) async {
     final rows = await _client
         .from('gym_membership_pauses')
         .select()
-        .eq('venue_id', venueId)
+        .inFilter('venue_id', await organisationBranches(venueId))
         .gte('end_date', isoDate(BhutanTime.today()))
         .order('start_date');
     return rows.map(GymPause.fromJson).toList();
@@ -1057,14 +1083,15 @@ class GymRepository {
     }
   }
 
-  /// Everything a gym's members export needs: every member, their packages
-  /// and the pauses running or planned.
+  /// Everything a gym's members export needs: every member of its
+  /// organisation, their packages and the pauses running or planned.
   Future<MembersExport> membersExport(String venueId) async {
+    final ids = await organisationBranches(venueId);
     final members = _everyRow(
         (from, to) => _client
             .from('gym_members')
             .select(_gymMemberColumns)
-            .eq('venue_id', venueId)
+            .inFilter('venue_id', ids)
             .order('full_name')
             .order('id')
             .range(from, to),
@@ -1073,7 +1100,7 @@ class GymRepository {
         (from, to) => _client
             .from('gym_subscriptions')
             .select()
-            .eq('venue_id', venueId)
+            .inFilter('venue_id', ids)
             .not('gym_member_id', 'is', null)
             .order('requested_at', ascending: false)
             .order('id')

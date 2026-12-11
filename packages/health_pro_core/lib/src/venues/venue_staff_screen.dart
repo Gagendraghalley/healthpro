@@ -80,7 +80,7 @@ class VenueStaffScreen extends ConsumerWidget {
                 child: FormHint(canEdit
                     ? 'Each role decides what its people can do here. Add someone who already has a Health Pro '
                         'account by their email, or make their account: they sign in with the code 123456, then choose their own.'
-                    : 'Who runs this venue.'),
+                    : 'Who runs this organisation.'),
               ),
               _StaffTable(
                 staff: staff,

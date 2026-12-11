@@ -202,13 +202,13 @@ A closed group shows its pages' counts together.
 |---|---|---|
 | (top) | Dashboard | any staff role |
 | (top) | Reports & analytics | `gym.members` |
-| Front desk | Check-in | `gym.check_in` |
-| Front desk | Members | `gym.members` |
-| Front desk | Register member | `gym.register` |
-| Front desk | Join requests (count) | answers join requests (see 8.5) |
-| Front desk | Enquiries & trials (count) | `gym.register` |
-| Front desk | Classes | `gym.classes` |
-| Front desk | Service QR code | `gym.register` |
+| Daily operations | Check-in | `gym.check_in` |
+| Daily operations | Members | `gym.members` |
+| Daily operations | Register member | `gym.register` |
+| Daily operations | Join requests (count) | answers join requests (see 8.5) |
+| Daily operations | Enquiries & trials (count) | `gym.register` |
+| Daily operations | Classes | `gym.classes` |
+| Daily operations | Service QR code | `gym.register` |
 | Money | Payments to confirm (count) | `gym.payments` |
 | Money | Payments & income | `venue.income` |
 | Money | Expenses & profit | `venue.income` |
@@ -344,6 +344,7 @@ Everyone reads rows that are on; `masters.manage` adds, renames and turns rows o
 | Venue | `venue.roles` | Roles & permissions |
 | Venue | `venue.income` | Payments & income, Expenses & profit, money answers in Ask AI |
 | Venue (gym) | `gym.register` | Register member, Service QR code, Enquiries & trials, Delete member |
+| Venue (gym) | `gym.approve_joins` | answer requests to join when Membership settings leave them to those allowed (with `gym.register`) |
 | Venue (gym) | `gym.members` | Members, member pages, Reports & analytics, WhatsApp reminders |
 | Venue (gym) | `gym.payments` | take payments at the desk, renew, pause, confirm online payments |
 | Venue (gym) | `gym.check_in` | Check-in |
@@ -362,9 +363,9 @@ core venue keys in `VenuePermission`.
 
 | Role | Default rights |
 |---|---|
-| Administrator (team) | all seven team permissions |
+| Administrator (team) | every team permission |
 | Owner (`owner`) | everything, always, everywhere; can't be reduced |
-| Manager (`manager`) | everything the desk has, plus `gym.plans`, `venue.income`, `venue.edit`, `gym.inventory`, `gym.activity`, `sales.manage` (no staff/roles by default) |
+| Manager (`manager`) | everything the desk has, plus `gym.plans`, `gym.approve_joins`, `venue.income`, `venue.edit`, `gym.inventory`, `gym.activity`, `sales.manage` (no staff/roles by default) |
 | Front desk (`staff`) | `gym.check_in`, `gym.members`, `gym.register`, `gym.payments`, `gym.classes`, `gym.trainers`, `sales.counter` |
 | Trainer (`trainer`) | `gym.check_in`, `gym.members` (so Reports too), `gym.classes`; a trainer verified at the gym also gets My members |
 
@@ -379,6 +380,12 @@ core venue keys in `VenuePermission`.
   roles from a venue's Roles & permissions page if they have `venue.roles` at **every** one of its venues.
 - The database works out what a role allows (`has_venue_permission`, `role_permission_keys`); the app reads it
   through `my_venues()` and `organisation_roles()`, and checks with `access.can(...)`.
+- **Roles go by their rights, never their name.** Only the Owner is special. Nothing checks for Manager, Front desk or
+  Trainer: a role the team makes in Admin → Roles and permissions (Health Pro-wide, so every organisation has it) works
+  exactly like one that comes with Health Pro. Staff notices go to whoever has the right they're about
+  (`notify_venue_permission`): new membership requests and cancels `gym.payments`; new reviews and the venue verified or
+  sent back `venue.edit`; requests to join, whoever may answer them (§8.5). New code checks a permission, never
+  `venue_staff.role` (the Owner aside).
 
 **Hard rules:**
 - Owner always has everything. A venue always keeps an Owner. Only super admins and user managers make someone Owner.
@@ -841,8 +848,9 @@ All dates are Bhutan dates (Asia/Thimphu), both ends included.
 
 ### 8.5 Join requests
 - From the place's page (or its QR with `?join=1`): package and a note (`gym_request_to_join`).
-- Who answers is a Membership setting: the front desk (anyone with `gym.register`) or **owner and managers only**
-  (then the desk isn't told, doesn't see the menu entry, and a trigger on `gym_join_requests` refuses its answers).
+- Who answers is a Membership setting: the front desk (anyone with `gym.register`) or **only those who approve join
+  requests** (`gym.register` and `gym.approve_joins`; Owner and Manager to start with, any role can be given it). Then
+  the others aren't told, don't see the menu entry, and a trigger on `gym_join_requests` refuses their answers.
 - Add (filled form; saving approves) or Decline with a note. The member is told either way. Unanswered requests close
   after 30 days.
 
@@ -977,7 +985,8 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   drawer someone left open takes the closer's own PIN. Check: a wrong PIN opens or closes nothing and says the tries
   left; the desk can't set PINs or read the table.
 - **Closing a cash drawer** (a `sales_shifts` row): expected cash = opening cash + its cash sales not voided; the closer enters what they counted
-  (counted − expected: 0 matches, below 0 short). Its opener closes it, or the owner or a manager (left open).
+  (counted − expected: 0 matches, below 0 short). Its opener closes it, or anyone with `sales.manage` (left open).
+  Refusals name the right (Sales management), never a role.
 - Counter sales are not in the gym's Payments & income (it reads `gym_membership` payments); the owner Dashboard
   and Sales overview show them. Check: another organisation sees none of it; the desk can't void or change prices.
 

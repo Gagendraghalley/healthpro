@@ -70,7 +70,7 @@ class AdminRolesScreen extends ConsumerWidget {
                           'their roles allow. Turning a role off takes its permissions away from everyone who has it.',
                         ),
                         for (final scope in const [RoleScope.platform, RoleScope.venue]) ...[
-                          SectionTitle(scope == RoleScope.platform ? 'Health Pro team' : 'Venue staff, Health Pro-wide'),
+                          SectionTitle(scope == RoleScope.platform ? 'Health Pro team' : 'Organisation staff, Health Pro-wide'),
                           if (scope == RoleScope.venue)
                             const Padding(
                               padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
@@ -104,14 +104,14 @@ class AdminRolesScreen extends ConsumerWidget {
             child: const ListTile(
               leading: Icon(Icons.admin_panel_settings_outlined),
               title: Text('The Health Pro team'),
-              subtitle: Text('Users, roles, master data, organisations, venues, modules'),
+              subtitle: Text('Users, roles, master data, organisations, modules'),
             ),
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, RoleScope.venue),
             child: const ListTile(
               leading: Icon(Icons.badge_outlined),
-              title: Text('Venue staff, at every organisation'),
+              title: Text('Organisation staff, at every organisation'),
               subtitle: Text('Members, payments, check-in, plans, income'),
             ),
           ),
@@ -143,7 +143,7 @@ class _WhoseRoles extends ConsumerWidget {
       options: [
         const DropdownOption(_everyone, 'Health Pro-wide', detail: 'The team, and what every organisation starts with'),
         for (final o in organisations)
-          DropdownOption(o.id, o.name, detail: o.venueCount == 1 ? '1 venue' : '${o.venueCount} venues'),
+          DropdownOption(o.id, o.name, detail: o.venueCount == 1 ? '1 branch' : '${o.venueCount} branches'),
       ],
       onChanged: (id) {
         if (id == null || id == current) return;
@@ -186,10 +186,10 @@ class OrganisationRolesView extends ConsumerWidget {
             children: [
               if (header != null) ...[header!, const SizedBox(height: 12)],
               FormHint(org.canManage
-                  ? 'These are the roles at ${org.organisationName}\'s venues. Change what a Health Pro role allows '
+                  ? 'These are the roles at ${org.organisationName}. Change what a Health Pro role allows '
                       'here, or turn it off here: other organisations keep it as it is. Or make roles of your own.'
-                  : 'These are the roles at ${org.organisationName}\'s venues and what each allows. Only people who '
-                      'manage its roles at all of its venues can change them.'),
+                  : 'These are the roles at ${org.organisationName} and what each allows. Only people who '
+                      'manage its roles at all of its branches can change them.'),
               const SectionTitle('Health Pro roles'),
               _RolesTable(roles: shared, organisation: true, onOpen: (r) => context.push(roleRoute(r))),
               SectionTitle('${org.organisationName}\'s own roles'),
@@ -198,7 +198,7 @@ class OrganisationRolesView extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                   child: FormHint(org.canManage
                       ? 'None yet. Make one (New own role) when Health Pro\'s don\'t fit, e.g. a cashier who only takes '
-                          'payments. Only this organisation\'s venues can give it.'
+                          'payments. Only this organisation can give it.'
                       : 'None.'),
                 )
               else
@@ -594,15 +594,15 @@ class _RoleFormState extends ConsumerState<_RoleForm> {
               first: [
             const SectionTitle('Role'),
             if (_locked)
-              const _Notice(icon: Icons.lock_outline_rounded, text: "A venue's Owner can always do everything there. This role can't be changed.")
+              const _Notice(icon: Icons.lock_outline_rounded, text: "An organisation's Owner can always do everything there. This role can't be changed.")
             else if (_readOnly)
               const _Notice(
                   icon: Icons.visibility_outlined,
-                  text: "Only people who manage this organisation's roles at all of its venues can change it."),
+                  text: "Only people who manage this organisation's roles at all of its branches can change it."),
             if (org != null && !_locked)
               _Notice(
                 icon: Icons.apartment_rounded,
-                text: '${org.organisationName}\'s own role: only its venues can give it'
+                text: '${org.organisationName}\'s own role: only it can give it'
                     '${(role?.people ?? 0) > 0 ? ', and ${role!.people == 1 ? '1 person has' : '${role.people} people have'} it' : ''}.',
               ),
             SectionCard(
@@ -761,11 +761,11 @@ class _SharedRoleFormState extends ConsumerState<_SharedRoleForm> {
             first: [
               SectionTitle('At ${org.organisationName}'),
               if (_role.isLocked)
-                const _Notice(icon: Icons.lock_outline_rounded, text: "A venue's Owner can always do everything there. This role can't be changed.")
+                const _Notice(icon: Icons.lock_outline_rounded, text: "An organisation's Owner can always do everything there. This role can't be changed.")
               else if (_readOnly)
                 const _Notice(
                     icon: Icons.visibility_outlined,
-                    text: "Only people who manage this organisation's roles at all of its venues can change it."),
+                    text: "Only people who manage this organisation's roles at all of its branches can change it."),
               SectionCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -782,8 +782,8 @@ class _SharedRoleFormState extends ConsumerState<_SharedRoleForm> {
                     ],
                     const SizedBox(height: 8),
                     Text(
-                      'Every organisation has this role. What you choose here applies only at ${org.organisationName}\'s '
-                      'venues${people > 0 ? ' (${people == 1 ? '1 person has' : '$people people have'} it there)' : ''}.',
+                      'Every organisation has this role. What you choose here applies only at '
+                      '${org.organisationName}${people > 0 ? ' (${people == 1 ? '1 person has' : '$people people have'} it there)' : ''}.',
                       style: TextStyle(color: brand.muted, fontSize: 13),
                     ),
                     if (!_role.isLocked)
@@ -883,7 +883,7 @@ bool _sameSet(Set<String> a, Set<String> b) => a.length == b.length && a.contain
 
 /// A group of permissions' heading: the core's, or the module's name.
 String _groupTitle(String? moduleKey, String scope, Map<String, String> moduleNames) => moduleKey == null
-    ? (scope == RoleScope.venue ? 'Venue' : 'Health Pro')
+    ? (scope == RoleScope.venue ? 'Organisation' : 'Health Pro')
     : (moduleNames[moduleKey] ?? moduleKey);
 
 /// One group of permissions as ticks, each with what it allows.
@@ -1064,7 +1064,7 @@ class _WithOrganisation extends ConsumerWidget {
         final organisationId? => builder(organisationId),
         null => AppPage(
             title: title,
-            body: const EmptyState(icon: Icons.lock_outline_rounded, title: "You don't run this venue"),
+            body: const EmptyState(icon: Icons.lock_outline_rounded, title: "You don't run this organisation"),
           ),
       },
     );

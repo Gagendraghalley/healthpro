@@ -412,8 +412,8 @@ class _VenueFormScreenState extends ConsumerState<VenueFormScreen> {
       data: (access) {
         if (access == null || !access.can(VenuePermission.edit)) {
           return const AppPage(
-            title: 'Edit venue',
-            body: EmptyState(icon: Icons.lock_outline_rounded, title: "Your role here can't edit this venue"),
+            title: 'Edit organisation',
+            body: EmptyState(icon: Icons.lock_outline_rounded, title: "Your role here can't edit this organisation"),
           );
         }
         _fill(access.venue);
@@ -702,7 +702,7 @@ class _PromoVideoEditorState extends ConsumerState<_PromoVideoEditor> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Remove the video?'),
-        content: const Text("It will no longer show on this venue's page."),
+        content: const Text("It will no longer show on this organisation's page."),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep it')),
           FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Remove')),
@@ -775,11 +775,11 @@ class MyVenuesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return AppPage(
-      title: 'Your venues',
+      title: 'Your organisations',
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(CoreRoutes.registerVenue),
         icon: const Icon(Icons.add_business_outlined),
-        label: const Text('Register a venue'),
+        label: const Text('Register an organisation'),
       ),
       body: AsyncValueView<List<MyVenue>>(
         value: ref.watch(myVenuesProvider),
@@ -787,9 +787,9 @@ class MyVenuesScreen extends ConsumerWidget {
         data: (venues) => venues.isEmpty
             ? EmptyState(
                 icon: Icons.storefront_rounded,
-                title: "You don't run a venue yet",
+                title: "You don't run an organisation yet",
                 message: 'Register your service and the Health Pro team will verify it.',
-                actionLabel: 'Register your venue',
+                actionLabel: 'Register your organisation',
                 onAction: () => context.push(CoreRoutes.registerVenue),
               )
             : RefreshIndicator(
@@ -816,13 +816,13 @@ class _MyVenuesTable extends ConsumerWidget {
     final brand = context.brand;
     return DataGrid<MyVenue>(
       rows: venues,
-      noun: 'venues',
+      noun: 'organisations',
       rowLabel: (v) => 'Open ${v.venue.name}',
       onRowTap: (v) => context.push(venueHomeRoute(ref.read(enabledModulesProvider).valueOrNull ?? const [], v.venue)),
       columns: [
         GridColumn(
           key: 'venue',
-          label: 'Venue',
+          label: 'Organisation',
           flex: 4,
           sortBy: (v) => v.venue.name.toLowerCase(),
           cell: (context, v) {
@@ -924,7 +924,7 @@ class VenueManageScreen extends ConsumerWidget {
         onRetry: () => ref.invalidate(myVenuesProvider),
         data: (a) {
           if (a == null) {
-            return const EmptyState(icon: Icons.lock_outline_rounded, title: "You don't run this venue");
+            return const EmptyState(icon: Icons.lock_outline_rounded, title: "You don't run this organisation");
           }
           final venue = a.venue;
           final module = ref.watch(moduleForVenueTypeProvider(venue.type));
@@ -992,7 +992,7 @@ class VenueManageScreen extends ConsumerWidget {
                       child: MenuTile(icon: item.icon, title: item.title, subtitle: item.subtitle, onTap: () => item.open(context)),
                     ),
                 ],
-                const SectionTitle('Venue'),
+                const SectionTitle('Organisation'),
                 if (a.can(VenuePermission.edit))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
@@ -1006,7 +1006,7 @@ class VenueManageScreen extends ConsumerWidget {
                 MenuTile(
                   icon: Icons.badge_outlined,
                   title: 'Staff',
-                  subtitle: a.can(VenuePermission.staff) ? 'Add staff, make their accounts, choose their roles' : 'Who runs this venue',
+                  subtitle: a.can(VenuePermission.staff) ? 'Add staff, make their accounts, choose their roles' : 'Who runs this organisation',
                   onTap: () => context.push(CoreRoutes.venueStaffFor(venue.id)),
                 ),
                 if (a.can(VenuePermission.roles))

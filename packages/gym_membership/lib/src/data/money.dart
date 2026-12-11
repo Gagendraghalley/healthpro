@@ -256,8 +256,15 @@ class GymMoneyRepository {
   GymMoneyRepository(this._client);
   final SupabaseClient _client;
 
+  /// The organisation's offers, made at any of its branches.
   Future<List<GymOffer>> offers(String venueId) async {
-    final rows = await _client.from('gym_offers').select().eq('venue_id', venueId).order('is_active', ascending: false).order('name');
+    final ids = await _client.rpc('organisation_branches', params: {'venue': venueId}) as List?;
+    final rows = await _client
+        .from('gym_offers')
+        .select()
+        .inFilter('venue_id', ids == null || ids.isEmpty ? [venueId] : ids)
+        .order('is_active', ascending: false)
+        .order('name');
     return rows.map(GymOffer.fromJson).toList();
   }
 

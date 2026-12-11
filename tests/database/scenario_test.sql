@@ -85,8 +85,8 @@ select t.fails(format($$select public.add_venue_staff(%L, 'member@x.bt', 'owner'
 select t.fails(format($$select public.remove_venue_staff(%L, '00000000-0000-0000-0000-00000000000b')$$, :'venue_id'), 'owner can''t be removed');
 select t.as_user('00000000-0000-0000-0000-00000000000c');
 select t.fails(format($$select public.gym_save_plan(%L, null, 'Cheap', null, 30, 1, true)$$, :'venue_id'), 'manage plans');
-select t.fails(format($$select public.add_venue_staff(%L, 'member2@x.bt', 'staff')$$, :'venue_id'), 'manage this venue''s staff');
-select t.fails(format($$select public.update_venue(%L, '{"name":"Mine now"}')$$, :'venue_id'), 'can edit this venue');
+select t.fails(format($$select public.add_venue_staff(%L, 'member2@x.bt', 'staff')$$, :'venue_id'), 'manage this organisation''s staff');
+select t.fails(format($$select public.update_venue(%L, '{"name":"Mine now"}')$$, :'venue_id'), 'can edit this organisation');
 select t.eq((select count(*) from public.profiles)::int, 2, 'staff see themselves and their colleague (the owner)');
 select t.eq((select count(*) from public.gym_plans)::int, 2, 'staff see every plan of their gym');
 select t.eq((select count(*) from public.notifications where title like 'You were added%')::int, 1, 'staff are told they were added');
@@ -95,7 +95,7 @@ select t.eq((select count(*) from public.notifications where title like 'You wer
 select t.as_user('00000000-0000-0000-0000-00000000000d');
 select t.fails(format($$select public.gym_request_subscription(%L)$$, :'plan_id'), 'isn''t taking members');
 select t.as_user('00000000-0000-0000-0000-00000000000a');
-select t.eq((select count(*) from public.notifications where title = 'New venue to verify')::int, 1, 'admins hear about new venues');
+select t.eq((select count(*) from public.notifications where title = 'New organisation to verify')::int, 1, 'admins hear about new venues');
 select t.fails(format($$select public.review_venue(%L, false, '  ')$$, :'venue_id'), 'Say why');
 select public.review_venue(:'venue_id', true);
 select t.as_user('00000000-0000-0000-0000-00000000000b');
@@ -180,7 +180,7 @@ select t.eq((select status from public.gym_subscriptions where id = :'sub3'), 'c
 -- ---- Reviews: only people who paid there --------------------------------
 select t.fails(format($$select public.save_review(%L, 5, 'Great')$$, :'venue_id'), 'Only members who have used');
 select t.as_user('00000000-0000-0000-0000-00000000000c');
-select t.fails(format($$select public.save_review(%L, 5, 'Best gym')$$, :'venue_id'), 'venue you run');
+select t.fails(format($$select public.save_review(%L, 5, 'Best gym')$$, :'venue_id'), 'organisation you run');
 select t.as_user('00000000-0000-0000-0000-00000000000d');
 select public.save_review(:'venue_id', 4, 'Good equipment');
 select public.save_review(:'venue_id', 5, 'Even better now');

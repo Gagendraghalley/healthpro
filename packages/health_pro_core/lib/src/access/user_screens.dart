@@ -28,7 +28,7 @@ import 'permission_gate.dart';
 enum UserFilter {
   all('All'),
   team('Health Pro team'),
-  venueStaff('Venue staff'),
+  venueStaff('Organisation staff'),
   off('Turned off');
 
   const UserFilter(this.label);
@@ -170,7 +170,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                         icon: Icons.person_search_rounded,
                         title: 'Nobody here',
                         message: all.isEmpty && _search.isEmpty && organisationName != null
-                            ? 'Nobody works at $organisationName\'s venues yet.'
+                            ? 'Nobody works at $organisationName yet.'
                             : null,
                       );
                     }
@@ -229,7 +229,7 @@ class _OrganisationFilter extends StatelessWidget {
       options: [
         const DropdownOption(_anyOrganisation, 'All organisations', detail: 'Everyone, staff or not'),
         for (final o in organisations)
-          DropdownOption(o.id, o.name, detail: o.venueCount == 1 ? '1 venue' : '${o.venueCount} venues'),
+          DropdownOption(o.id, o.name, detail: o.venueCount == 1 ? '1 branch' : '${o.venueCount} branches'),
       ],
       onChanged: (id) => onChanged(id == null || id == _anyOrganisation ? null : id),
     );
@@ -303,7 +303,7 @@ class _UsersTable extends StatelessWidget {
         ),
         GridColumn(
           key: 'venues',
-          label: 'Venues',
+          label: 'Organisations',
           flex: 4,
           showFrom: 860,
           sortBy: (u) => u.venueRoles.length,
@@ -746,15 +746,15 @@ class _VenueRolesSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(
-          'Venues',
+          'Organisations',
           trailing: TextButton.icon(
             onPressed: () => _give(context, ref, null),
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Add to a venue'),
+            label: const Text('Add to an organisation'),
           ),
         ),
         if (user.venueRoles.isEmpty)
-          const FormHint("They don't run any venue.")
+          const FormHint("They don't run any organisation.")
         else
           for (final v in user.venueRoles)
             Padding(
@@ -768,7 +768,7 @@ class _VenueRolesSection extends ConsumerWidget {
                   onSelected: (action) => action == 'change' ? _give(context, ref, v) : _remove(context, ref, v),
                   itemBuilder: (_) => const [
                     PopupMenuItem(value: 'change', child: Text('Change role')),
-                    PopupMenuItem(value: 'remove', child: Text('Take off this venue')),
+                    PopupMenuItem(value: 'remove', child: Text('Take off this organisation')),
                   ],
                 ),
               ),
@@ -836,7 +836,7 @@ class _VenueRoleDialogState extends ConsumerState<_VenueRoleDialog> {
     final roles = ref.watch(venueRoleChoicesProvider(organisationId)).valueOrNull ?? const <AppRole>[];
     final choosable = widget.current != null ? venues : venues.where((v) => !widget.exclude.contains(v.id)).toList();
     return AlertDialog(
-      title: Text(widget.current == null ? 'Add to a venue' : 'Role at ${widget.current!.venueName}'),
+      title: Text(widget.current == null ? 'Add to an organisation' : 'Role at ${widget.current!.venueName}'),
       content: SizedBox(
         width: 420,
         child: Form(
@@ -848,10 +848,10 @@ class _VenueRoleDialogState extends ConsumerState<_VenueRoleDialog> {
               if (widget.current == null) ...[
                 SearchableDropdown<String>(
                   value: _venueId,
-                  decoration: const InputDecoration(labelText: 'Venue *'),
+                  decoration: const InputDecoration(labelText: 'Organisation *'),
                   options: [for (final v in choosable) DropdownOption(v.id, '${v.name} · ${v.place}')],
                   onChanged: (id) => setState(() => _venueId = id),
-                  validator: (id) => id == null ? 'Choose the venue' : null,
+                  validator: (id) => id == null ? 'Choose the organisation' : null,
                 ),
                 const SizedBox(height: 14),
               ],
@@ -969,7 +969,7 @@ class _NewUserDialogState extends ConsumerState<NewUserDialog> {
                   Text('Health Pro team roles', style: context.text.titleSmall),
                   const SizedBox(height: 4),
                   const FormHint(
-                      'Leave all unticked for someone who only runs a venue; add them to it from their page.'),
+                      'Leave all unticked for someone who only runs an organisation; add them to it from their page.'),
                   for (final r in teamRoles)
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,

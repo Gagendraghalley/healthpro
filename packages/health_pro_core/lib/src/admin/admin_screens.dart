@@ -50,7 +50,7 @@ class AdminScreen extends ConsumerWidget {
             MenuTile(
               icon: Icons.admin_panel_settings_outlined,
               title: 'Roles and permissions',
-              subtitle: "The team's roles, and venue roles: Health Pro-wide or an organisation's own",
+              subtitle: "The team's roles, and organisation roles: Health Pro-wide or an organisation's own",
               onTap: () => context.push(CoreRoutes.adminRoles),
             ),
           if (masters.isNotEmpty)
@@ -63,7 +63,7 @@ class AdminScreen extends ConsumerWidget {
           if (access.can(PlatformPermission.venuesVerify))
             MenuTile(
               icon: Icons.verified_outlined,
-              title: 'Venues to verify',
+              title: 'Organisations to verify',
               subtitle: pending == null ? null : (pending == 0 ? 'None waiting' : '$pending waiting'),
               onTap: () => context.push(CoreRoutes.adminVenues),
             ),
@@ -123,15 +123,15 @@ class AdminVenuesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return PermissionGate(
-      title: 'Venues to verify',
+      title: 'Organisations to verify',
       permission: PlatformPermission.venuesVerify,
       builder: (context, _) => AppPage(
-        title: 'Venues to verify',
+        title: 'Organisations to verify',
         body: AsyncValueView<List<Venue>>(
           value: ref.watch(pendingVenuesProvider),
           onRetry: () => ref.invalidate(pendingVenuesProvider),
           data: (venues) => venues.isEmpty
-              ? const EmptyState(icon: Icons.task_alt_rounded, title: 'All caught up', message: 'No venues are waiting.')
+              ? const EmptyState(icon: Icons.task_alt_rounded, title: 'All caught up', message: 'No organisations are waiting.')
               : ListView(
                   padding: pagePadding(context),
                   children: [_PendingVenuesTable(venues: venues)],
@@ -177,13 +177,13 @@ class _PendingVenuesTable extends ConsumerWidget {
     final brand = context.brand;
     return DataGrid<Venue>(
       rows: venues,
-      noun: 'venues',
+      noun: 'organisations',
       rowLabel: (v) => 'Review ${v.name}',
       onRowTap: (v) => showAppDialog<void>(context: context, builder: (_) => _ReviewVenueDialog(venue: v)),
       columns: [
         GridColumn(
           key: 'venue',
-          label: 'Venue',
+          label: 'Organisation',
           flex: 4,
           sortBy: (v) => v.name.toLowerCase(),
           cell: (context, v) => Row(

@@ -4,9 +4,11 @@ import 'package:gym_membership/gym_membership.dart';
 import 'package:gym_membership/src/data/joining.dart';
 import 'package:gym_membership/src/data/online_payments.dart';
 import 'package:gym_membership/src/screens/payment_screens.dart';
+import 'package:gym_membership/src/shell/gym_navigation.dart' show answersJoinRequests;
+import 'package:health_pro_core/health_pro_core.dart' show VenueAccess, VenueRole;
 
 import 'gym_navigation_test.dart' as nav
-    show frontDesk, groupBadge, gymId, inMenu, openGroup, openGym, owner, person, showApp;
+    show frontDesk, groupBadge, gymId, inMenu, openGroup, openGym, owner, person, showApp, venue;
 import 'gym_screens_test.dart' show day, inDialog, overrides, show;
 
 // Paying online with a journal number, and the gym's settings (the database
@@ -68,6 +70,23 @@ void main() {
     expect(s.onlineProvider, OnlineProvider.bankAccount);
     expect(s.reminderDays, [7, 3]);
     expect(s.managersAnswerJoins, isTrue);
+  });
+
+  test('who answers requests to join goes by the role\'s rights, never its name', () {
+    final desk = GymSettings.defaults('g1');
+    final leftToSome = GymSettings.fromJson({'venue_id': 'g1', 'join_approval': 'managers'});
+    VenueAccess as(String role, Set<String> permissions) =>
+        VenueAccess(nav.venue(nav.gymId, 'Druk Fitness Club'), role, roleName: role, permissions: permissions);
+    final frontDesk = as(VenueRole.staff, {GymPermission.register});
+    final lead = as('membership_lead', {GymPermission.register, GymPermission.approveJoins});
+    final manager = as(VenueRole.manager, {GymPermission.register});
+    expect(answersJoinRequests(frontDesk, desk), isTrue, reason: 'the front desk answers by default');
+    expect(answersJoinRequests(frontDesk, leftToSome), isFalse);
+    expect(answersJoinRequests(lead, leftToSome), isTrue, reason: 'a role the team made, with the right');
+    expect(answersJoinRequests(manager, leftToSome), isFalse, reason: 'a Manager whose right was taken away');
+    expect(answersJoinRequests(as(VenueRole.owner, const {}), leftToSome), isTrue, reason: 'the Owner always');
+    expect(answersJoinRequests(as('membership_lead', {GymPermission.approveJoins}), desk), isFalse,
+        reason: 'answering still needs registering members');
   });
 
   test('the payment QR code holds the account, the amount and what it is for', () {
@@ -154,8 +173,9 @@ void main() {
       expect(chip('7 days').selected, isTrue);
       expect(chip('3 days').selected, isTrue);
       expect(chip('1 day').selected, isFalse);
-      await tester.scrollUntilVisible(find.text('The owner and managers only'), 200, scrollable: find.byType(Scrollable).first);
-      expect(find.text('The owner and managers only'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Only those who approve join requests'), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('Only those who approve join requests'), findsOneWidget);
       expect(find.text('Save settings'), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
@@ -231,7 +251,7 @@ void main() {
       expect(nav.groupBadge('Money', 2), findsOneWidget, reason: 'closed, its group counts them');
       await nav.openGroup(tester, 'Money');
       expect(nav.inMenu('Payments to confirm'), findsOneWidget);
-      await nav.openGroup(tester, 'Front desk');
+      await nav.openGroup(tester, 'Daily operations');
       expect(nav.inMenu('Join requests'), findsOneWidget);
       await nav.openGroup(tester, 'Team & settings');
       expect(nav.inMenu('Membership settings'), findsOneWidget);
@@ -247,9 +267,7 @@ void main() {
       await nav.openGym(tester);
       await nav.openGroup(tester, 'Money');
       expect(nav.inMenu('Payments to confirm'), findsOneWidget, reason: 'they take payments');
-      // Their role says 'Front desk' too, over the gym; the group's heading is below.
-      await tester.tap(nav.inMenu('Front desk').last);
-      await tester.pumpAndSettle();
+      await nav.openGroup(tester, 'Daily operations');
       expect(nav.inMenu('Check-in'), findsOneWidget);
       expect(nav.inMenu('Join requests'), findsNothing);
       expect(nav.inMenu('Membership settings'), findsNothing, reason: "they don't edit the gym");

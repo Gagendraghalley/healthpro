@@ -60,7 +60,7 @@ insert into storage.objects (bucket_id, name) values ('venue-videos', :'gym' || 
 select t.fails(format($$insert into storage.objects (bucket_id, name) values ('venue-videos', %L)$$, :'gym' || '/third.mp4'),
                'row-level security');
 select t.as_user('00000000-0000-0000-0000-000000000903');
-select t.fails(format($$select public.set_venue_promo_video(%L, null)$$, :'gym'), 'can edit this venue');
+select t.fails(format($$select public.set_venue_promo_video(%L, null)$$, :'gym'), 'can edit this organisation');
 select t.fails($$insert into storage.objects (bucket_id, name) values ('venue-videos', 'not-a-venue/a.mp4')$$, 'row-level security');
 select t.as_user('00000000-0000-0000-0000-000000000901');
 select public.set_venue_promo_video(:'gym', null);

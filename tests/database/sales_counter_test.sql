@@ -48,7 +48,7 @@ select t.fails(format($$select public.sales_save_item(%L, null, '{"name":"T","pr
 
 select t.as_user('00000000-0000-0000-0000-0000000cc003');
 select t.eq((select count(*) from public.sales_items where venue_id = :'pool')::int, 2, 'the desk sees the price list');
-select t.fails(format($$select public.sales_save_item(%L, null, '{"name":"Towel","price":50}')$$, :'pool'), 'owner and managers');
+select t.fails(format($$select public.sales_save_item(%L, null, '{"name":"Towel","price":50}')$$, :'pool'), 'Sales management');
 
 -- ---- Cash drawer PINs: each person's own, set by the owner only ---------------------
 select t.eq(public.sales_open_shift(:'pool', 500, '4826')->>'error', 'no_pin', 'no drawer opens without a PIN');
@@ -111,7 +111,7 @@ set role authenticated;
 select t.as_user('00000000-0000-0000-0000-0000000cc003');
 select t.eq((select count(*) from public.sales where venue_id = :'pool')::int, 2, 'the desk sees their sales');
 select t.eq((select count(*) from public.sale_lines)::int, 3, 'and their lines');
-select t.fails(format($$select public.sales_void_sale(%L, 'Wrong item')$$, :'sale2'), 'owner and managers');
+select t.fails(format($$select public.sales_void_sale(%L, 'Wrong item')$$, :'sale2'), 'Sales management');
 
 -- ---- Voids ----------------------------------------------------------------------
 select t.as_user('00000000-0000-0000-0000-0000000cc002');
@@ -163,7 +163,7 @@ select t.as_user('00000000-0000-0000-0000-0000000cc004');
 select t.eq((select count(*) from public.sales where venue_id = :'pool')::int, 0, 'another place sees no sales');
 select t.eq((select count(*) from public.sales_items where venue_id = :'pool')::int, 0, 'nor the price list');
 select t.eq((select count(*) from public.sales_shifts where venue_id = :'pool')::int, 0, 'nor the shifts');
-select t.fails(format($$select public.sales_void_sale(%L, 'Not mine')$$, :'sale1'), 'owner and managers');
+select t.fails(format($$select public.sales_void_sale(%L, 'Not mine')$$, :'sale1'), 'Sales management');
 select t.fails(format($$select public.sales_delete_item(%L)$$, :'water'), 'isn''t there any more');
 select t.fails(format($$select public.sales_save_item(%L, %L, '{"name":"Mine now","price":1}')$$, :'other', :'water'),
                'isn''t there any more');

@@ -147,7 +147,7 @@ select t.eq((public.gym_check_in(:'gym', '00000000-0000-0000-0000-000000000200')
             'the trainer checks members in');
 -- Even a change that changes nothing is checked first.
 select t.fails(format($$select public.set_venue_staff_role(%L, %L, 'cashier')$$, :'gym', '00000000-0000-0000-0000-0000000001d0'),
-               'manage this venue''s staff');
+               'manage this organisation''s staff');
 
 select t.as_user('00000000-0000-0000-0000-0000000001f0');
 select t.fails(format($$select public.set_venue_staff_role(%L, %L, 'trainer')$$, :'gym', '00000000-0000-0000-0000-000000000200'),
@@ -187,7 +187,7 @@ select t.eq((select string_agg(role, ',' order by role) from public.venue_staff 
 select t.fails(format($$select public.delete_role(%L)$$, :'supervisor'), 'manage roles');
 
 select t.as_user('00000000-0000-0000-0000-0000000001b0');
-select t.fails(format($$select public.add_venue_staff(%L, 'member3@x.bt', 'staff')$$, :'gym'), 'manage this venue''s staff');
+select t.fails(format($$select public.add_venue_staff(%L, 'member3@x.bt', 'staff')$$, :'gym'), 'manage this organisation''s staff');
 select t.eq((select count(*) from public.payments where venue_id = :'gym')::int, 1, 'a manager sees income');
 
 reset role;

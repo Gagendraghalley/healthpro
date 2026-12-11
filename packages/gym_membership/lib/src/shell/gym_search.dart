@@ -76,13 +76,30 @@ Future<List<SearchHit>> searchGyms(Ref ref, String query, {required Color color}
   // ---- Gym management: the gyms they work at.
 
   final memberGyms = [for (final g in mine) if (g.access.can(GymPermission.members)) g.venue.id];
-  Future<List<SearchHit>> members() async => [
-        for (final m in await ref.watch(gymRepositoryProvider).searchMembers(memberGyms, query))
-          // Only the gyms asked for, whatever comes back.
-          if (memberGyms.contains(m.venueId))
-            hit(m.fullName, [m.code, m.phone], m.venueId,
-                icon: Icons.person_rounded, art: Art3D.person, route: GymRoutes.memberFor(m.venueId, m.id), group: 'Members'),
-      ];
+  // Members are their organisation's: one registered at another branch opens
+  // at the gym of theirs in the same organisation.
+  Future<Map<String, String>> reach() async {
+    final via = {for (final id in memberGyms) id: id};
+    for (final id in memberGyms) {
+      try {
+        for (final branch in await ref.watch(organisationBranchesProvider(id).future)) {
+          via.putIfAbsent(branch, () => id);
+        }
+      } catch (_) {}
+    }
+    return via;
+  }
+
+  Future<List<SearchHit>> members() async {
+    final via = await reach();
+    return [
+      for (final m in await ref.watch(gymRepositoryProvider).searchMembers(via.keys.toList(), query))
+        // Only the gyms asked for, whatever comes back.
+        if (via[m.venueId] case final gym?)
+          hit(m.fullName, [m.code, m.phone], gym,
+              icon: Icons.person_rounded, art: Art3D.person, route: GymRoutes.memberFor(gym, m.id), group: 'Members'),
+    ];
+  }
 
   Future<List<SearchHit>> requests(MyVenue gym) async {
     final id = gym.venue.id;

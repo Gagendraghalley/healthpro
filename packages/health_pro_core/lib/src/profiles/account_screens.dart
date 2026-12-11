@@ -92,7 +92,7 @@ class AccountScreen extends ConsumerWidget {
       context,
       title: 'Delete your account?',
       message: 'Your profile, memberships and check-ins are deleted for good. '
-          "Payments stay in the venues' records, without your name. This can't be undone.",
+          "Payments stay in the organisations' records, without your name. This can't be undone.",
       confirmLabel: 'Delete',
       destructive: true,
     );

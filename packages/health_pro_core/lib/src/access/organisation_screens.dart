@@ -69,7 +69,7 @@ class _AdminOrganisationsScreenState extends ConsumerState<AdminOrganisationsScr
                 children: [
                   MasterTabs(access: access, route: CoreRoutes.adminOrganisations),
                   const FormHint(
-                    'Every venue belongs to an organisation: the business that runs it. A new venue gets one of its '
+                    'Every branch belongs to an organisation: the business that runs it. A newly registered one gets one of its '
                     'own, named after it. Put a business\'s branches in one organisation, and its roles and '
                     'permissions are the same at all of them.',
                   ),
@@ -200,7 +200,7 @@ class _OrganisationsTable extends ConsumerWidget {
         ),
         GridColumn(
           key: 'venues',
-          label: 'Venues',
+          label: 'Branches',
           width: 110,
           showFrom: 560,
           alignEnd: true,
@@ -288,11 +288,11 @@ class AdminOrganisationScreen extends ConsumerWidget {
                     ),
                   ),
                   SectionTitle(
-                    'Venues',
+                    'Branches',
                     trailing: TextButton.icon(
                       onPressed: () => _bringIn(context, ref, org),
                       icon: const Icon(Icons.add_rounded),
-                      label: const Text('Add a venue'),
+                      label: const Text('Add a branch'),
                     ),
                   ),
                   AsyncValueView<List<Venue>>(
@@ -302,7 +302,7 @@ class AdminOrganisationScreen extends ConsumerWidget {
                     data: (list) => list.isEmpty
                         ? const Padding(
                             padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
-                            child: FormHint('No venues. Add one: it leaves the organisation it is in now.'),
+                            child: FormHint('No branches. Add one: it leaves the organisation it is in now.'),
                           )
                         : _VenuesTable(venues: list, onMove: (v) => _moveOut(context, ref, org, v)),
                   ),
@@ -318,7 +318,7 @@ class AdminOrganisationScreen extends ConsumerWidget {
                       child: MenuTile(
                         icon: Icons.people_alt_outlined,
                         title: 'Its people',
-                        subtitle: 'Everyone who works at its venues, and their roles',
+                        subtitle: 'Everyone who works at its branches, and their roles',
                         onTap: () => context.push(CoreRoutes.adminUsersFor(org.id)),
                       ),
                     ),
@@ -326,7 +326,7 @@ class AdminOrganisationScreen extends ConsumerWidget {
                     MenuTile(
                       icon: Icons.verified_user_outlined,
                       title: 'Roles and permissions',
-                      subtitle: "Its own roles, and what Health Pro's roles allow at its venues",
+                      subtitle: "Its own roles, and what Health Pro's roles allow at its branches",
                       onTap: () => context.push(CoreRoutes.adminRolesFor(org.id)),
                     ),
                 ],
@@ -378,8 +378,8 @@ class AdminOrganisationScreen extends ConsumerWidget {
     final venueId = await showAppDialog<String>(
       context: context,
       builder: (_) => _ChooseDialog(
-        title: 'Add a venue to ${org.name}',
-        label: 'Venue',
+        title: 'Add a branch to ${org.name}',
+        label: 'Branch',
         hint: 'It leaves the organisation it is in now. Its staff keep Health Pro roles, as ${org.name} has them; '
             'staff on its old organisation\'s own roles need other roles first.',
         options: (ref) => [
@@ -403,7 +403,7 @@ class AdminOrganisationScreen extends ConsumerWidget {
         hint: 'Its roles become as the new organisation has them.',
         options: (ref) => [
           for (final o in ref.watch(organisationsProvider).valueOrNull ?? const <Organisation>[])
-            if (o.id != org.id) DropdownOption(o.id, o.name, detail: o.venueCount == 1 ? '1 venue' : '${o.venueCount} venues'),
+            if (o.id != org.id) DropdownOption(o.id, o.name, detail: o.venueCount == 1 ? '1 branch' : '${o.venueCount} branches'),
         ],
         confirmLabel: 'Move',
       ),
@@ -442,11 +442,11 @@ class _VenuesTable extends StatelessWidget {
     final brand = context.brand;
     return DataGrid<Venue>(
       rows: venues,
-      noun: 'venues',
+      noun: 'branches',
       columns: [
         GridColumn(
           key: 'venue',
-          label: 'Venue',
+          label: 'Branch',
           flex: 4,
           sortBy: (v) => v.name.toLowerCase(),
           cell: (context, v) => Column(

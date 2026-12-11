@@ -4411,7 +4411,7 @@ class _Faq extends StatefulWidget {
     ),
     (
       'How do I put my service on Health Pro?',
-      'Sign up, then Register your venue, choose your kind of service and add your packages and prices. Once the '
+      'Sign up, then Register your organisation, choose your kind of service and add your packages and prices. Once the '
           'Health Pro team has verified your service, add your staff and start registering members at the front desk.',
     ),
   ];

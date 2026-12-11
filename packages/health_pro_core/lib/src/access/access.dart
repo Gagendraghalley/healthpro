@@ -60,7 +60,7 @@ abstract final class RoleScope {
   static const platform = 'platform';
   static const venue = 'venue';
 
-  static String label(String scope) => scope == platform ? 'Health Pro team' : 'Venue staff';
+  static String label(String scope) => scope == platform ? 'Health Pro team' : 'Organisation staff';
 }
 
 /// What the signed-in user may do across Health Pro (my_access()).

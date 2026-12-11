@@ -850,8 +850,9 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
                           'Whoever registers members adds or declines them.'),
                       choice(
                           JoinApproval.managers,
-                          'The owner and managers only',
-                          'The front desk sees requests but can\'t answer them.'),
+                          'Only those who approve join requests',
+                          'Roles with Approve join requests (Owner and Manager to start with). '
+                              'The front desk sees requests but can\'t answer them.'),
                     ],
                   ),
                 ),

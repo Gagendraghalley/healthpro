@@ -152,7 +152,7 @@ void main() {
       expect(inMenu(label), findsOneWidget, reason: label);
     }
     final groups = {
-      'Front desk': ['Check-in', 'Members', 'Register member', 'Join requests', 'Classes', 'Service QR code'],
+      'Daily operations': ['Check-in', 'Members', 'Register member', 'Join requests', 'Classes', 'Service QR code'],
       'Money': ['Payments to confirm', 'Payments & income', 'Memberships & packages', 'Suppliers'],
       'Team & settings': ['Staff', 'Trainers', 'Roles & permissions', 'Service settings', 'Membership settings'],
     };
@@ -176,7 +176,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(inMenu(previousPage), findsNothing, reason: '$previous: closed again');
     expect(inMenu('Check-in'), findsNothing);
-    await openGroup(tester, 'Front desk');
+    await openGroup(tester, 'Daily operations');
     expect(inMenu('ADMINISTRATION'), findsNothing);
     expect(selected(tester, 'Dashboard'), isTrue);
 
@@ -224,9 +224,7 @@ void main() {
   testWidgets('the front desk sees only what its role allows', (tester) async {
     await showApp(tester, computer, person(gyms: frontDesk));
     await openGym(tester);
-    // Their role says 'Front desk' too, over the gym; the group's heading is below.
-    await tester.tap(inMenu('Front desk').last);
-    await tester.pumpAndSettle();
+    await openGroup(tester, 'Daily operations');
     for (final label in ['Check-in', 'Members', 'Register member', 'Reports & analytics']) {
       expect(inMenu(label), findsOneWidget, reason: label);
     }
@@ -236,7 +234,7 @@ void main() {
     ]) {
       expect(inMenu(hidden), findsNothing, reason: hidden);
     }
-    expect(inMenu('Front desk'), findsWidgets, reason: 'their role, and the heading');
+    expect(inMenu('Front desk'), findsOneWidget, reason: 'their role, over the gym; the group is Daily operations');
   });
 
   testWidgets('no gym yet: the service offers setting one up; the team get Administration', (tester) async {
@@ -316,7 +314,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Collapse menu'), findsNothing);
     await openGym(tester);
-    await openGroup(tester, 'Front desk');
+    await openGroup(tester, 'Daily operations');
     await tester.tap(inMenu('Check-in'));
     await tester.pumpAndSettle();
     expect(find.text('Page: Check-in'), findsOneWidget);

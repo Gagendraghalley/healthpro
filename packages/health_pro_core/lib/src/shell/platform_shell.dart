@@ -209,7 +209,7 @@ ServiceNav? adminNav(PlatformAccess access, {int pending = 0}) {
               label: 'Roles & permissions', icon: Icons.verified_user_outlined, art: Art3D.key, route: CoreRoutes.adminRoles),
         if (access.can(PlatformPermission.venuesVerify))
           NavDestination(
-              label: 'Venues to verify',
+              label: 'Organisations to verify',
               icon: Icons.fact_check_outlined,
               art: Art3D.magnifier,
               route: CoreRoutes.adminVenues,
