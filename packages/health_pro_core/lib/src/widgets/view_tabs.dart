@@ -36,6 +36,12 @@ class ViewTabs<T> extends StatelessWidget {
         // A tab's share of a phone's width, after the track's padding and the gaps.
         final share = (constraints.maxWidth - 10 - 4 * (tabs.length - 1)) / tabs.length;
         final counts = !compact || share >= 104;
+        // The view that opens builds itself up, as a page does (PageReveal).
+        void pick(T value) {
+          if (value != selected) PageReveal.restart(context);
+          onChanged(value);
+        }
+
         final row = Row(
           mainAxisSize: compact ? MainAxisSize.max : MainAxisSize.min,
           children: [
@@ -43,9 +49,9 @@ class ViewTabs<T> extends StatelessWidget {
               if (i > 0) const SizedBox(width: 4),
               if (compact)
                 Expanded(
-                    child: _Tab(tab: t, selected: t.value == selected, compact: true, counts: counts, onTap: () => onChanged(t.value)))
+                    child: _Tab(tab: t, selected: t.value == selected, compact: true, counts: counts, onTap: () => pick(t.value)))
               else
-                _Tab(tab: t, selected: t.value == selected, compact: false, counts: true, onTap: () => onChanged(t.value)),
+                _Tab(tab: t, selected: t.value == selected, compact: false, counts: true, onTap: () => pick(t.value)),
             ],
           ],
         );

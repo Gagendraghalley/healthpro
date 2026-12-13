@@ -139,7 +139,7 @@ class ConsoleCard extends StatelessWidget {
       ),
       child: Icon(icon, size: 19, color: ink.dark ? brand.accent : brand.accentText),
     );
-    return Container(
+    final card = Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: ink.card,
@@ -170,6 +170,8 @@ class ConsoleCard extends StatelessWidget {
         ],
       ),
     );
+    // It steps in as its page builds up.
+    return StepIn(child: card);
   }
 }
 
@@ -232,7 +234,7 @@ class ConsoleKpi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = ConsoleInk.of(context);
-    return HoverLift(enabled: onTap != null, child: _card(context, ink));
+    return StepIn(child: HoverLift(enabled: onTap != null, child: _card(context, ink)));
   }
 
   Widget _card(BuildContext context, ConsoleInk ink) {
@@ -884,6 +886,15 @@ class _ConsoleBarChartState extends State<ConsoleBarChart> {
             final every = math.max(1, (n * 34 / c.maxWidth).ceil());
             final gap = n > 16 ? 3.0 : (n > 8 ? 6.0 : 10.0);
             final area = c.maxHeight - 22 - 20;
+            // The bars grow in one after another, left to right: each starts
+            // a beat after the one before it, over the chart's one [t].
+            double grown(int i) {
+              if (t >= 1) return 1;
+              const spread = 0.4;
+              final start = n > 1 ? spread * i / (n - 1) : 0.0;
+              return Motion.ease.transform(((t - start) / (1 - spread)).clamp(0.0, 1.0));
+            }
+
             return Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -908,7 +919,7 @@ class _ConsoleBarChartState extends State<ConsoleBarChart> {
                                     ? FittedBox(
                                         fit: BoxFit.scaleDown,
                                         child: Opacity(
-                                          opacity: t,
+                                          opacity: grown(i),
                                           child: Text(format(points[i].value),
                                               style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: ink.heading)),
                                         ),
@@ -923,7 +934,7 @@ class _ConsoleBarChartState extends State<ConsoleBarChart> {
                                 curve: Motion.ease,
                                 builder: (context, h, _) => Container(
                                   height:
-                                      most == 0 ? 2 : math.max(points[i].value > 0 ? 3.0 : 2.0, area * points[i].value / most * t),
+                                      most == 0 ? 2 : math.max(points[i].value > 0 ? 3.0 : 2.0, area * points[i].value / most * grown(i)),
                                   decoration: BoxDecoration(
                                     borderRadius: const BorderRadius.vertical(top: Radius.circular(6), bottom: Radius.circular(2)),
                                     gradient: i == marked
@@ -973,7 +984,8 @@ class _ConsoleBarChartState extends State<ConsoleBarChart> {
                 key: ValueKey(Object.hashAll(points.map((p) => Object.hash(p.label, p.value)))),
                 tween: Tween(begin: 0, end: 1),
                 duration: Motion.chart,
-                curve: Motion.ease,
+                // Even time: each bar eases on its own (grown, in bars).
+                curve: Curves.linear,
                 builder: (context, t, _) => bars(t),
               ),
       ),

@@ -28,7 +28,8 @@ class AsyncValueView<T> extends StatelessWidget {
     final content = value.when(
       skipLoadingOnRefresh: true,
       skipLoadingOnReload: true,
-      data: (item) => KeyedSubtree(key: const ValueKey('async-data'), child: data(item)),
+      // Arrived: the page builds itself up again (StepIn), as when it opened.
+      data: (item) => KeyedSubtree(key: const ValueKey('async-data'), child: RevealRestart(child: data(item))),
       loading: () => KeyedSubtree(key: const ValueKey('async-loading'), child: loading ?? const LoadingSkeleton()),
       error: (e, _) => KeyedSubtree(
         key: const ValueKey('async-error'),
@@ -199,7 +200,7 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final title = Padding(
       padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
       child: Row(
         children: [
@@ -208,6 +209,8 @@ class SectionTitle extends StatelessWidget {
         ],
       ),
     );
+    // Steps in as its page builds up, before the cards under it.
+    return StepIn(offset: 10, child: title);
   }
 }
 
@@ -229,8 +232,8 @@ class SectionCard extends StatelessWidget {
         child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
       ),
     );
-    // One that opens lifts under the mouse.
-    return onTap == null ? card : HoverLift(radius: 16, child: card);
+    // One that opens lifts under the mouse; each steps in as its page builds up.
+    return StepIn(child: onTap == null ? card : HoverLift(radius: 16, child: card));
   }
 }
 
@@ -252,7 +255,7 @@ class MenuTile extends StatelessWidget {
     // A Row, not a ListTile: a ListTile measures a wrapping subtitle as if it
     // had the whole width, so in an equal-height ResponsiveGrid the card came
     // out too short and the second line spilled out of it.
-    return Card(
+    final tile = Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -286,6 +289,8 @@ class MenuTile extends StatelessWidget {
         ),
       ),
     );
+    // The tiles of a page step in one after another as it builds up.
+    return StepIn(offset: 12, child: tile);
   }
 }
 
@@ -309,7 +314,7 @@ class SettingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final tone = color ?? brand.accent;
-    return InkWell(
+    final row = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Padding(
@@ -341,6 +346,8 @@ class SettingRow extends StatelessWidget {
         ),
       ),
     );
+    // A card's rows step in after it, one after another.
+    return StepIn(offset: 10, child: row);
   }
 }
 
@@ -383,7 +390,7 @@ class InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -394,5 +401,7 @@ class InfoRow extends StatelessWidget {
         ],
       ),
     );
+    // A card's details step in after it, one after another.
+    return StepIn(offset: 8, child: row);
   }
 }

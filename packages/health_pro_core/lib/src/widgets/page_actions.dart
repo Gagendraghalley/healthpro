@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/brand.dart';
+import 'motion.dart';
 
 /// A page's own buttons (Add, Export, Refresh...), at the top of its content
 /// under the top bar. The bar keeps only the title, search and the app's own
@@ -27,7 +28,7 @@ class PageActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final note = text == null ? null : Text(text!, style: TextStyle(color: context.brand.muted));
-    return Padding(
+    final row = Padding(
       padding: EdgeInsets.only(bottom: bottom),
       child: LayoutBuilder(builder: (context, constraints) {
         if (constraints.maxWidth < 560) {
@@ -54,5 +55,7 @@ class PageActions extends StatelessWidget {
         );
       }),
     );
+    // The first step of a page building itself up.
+    return StepIn(offset: 12, child: row);
   }
 }

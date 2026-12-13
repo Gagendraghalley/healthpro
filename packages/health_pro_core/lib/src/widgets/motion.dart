@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../sound/loading_sounds.dart';
 import '../theme/brand.dart';
@@ -37,6 +38,12 @@ abstract final class Motion {
   /// A card arriving; the next of a row [stagger] after it.
   static const card = Duration(milliseconds: 420);
   static const stagger = Duration(milliseconds: 70);
+
+  /// A page building itself up ([StepIn]): blocks that show within [reveal]
+  /// of it opening (or of its data arriving) step in, the lowest [revealSpread]
+  /// after the top one.
+  static const reveal = Duration(milliseconds: 800);
+  static const revealSpread = Duration(milliseconds: 420);
 
   /// Numbers counting up to what they are; charts drawing in.
   static const count = Duration(milliseconds: 900);
@@ -310,19 +317,23 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _t,
-      child: widget.child,
-      builder: (context, child) {
-        final t = _t.value;
-        return Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, widget.offset * (1 - t)),
-            child: Transform.scale(scale: 0.985 + 0.015 * t, child: child),
-          ),
-        );
-      },
+    // What's in it arrives with it: its own blocks don't step in again.
+    return _Reveal(
+      page: null,
+      child: AnimatedBuilder(
+        animation: _t,
+        child: widget.child,
+        builder: (context, child) {
+          final t = _t.value;
+          return Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, widget.offset * (1 - t)),
+              child: Transform.scale(scale: 0.985 + 0.015 * t, child: child),
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -334,6 +345,241 @@ List<Widget> staggered(Iterable<Widget> children, {Duration step = Motion.stagge
   return [
     for (final c in children) FadeSlideIn(delay: step * (i < 8 ? i++ : 8), offset: offset, child: c),
   ];
+}
+
+/// A page building itself up as it opens (every page in the shell, and the
+/// Welcome page and the others outside it): the whole page shows from the
+/// top down over [Motion.reveal], so everything on it, whatever it's made
+/// of, arrives in order; and for that long after it opens, after its data
+/// arrives ([RevealRestart], in [AsyncValueView]) or after another tab is
+/// picked ([restart], in [ViewTabs]), its blocks ([StepIn]: cards, titles,
+/// rows, the page's buttons) also rise in one after another, top to bottom
+/// and left to right, each by where it sits on the page.
+class PageReveal extends StatefulWidget {
+  final Widget child;
+
+  const PageReveal({super.key, required this.child});
+
+  /// What shows next on the page (another tab's) builds itself up too.
+  /// Its time starts with the next frame drawn (the last may be long past).
+  static void restart(BuildContext context) => _Reveal.of(context)?._since = null;
+
+  @override
+  State<PageReveal> createState() => _PageRevealState();
+}
+
+/// The time of the frame being drawn: the clock animations run on.
+Duration _frameTime() => WidgetsBinding.instance.currentSystemFrameTimeStamp;
+
+class _PageRevealState extends State<PageReveal> with SingleTickerProviderStateMixin {
+  /// When it opened, or was restarted (null: from the frame being drawn).
+  Duration? _since = _frameTime();
+  late final AnimationController _sweep = AnimationController(vsync: this, duration: Motion.reveal);
+  bool _started = false;
+
+  bool get _open => _frameTime() - (_since ??= _frameTime()) < Motion.reveal;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (reduceMotion(context)) {
+      _sweep.value = 1;
+    } else {
+      _sweep.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sweep.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _Reveal(
+        page: this,
+        child: AnimatedBuilder(
+          animation: _sweep,
+          builder: (context, child) => _Sweep(t: Curves.easeOut.transform(_sweep.value), child: child),
+          child: widget.child,
+        ),
+      );
+}
+
+/// Shows [child] from the top down as [t] goes from 0 to 1: above a soft edge
+/// (a third of its height) it's shown, below it not yet. At rest it paints
+/// as if it weren't there.
+class _Sweep extends SingleChildRenderObjectWidget {
+  final double t;
+
+  const _Sweep({required this.t, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderSweep(t);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSweep renderObject) => renderObject.t = t;
+}
+
+class _RenderSweep extends RenderProxyBox {
+  _RenderSweep(this._t);
+
+  static const _edge = 0.35;
+  double _t;
+
+  set t(double value) {
+    if (value == _t) return;
+    final was = _t < 1;
+    _t = value;
+    if (was != (_t < 1)) markNeedsCompositingBitsUpdate();
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => child != null && _t < 1;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) return;
+    if (_t >= 1) {
+      layer = null;
+      context.paintChild(child!, offset);
+      return;
+    }
+    final front = _t * (1 + _edge);
+    final mask = (layer as ShaderMaskLayer?) ?? ShaderMaskLayer();
+    mask
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: const [Color(0xFFFFFFFF), Color(0x00FFFFFF)],
+        stops: [(front - _edge).clamp(0.0, 1.0), front.clamp(0.0, 1.0)],
+      ).createShader(Offset.zero & size)
+      ..maskRect = offset & size
+      ..blendMode = BlendMode.dstIn;
+    context.pushLayer(mask, (context, offset) => context.paintChild(child!, offset), offset);
+    layer = mask;
+  }
+}
+
+/// Whether blocks under it step in: [page] the page building itself up, or
+/// none where something arrives on its own (a [FadeSlideIn]).
+class _Reveal extends InheritedWidget {
+  final _PageRevealState? page;
+
+  const _Reveal({required this.page, required super.child});
+
+  static _PageRevealState? of(BuildContext context) => context.getInheritedWidgetOfExactType<_Reveal>()?.page;
+
+  @override
+  bool updateShouldNotify(_Reveal old) => page != old.page;
+}
+
+/// The page's data has arrived: what it shows builds itself up as the page
+/// does when it opens ([PageReveal]).
+class RevealRestart extends StatefulWidget {
+  final Widget child;
+
+  const RevealRestart({super.key, required this.child});
+
+  @override
+  State<RevealRestart> createState() => _RevealRestartState();
+}
+
+class _RevealRestartState extends State<RevealRestart> {
+  bool _done = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_done) return;
+    _done = true;
+    PageReveal.restart(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// A block of a page (a card, the page's buttons, a table's row) that steps
+/// in as the page builds itself up ([PageReveal]): it fades in and rises
+/// [offset] into place, later the lower and further right it sits. Shown at
+/// once when the page is already up, inside something arriving on its own,
+/// outside the shell, or with less motion.
+class StepIn extends StatefulWidget {
+  final Widget child;
+  final double offset;
+
+  const StepIn({super.key, required this.child, this.offset = 18});
+
+  @override
+  State<StepIn> createState() => _StepInState();
+}
+
+class _StepInState extends State<StepIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this, duration: Motion.card);
+
+  /// Where in [_controller]'s run it starts to show (its delay).
+  double _start = 0;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final page = _Reveal.of(context);
+    if (page == null || !page._open || reduceMotion(context)) {
+      _controller.value = 1;
+      return;
+    }
+    // Hidden for a frame, until it's laid out and knows where it sits.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final delay = _delay(page);
+      final run = delay + Motion.card;
+      _start = delay.inMicroseconds / run.inMicroseconds;
+      _controller
+        ..duration = run
+        ..forward();
+    });
+  }
+
+  // Top to bottom over [Motion.revealSpread], and a little left to right.
+  Duration _delay(_PageRevealState page) {
+    final box = context.findRenderObject();
+    final area = page.mounted ? page.context.findRenderObject() : null;
+    if (box is! RenderBox || area is! RenderBox || !box.hasSize || !area.hasSize) return Duration.zero;
+    final at = box.localToGlobal(Offset.zero) - area.localToGlobal(Offset.zero);
+    final down = (at.dy / math.max(1, area.size.height)).clamp(0.0, 1.0);
+    final across = (at.dx / math.max(1, area.size.width)).clamp(0.0, 1.0);
+    return Motion.revealSpread * down + Motion.stagger * across;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        // One shape throughout, so what's inside keeps its state; at rest
+        // (fully shown, in place) it paints as if it weren't there.
+        final t = Motion.ease.transform(((_controller.value - _start) / (1 - _start)).clamp(0.0, 1.0));
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(offset: Offset(0, widget.offset * (1 - t)), child: child),
+        );
+      },
+    );
+  }
 }
 
 /// [child] gives a little under a press (it shrinks to [scale]) and springs

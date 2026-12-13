@@ -169,8 +169,10 @@ class _PlatformShellState extends ConsumerState<PlatformShell> {
               openMenu: beside ? null : () => _scaffold.currentState?.openDrawer(),
               openSearch: _openSearch,
               service: active,
-              // Each page fades up into place: quick enough not to wait for.
-              child: FadeSlideIn(key: ValueKey(location), offset: 14, duration: Motion.page, child: widget.child),
+              // Each page fades up into place, quick enough not to wait for,
+              // and builds itself up: its cards step in one after another.
+              child: FadeSlideIn(
+                  key: ValueKey(location), offset: 14, duration: Motion.page, child: PageReveal(child: widget.child)),
             ),
           ),
         ],
@@ -643,8 +645,71 @@ class SideNavTile extends StatefulWidget {
   State<SideNavTile> createState() => _SideNavTileState();
 }
 
-class _SideNavTileState extends State<SideNavTile> {
+class _SideNavTileState extends State<SideNavTile> with SingleTickerProviderStateMixin {
   bool _hover = false;
+
+  // The open page's light slides from the line that was open to the new one,
+  // so the eye follows it from page to page. A menu has one open line: the
+  // one that just closed is kept here until the new one has been laid out.
+  static _SideNavTileState? _left;
+  static DateTime? _leftAt;
+  late final AnimationController _slide = AnimationController(vsync: this, duration: Motion.page);
+  double _from = 0;
+
+  /// Newly open, the light waits a frame to learn where it slides from.
+  bool _waiting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.selected) _arrive();
+  }
+
+  @override
+  void didUpdateWidget(SideNavTile old) {
+    super.didUpdateWidget(old);
+    if (old.selected && !widget.selected) {
+      _left = this;
+      _leftAt = DateTime.now();
+    } else if (!old.selected && widget.selected) {
+      _arrive();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_left == this) _left = null;
+    _slide.dispose();
+    super.dispose();
+  }
+
+  double? _top() {
+    final box = context.findRenderObject();
+    return box is RenderBox && box.attached && box.hasSize ? box.localToGlobal(Offset.zero).dy : null;
+  }
+
+  // After the frame both lines are laid out, so the gap between them is known.
+  void _arrive() {
+    _waiting = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final left = _left, at = _leftAt;
+      _left = null;
+      double? from;
+      if (left != null && left != this && left.mounted && at != null &&
+          DateTime.now().difference(at) < const Duration(milliseconds: 600) && !reduceMotion(context)) {
+        final a = left._top(), b = _top();
+        if (a != null && b != null && (a - b).abs() >= 1) from = a - b;
+      }
+      setState(() {
+        _waiting = false;
+        if (from != null) {
+          _from = from;
+          _slide.forward(from: 0);
+        }
+      });
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -713,44 +778,63 @@ class _SideNavTileState extends State<SideNavTile> {
         ],
       );
     }
+    // The open page's soft light and the bar down its left, as one layer that
+    // slides in from the line open before (_arrive), or fades in on its own.
+    final light = AnimatedBuilder(
+      animation: _slide,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, _slide.isAnimating ? _from * (1 - Motion.ease.transform(_slide.value)) : 0),
+        child: child,
+      ),
+      child: AnimatedOpacity(
+        opacity: selected && !_waiting ? 1 : 0,
+        duration: _slide.isAnimating || _waiting ? Duration.zero : const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                  decoration: BoxDecoration(color: ink.selected(accent), borderRadius: BorderRadius.circular(12))),
+            ),
+            Positioned(
+              left: 0,
+              top: 8,
+              bottom: 8,
+              width: 3,
+              child: DecoratedBox(decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(3))),
+            ),
+          ],
+        ),
+      ),
+    );
     final tile = MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          color: selected ? ink.selected(accent) : (_hover ? ink.hover : ink.hover.withValues(alpha: 0)),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: widget.onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: Stack(
-              children: [
-                Padding(
+      child: Stack(
+        children: [
+          Positioned.fill(child: IgnorePointer(child: light)),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              color: !selected && _hover ? ink.hover : ink.hover.withValues(alpha: 0),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                onTap: widget.onTap,
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
                   padding: folded
                       ? const EdgeInsets.symmetric(vertical: _MenuGrid.rowPad)
                       : EdgeInsets.fromLTRB(inset, _MenuGrid.rowPad, 10, _MenuGrid.rowPad),
                   child: content,
                 ),
-                // The bar down the left of the open page.
-                Positioned(
-                  left: 0,
-                  top: 8,
-                  bottom: 8,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: selected ? 3 : 0,
-                    decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(3)),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
     return Padding(

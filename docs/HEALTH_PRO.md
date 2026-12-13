@@ -1243,7 +1243,15 @@ doesn't change.
 - **Light theme is the default** on every device. Light-only colours go through `LightColors` / `Brand.pick`.
   **Never change dark-mode values.**
 - **Motion** (`widgets/motion.dart`): `Motion` timings, `AnimatedCount`, `HoverLift`, `FadeSlideIn` / `staggered`,
-  `LoadingSkeleton` (via `AsyncValueView`), page transitions. Everything stands still when `reduceMotion(context)`.
+  `LoadingSkeleton` (via `AsyncValueView`), page transitions. The side menu's open-page light slides from the old
+  line to the new one (`SideNavTile`); a bar chart's bars grow in one after another, left to right
+  (`ConsoleBarChart`). Each page builds itself up (`PageReveal`: every shell page, and Welcome, set code, add phone,
+  privacy and terms; the sign-in panels slide in on their own): the whole page shows from the top down over
+  `Motion.reveal`, and for that long after it opens, its data arrives (`AsyncValueView`) or another tab is picked
+  (`ViewTabs`), its `StepIn` blocks (`SectionCard`, `ConsoleCard`, `ConsoleKpi`, `PageActions`, `SectionTitle`,
+  `MenuTile`, `SettingRow`, `InfoRow`, `DataGrid` rows) fade and rise in one after another, top to bottom and left to
+  right by where they sit; not again inside a page's own `FadeSlideIn` / `staggered`. Everything stands still when
+  `reduceMotion(context)`.
 - **Phone sizing is global** (`PhoneSized`); don't shrink sizes per screen.
 - **Top bar stays clear:** a page's own buttons go in `PageActions` at the top of its content, never
   `AppPage(actions:)`.

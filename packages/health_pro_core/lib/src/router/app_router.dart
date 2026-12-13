@@ -35,6 +35,7 @@ import '../shell/start_page.dart';
 import '../theme/welcome_theme.dart';
 import '../venues/venue_screens.dart';
 import '../venues/venue_staff_screen.dart';
+import '../widgets/motion.dart';
 import '../widgets/open_from_link.dart';
 import 'core_routes.dart';
 import 'route_guard.dart';
@@ -102,7 +103,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     errorBuilder: (context, state) => const NotFoundScreen(),
     routes: [
       GoRoute(path: CoreRoutes.root, builder: (_, __) => const NotFoundScreen()),
-      GoRoute(path: CoreRoutes.welcome, builder: (_, __) => const WelcomeScreen()),
+      // The pages outside the shell build themselves up as they open, as the
+      // shell's do (PageReveal); the sign-in panels slide in on their own.
+      GoRoute(path: CoreRoutes.welcome, builder: (_, __) => const PageReveal(child: WelcomeScreen())),
       // A panel over the page they were opened from (AuthSheetPage).
       GoRoute(
         path: CoreRoutes.signIn,
@@ -115,14 +118,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: CoreRoutes.verify, pageBuilder: (_, s) => _authPage(s, const VerifyCodeScreen())),
       GoRoute(
         path: CoreRoutes.setCode,
-        builder: (_, s) => WelcomeTheme(child: SetCodeScreen(next: safeNext(s.uri.queryParameters['next']))),
+        builder: (_, s) =>
+            PageReveal(child: WelcomeTheme(child: SetCodeScreen(next: safeNext(s.uri.queryParameters['next'])))),
       ),
       GoRoute(
         path: CoreRoutes.addPhone,
-        builder: (_, s) => WelcomeTheme(child: AddPhoneScreen(next: safeNext(s.uri.queryParameters['next']))),
+        builder: (_, s) =>
+            PageReveal(child: WelcomeTheme(child: AddPhoneScreen(next: safeNext(s.uri.queryParameters['next'])))),
       ),
-      GoRoute(path: CoreRoutes.privacy, builder: (_, __) => const PrivacyPolicyScreen()),
-      GoRoute(path: CoreRoutes.terms, builder: (_, __) => const TermsScreen()),
+      GoRoute(path: CoreRoutes.privacy, builder: (_, __) => const PageReveal(child: PrivacyPolicyScreen())),
+      GoRoute(path: CoreRoutes.terms, builder: (_, __) => const PageReveal(child: TermsScreen())),
       // Signed in, in the platform's frame: its menu of services stays while
       // the page beside it changes.
       ShellRoute(

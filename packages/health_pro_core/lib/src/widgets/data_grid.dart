@@ -456,7 +456,8 @@ class _RowState<T> extends State<_Row<T>> {
       child: MouseRegion(
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
-        child: content,
+        // As the page builds itself up, the rows come in one after another.
+        child: StepIn(offset: 10, child: content),
       ),
     );
   }
