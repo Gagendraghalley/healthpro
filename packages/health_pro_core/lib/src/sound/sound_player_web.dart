@@ -35,9 +35,11 @@ extension type _BufferSource._(JSObject _) implements JSObject {
 external void _listen(String type, JSFunction listener, JSBoolean capture);
 
 /// UiSounds on the website: Web Audio, which plays at once and lets sounds
-/// overlap. Browsers let a page make sound only after the person has touched
-/// it, so the sounds start on their first tap or key (and wake again after
-/// the phone has paused them).
+/// overlap. Browsers mostly let a page make sound only after the person has
+/// touched it, so the sounds start on their first tap or key (and wake again
+/// after the phone has paused them). Where the browser lets it sound sooner
+/// (the installed app, a site they use a lot, a reload after using it), they
+/// start as the page opens, so its loading is heard too.
 class SoundPlayer {
   SoundPlayer() {
     final wake = _wake.toJS;
@@ -48,14 +50,22 @@ class SoundPlayer {
 
   _AudioContext? _context;
 
+  /// They've touched the page: the audio may be asked to start.
+  bool _touched = false;
+
   /// Every sound goes through this, at their volume.
   _Gain? _volume;
   final _bytes = <UiSound, Future<ByteData?>>{};
   final _buffers = <UiSound, Future<JSObject?>>{};
 
-  /// Fetches the files a moment after the app opens, out of its way.
+  /// With Sounds on, as the app opens: the audio at once where the browser may
+  /// let it sound before a touch; elsewhere the files, a moment later, out of its way.
   void warmUp() {
-    if (_bytes.isEmpty) Timer(const Duration(seconds: 2), _fetch);
+    if (_context == null && _mayPlayNow()) {
+      _open();
+    } else if (_bytes.isEmpty) {
+      Timer(const Duration(seconds: 2), _fetch);
+    }
   }
 
   void _fetch() {
@@ -64,24 +74,45 @@ class SoundPlayer {
     }
   }
 
-  /// Every touch and key: the first makes the audio (inside their gesture, as
-  /// browsers ask); later ones wake it if the browser paused it.
-  void _wake(JSAny? _) {
-    var context = _context;
-    if (context == null) {
-      final make = globalContext.getProperty<JSFunction?>('AudioContext'.toJS) ??
-          globalContext.getProperty<JSFunction?>('webkitAudioContext'.toJS);
-      if (make == null) return;
-      // An iPhone: like a phone's own UI sounds, quiet on silent and mixed with their music.
-      final navigator = globalContext.getProperty<JSObject?>('navigator'.toJS);
-      navigator?.getProperty<JSObject?>('audioSession'.toJS)?.setProperty('type'.toJS, 'ambient'.toJS);
-      context = _context = make.callAsConstructor<_AudioContext>();
-      _volume = context.createGain()..connect(context.destination);
-      _fetch();
-      for (final sound in UiSound.values) {
-        _buffers[sound] = _decode(context, sound);
-      }
+  /// Whether the browser may let sound start before a touch: it says no
+  /// (Firefox can tell), or it can't tell and the audio waits for their touch
+  /// if it may not.
+  static bool _mayPlayNow() {
+    final navigator = globalContext.getProperty<JSObject?>('navigator'.toJS);
+    final ask = navigator?.getProperty<JSFunction?>('getAutoplayPolicy'.toJS);
+    if (ask == null) return true;
+    try {
+      return ask.callAsFunction(navigator, 'audiocontext'.toJS).dartify() == 'allowed';
+    } catch (_) {
+      return false;
     }
+  }
+
+  /// The audio, made once, and every sound read into it.
+  _AudioContext? _open() {
+    final known = _context;
+    if (known != null) return known;
+    final make = globalContext.getProperty<JSFunction?>('AudioContext'.toJS) ??
+        globalContext.getProperty<JSFunction?>('webkitAudioContext'.toJS);
+    if (make == null) return null;
+    // An iPhone: like a phone's own UI sounds, quiet on silent and mixed with their music.
+    final navigator = globalContext.getProperty<JSObject?>('navigator'.toJS);
+    navigator?.getProperty<JSObject?>('audioSession'.toJS)?.setProperty('type'.toJS, 'ambient'.toJS);
+    final context = _context = make.callAsConstructor<_AudioContext>();
+    _volume = context.createGain()..connect(context.destination);
+    _fetch();
+    for (final sound in UiSound.values) {
+      _buffers[sound] = _decode(context, sound);
+    }
+    return context;
+  }
+
+  /// Every touch and key: the first makes the audio, or starts it (inside
+  /// their gesture, as browsers ask); later ones wake it if the browser paused it.
+  void _wake(JSAny? _) {
+    _touched = true;
+    final context = _open();
+    if (context == null) return;
     if (context.state != 'running') {
       context.resume().toDart.ignore();
       // Older iPhones also want something played inside the gesture: a silent sample.
@@ -111,7 +142,11 @@ class SoundPlayer {
     final asked = DateTime.now();
     final buffer = await _buffers[sound];
     if (buffer == null) return;
-    if (context.state != 'running') await context.resume().toDart;
+    if (context.state != 'running') {
+      // Before their first touch the browser holds it back: no sound yet.
+      if (!_touched) return;
+      await context.resume().toDart;
+    }
     // Late (still loading, or the browser held it back): a sound after the
     // moment is worse than none.
     if (DateTime.now().difference(asked) > const Duration(milliseconds: 400)) return;

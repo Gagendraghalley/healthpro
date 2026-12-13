@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../sound/loading_sounds.dart';
 import '../theme/brand.dart';
 import 'logo.dart';
 
@@ -67,7 +68,8 @@ class HealthProSplash extends StatelessWidget {
                 left: 0,
                 right: 0,
                 top: box.maxHeight / 2 + height / 2 + barGap,
-                child: Center(child: _RunningBar(width: width / 2)),
+                // The app starting is a load: its breath, and the bubble as the first page shows.
+                child: Center(child: LoadingSound(child: _RunningBar(width: width / 2))),
               ),
             ],
           ),

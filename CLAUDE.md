@@ -52,7 +52,7 @@ packages/health_pro_core/lib/src/
                   Coming soon)
   people/         my_qr_screen (My dashboard, /my-qr), person_qr
   theme/          brand.dart (BrandColors, LightColors, Brand.pick), app_theme, theme_mode, phone_size
-  sound/          UiSounds (UiSound: tap, toggleOn/Off, select, loading/loaded, success, error, checkIn, refused,
+  sound/          UiSounds (UiSound: tap, toggleOn/Off, select, loading/refresh/loaded, success, error, checkIn, refused,
                   sale, notify), TapSounds (picks the press's sound), LoadingSound; WAVs made by tool/ui_sounds.dart
   widgets/        dashboard_kit, motion (Motion, reduceMotion), common (AsyncValueView), feedback (runAction),
                   data_grid, export_button (Export to Excel), app_page, form_fields, searchable_dropdown,

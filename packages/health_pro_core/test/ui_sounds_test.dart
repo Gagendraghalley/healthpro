@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health_pro_core/health_pro_core.dart';
@@ -111,9 +113,60 @@ void main() {
     expect(played, [UiSound.loading, UiSound.loaded]);
   });
 
+  testWidgets('loading again as they asked: a swish, then the bubble; unasked, or just after a save: quiet',
+      (tester) async {
+    var next = Completer<int>();
+    final number = FutureProvider<int>((ref) => next.future);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: app(Consumer(
+          builder: (context, ref, _) => AsyncValueView<int>(value: ref.watch(number), data: (n) => Text('Got $n')))),
+    ));
+    next.complete(1);
+    await tester.pumpAndSettle();
+    expect(played, isEmpty, reason: 'a quick first load');
+
+    Future<void> reload() async {
+      next = Completer<int>();
+      container.invalidate(number);
+      // Riverpod tells the page a frame later.
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 300));
+      next.complete(2);
+      await tester.pumpAndSettle();
+      expect(find.text('Got 2'), findsOneWidget);
+    }
+
+    await reload();
+    expect(played, isEmpty, reason: 'nobody asked (realtime, a timer)');
+
+    UiSounds.touched();
+    await reload();
+    expect(played, [UiSound.refresh, UiSound.loaded]);
+
+    UiSounds.debugReset();
+    played.clear();
+    UiSounds.touched();
+    UiSounds.play(UiSound.success);
+    await reload();
+    expect(played, [UiSound.success], reason: 'the save said it');
+  });
+
+  testWidgets('a touch anywhere or a key marks them as there', (tester) async {
+    await tester.pumpWidget(app(const Text('Plain')));
+    expect(UiSounds.touchedWithin(const Duration(seconds: 2)), isFalse);
+    await tester.tap(find.text('Plain'));
+    expect(UiSounds.touchedWithin(const Duration(seconds: 2)), isTrue);
+    UiSounds.debugReset();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(UiSounds.touchedWithin(const Duration(seconds: 2)), isTrue);
+  });
+
   testWidgets('a quick load stays silent', (tester) async {
     await tester.pumpWidget(app(const LoadingSound(child: SizedBox())));
-    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump(LoadingSound.moment - const Duration(milliseconds: 20));
     await tester.pumpWidget(app(const Text('Data')));
     await tester.pump(const Duration(seconds: 1));
     expect(played, isEmpty);

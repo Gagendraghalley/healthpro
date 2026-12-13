@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'ui_sounds.dart';
@@ -96,6 +97,24 @@ class TapSounds extends StatefulWidget {
 }
 
 class _TapSoundsState extends State<TapSounds> {
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_key);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_key);
+    super.dispose();
+  }
+
+  /// A key pressed is theirs too (Enter in a search, say): what it loads may sound.
+  bool _key(KeyEvent event) {
+    if (event is KeyDownEvent) UiSounds.touched();
+    return false;
+  }
+
   /// Each finger (or the mouse) that went down on something pressable: where,
   /// when, and its sound.
   final _pressing = <int, (Offset, Duration, UiSound)>{};
@@ -104,6 +123,7 @@ class _TapSoundsState extends State<TapSounds> {
   static const _longest = kLongPressTimeout;
 
   void _down(PointerDownEvent event) {
+    UiSounds.touched();
     if (!UiSounds.on.value || event.buttons & kPrimaryButton == 0) return;
     final sound = TapSounds.soundAt(event.position, event.viewId);
     if (sound != null) _pressing[event.pointer] = (event.position, event.timeStamp, sound);

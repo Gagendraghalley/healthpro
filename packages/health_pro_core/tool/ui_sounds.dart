@@ -34,6 +34,7 @@ void main() {
     'toggle_off': _toggle(on: false),
     'select': _select(),
     'loading': _loading(),
+    'refresh': _refresh(),
     'loaded': _loaded(),
     'success': _success(),
     'error': _error(),
@@ -83,6 +84,15 @@ List<double> _loading() {
   _mix(s, _sweep(0.38, 600, 2200), gain: 0.5);
   _mix(s, _swell(_glide(520, 780, 0.3, 0.38, decay: 10)), gain: 0.35);
   return _finish(_room(_lowPass(s, 3000), wet: 0.12, tail: 0.25), peak: 0.06);
+}
+
+/// What's on the page loading again: a soft swish falling, then a small lift,
+/// "once more". Quicker than the first load's breath.
+List<double> _refresh() {
+  final s = _silence(0.3);
+  _mix(s, _sweep(0.16, 2200, 800), gain: 0.5);
+  _mix(s, _swell(_glide(700, 1000, 0.05, 0.08, decay: 10)), at: 0.13, gain: 0.3);
+  return _finish(_room(_lowPass(s, 3000), wet: 0.12, tail: 0.2), peak: 0.06);
 }
 
 /// The data in place of the loader: a soft bubble rising and a small bell above it.

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../sound/loading_sounds.dart';
 import '../sound/tap_sounds.dart';
 import '../sound/ui_sounds.dart';
 import '../theme/brand.dart';
@@ -8,8 +9,9 @@ import '../utils/friendly_error.dart';
 import 'motion.dart';
 
 /// Loading (the shape of the page, shimmering), error (with Try again) and
-/// data, for an [AsyncValue]; the data fades in. Each has its sound: the
-/// loader's (LoadingSound), and the error's as it shows.
+/// data, for an [AsyncValue]; the data fades in. Each has its sound
+/// (LoadingSound): loading, or loading again as they asked (the page stays,
+/// pull to refresh, Try again), then the data's; the error's as it shows.
 class AsyncValueView<T> extends StatelessWidget {
   final AsyncValue<T> value;
   final Widget Function(T data) data;
@@ -42,7 +44,14 @@ class AsyncValueView<T> extends StatelessWidget {
         ),
       ),
     );
-    if (reduceMotion(context)) return content;
+    return LoadingSound(
+      waiting: value.isLoading,
+      reload: value.hasValue || value.hasError,
+      child: reduceMotion(context) ? content : _arriving(content),
+    );
+  }
+
+  Widget _arriving(Widget content) {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 260),
       reverseDuration: const Duration(milliseconds: 180),

@@ -20,8 +20,13 @@ enum UiSound {
   /// A tab, menu row, list row, chip or radio picked: a soft round pop.
   select('select', Duration(milliseconds: 35)),
 
-  /// A loader that has been showing a moment: a soft rising breath (LoadingSound).
+  /// A page's data loading, a moment in (opening it, or the app starting): a
+  /// soft rising breath (LoadingSound).
   loading('loading', Duration(milliseconds: 1200)),
+
+  /// Data already on the page loading again, as they asked (pull to refresh,
+  /// Try again): a soft swish (LoadingSound).
+  refresh('refresh', Duration(milliseconds: 1200)),
 
   /// The data in the loader's place: a soft bubble and a small bell (LoadingSound).
   loaded('loaded', Duration(milliseconds: 1200)),
@@ -74,6 +79,11 @@ abstract final class UiSounds {
 
   static final _player = SoundPlayer();
   static final _last = <UiSound, DateTime>{};
+  static DateTime? _touched;
+
+  /// The sounds that say how something they did went. Just after one, the
+  /// page reloading what changed stays quiet.
+  static const outcomes = {UiSound.success, UiSound.error, UiSound.checkIn, UiSound.refused, UiSound.sale, UiSound.notify};
 
   /// Each sound that passes (on, not just played), for tests.
   @visibleForTesting
@@ -120,6 +130,15 @@ abstract final class UiSounds {
     }
   }
 
+  /// They touched the screen or pressed a key (TapSounds tells).
+  static void touched() => _touched = DateTime.now();
+
+  /// Whether they touched the screen or pressed a key less than [time] ago.
+  static bool touchedWithin(Duration time) => _touched != null && DateTime.now().difference(_touched!) < time;
+
+  /// Whether one of the [outcomes] played less than [time] ago.
+  static bool outcomeWithin(Duration time) => outcomes.any((s) => playedWithin(s, time));
+
   /// Whether [sound] played less than [time] ago.
   static bool playedWithin(UiSound sound, Duration time) {
     final last = _last[sound];
@@ -140,6 +159,7 @@ abstract final class UiSounds {
   @visibleForTesting
   static void debugReset() {
     _last.clear();
+    _touched = null;
     on.value = true;
     volume.value = 1;
   }

@@ -655,16 +655,20 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 - **Sounds** (everyone, signed in or not): pressing anything pressable (whatever shows the hand pointer; not text
   fields, turned-off buttons, drags, long holds or right clicks) sounds by what it is: a button a soft tick, a
   switch or tick box a latch up (on) or down (off), and so does a setting row read out with its switch; a tab, menu
-  or list row, chip or radio a soft pop. A loader that shows more than 0.3 s (HealthProLoader, LoadingSkeleton, so
-  every AsyncValueView) a soft rising breath, and a bubble when the last loader on the page gives way to the data
-  (one pair for the whole page; a quick load is silent; "Could not load this" has the error sound instead). A
+  or list row, chip or radio a soft pop. Waiting for data more than 0.15 s (`LoadingSound`: every AsyncValueView
+  while it loads, HealthProLoader, LoadingSkeleton, the splash's bar as the app starts): a soft rising breath for a
+  first load, a soft swish when data already showing loads again as they asked (pull to refresh, Try again, a key
+  or touch in the 2 s before; not a reload nobody asked for, nor one just after a save, check-in or sale); then a
+  bubble when the last wait on the page ends (one pair for the whole page; a quick load is silent; "Could not load
+  this" has the error sound instead). On the website a reload is heard where the browser lets a page sound before a
+  touch (the installed app, a site used a lot, Firefox says); elsewhere sound starts at the first touch. A
   chime when a bar says it worked and a low two-note one when it says it didn't (`feedbackBar`), a bell climbing /
   a low "uh-uh" at Check-in for let in / refused, coins for a counter sale, a "ding-dong" for a new notification
   (the bell, and a push while the app is open; not for the ones there when it opens). On until they turn **Sounds** off (Account → Preferences), at the
   volume of the slider under it (10–100%, a chime plays at the new level when let go; greyed while off; a slider
   makes no tap); both kept on the device (`ui_sounds`, `ui_sounds_volume`). Our own sounds, no licence. Quiet on a silent phone, mixed with their music. The
   website starts sound on their first touch (browsers ask for one). Check: tap a button → tick; a switch → latch; a tab → pop;
-  open a page that loads → breath, then bubble; save → chime; volume to 10% → quieter after a reload; Sounds off
+  open a page that loads → breath, then bubble; pull to refresh → swish, then bubble; save → chime; volume to 10% → quieter after a reload; Sounds off
   → silence after a reload.
 
 ### 7.3 Member
