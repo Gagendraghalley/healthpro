@@ -71,5 +71,15 @@ void main() {
         '/gyms/1',
       );
     });
+
+    test('signed in by Google: the check plays once; signed in with a code meanwhile, not at all', () {
+      SignInReturn.googleStarted();
+      expect(SignInReturn.takeGoogle(), isTrue);
+      expect(SignInReturn.takeGoogle(), isFalse, reason: 'once');
+
+      SignInReturn.googleStarted();
+      SignInReturn.forgetGoogle();
+      expect(SignInReturn.takeGoogle(), isFalse);
+    });
   });
 }

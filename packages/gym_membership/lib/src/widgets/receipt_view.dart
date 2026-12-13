@@ -5,12 +5,14 @@ import 'package:health_pro_core/health_pro_core.dart';
 
 import '../data/gym_repository.dart';
 import '../data/receipts.dart';
+import '../gym_permissions.dart';
 import 'member_card.dart' show cardPicture;
 
 /// Opens [paymentId]'s receipt: the paper, and printing it (on the
 /// website, on this device's receipt printer), saving or sharing its
 /// picture, and (for the gym's staff, not [forMember]) sending it to the
-/// member on WhatsApp (a package's invoice).
+/// member on WhatsApp (a package's invoice). A package on credit still owed
+/// has Mark as paid, for staff who take payments at its branch.
 Future<void> showReceipt(BuildContext context, String paymentId, {bool forMember = false}) => showAppDialog<void>(
     context: context, builder: (_) => ReceiptDialog(paymentId: paymentId, forMember: forMember));
 
@@ -45,9 +47,22 @@ class _ReceiptDialogState extends ConsumerState<ReceiptDialog> {
     }
   }
 
+  Future<void> _markPaid(Receipt r) async {
+    final paid = await showSettleCreditDialog(context, paymentId: r.paymentId, amount: r.amount, who: r.memberName);
+    if (!paid || !mounted) return;
+    ref.invalidate(gymReceiptProvider(r.paymentId));
+    ref.invalidate(venuePaymentsProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final receipt = ref.watch(gymReceiptProvider(widget.paymentId));
+    final r = receipt.valueOrNull;
+    final canMarkPaid = !widget.forMember &&
+        r != null &&
+        r.isOwed &&
+        r.venueId != null &&
+        (ref.watch(venueAccessProvider(r.venueId!)).valueOrNull?.can(GymPermission.payments) ?? false);
     return AlertDialog(
       contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       content: SizedBox(
@@ -62,7 +77,13 @@ class _ReceiptDialogState extends ConsumerState<ReceiptDialog> {
       ),
       actionsOverflowButtonSpacing: 8,
       actions: [
-        if (receipt.valueOrNull case final r?) ...[
+        if (canMarkPaid)
+          FilledButton.tonalIcon(
+            onPressed: () => _markPaid(r),
+            icon: const Icon(Icons.price_check_rounded, size: 18),
+            label: const Text('Mark as paid'),
+          ),
+        if (r != null) ...[
           PrintReceiptButton(receipt: () => r.printed, pageHtml: () => r.html),
           TextButton.icon(
             onPressed: _busy ? null : () => _picture(r),
@@ -163,10 +184,10 @@ class ReceiptPaper extends StatelessWidget {
                 ],
               ),
             ),
-            if (r.isRefunded)
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
-                child: Text('Refunded', style: TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
+            if (r.isRefunded || r.isOwed)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(r.statusLabel, style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.w800)),
               ),
             const SizedBox(height: 16),
             const Text('Thank you!  ·  Health Pro',

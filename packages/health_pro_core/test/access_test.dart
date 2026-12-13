@@ -256,7 +256,7 @@ void main() {
         expect(find.text(t), findsOneWidget, reason: t);
       }
       // Organisations and organisation plans are tabs of Master data.
-      expect(find.text('Places, Service types, Organisations, Organisation plans'), findsOneWidget);
+      expect(find.text('Places, Service types, Services offered, Organisations, Organisation plans'), findsOneWidget);
       expect(find.text('Organisations'), findsNothing);
       expect(find.text('Organisation plans'), findsNothing);
     });

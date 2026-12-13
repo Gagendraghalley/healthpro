@@ -1,13 +1,19 @@
-/// payments.method: how money reached the venue.
+/// payments.method: how money reached the venue. [credit] is paid later:
+/// owed until it is marked paid (a package or a counter sale only).
 enum PaymentMethod {
   mbob('mbob', 'mBoB'),
   cash('cash', 'Cash'),
   bank('bank', 'Bank transfer'),
-  other('other', 'Other');
+  other('other', 'Other'),
+  credit('credit', 'Credit');
 
   const PaymentMethod(this.value, this.label);
   final String value;
   final String label;
+
+  /// How money can actually arrive: everything but [credit] (expenses,
+  /// Health Pro's own income, paying a credit off).
+  static const received = [mbob, cash, bank, other];
 
   static PaymentMethod from(String value) =>
       PaymentMethod.values.firstWhere((m) => m.value == value, orElse: () => PaymentMethod.other);
@@ -33,6 +39,10 @@ class Payment {
   /// From profiles, when the reader may see it (the venue's staff).
   final String? payerName;
 
+  /// A payment on credit: when it was paid, and how (null while it is owed).
+  final DateTime? creditPaidAt;
+  final PaymentMethod? creditPaidMethod;
+
   const Payment({
     required this.id,
     required this.venueId,
@@ -46,9 +56,14 @@ class Payment {
     this.reference,
     this.receiptNo,
     this.payerName,
+    this.creditPaidAt,
+    this.creditPaidMethod,
   });
 
   bool get isCompleted => status == 'completed';
+
+  /// On credit and not paid yet (a voided one is owed no more).
+  bool get isOwed => method == PaymentMethod.credit && isCompleted && creditPaidAt == null;
 
   factory Payment.fromJson(Map<String, dynamic> json) => Payment(
         id: json['id'] as String,
@@ -65,5 +80,7 @@ class Payment {
         // Their account's name, or the name written down for payers without
         // one (a gym's walk-in members).
         payerName: (json['payer'] as Map<String, dynamic>?)?['full_name'] as String? ?? json['payer_name'] as String?,
+        creditPaidAt: json['credit_paid_at'] == null ? null : DateTime.parse(json['credit_paid_at'] as String),
+        creditPaidMethod: json['credit_paid_method'] == null ? null : PaymentMethod.from(json['credit_paid_method'] as String),
       );
 }

@@ -84,4 +84,50 @@ void main() {
     expect(find.byTooltip('Close'), findsNothing);
     expect(tester.getSize(find.byType(AuthLayout)).width, 600);
   });
+
+  group('with a page to open under it (the app opens the Welcome page)', () {
+    Future<GoRouter> reload(WidgetTester tester, {required double width}) async {
+      final size = Size(width, 900);
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = GoRouter(initialLocation: '/sign-in?next=%2Fgyms', routes: [
+        GoRoute(path: '/', builder: (_, __) => const Scaffold(body: Text('The welcome page'))),
+        GoRoute(
+          path: '/sign-in',
+          pageBuilder: (_, s) => AuthSheetPage<void>(
+            key: s.pageKey,
+            under: '/',
+            location: s.uri.toString(),
+            child: AuthLayout(side: AuthSide.signIn, title: 'Sign in', children: [Text('next ${s.uri.queryParameters['next']}')]),
+          ),
+        ),
+      ]);
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MediaQuery(
+        data: MediaQueryData(size: size, disableAnimations: true),
+        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+      ));
+      await tester.pumpAndSettle();
+      return router;
+    }
+
+    testWidgets('reloaded on a computer: the panel over the Welcome page, as from it; Close goes back to it', (tester) async {
+      await reload(tester, width: 1280);
+      expect(find.text('The welcome page'), findsOneWidget);
+      expect(tester.getSize(find.byType(AuthLayout)).width, AuthLayout.sheetWidth);
+      expect(find.text('next /gyms'), findsOneWidget, reason: 'where they were going stays');
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AuthLayout), findsNothing);
+      expect(find.text('The welcome page'), findsOneWidget);
+    });
+
+    testWidgets('reloaded on a phone: still the whole page', (tester) async {
+      await reload(tester, width: 600);
+      expect(find.text('The welcome page'), findsNothing);
+      expect(tester.getSize(find.byType(AuthLayout)).width, 600);
+    });
+  });
 }

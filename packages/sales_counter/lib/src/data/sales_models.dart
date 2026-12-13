@@ -93,6 +93,14 @@ class Sale {
   final DateTime createdAt;
   final List<SaleLine> lines;
 
+  /// On credit: when it was paid, how and its reference (null while owed).
+  final DateTime? creditPaidAt;
+  final PaymentMethod? creditPaidMethod;
+  final String? creditPaidReference;
+
+  /// Its payment (payments.id), to mark a credit paid.
+  final String? paymentId;
+
   const Sale({
     required this.id,
     required this.venueId,
@@ -113,7 +121,25 @@ class Sale {
     this.soldBy,
     this.sellerName,
     this.lines = const [],
+    this.creditPaidAt,
+    this.creditPaidMethod,
+    this.creditPaidReference,
+    this.paymentId,
   });
+
+  bool get onCredit => method == PaymentMethod.credit;
+
+  /// On credit, not paid yet and not voided.
+  bool get isOwed => onCredit && !isVoided && creditPaidAt == null;
+
+  /// How it was paid, in a list: 'Credit · owed' until a credit is paid.
+  String get methodText => !onCredit ? method.label : (isOwed ? 'Credit · owed' : 'Credit · paid');
+
+  /// '12 Dec 2026, by Cash': when and how a credit was paid.
+  String? get creditPaidLine => creditPaidAt == null
+      ? null
+      : '${formatDate(BhutanTime.toBhutan(creditPaidAt!))}, by ${creditPaidMethod?.label ?? 'Other'}'
+          '${creditPaidReference == null ? '' : ' (Ref. $creditPaidReference)'}';
 
   /// '3 items' or 'Day pass' or 'Bottled water and 2 more'.
   String get summary {
@@ -145,6 +171,10 @@ class Sale {
         sellerName: (json['seller'] as Map<String, dynamic>?)?['full_name'] as String?,
         createdAt: DateTime.parse(json['created_at'] as String),
         lines: [for (final l in (json['lines'] as List? ?? const [])) SaleLine.fromJson(l as Map<String, dynamic>)],
+        creditPaidAt: json['credit_paid_at'] == null ? null : DateTime.parse(json['credit_paid_at'] as String),
+        creditPaidMethod: json['credit_paid_method'] == null ? null : PaymentMethod.from(json['credit_paid_method'] as String),
+        creditPaidReference: json['credit_paid_reference'] as String?,
+        paymentId: json['payment_id'] as String?,
       );
 }
 
@@ -162,6 +192,9 @@ class SalesShift {
   final int? countedCash;
   final String? note;
 
+  /// Credit paid in cash into this drawer (credit_cash(shift)).
+  final int creditCash;
+
   const SalesShift({
     required this.id,
     required this.venueId,
@@ -174,6 +207,7 @@ class SalesShift {
     this.expectedCash,
     this.countedCash,
     this.note,
+    this.creditCash = 0,
   });
 
   bool get isOpen => closedAt == null;
@@ -195,13 +229,16 @@ class SalesShift {
         expectedCash: (json['expected_cash'] as num?)?.toInt(),
         countedCash: (json['counted_cash'] as num?)?.toInt(),
         note: json['note'] as String?,
+        creditCash: (json['credit_cash'] as num?)?.toInt() ?? 0,
       );
 }
 
-/// The cash an open shift should hold: what it started with and its cash
-/// sales (voided ones gave the money back). As sales_expected_cash() works it out.
+/// The cash an open shift should hold: what it started with, its cash
+/// sales (voided ones gave the money back) and credit paid in cash into it.
+/// As sales_expected_cash() works it out.
 int expectedCash(SalesShift shift, Iterable<Sale> sales) =>
     shift.openingCash +
+    shift.creditCash +
     sales.where((s) => s.shiftId == shift.id && !s.isVoided && s.method == PaymentMethod.cash).fold(0, (n, s) => n + s.total);
 
 // ─── The cart ──────────────────────────────────────────────────────────────
@@ -351,7 +388,11 @@ String saleMessage(String place, Sale sale) {
     rule,
     if (sale.discount > 0) ...['Subtotal: ${formatNu(sale.subtotal)}', 'Discount: -${formatNu(sale.discount)}'],
     '*TOTAL: ${formatNu(sale.total)}*${sale.isVoided ? ' (voided)' : ''}',
-    'Paid by: ${sale.method.label}${sale.reference == null ? '' : ' (Ref. ${sale.reference})'}',
+    if (sale.onCredit) ...[
+      'On credit${sale.reference == null ? '' : ' (${sale.reference})'}',
+      sale.creditPaidLine == null ? (sale.isVoided ? '' : '*To pay: ${formatNu(sale.total)}*') : 'Paid: ${sale.creditPaidLine}',
+    ] else
+      'Paid by: ${sale.method.label}${sale.reference == null ? '' : ' (Ref. ${sale.reference})'}',
     rule,
     'Thank you! Please come again.',
   ].join('\n');
@@ -375,8 +416,10 @@ PrintedReceipt salePrinted(String place, Sale sale, {int? cashGiven, String? con
       sums: sale.discount > 0 ? [('Subtotal', formatNu(sale.subtotal)), ('Discount', '- ${formatNu(sale.discount)}')] : const [],
       total: sale.total,
       payment: [
-        ('Paid with', sale.method.label),
-        if (sale.reference != null) ('Reference', sale.reference!),
+        ('Paid with', sale.onCredit ? 'Credit (pay later)' : sale.method.label),
+        if (sale.reference != null) (sale.onCredit ? 'Note' : 'Reference', sale.reference!),
+        if (sale.creditPaidLine != null) ('Credit paid', sale.creditPaidLine!),
+        if (sale.isOwed) ('To pay', formatNu(sale.total)),
         if (cashGiven != null && cashGiven >= sale.total && sale.method == PaymentMethod.cash && !sale.isVoided) ...[
           ('Cash received', formatNu(cashGiven)),
           ('Change', formatNu(cashGiven - sale.total)),
@@ -429,6 +472,9 @@ class SalesSummary {
   /// Best sellers first, by takings.
   final List<ItemSales> items;
 
+  /// What of the sales on credit is not paid yet.
+  final int owed;
+
   const SalesSummary({
     required this.total,
     required this.count,
@@ -436,6 +482,7 @@ class SalesSummary {
     required this.voided,
     required this.byMethod,
     required this.items,
+    this.owed = 0,
   });
 
   int get average => count == 0 ? 0 : (total / count).round();
@@ -446,6 +493,7 @@ SalesSummary summarizeSales(Iterable<Sale> sales) {
   var count = 0;
   var discounts = 0;
   var voided = 0;
+  var owed = 0;
   final byMethod = <PaymentMethod, int>{};
   final items = <String, (int, int)>{};
   for (final s in sales) {
@@ -457,6 +505,7 @@ SalesSummary summarizeSales(Iterable<Sale> sales) {
     count++;
     discounts += s.discount;
     byMethod[s.method] = (byMethod[s.method] ?? 0) + s.total;
+    if (s.isOwed) owed += s.total;
     for (final l in s.lines) {
       final (q, a) = items[l.name] ?? (0, 0);
       items[l.name] = (q + l.quantity, a + l.total);
@@ -464,7 +513,8 @@ SalesSummary summarizeSales(Iterable<Sale> sales) {
   }
   final ranked = [for (final e in items.entries) ItemSales(name: e.key, quantity: e.value.$1, amount: e.value.$2)]
     ..sort((a, b) => b.amount != a.amount ? b.amount.compareTo(a.amount) : a.name.compareTo(b.name));
-  return SalesSummary(total: total, count: count, discounts: discounts, voided: voided, byMethod: byMethod, items: ranked);
+  return SalesSummary(
+      total: total, count: count, discounts: discounts, voided: voided, byMethod: byMethod, items: ranked, owed: owed);
 }
 
 /// Sales (not voided) in [from] to [to] (Bhutan dates, both included).

@@ -29,25 +29,37 @@ class PaymentRepository {
         .order('created_at', ascending: false);
     return rows.map(Payment.fromJson).toList();
   }
+
+  /// Records [paymentId] (on credit) paid now, by [method] with [reference]
+  /// (the mBoB journal number, which mBoB needs). At the counter, cash goes
+  /// into the person's open cash drawer.
+  Future<void> settleCredit(String paymentId, PaymentMethod method, {String? reference}) => _client.rpc(
+        'settle_credit',
+        params: {'payment_id': paymentId, 'method': method.value, 'reference': reference?.trim()},
+      );
 }
 
-/// Totals for an income report.
+/// Totals for an income report. Sales on credit count (as Credit in
+/// [byMethod]); [owed] is what of them is not paid yet.
 class IncomeSummary {
   final int total;
   final int count;
   final Map<PaymentMethod, int> byMethod;
+  final int owed;
 
-  const IncomeSummary({required this.total, required this.count, required this.byMethod});
+  const IncomeSummary({required this.total, required this.count, required this.byMethod, this.owed = 0});
 
   factory IncomeSummary.of(Iterable<Payment> payments) {
     final byMethod = <PaymentMethod, int>{};
     var total = 0;
     var count = 0;
+    var owed = 0;
     for (final p in payments.where((p) => p.isCompleted)) {
       total += p.amount;
       count++;
       byMethod[p.method] = (byMethod[p.method] ?? 0) + p.amount;
+      if (p.isOwed) owed += p.amount;
     }
-    return IncomeSummary(total: total, count: count, byMethod: byMethod);
+    return IncomeSummary(total: total, count: count, byMethod: byMethod, owed: owed);
   }
 }

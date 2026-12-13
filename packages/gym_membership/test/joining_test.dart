@@ -241,6 +241,7 @@ void main() {
       expect(find.text('Active until ${formatDate(day(25))}'), findsOneWidget);
       expect(find.text('26 days left'), findsOneWidget, reason: 'the last day counts');
       expect(find.text('Take back'), findsOneWidget, reason: 'their request elsewhere, waiting');
+      expect(find.widgetWithText(ConsoleLink, 'Services'), findsNothing, reason: 'an owner: no link to Find services');
       expect(tester.takeException(), isNull);
     }
   });
@@ -252,8 +253,8 @@ void main() {
     ]);
     await tester.pumpAndSettle();
     expect(find.text('Get started'), findsOneWidget);
-    expect(find.text('Member'), findsOneWidget);
-    expect(find.text('Find a place to join'), findsOneWidget);
+    expect(find.text('Member'), findsNothing, reason: 'an owner is not sent to Find services');
+    expect(find.text('Find a place to join'), findsNothing);
     expect(find.text('Make my trainer profile'), findsOneWidget);
     expect(find.text('Register my organisation'), findsNothing, reason: 'they run one already');
     expect(find.text('No active package'), findsNothing, reason: 'no row of zeros before they have anything');
@@ -399,16 +400,61 @@ void main() {
     expect(find.text('Find a place to join'), findsOneWidget);
     expect(find.text('Make my trainer profile'), findsOneWidget);
     expect(find.text('Register my organisation'), findsOneWidget);
+    expect(find.text('Member'), findsOneWidget, reason: 'not an owner: Find services is theirs');
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('My gym, with no gym yet: how to join one', (tester) async {
     await show(tester, const MyGymScreen(), with_: [
-      ...overrides(),
+      ...overrides(venues: const []),
       myMembershipsProvider.overrideWith((ref) async => MyMemberships.none),
     ]);
     await tester.pumpAndSettle();
     expect(find.text("You haven't joined a service yet"), findsOneWidget);
     expect(find.text('Services'), findsWidgets, reason: 'the first step, and the button');
+    expect(find.text('Register your services'), findsNothing, reason: 'they run no place');
   });
+
+  testWidgets('My services, for an owner: register the services their place offers, not how to join', (tester) async {
+    final saved = <(String, String, Set<String>)>[];
+    for (final size in [const Size(1440, 1000), const Size(390, 844)]) {
+      saved.clear();
+      await show(tester, const MyGymScreen(), size: size, with_: [
+        ...overrides(),
+        myMembershipsProvider.overrideWith((ref) async => MyMemberships.none),
+        serviceCatalogueRepositoryProvider.overrideWithValue(_FakeCatalogue(saved)),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Register your services'), findsOneWidget);
+      expect(find.text("You haven't joined a service yet"), findsNothing, reason: 'owners have no Services to join from');
+      expect(find.text('${gym.name} offers'), findsOneWidget);
+      expect(find.text('Gym & Strength Training'), findsOneWidget, reason: 'what the place offers now');
+
+      // No i: the group; No ii: their place and the ticks.
+      await tester.tap(find.text('Choose a group'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fitness & Gyms').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Services you provide for Fitness & Gyms'), findsOneWidget);
+      expect(find.byType(CheckboxListTile), findsNWidgets(2));
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Personal Training'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Save services'));
+      await tester.tap(find.text('Save services'));
+      await tester.pumpAndSettle();
+      expect(saved, hasLength(1));
+      expect((saved.single.$1, saved.single.$2), (gym.id, 'fit'));
+      expect(saved.single.$3, {'strength', 'personal'}, reason: 'the one they had, and the one ticked');
+      expect(tester.takeException(), isNull);
+    }
+  });
+}
+
+class _FakeCatalogue extends Fake implements ServiceCatalogueRepository {
+  _FakeCatalogue(this.saved);
+  final List<(String, String, Set<String>)> saved;
+
+  @override
+  Future<void> setVenueServices(String venueId, String categoryId, Iterable<String> offeringIds) async =>
+      saved.add((venueId, categoryId, offeringIds.toSet()));
 }

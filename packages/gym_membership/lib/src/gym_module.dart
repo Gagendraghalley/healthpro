@@ -161,28 +161,33 @@ class GymModule extends HealthProModule {
   String get memberHomeRoute => GymRoutes.my;
 
   /// A person's own pages, in the side menu under My Health Pro: My services
-  /// (the places they've joined, in full; where they start), Services (every
-  /// organisation on Health Pro, to join with their one account), and a
-  /// trainer's pages.
+  /// (the places they've joined, in full; where they start; an owner
+  /// registers there what their organisation offers), Services (every
+  /// organisation on Health Pro, to join with their one account; not for an
+  /// owner, the client's call of 13 Dec 2026), and a trainer's pages.
   @override
   List<ModuleMenuItem> playerMenuItems([WidgetRef? ref]) {
     final training = ref?.watch(myTrainingProvider).valueOrNull;
+    final owner = ref?.watch(myVenuesProvider).valueOrNull?.any((v) => v.role == 'owner') ?? false;
     return [
       // My services first: where people start (memberHomeRoute).
-      const ModuleMenuItem(
+      ModuleMenuItem(
         title: 'My services',
-        subtitle: "Every service you've joined: your package and days left, photos, where it is and its trainers",
+        subtitle: owner
+            ? "Register the services your organisation offers, and see any you've joined"
+            : "Every service you've joined: your package and days left, photos, where it is and its trainers",
         icon: Icons.fitness_center_rounded,
         art: Art3D.liftingWeights,
         route: GymRoutes.my,
       ),
-      const ModuleMenuItem(
-        title: 'Services',
-        subtitle: 'Services, pools, cycling, wellness and more near you: join any with your one account',
-        icon: Icons.travel_explore_rounded,
-        art: Art3D.magnifier,
-        route: GymRoutes.gyms,
-      ),
+      if (!owner)
+        const ModuleMenuItem(
+          title: 'Services',
+          subtitle: 'Services, pools, cycling, wellness and more near you: join any with your one account',
+          icon: Icons.travel_explore_rounded,
+          art: Art3D.magnifier,
+          route: GymRoutes.gyms,
+        ),
       if (training?.profile != null)
         ModuleMenuItem(
           title: training!.joinedPublicly ? 'Trainer profile' : 'My training',

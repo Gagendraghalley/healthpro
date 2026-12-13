@@ -979,6 +979,18 @@ class GymDetailsScreen extends ConsumerWidget {
           final facilities = gym.facilities.isEmpty
               ? null
               : GymSection(icon: Icons.checklist_rounded, title: 'Facilities', child: GymFacilities(facilities: gym.facilities));
+          // The services it ticked on My services, from the team's list.
+          final offeredIds = ref.watch(venueServicesProvider(venueId)).valueOrNull ?? const <String>{};
+          final offeredNames = [
+            for (final c in ref.watch(serviceCatalogueProvider).valueOrNull ?? const <ServiceCategory>[])
+              if (c.isActive)
+                for (final o in c.offerings)
+                  if (o.isActive && offeredIds.contains(o.id)) o.name,
+          ];
+          final servicesOffered = offeredNames.isEmpty
+              ? null
+              : GymSection(
+                  icon: Icons.playlist_add_check_rounded, title: 'Services offered', child: GymFacilities(facilities: offeredNames));
           final promoVideo = promo == null
               ? null
               : GymSection(
@@ -1069,6 +1081,7 @@ class GymDetailsScreen extends ConsumerWidget {
                         packages,
                         classes,
                         about,
+                        servicesOffered,
                         facilities,
                         contact,
                         hours,
@@ -1084,7 +1097,9 @@ class GymDetailsScreen extends ConsumerWidget {
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(flex: 3, child: _stack([facts, about, facilities, promoVideo, videos, trainers, reviews])),
+                        Expanded(
+                            flex: 3,
+                            child: _stack([facts, about, servicesOffered, facilities, promoVideo, videos, trainers, reviews])),
                         const SizedBox(width: 22),
                         Expanded(
                           flex: 2,

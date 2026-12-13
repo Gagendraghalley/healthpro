@@ -106,6 +106,75 @@ void main() {
       expect(r.message, contains('Discount: - Nu. 450'));
     });
 
+    test('a package on credit: owed until paid, then when and how', () {
+      Map<String, dynamic> json({String? paidAt}) => {
+            'payment_id': 'p',
+            'venue_id': 'g1',
+            'receipt_no': 8,
+            'paid_at': '2026-12-01T04:00:00Z',
+            'amount': 1500,
+            'method': 'credit',
+            'reference': 'Pays on the 1st',
+            'gym_name': 'Peak Fitness',
+            'member_name': 'Pema',
+            'plan_name': 'Gym',
+            if (paidAt != null) ...{'credit_paid_at': paidAt, 'credit_paid_method': 'mbob', 'credit_paid_reference': '123'},
+          };
+      final owed = Receipt.fromJson(json());
+      expect(owed.isOwed, isTrue);
+      expect(owed.lines, containsAll([('Paid by', 'Credit (pay later)'), ('Note', 'Pays on the 1st')]));
+      expect(owed.message, contains('Status: On credit: to pay'));
+      expect(owed.printed.note, 'On credit: to pay');
+      final paid = Receipt.fromJson(json(paidAt: '2026-12-05T04:00:00Z'));
+      expect(paid.isOwed, isFalse);
+      expect(paid.lines, contains(('Credit paid', '5 Dec 2026, by mBoB (JRN 123)')));
+      expect(paid.message, contains('Status: Paid'));
+    });
+
+    test('owed credit in a period: counted as Credit, and what is still owed', () {
+      Payment pay(String method, {String? paidAt, String status = 'completed'}) => Payment.fromJson({
+            'id': method + (paidAt ?? '') + status, 'venue_id': 'g1', 'module_key': gymModuleKey, 'amount': 1000,
+            'method': method, 'status': status, 'created_at': '2026-12-01T04:00:00Z', 'credit_paid_at': paidAt,
+            'credit_paid_method': paidAt == null ? null : 'cash',
+          });
+      final summary = IncomeSummary.of([
+        pay('cash'),
+        pay('credit'),
+        pay('credit', paidAt: '2026-12-02T04:00:00Z'),
+        pay('credit', status: 'refunded'),
+      ]);
+      expect(summary.total, 3000);
+      expect(summary.byMethod[PaymentMethod.credit], 2000);
+      expect(summary.owed, 1000, reason: 'the paid one and the refunded one are owed no more');
+      expect(PaymentMethod.received, isNot(contains(PaymentMethod.credit)), reason: 'nobody pays a credit off on credit');
+    });
+
+    testWidgets('selling a package on credit: the amount is what they owe, and no QR', (tester) async {
+      PackageSale? sale;
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          gymPlansProvider.overrideWith((ref, q) async => plans),
+          gymOffersProvider.overrideWith((ref, id) async => const <GymOffer>[]),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Form(child: PackageFields(venueId: 'g1', start: day(0), initialPlanId: 'p1', onChanged: (s) => sale = s)),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Credit'));
+      await tester.pumpAndSettle();
+      expect(sale?.method, PaymentMethod.credit);
+      expect(find.text('Amount on credit'), findsOneWidget);
+      expect(find.textContaining('They pay Nu. 1,500 later'), findsOneWidget);
+      expect(find.text('Note (optional)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('picking an offer sets the amount; less without one needs a reason', (tester) async {
       final form = GlobalKey<FormState>();
       PackageSale? sale;

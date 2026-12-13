@@ -482,7 +482,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final m in PaymentMethod.values)
+                    for (final m in PaymentMethod.received)
                       ChoiceChip(label: Text(m.label), selected: _method == m, onSelected: (_) => setState(() => _method = m)),
                   ],
                 ),

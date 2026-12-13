@@ -134,7 +134,9 @@ class _CounterState extends ConsumerState<_Counter> {
       showFeedback(context, "Enter the customer's phone number, e.g. 17123456.", problem: true);
       return;
     }
-    final pay = await showAppDialog<_Payment>(context: context, builder: (_) => _PayDialog(venueId: _id, cart: _cart));
+    final customer = _member?.fullName ?? (_customer.text.trim().isEmpty ? null : _customer.text.trim());
+    final pay = await showAppDialog<_Payment>(
+        context: context, builder: (_) => _PayDialog(venueId: _id, cart: _cart, customer: customer));
     if (pay == null || !mounted) return;
     setState(() => _charging = true);
     final repo = ref.read(salesRepositoryProvider);
@@ -407,7 +409,8 @@ class _DrawerButton extends StatelessWidget {
         PopupMenuItem<VoidCallback>(value: onClose, child: const _MenuRow(icon: Icons.lock_outline_rounded, label: 'Close cash drawer')),
       ],
       child: Container(
-        height: 52,
+        // As tall as the search beside it.
+        height: 48,
         padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
         decoration: BoxDecoration(
           color: ink.card,
@@ -696,7 +699,10 @@ class _ItemTile extends StatelessWidget {
           ),
           foregroundDecoration: BoxDecoration(
             borderRadius: BorderRadius.circular(r),
-            border: Border.all(color: picked ? brand.accent : brand.glassBorder, width: picked ? 1.6 : 1),
+            // In the light a softer edge: its tint, lit initials and badge already say it's picked.
+            border: Border.all(
+                color: picked ? (brand.isLight ? brand.accent.withValues(alpha: 0.6) : brand.accent) : brand.glassBorder,
+                width: picked ? 1.6 : 1),
           ),
           child: Material(
             type: MaterialType.transparency,
@@ -739,7 +745,7 @@ class _ItemTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontSize: compact ? 13 : 15,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: picked ? brand.accentText : ink.body,
                           fontFeatures: const [FontFeature.tabularFigures()])),
                 ]),
@@ -875,6 +881,27 @@ class _TicketState extends State<_Ticket> {
             Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color ?? ink.heading, fontFeatures: figures)),
           ]),
         );
+    // 'TOTAL' (and what came off) and the figure, in [soft] and [strong].
+    Widget totalRow(Color soft, Color strong) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            PosEyebrow('TOTAL', color: soft),
+            if (cart.discount > 0 && cart.discountFits) ...[
+              const SizedBox(height: 2),
+              Text('${formatNu(cart.discount)} off', style: TextStyle(fontSize: 12.5, color: soft, fontFeatures: figures)),
+            ],
+          ]),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(formatNu(cart.total),
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontSize: 26, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -0.6, color: strong, fontFeatures: figures)),
+            ),
+          ),
+        ]);
     // A small square key in the header: the bill for the customer.
     Widget headerKey({required IconData icon, required String tip, required VoidCallback? onTap}) => Tooltip(
           message: tip,
@@ -897,8 +924,13 @@ class _TicketState extends State<_Ticket> {
       decoration: BoxDecoration(
         color: ink.card,
         border: widget.till ? Border(left: BorderSide(color: brand.glassBorder)) : null,
+        // In the light a soft green lift off the keys (a grey one read as a band down its edge).
         boxShadow: widget.till
-            ? [BoxShadow(color: Colors.black.withValues(alpha: brand.isLight ? 0.06 : 0.25), blurRadius: 28, offset: const Offset(-8, 0))]
+            ? [
+                brand.isLight
+                    ? const BoxShadow(color: Color(0x1217502F), blurRadius: 24, spreadRadius: -6, offset: Offset(-6, 0))
+                    : BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 28, offset: const Offset(-8, 0)),
+              ]
             : null,
       ),
       child: Column(
@@ -914,7 +946,7 @@ class _TicketState extends State<_Ticket> {
               ],
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text('Current sale', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: ink.heading)),
+                  Text('Current sale', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: ink.heading)),
                   const SizedBox(height: 1),
                   Text(cart.isEmpty ? 'Nothing rung up yet' : '${cart.count} ${cart.count == 1 ? 'item' : 'items'}',
                       style: TextStyle(fontSize: 12.5, color: brand.muted)),
@@ -1012,7 +1044,7 @@ class _TicketState extends State<_Ticket> {
                           child: Icon(Icons.shopping_basket_outlined, size: 32, color: brand.muted),
                         ),
                         const SizedBox(height: 12),
-                        Text('No items yet', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: ink.heading)),
+                        Text('No items yet', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink.heading)),
                         const SizedBox(height: 4),
                         Text('Tap an item to add it to the sale.', textAlign: TextAlign.center, style: TextStyle(color: brand.muted)),
                       ]),
@@ -1046,36 +1078,24 @@ class _TicketState extends State<_Ticket> {
                   ]),
                 ),
                 const SizedBox(height: 10),
-                // The till's display: what's to pay.
-                PosDisplay(
-                  padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
-                  radius: 14,
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                    Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      PosEyebrow('TOTAL', color: PosDisplay.soft(context)),
-                      if (cart.discount > 0 && cart.discountFits) ...[
-                        const SizedBox(height: 2),
-                        Text('${formatNu(cart.discount)} off', style: TextStyle(fontSize: 12.5, color: PosDisplay.soft(context), fontFeatures: figures)),
-                      ],
-                    ]),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(formatNu(cart.total),
-                            maxLines: 1,
-                            style: TextStyle(
-                                fontSize: 24,
-                                height: 1.15,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.5,
-                                color: PosDisplay.strong(context),
-                                fontFeatures: figures)),
-                      ),
+                // What's to pay: the till's display in the dark; in the light a
+                // quiet well, so the Charge key under it is the one dark bar.
+                if (brand.isLight)
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                    decoration: BoxDecoration(
+                      color: LightColors.background,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: brand.glassBorder),
                     ),
-                  ]),
-                ),
+                    child: totalRow(brand.muted, brand.ink),
+                  )
+                else
+                  PosDisplay(
+                    padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
+                    radius: 14,
+                    child: totalRow(PosDisplay.soft(context), PosDisplay.strong(context)),
+                  ),
                 if (widget.till) ...[
                   const SizedBox(height: 12),
                   _ChargeButton(cart: cart, charging: widget.charging, onCharge: widget.onCharge),
@@ -1448,19 +1468,23 @@ typedef _Payment = ({PaymentMethod method, String reference, int? cashGiven});
 /// Taking the money, as a till does: the total, how they pay, then the cash
 /// handed over on a number pad (or the keyboard) with quick notes and the
 /// change to give, or the organisation's bank QR with the amount and the
-/// journal number. At a computer the pad sits beside the total.
+/// journal number. At a computer the pad sits beside the total. Credit (pay
+/// later) needs the [customer] on the ticket: who owes it.
 class _PayDialog extends StatefulWidget {
   final String venueId;
   final Cart cart;
 
-  const _PayDialog({required this.venueId, required this.cart});
+  /// The member or walk-in on the ticket, if any.
+  final String? customer;
+
+  const _PayDialog({required this.venueId, required this.cart, this.customer});
 
   @override
   State<_PayDialog> createState() => _PayDialogState();
 }
 
 class _PayDialogState extends State<_PayDialog> {
-  static const _methods = [PaymentMethod.cash, PaymentMethod.mbob, PaymentMethod.bank, PaymentMethod.other];
+  static const _methods = [PaymentMethod.cash, PaymentMethod.mbob, PaymentMethod.bank, PaymentMethod.other, PaymentMethod.credit];
 
   PaymentMethod _method = PaymentMethod.cash;
   String _given = '';
@@ -1470,6 +1494,9 @@ class _PayDialogState extends State<_PayDialog> {
   int get _total => widget.cart.total;
   int? get _cash => int.tryParse(_given);
   bool get _short => _method == PaymentMethod.cash && _cash != null && _cash! < _total;
+
+  /// Credit with nobody on the ticket to owe it.
+  bool get _nobodyOwes => _method == PaymentMethod.credit && widget.customer == null;
 
   @override
   void dispose() {
@@ -1492,7 +1519,7 @@ class _PayDialogState extends State<_PayDialog> {
       });
 
   void _done() {
-    if (_short || _finished) return;
+    if (_short || _nobodyOwes || _finished) return;
     _finished = true;
     final cash = _method == PaymentMethod.cash;
     Navigator.pop<_Payment>(context, (method: _method, reference: cash ? '' : _reference.text.trim(), cashGiven: cash ? _cash : null));
@@ -1532,7 +1559,7 @@ class _PayDialogState extends State<_PayDialog> {
     final header = Row(children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text('Take payment', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: ink.heading)),
+          Text('Take payment', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: ink.heading)),
           if (wide) Text('Choose how they pay, then complete the sale.', style: TextStyle(fontSize: 13, color: brand.muted)),
         ]),
       ),
@@ -1545,10 +1572,10 @@ class _PayDialogState extends State<_PayDialog> {
       child: _details(context, wide),
     );
     final complete = PosPrimaryButton(
-      label: 'Complete sale',
+      label: _method == PaymentMethod.credit ? 'Complete sale on credit' : 'Complete sale',
       icon: Icons.check_circle_rounded,
       height: wide ? 62 : 56,
-      onPressed: _short ? null : _done,
+      onPressed: _short || _nobodyOwes ? null : _done,
     );
     return Dialog(
       insetPadding: EdgeInsets.symmetric(horizontal: wide ? 24 : 12, vertical: wide ? 24 : 16),
@@ -1583,7 +1610,7 @@ class _PayDialogState extends State<_PayDialog> {
                               const SizedBox(height: 18),
                               const PosEyebrow('HOW THEY PAY'),
                               const SizedBox(height: 10),
-                              _methodKeys(columns: 4, height: 82),
+                              _methodKeys(columns: 5, height: 82),
                               const SizedBox(height: 18),
                               details,
                               const SizedBox(height: 16),
@@ -1642,7 +1669,7 @@ class _PayDialogState extends State<_PayDialog> {
         alignment: Alignment.centerLeft,
         child: Text(formatNu(_total),
             maxLines: 1,
-            style: TextStyle(fontSize: 46, height: 1.05, fontWeight: FontWeight.w800, letterSpacing: -1, color: strong, fontFeatures: figures)),
+            style: TextStyle(fontSize: 46, height: 1.05, fontWeight: FontWeight.w700, letterSpacing: -1.4, color: strong, fontFeatures: figures)),
       ),
       const SizedBox(height: 6),
       Text(_itemsNote, style: TextStyle(color: soft, fontFeatures: figures)),
@@ -1811,12 +1838,55 @@ class _PayDialogState extends State<_PayDialog> {
       controller: _reference,
       maxLength: 100,
       decoration: InputDecoration(
-        labelText: _method == PaymentMethod.mbob ? 'Journal number' : 'Reference',
-        helperText: _method == PaymentMethod.other ? null : 'From the payment message on their phone',
+        labelText: switch (_method) {
+          PaymentMethod.mbob => 'Journal number',
+          PaymentMethod.credit => 'Note (optional)',
+          _ => 'Reference',
+        },
+        hintText: _method == PaymentMethod.credit ? 'e.g. Pays on Friday' : null,
+        helperText: _method == PaymentMethod.other || _method == PaymentMethod.credit
+            ? null
+            : 'From the payment message on their phone',
         counterText: '',
       ),
     );
     if (_method == PaymentMethod.other) return KeyedSubtree(key: const ValueKey('other'), child: reference);
+    if (_method == PaymentMethod.credit) {
+      final tone = _nobodyOwes ? brand.danger : brand.warning;
+      return Column(
+        key: const ValueKey('credit'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
+            decoration: BoxDecoration(
+              color: tone.withValues(alpha: brand.isLight ? 0.08 : 0.12),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: tone.withValues(alpha: 0.3)),
+            ),
+            child: Row(children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: tone.withValues(alpha: brand.isLight ? 0.14 : 0.22), borderRadius: BorderRadius.circular(10)),
+                child: Icon(_nobodyOwes ? Icons.person_add_alt_rounded : Icons.schedule_rounded, size: 20, color: brand.readable(tone)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  _nobodyOwes
+                      ? 'Add the customer on the ticket first: a sale on credit needs who owes it.'
+                      : '${widget.customer} pays ${formatNu(_total)} later. It shows as owed in Receipts until it is marked paid.',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: brand.readable(tone)),
+                ),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          reference,
+        ],
+      );
+    }
     return Column(
       key: ValueKey(_method),
       crossAxisAlignment: CrossAxisAlignment.stretch,

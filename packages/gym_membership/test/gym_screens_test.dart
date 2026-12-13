@@ -66,11 +66,20 @@ final subs = [
 
 final visits = [visit('a', 0, 18), visit('a', 1, 18), visit('b', 1, 7), visit('a', 7, 18), visit('c', 2, 18)];
 
+/// The team's services list (Master data -> Services offered): one group of two.
+const fitness = ServiceCategory(id: 'fit', name: 'Fitness & Gyms', offerings: [
+  ServiceOffering(id: 'strength', categoryId: 'fit', name: 'Gym & Strength Training', description: 'Weights and cardio'),
+  ServiceOffering(id: 'personal', categoryId: 'fit', name: 'Personal Training', description: '1-on-1 coaching'),
+]);
+
 /// [userId]: who is signed in (the remembered gym is forgotten on sign-out).
-List<Override> overrides({String role = VenueRole.owner, String? userId = 'u1'}) => [
+/// [venues]: the places they run (by default [gym], with [role]).
+List<Override> overrides({String role = VenueRole.owner, String? userId = 'u1', List<MyVenue>? venues}) => [
       currentUserIdProvider.overrideWithValue(userId),
       venueAccessProvider.overrideWith((ref, id) async => VenueAccess(gym, role)),
-      myVenuesProvider.overrideWith((ref) async => [MyVenue(gym, role)]),
+      myVenuesProvider.overrideWith((ref) async => venues ?? [MyVenue(gym, role)]),
+      serviceCatalogueProvider.overrideWith((ref) async => const [fitness]),
+      venueServicesProvider.overrideWith((ref, id) async => {'strength'}),
       gymPlansProvider.overrideWith((ref, q) async => q.all ? plans : plans.where((p) => p.isActive).toList()),
       gymSubscriptionsProvider.overrideWith((ref, id) async => subs),
       gymMembersProvider.overrideWith((ref, id) async => const <GymMember>[]),

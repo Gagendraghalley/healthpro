@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../theme/welcome_theme.dart';
 import '../widgets/motion.dart';
@@ -7,12 +8,20 @@ import 'auth_layout.dart';
 /// The page of signing in, signing up and the emailed code. Opened over
 /// another page on a computer (Sign in on the Welcome page), it slides in
 /// from the right as a panel with that page dimmed behind it: a tap on the
-/// shade, Close or Esc goes back to it. Opened on its own (a link, or sent
-/// to sign in first) or on a phone, it is the whole page.
+/// shade, Close or Esc goes back to it. On a phone it is the whole page.
+/// Opened on its own on a computer (the page reloaded, a link, or sent to
+/// sign in first), [under] opens first and [location] slides in over it, as
+/// from the Welcome page; without [under], it is the whole page.
 class AuthSheetPage<T> extends Page<T> {
   final Widget child;
 
-  const AuthSheetPage({super.key, super.name, super.restorationId, required this.child});
+  /// The page to open under it when there is none (the Welcome page).
+  final String? under;
+
+  /// Its own address, with what follows the '?', to open again over [under].
+  final String? location;
+
+  const AuthSheetPage({super.key, super.name, super.restorationId, required this.child, this.under, this.location});
 
   @override
   Route<T> createRoute(BuildContext context) => AuthSheetRoute<T>(this);
@@ -20,6 +29,52 @@ class AuthSheetPage<T> extends Page<T> {
 
 class AuthSheetRoute<T> extends PageRoute<T> {
   AuthSheetRoute(AuthSheetPage<T> page) : super(settings: page);
+
+  AuthSheetPage<T> get _page => settings as AuthSheetPage<T>;
+
+  /// Alone on a computer, with a page to open under it: until it has, the
+  /// page stays blank rather than showing the whole-page form for a moment.
+  bool get _needsPage {
+    final nav = navigator;
+    return nav != null &&
+        _below == null &&
+        _page.under != null &&
+        _page.location != null &&
+        MediaQuery.sizeOf(nav.context).width >= AuthLayout.wideFrom;
+  }
+
+  var _openingUnder = false;
+
+  /// Once it shows: [AuthSheetPage.under], then itself again over it.
+  void _openUnderSoon() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_openingUnder || !isActive || !isCurrent || !_needsPage) return;
+      _openingUnder = true;
+      final router = GoRouter.of(navigator!.context);
+      final location = _page.location!;
+      router.go(_page.under!);
+      // Pushed once the page under it is in place, so it stacks over it.
+      WidgetsBinding.instance.addPostFrameCallback((_) => router.push(location));
+    });
+  }
+
+  @override
+  void didAdd() {
+    super.didAdd();
+    _openUnderSoon();
+  }
+
+  @override
+  TickerFuture didPush() {
+    _openUnderSoon();
+    return super.didPush();
+  }
+
+  @override
+  void didPopNext(Route<dynamic> nextRoute) {
+    super.didPopNext(nextRoute);
+    _openUnderSoon();
+  }
 
   /// The shade over the page behind the panel.
   static const shade = Color(0x8C050B1C);
@@ -89,6 +144,7 @@ class AuthSheetRoute<T> extends PageRoute<T> {
   @override
   Widget buildTransitions(
       BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    if (_needsPage) return ColoredBox(color: Theme.of(context).scaffoldBackgroundColor);
     if (!isSheet(context)) {
       return Theme.of(context).pageTransitionsTheme.buildTransitions<T>(this, context, animation, secondaryAnimation, child);
     }

@@ -152,7 +152,9 @@ void main() {
     final router = container.read(appRouterProvider);
     router.go(GymRoutes.membersFor('g1'));
     await pumpOnSignIn(tester);
-    expect(router.routerDelegate.currentConfiguration.uri.path, CoreRoutes.signIn, reason: 'the sign-in page');
+    // On a computer, the sign-in panel over the Welcome page (AuthSheetPage.under).
+    expect(router.routeInformationProvider.value.uri.path, CoreRoutes.signIn, reason: 'the sign-in page');
+    expect(find.text('Welcome back'), findsOneWidget);
   });
 
   testWidgets('signing in and signing up have a way back to the Welcome page', (tester) async {
@@ -161,9 +163,11 @@ void main() {
     for (final page in [CoreRoutes.signIn, CoreRoutes.signUp]) {
       router.go(page);
       await pumpOnSignIn(tester);
-      await tester.tap(find.byTooltip('Back to home'));
+      // Opened on its own on a computer: the panel over the Welcome page; Close goes back to it.
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(router.routerDelegate.currentConfiguration.uri.path, CoreRoutes.welcome, reason: page);
+      expect(find.byTooltip('Close'), findsNothing, reason: page);
     }
   });
 

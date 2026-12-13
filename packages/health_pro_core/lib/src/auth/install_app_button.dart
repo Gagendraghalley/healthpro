@@ -4,7 +4,6 @@ import '../pwa/pwa_stub.dart' if (dart.library.js_interop) '../pwa/pwa_web.dart'
 import '../theme/brand.dart';
 import '../theme/phone_size.dart';
 import '../widgets/feedback.dart';
-import 'auth_layout.dart';
 
 /// Install app, at the foot of the sign-in card (under the other ways in):
 /// Health Pro is a web app people put on
@@ -52,22 +51,69 @@ class _InstallAppButtonState extends State<InstallAppButton> {
       valueListenable: PwaInstall.changes,
       builder: (context, _, __) {
         if (PwaInstall.isInstalled) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AuthSecondaryButton(label: 'Install app', icon: Icons.install_mobile_rounded, onPressed: _install),
-              const SizedBox(height: 6),
-              Text(
-                'Put Health Pro on your home screen: it opens full screen, like an app.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: context.brand.muted, fontSize: 12.5),
-              ),
-            ],
-          ),
-        );
+        return Padding(padding: const EdgeInsets.only(top: 16), child: _InstallTile(onPressed: _install));
       },
+    );
+  }
+}
+
+/// Install app, quieter than the ways in above it: a soft tile with the
+/// phone in a mint square, what it does, and an arrow.
+class _InstallTile extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const _InstallTile({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final radius = BorderRadius.circular(16);
+    return Semantics(
+      button: true,
+      child: Material(
+        color: brand.pick(WelcomeColors.pale.withValues(alpha: 0.7), brand.card),
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: brand.pick(WelcomeColors.tan, brand.fieldBorder)),
+        ),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: radius,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: brand.pick(Colors.white, brand.accent.withValues(alpha: 0.12)),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(Icons.install_mobile_rounded, size: 21, color: brand.accentText),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Install app',
+                          style: TextStyle(fontFamily: brandFont, fontSize: 14.5, fontWeight: FontWeight.w700, color: brand.ink)),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Put Health Pro on your home screen: it opens full screen, like an app.',
+                        style: TextStyle(fontSize: 12.5, height: 1.35, color: brand.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Icon(Icons.arrow_forward_rounded, size: 19, color: brand.accentText),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

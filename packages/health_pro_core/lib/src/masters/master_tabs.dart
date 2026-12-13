@@ -19,6 +19,12 @@ const masterPages = <MasterPage>[
     permission: PlatformPermission.masters,
   ),
   (
+    label: 'Services offered',
+    icon: Icons.playlist_add_check_rounded,
+    route: CoreRoutes.adminServicesOffered,
+    permission: PlatformPermission.masters,
+  ),
+  (
     label: 'Organisations',
     icon: Icons.apartment_rounded,
     route: CoreRoutes.adminOrganisations,

@@ -159,7 +159,7 @@ class ConsoleCard extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: ink.heading),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink.heading, letterSpacing: -0.2),
                 ),
               ),
               if (trailing != null) trailing!,
@@ -241,8 +241,14 @@ class ConsoleKpi extends StatelessWidget {
     final brand = context.brand;
     final tone = themeTone(context, color);
     final radius = BorderRadius.circular(20);
-    final numberStyle =
-        TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: ink.heading, height: 1.05, letterSpacing: -0.6);
+    // Bold, drawn tight, figures all one width so a count doesn't jiggle.
+    final numberStyle = TextStyle(
+        fontSize: 30,
+        fontWeight: FontWeight.w700,
+        color: ink.heading,
+        height: 1.05,
+        letterSpacing: -0.9,
+        fontFeatures: const [FontFeature.tabularFigures()]);
     return DecoratedBox(
       decoration: BoxDecoration(borderRadius: radius, boxShadow: ink.shadow),
       child: Material(
@@ -302,9 +308,9 @@ class ConsoleKpi extends StatelessWidget {
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ink.heading),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ink.heading),
                       ),
-                      const SizedBox(height: 1),
+                      const SizedBox(height: 2),
                       Text(
                         note,
                         maxLines: 1,
@@ -371,7 +377,12 @@ class ToneBadge extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [Color.lerp(color, Colors.white, 0.22)!, color],
         ),
-        boxShadow: [BoxShadow(color: color.withValues(alpha: dark ? 0.4 : 0.3), blurRadius: 14, offset: const Offset(0, 6))],
+        // In the light a soft halo of its colour, not a band under it.
+        boxShadow: [
+          dark
+              ? BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 14, offset: const Offset(0, 6))
+              : BoxShadow(color: color.withValues(alpha: 0.24), blurRadius: 16, spreadRadius: -4, offset: const Offset(0, 6)),
+        ],
       ),
       child: Icon(icon, color: Colors.white, size: size * 0.5),
     );
@@ -1020,7 +1031,8 @@ class ConsoleShareRow extends StatelessWidget {
                 child: Text(label,
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: ink.body)),
               ),
-              Text(value, style: TextStyle(fontWeight: FontWeight.w800, color: ink.heading)),
+              Text(value,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: ink.heading, fontFeatures: const [FontFeature.tabularFigures()])),
             ],
           ),
           const SizedBox(height: 6),

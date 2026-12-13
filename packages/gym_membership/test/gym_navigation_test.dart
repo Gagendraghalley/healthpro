@@ -140,10 +140,8 @@ void main() {
       expect(inMenu(label), findsNothing, reason: "$label: the super admin's");
     }
     expect(inMenu('My dashboard'), findsNothing, reason: 'not in the menu: My Health Pro is Services and My services');
-    expect(inMenu('Services'), findsOneWidget, reason: 'every organisation on Health Pro');
-    expect(tester.getTopLeft(inMenu('My services')).dy, lessThan(tester.getTopLeft(inMenu('Services')).dy),
-        reason: 'My services first: where people start');
-    expect(inMenu('My services'), findsOneWidget, reason: "every service they've joined, in full");
+    expect(inMenu('Services'), findsNothing, reason: 'an owner has no need of Find services (the client, 13 Dec 2026)');
+    expect(inMenu('My services'), findsOneWidget, reason: 'where they register the services their place offers');
     for (final label in ['My QR code', 'My gyms', 'Notifications']) {
       expect(inMenu(label), findsNothing, reason: '$label: on the dashboard, or the bell at the top');
     }
@@ -254,6 +252,9 @@ void main() {
     }
     expect(inMenu('My dashboard'), findsNothing, reason: 'not in the menu');
     expect(inMenu('My services'), findsOneWidget, reason: "a member's own");
+    expect(inMenu('Services'), findsOneWidget, reason: 'every organisation on Health Pro, to join');
+    expect(tester.getTopLeft(inMenu('My services')).dy, lessThan(tester.getTopLeft(inMenu('Services')).dy),
+        reason: 'My services first: where people start');
     for (final label in ['My QR code', 'My gyms', 'Notifications']) {
       expect(inMenu(label), findsNothing, reason: '$label: on the dashboard, or the bell at the top');
     }

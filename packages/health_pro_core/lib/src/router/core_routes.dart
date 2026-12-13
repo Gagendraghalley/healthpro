@@ -59,6 +59,9 @@ abstract final class CoreRoutes {
 
   /// The kinds of service on Health Pro (Gym, Swimming Pool...).
   static const adminServiceTypes = '/admin/service-types';
+
+  /// The groups of services organisations offer and who offers what.
+  static const adminServicesOffered = '/admin/services-offered';
   static const adminOrganisations = '/admin/organisations';
   static const adminOrganisation = '/admin/organisations/:id';
 

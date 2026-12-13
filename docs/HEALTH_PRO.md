@@ -188,12 +188,15 @@ import only `health_pro_core`, never each other.
    working on (a switcher for people at several gyms) and its pages under small headings, as their roles allow. The
    section in use opens, others fold to one line (from 7 services, a box to find one).
 3. **Administration** for the Health Pro team. **Master data** is one entry with a tab for each master: Places,
-   Service types, Organisations, Organisation plans (`masters/master_tabs.dart`). Each tab is its own page and route
+   Service types, Services offered, Organisations, Organisation plans (`masters/master_tabs.dart`). Each tab is its own page and route
    with its own permission; a tab shows only to people who may open it, and the entry opens the first of them.
 4. The signed-in person: account, light/dark, sign out.
 
 Under **My Health Pro** the menu has only **My services** (first) and **Services** (Find services), and a trainer's
-own pages. **My dashboard** (`/my-qr`) is not in the menu (the user's call, 10 Dec 2026); the page and its route stay.
+own pages. An owner (of any branch) gets no **Services** there (client's call, 13 Dec 2026): their My services is
+where they register what their place offers (7.7), and My dashboard shows them no link to Find services (no
+Services link, no "Find a place to join"). Managers and desk staff keep it.
+**My dashboard** (`/my-qr`) is not in the menu (the user's call, 10 Dec 2026); the page and its route stay.
 
 Folded on a computer, the menu is icons; on a phone it is a drawer. Every service page shows the service and its gym
 over the title. The service's **New** menu shows only on Members and Check-in (`ServiceNav.actionsInBar`).
@@ -312,6 +315,12 @@ Suggested questions are answered by the app without the AI and don't count.
   (`show_when_empty`: card says Coming soon, or stays hidden until one place is verified), on/off. A type in use
   can't be deleted; a turned-off type is not offered for new venues or organisations (existing ones keep it).
   Changes show at once.
+- **Services offered** (migration 20261213000002; `service_categories`, `service_offerings`, `venue_services`; Admin
+  → Master data → Services offered, `masters.manage`): groups (e.g. Fitness & Gyms) and the services in each (Gym &
+  Strength Training, Personal Training...), each with a description, order and on/off. Only the Health Pro team adds
+  or renames them, so the team knows what is offered around the country; owners only tick them. A service in use can't
+  be deleted or moved to another group (turn it off instead); a turned-off one stays ticked where it was. Seeded with
+  the client's 5 groups and 19 services. A branch's ticks show on its public page as **Services offered**.
 - **The 18 seeded types** (all run by `gym_membership`): Gym, Fitness Centre, Swimming Pool, Cycling, Sports
   Facility, Wellness Centre, Yoga & Meditation, Archery, Martial Arts, Trekking & Hiking, Climbing, Racquet Sports,
   Golf, Sports Academy, Running Club, Physiotherapy & Rehab, Hot Stone Bath, Nutrition & Diet.
@@ -347,7 +356,7 @@ Everyone reads rows that are on; `masters.manage` adds, renames and turns rows o
 |---|---|---|
 | Team | `users.manage` | make accounts, give team roles, turn accounts off |
 | Team | `roles.manage` | Health Pro-wide roles and any organisation's |
-| Team | `masters.manage` | dzongkhags, gewogs, villages, service types |
+| Team | `masters.manage` | dzongkhags, gewogs, villages, service types, services offered (and who offers what) |
 | Team | `venues.verify` | approve or send back new venues |
 | Team | `modules.manage` | turn modules on/off; see modules while off |
 | Team | `organisations.manage` | create, rename, move venues between organisations |
@@ -440,6 +449,7 @@ All URLs are under `/#/`.
 | `/admin/roles`, `/admin/roles/new`, `/admin/roles/:id` | roles and permissions |
 | `/admin/masters` | Master data: Places tab (locations) |
 | `/admin/service-types` | Master data: Service types tab |
+| `/admin/services-offered` | Master data: Services offered tab (groups and services; who offers what) |
 | `/admin/organisations`, `/admin/organisations/:id` | Master data: Organisations tab; an organisation |
 | `/admin/errors` | app errors |
 | `/admin/reviews` | Health Pro reviews (members' reviews of Health Pro: show or hide) |
@@ -626,13 +636,34 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   (name, email, phone), then **What happens next** in three numbered lines, the last for their choice. The choice
   only decides where they go next (where they were going, if anywhere; else Become a trainer or Register your
   organisation; coming from Register your organisation, that's already chosen). Then a 6-digit code emailed to
-  confirm → choose your own 6-digit code (or keep using emailed codes). Sign-in says "Use your email and your 6-digit
-  code"; the side panel: one account for members, trainers and organisations. Sign in with email + code; "Email me a code instead"; "Forgot code?".
-  Continue with Google when switched on (asks for a phone once, skippable). On a computer it opens as a side panel.
+  confirm → choose your own 6-digit code (or keep using emailed codes). Sign-in says "Sign in to your Health Pro
+  account"; sign-up "Create your account"; the side panel: one account for members, trainers and organisations. Sign in with email + code; "Forgot code?" (emails a
+  code; the choose-a-code page after it can be skipped to keep signing in with emailed codes, so there is no
+  separate "Email me a code" button).
+  Continue with Google when switched on (asks for a phone once, skippable). On a computer it opens as a side panel: a bar with
+  the logo and a round Close (Back on later steps), then the form under a plain title (the app's own font, 24) and
+  its line; no icon over the title, none on the Sign in or Sign up buttons.
+  Reloaded or opened from a link on a computer, the Welcome page opens under it and the panel slides in over it
+  (`AuthSheetPage.under`); on a phone it is the whole page.
+  The code (sign-in and the emailed one) goes in six rounded boxes on a card of their own (`CodeBoxes(card: true)`,
+  "Forgot code?" or the spam hint and Send a new code at its foot; on sign-in no title or hint line, the code shown at
+  first and the show/hide eye at the end of the boxes' line). Over the boxes, a small safe dial (`CodeDial`, the user's video, in the theme's
+  colours): each digit typed spins its face (blurred while fast) to that digit under the pointer, shows it big in the
+  middle (a faint 0 before any) and lights a segment of its ring; hidden, it spins back to 0 and a dot shows; red when
+  refused. The set-code page keeps plain boxes. The sixth digit checks it (`CodeCheck`, over the
+  page so it stays as the app moves on): the page frosts, the card glides to the middle of the screen, and the digits
+  fly up, spin round and fall into a ring (a lock in its middle, risen to just under the title) under a SECURE SIGN-IN
+  label and "Verifying…"; let in, a green tick bursts out under **Login
+  successful** with a VERIFIED badge while the next page opens behind, then it fades away. A wrong code: the card
+  goes back, the digits fly back into the boxes and the message shows.
+  Reduce motion: none of it, just the check.
+  Back from Google, the same check plays in the middle of the page they go to (`CodeCheck.showAlone`): "Signing you
+  in…" with Google's G in the ring, then Login successful. The website notes Google's `?code=` before Supabase clears
+  it (`SignInReturn.noteStart` in main.dart); the apps when Google opens; a code sign-in meanwhile cancels it.
   In the light, the Welcome page's look (`WelcomeTheme`): cream fading into the photo, the logo in its own colours,
   the headline as its hero (eyebrow, last line in gold), gold step numbers, a white card with a gold top line, navy
   into blue pill buttons with an arrow, blue focus. The dark theme is as before.
-- **Install app**: at the foot of the sign-in card, under the other ways in. Android/Chrome/Edge open the install
+- **Install app**: at the foot of the sign-in card, under the other ways in, as a quiet tile (icon, one line, arrow). Android/Chrome/Edge open the install
   window; iPhone shows Share → Add to Home Screen. Hidden once installed.
 
 ### 7.2 Every signed-in person
@@ -789,17 +820,27 @@ PDF (Share PDF on a phone) and Share on WhatsApp (the invoice as a message, to a
 chooses one there, once; after that only the team changes it. Owners are told (bell, push and email): their plan when
 the team sets it, each invoice sent or cancelled, each payment received (and until when they're paid), 14, 7, 3 and 1
 days before the plan runs out, the day it does, a week after, and the day after an invoice was due unpaid.
-Check: nobody can give a permission they don't have; a gym always keeps an owner; only owners see Plan & billing.
+**Register your services** (top of My services, for whoever may edit a branch, `venue.edit`; `RegisterServicesCard`):
+choose a group (dropdown), then the place (their branch, with its town; no choice with one), then tick the services
+it provides from that group and Save services (`set_venue_services`). Below, what each branch offers, by group (tap a
+group to change it). A service that isn't listed is asked of the team, who add it (4). An owner's menu has no
+Services (Find services) and their My services doesn't show how to join a gym.
+Check: nobody can give a permission they don't have; a gym always keeps an owner; only owners see Plan & billing;
+desk staff can't tick a branch's services.
 
 ### 7.8 Health Pro admin (menu → Administration)
 
 Admin home, Overview and Modules (each module and its numbers); **Users** (new user, team roles, turn off);
 **Roles & permissions** (Health Pro-wide and "Whose roles"); **Organisations to verify**; **Master data**, a tab each for
-**Places** (dzongkhags, gewogs, villages), **Service types**, **Organisations** (service type required; move venues)
-and **Organisation plans**, each tab shown only with its permission; **Services on/off**; **App errors** (page, count, last seen);
+**Places** (dzongkhags, gewogs, villages), **Service types**, **Services offered**, **Organisations** (service type
+required; move venues) and **Organisation plans**, each tab shown only with its permission; **Services on/off**; **App errors** (page, count, last seen);
 **Health Pro reviews** (members' reviews of Health Pro, waiting first, with who wrote them: Show on welcome page or
 Hide; the "(Test)" samples say "sample, no member"). Everyone with `reviews.manage` is notified (bell and push, opens
 this page) of a new review, or a change to one already shown or hidden; not again while it still waits.
+**Services offered** (Master data tab, `masters.manage`, `/admin/services-offered`): **Groups and services** (each group
+as a card with its services and how many places offer each; add, rename, describe, order, turn off; delete only what
+no place ticks) and **Who offers what** (every branch's ticks: service, group, branch, organisation, town, "Being
+verified" until approved; a dzongkhag filter; `service_providers`).
 **Organisation plans** (Master data tab, `plans.manage`): the Welcome page's section for organisations. The section (show it or not,
 eyebrow, heading and the words of it in colour, line, button or none) and the plans in order (up/down arrows), each
 with name, who it's for, icon (or by its place), badge, price (amount and how often, Free, or Ask us), a price it was,
@@ -900,7 +941,14 @@ All dates are Bhutan dates (Asia/Thimphu), both ends included.
   after 30 days.
 
 ### 8.6 Payments
-- **At the desk:** cash, card or bank, recorded with the sale (`gym.payments`).
+- **At the desk:** mBoB, cash, bank transfer, other or **Credit**, recorded with the sale (`gym.payments`).
+- **Credit** (pay later; migration 20261213000001): a package (new, added or renewed) or a counter sale can be taken on
+  credit. It is recorded and numbered like any payment (`payments.method = 'credit'`) and counted in income, but shows
+  as **owed** (Payments & income: "Credit · owed", the owed total under How they paid) until someone opens its receipt
+  and taps **Mark as paid** (`settle_credit`: how they paid, mBoB needs the journal number; `gym.payments`, or
+  `sales.counter`/`sales.manage` for a sale). The receipt then reads "Credit paid: date, by method (reference)". The
+  member is told of a package on credit and of the payment. Check: a credit can be marked paid once; a voided or
+  refunded one can't; the audit log shows both steps.
 - **Online (member):** package + months → bank QR → JRN (`gym_claim_payment`). One claim waits at a time; a JRN pays
   once per gym (nor one the desk already recorded). Staff with `gym.payments` are told; **Confirm** starts the
   package like a desk renewal and records a bank payment with the JRN; **Not found** needs a note. An ended package
@@ -1046,6 +1094,11 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   WhatsApp goes straight to the sale's phone; with no phone on the sale, it asks for the customer's number first (or
   Choose in WhatsApp). The message is laid out as the receipt
   (number, date, customer, lines, discount, TOTAL, how it was paid, a thank-you). Not for a voided sale.
+- **Credit** (Take payment → Credit, 20261213000001): needs the customer on the ticket (a member, or a typed name),
+  since someone must owe it; the key reads Complete sale on credit, with an optional note. The sale shows "Credit ·
+  owed" (red) in Receipts and the overview's owed total until **Mark as paid** on the sale (8.6). Paid in cash, it goes
+  into the cash drawer of whoever takes it, which must be open; that drawer's expected cash counts it (`credit_cash`,
+  Credit paid in cash on closing). The WhatsApp and printed receipts say what is still to pay.
 - **Voids**, not deletes: `sales.manage` only, with a reason (3 to 300 characters); the payment becomes `refunded` and
   leaves every total.
 - **Cash drawer PINs** (20261210000002): each person opens and closes a cash drawer with their own 4-digit PIN; a sale
@@ -1072,7 +1125,7 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Accounts and people | `profiles`, `people`, `push_devices`, `push_subscriptions`, `notifications` |
 | Access | `permissions`, `roles`, `role_permissions`, `user_roles`, `organisation_role_settings`, `organisation_role_permissions` |
 | Organisations and venues | `organisations`, `venues`, `venue_staff`, `venue_types`, `venue_receipt_counters`, `reviews` |
-| Master data | `dzongkhags`, `gewogs`, `villages` |
+| Master data | `dzongkhags`, `gewogs`, `villages`, `service_categories`, `service_offerings`, `venue_services` (a branch's ticks) |
 | Platform | `app_modules`, `app_errors`, `app_reviews`, `organisation_plans`, `organisation_plans_page`, `subscription_payments`, `subscription_invoices`, `billing_settings`, `payments` (each organisation's plan is on `organisations.plan_*`) |
 | AI | `ai_questions`, `ai_public_questions`, `ai_plan_drafts` |
 | Gym: members | `gym_members`, `gym_plans`, `gym_subscriptions`, `gym_membership_pauses`, `gym_check_ins`, `gym_settings`, `gym_member_messages`, `gym_reminders_sent`, `gym_birthday_wishes_sent` |
@@ -1100,7 +1153,8 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Members | `gym_register_member`, `gym_add_membership` and `gym_renew_member` (`at_venue`: the branch paid), `gym_organisation_member`, `gym_pause_member`, `gym_resume_member`, `gym_delete_member`, `gym_person_details`, `gym_register_account_members`, `gym_activate_subscription`, `gym_package_price` |
 | Check-in | `gym_check_in_member`, `gym_check_in_by_code`, `gym_check_in_account` |
 | Joining | `gym_request_to_join`, `gym_decline_join_request`, `my_gyms`, `my_person` |
-| Payments | `gym_claim_payment`, `gym_confirm_payment_claim`, `gym_reject_payment_claim`, `gym_payment_receipt` |
+| Payments | `gym_claim_payment`, `gym_confirm_payment_claim`, `gym_reject_payment_claim`, `gym_payment_receipt`, `settle_credit` (gym and counter) |
+| Services offered | `save_service_category`, `save_service_offering`, `delete_service_category`, `delete_service_offering`, `set_venue_services` (`venue.edit`), `service_providers` (`masters.manage`) |
 | Settings and money | `gym_save_settings`, `gym_save_offer`, `gym_save_expense`, `gym_price_ranges` |
 | Enquiries and messages | `gym_save_enquiry`, `gym_note_message` |
 | Classes | `gym_save_class`, `gym_book_class`, `gym_cancel_class_booking`, `gym_class_on` |
@@ -1223,6 +1277,18 @@ doesn't change.
 
 - **Font:** Plus Jakarta Sans everywhere (`brandFont`). The Welcome page's section headings use
   Source Serif 4 Semibold (`serifFont`, `assets/fonts/SourceSerif4-SemiBold.ttf`, OFL), as the green design has them.
+- **Type scale** (`AppTheme`, both themes, 13 Dec 2026): headings Bold (700), drawn tighter as they grow (-0.1 to
+  -1.2); body text at the font's own spacing; labels and buttons SemiBold (600). Buttons are 48 tall, 15 SemiBold.
+  KPI numbers Bold with even-width figures. ExtraBold (800) is the heaviest bundled; 900 shows as 800.
+- **Light greys are cool mint** (13 Dec 2026): off switches, checkbox edges, outlines and hints carry no sand from the
+  old cream theme. Card shadows are a hairline plus a wide faint lift, never a grey lip under the card.
+- **One height in a row** (13 Dec 2026): fields and buttons are 48 tall, so a search, its sort or filter box
+  (Members, Activity log, the Counter's drawer) and its buttons line up; a field with bigger letters (Check-in's
+  code) trims its padding to stay 48. In the light the old `BrandColors.blue` always goes through `themeTone`
+  (member initials, `ServiceStat`, Check-in's cards), so no stray blue shows in the green theme.
+- **Counter, light theme** (13 Dec 2026): the ticket's total is a quiet mint well with dark figures, so the Charge
+  key under it is the one dark bar (the dark theme keeps the till display, `PosDisplay`); a picked key's edge is
+  softer; the ticket panel lifts off the keys with a soft green shadow.
 - **Colours** (`theme/brand.dart`): `BrandColors` (navy, orange, blue, green, amber, red; the dark theme) and
   `WelcomeColors`, the green logo's look (4 Dec 2026, on `main` since 8 Dec 2026, from the user's green design; the names are
   still the navy logo's: `cream` is the mint-white `#F4F9F3`, `navy` the sage forest green `#3A6B4F`, `navyDeep` the
@@ -1243,8 +1309,9 @@ doesn't change.
 - **Light theme is the default** on every device. Light-only colours go through `LightColors` / `Brand.pick`.
   **Never change dark-mode values.**
 - **Motion** (`widgets/motion.dart`): `Motion` timings, `AnimatedCount`, `HoverLift`, `FadeSlideIn` / `staggered`,
-  `LoadingSkeleton` (via `AsyncValueView`), page transitions. The side menu's open-page light slides from the old
-  line to the new one (`SideNavTile`); a bar chart's bars grow in one after another, left to right
+  `LoadingSkeleton` (via `AsyncValueView`), page transitions. The side menu's open-page light glides from the old
+  line to the new one (`SideNavTile`, `Motion.slide`): it stretches out to the new line, front edge first, and its
+  back edge catches up; a bar chart's bars grow in one after another, left to right
   (`ConsoleBarChart`). Each page builds itself up (`PageReveal`: every shell page, and Welcome, set code, add phone,
   privacy and terms; the sign-in panels slide in on their own): the whole page shows from the top down over
   `Motion.reveal`, and for that long after it opens, its data arrives (`AsyncValueView`) or another tab is picked
@@ -1420,9 +1487,10 @@ All in `supabase/migrations/`, applied in order.
 | 7 Dec | `notify_team_of_reviews` |
 | 8 Dec | `organisation_plans`, `first_organisation_plans`, `profile_theme_mode` |
 | 10 Dec | `sales_counter`, `sales_drawer_pins`, `subscription_income` |
-| 11 Dec | `organisation_billing`, `roles_by_permission`, `sales_messages_by_right`, `organisation_members`, `organisation_wording`, `sales_customers` |
+| 11 Dec | `organisation_billing`, `roles_by_permission`, `sales_messages_by_right`, `organisation_members`, `organisation_wording`, `sales_customers`, `sales_member_list` |
+| 13 Dec | `credit_payments`, `service_catalogue` |
 
-83 files. The next one takes the next timestamp after `20261211000006`.
+86 files. The next one takes the next timestamp after `20261213000002`.
 
 ---
 

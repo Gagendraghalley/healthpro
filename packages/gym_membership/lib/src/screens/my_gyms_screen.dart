@@ -24,7 +24,9 @@ import '../widgets/trainer_widgets.dart';
 /// how their package stands; the one chosen in full under them. Its photos,
 /// what it has (facilities), how to reach it, where it is, when it's open
 /// and its trainers, beside their own membership there (package, days left,
-/// member code, trainer, paying). [gymId] opens on that one.
+/// member code, trainer, paying). [gymId] opens on that one. Someone who
+/// keeps a branch's details (an owner) registers here, first, the services
+/// their organisation offers; an owner isn't shown how to join one.
 class MyGymScreen extends ConsumerStatefulWidget {
   final String? gymId;
 
@@ -45,6 +47,11 @@ class _MyGymScreenState extends ConsumerState<MyGymScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final runs = ref.watch(myVenuesProvider).valueOrNull ?? const <MyVenue>[];
+    final owner = runs.any((v) => v.role == 'owner');
+    // The branches whose services they may register.
+    final branches = [for (final v in runs) if (v.access.can(VenuePermission.edit)) v];
+    final register = branches.isEmpty ? null : RegisterServicesCard(branches: branches);
     return AppPage(
       title: 'My services',
       body: AsyncValueView<MyMemberships>(
@@ -52,7 +59,10 @@ class _MyGymScreenState extends ConsumerState<MyGymScreen> {
         onRetry: () => ref.invalidate(myMembershipsProvider),
         data: (mine) {
           if (mine.gyms.isEmpty) {
-            return ListView(padding: pagePadding(context), children: const [_HowToJoin()]);
+            return ListView(
+              padding: pagePadding(context),
+              children: [if (register != null) register, if (!owner) const _HowToJoin()],
+            );
           }
           final gym = mine.gyms.where((g) => g.venueId == _chosen).firstOrNull ?? mine.gyms.first;
           return RefreshIndicator(
@@ -64,6 +74,7 @@ class _MyGymScreenState extends ConsumerState<MyGymScreen> {
             child: ListView(
               padding: pagePadding(context),
               children: [
+                if (register != null) register,
                 _JoinedServices(gyms: mine.gyms, chosen: gym.venueId, onChoose: (id) => setState(() => _chosen = id)),
                 _MyGymDetails(key: ValueKey(gym.venueId), mine: gym),
               ],
@@ -336,6 +347,7 @@ class MyGymsDashboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final workouts = ref.watch(myClassBookingsProvider).valueOrNull ?? const <MyClassBooking>[];
+    final owner = (ref.watch(myVenuesProvider).valueOrNull ?? const <MyVenue>[]).any((v) => v.role == 'owner');
     return AsyncValueView<MyMemberships>(
       value: ref.watch(myMembershipsProvider),
       onRetry: () => ref.invalidate(myMembershipsProvider),
@@ -343,7 +355,7 @@ class MyGymsDashboard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [SkeletonBox(height: 112, radius: 20), SizedBox(height: 20), SkeletonBox(height: 240, radius: 20)],
       ),
-      data: (m) => _MyGymsBody(mine: m, workouts: workouts, today: BhutanTime.today()),
+      data: (m) => _MyGymsBody(mine: m, workouts: workouts, today: BhutanTime.today(), owner: owner),
     );
   }
 }
@@ -359,7 +371,10 @@ class _MyGymsBody extends StatelessWidget {
   final List<MyClassBooking> workouts;
   final DateTime today;
 
-  const _MyGymsBody({required this.mine, this.workouts = const [], required this.today});
+  /// They own a branch: no link to Find services (the client's call).
+  final bool owner;
+
+  const _MyGymsBody({required this.mine, this.workouts = const [], required this.today, this.owner = false});
 
   /// What they should act on, most pressing first: a payment the gym
   /// couldn't find, a package that ended or ends within a week, a gym with
@@ -614,7 +629,7 @@ class _MyGymsBody extends StatelessWidget {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink.heading, letterSpacing: -0.2),
                 ),
               ),
-              ConsoleLink(label: 'Services', onPressed: () => context.go(GymRoutes.gyms)),
+              if (!owner) ConsoleLink(label: 'Services', onPressed: () => context.go(GymRoutes.gyms)),
             ],
           ),
         ),
@@ -696,14 +711,17 @@ class _GetStarted extends ConsumerWidget {
     final ink = ConsoleInk.of(context);
     final trainer = ref.watch(myTrainingProvider).valueOrNull?.profile != null;
     final worksAtOne = (ref.watch(myGymsProvider).valueOrNull ?? const <MyVenue>[]).isNotEmpty;
+    // An owner isn't sent to Find services (the client's call).
+    final owner = (ref.watch(myVenuesProvider).valueOrNull ?? const <MyVenue>[]).any((v) => v.role == 'owner');
     final ways = [
-      (
-        Icons.how_to_reg_rounded,
-        'Member',
-        'I want to join a gym, pool, studio or wellness centre. Find one, ask to join, then check in with your QR code.',
-        'Find a place to join',
-        GymRoutes.gyms,
-      ),
+      if (!owner)
+        (
+          Icons.how_to_reg_rounded,
+          'Member',
+          'I want to join a gym, pool, studio or wellness centre. Find one, ask to join, then check in with your QR code.',
+          'Find a place to join',
+          GymRoutes.gyms,
+        ),
       if (!trainer)
         (
           Icons.sports_rounded,
@@ -721,6 +739,7 @@ class _GetStarted extends ConsumerWidget {
           CoreRoutes.registerVenue,
         ),
     ];
+    if (ways.isEmpty) return const SizedBox.shrink();
     return ConsoleCard(
       icon: Icons.rocket_launch_outlined,
       title: 'Get started',

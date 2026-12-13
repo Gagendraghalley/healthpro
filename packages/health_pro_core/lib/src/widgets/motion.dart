@@ -35,6 +35,16 @@ abstract final class Motion {
   /// Moving to another page.
   static const page = Duration(milliseconds: 280);
 
+  /// The menu's light gliding to the page picked: its front edge there first,
+  /// its back edge catching up.
+  static const slide = Duration(milliseconds: 550);
+
+  /// A sign-in code being checked (CodeCheck): the digits flying up and
+  /// spinning away into the ring that counts; then, let in, the tick and its
+  /// burst, held long enough to read before the page under it shows.
+  static const scatter = Duration(milliseconds: 1000);
+  static const celebrate = Duration(milliseconds: 1400);
+
   /// A card arriving; the next of a row [stagger] after it.
   static const card = Duration(milliseconds: 420);
   static const stagger = Duration(milliseconds: 70);

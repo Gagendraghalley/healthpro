@@ -322,7 +322,7 @@ class _Header<T> extends StatelessWidget {
       // Centred over the numbers' tiles.
       child: Center(
         child: Text('Sl. No.',
-            maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: brand.body)),
+            maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: brand.muted, letterSpacing: 0.2)),
       ),
     );
     return Container(
@@ -359,7 +359,7 @@ class _HeaderCellState<T> extends State<_HeaderCell<T>> {
       c.label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: widget.sorted ? brand.ink : brand.body),
+      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: widget.sorted ? brand.ink : brand.muted, letterSpacing: 0.2),
     );
     if (c.sortBy == null) {
       return Padding(padding: _cellPadding, child: Align(alignment: c.alignEnd ? Alignment.centerRight : Alignment.centerLeft, child: label));

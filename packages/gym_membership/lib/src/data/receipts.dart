@@ -5,6 +5,9 @@ import 'package:health_pro_core/health_pro_core.dart';
 /// who took it.
 class Receipt {
   final String paymentId;
+
+  /// The branch that took it.
+  final String? venueId;
   final int receiptNo;
   final DateTime paidAt;
   final int amount;
@@ -28,6 +31,11 @@ class Receipt {
   final String? offerName;
   final String? discountReason;
 
+  /// On credit: when it was paid, how and its reference (null while owed).
+  final DateTime? creditPaidAt;
+  final PaymentMethod? creditPaidMethod;
+  final String? creditPaidReference;
+
   const Receipt({
     required this.paymentId,
     required this.receiptNo,
@@ -50,9 +58,37 @@ class Receipt {
     this.listPrice,
     this.offerName,
     this.discountReason,
+    this.venueId,
+    this.creditPaidAt,
+    this.creditPaidMethod,
+    this.creditPaidReference,
   });
 
   bool get isRefunded => status == 'refunded';
+
+  bool get onCredit => method == PaymentMethod.credit;
+
+  /// On credit, not paid yet and not refunded.
+  bool get isOwed => onCredit && !isRefunded && creditPaidAt == null;
+
+  /// '12 Dec 2026, by mBoB (JRN 123456789)': when and how a credit was paid.
+  String? get creditPaidLine {
+    if (creditPaidAt == null) return null;
+    final how = creditPaidMethod?.label ?? 'Other';
+    final ref = creditPaidReference == null
+        ? ''
+        : creditPaidMethod == PaymentMethod.mbob || creditPaidMethod == PaymentMethod.bank
+            ? ' (JRN $creditPaidReference)'
+            : ' (Ref $creditPaidReference)';
+    return '${formatDate(BhutanTime.toBhutan(creditPaidAt!))}, by $how$ref';
+  }
+
+  /// What the paper says of the payment: Paid, On credit (owed), Refunded.
+  String get statusLabel => isRefunded
+      ? 'Refunded'
+      : isOwed
+          ? 'On credit: to pay'
+          : 'Paid';
 
   /// '- Nu. 450 (Student)', when they paid less than the full price.
   String? get discountLine {
@@ -81,8 +117,9 @@ class Receipt {
         if (planName != null) ('Package', planName!),
         if (period != null) ('Valid', period!),
         if (discountLine != null) ...[('Full price', formatNu(listPrice!)), ('Discount', discountLine!)],
-        ('Paid by', method.label),
-        if (referenceLine != null) ('Reference', referenceLine!),
+        ('Paid by', onCredit ? 'Credit (pay later)' : method.label),
+        if (referenceLine != null) (onCredit ? 'Note' : 'Reference', onCredit ? reference! : referenceLine!),
+        if (creditPaidLine != null) ('Credit paid', creditPaidLine!),
         if (receivedBy != null) ('Received by', receivedBy!),
       ];
 
@@ -98,6 +135,7 @@ class Receipt {
 
     return Receipt(
       paymentId: json['payment_id'] as String,
+      venueId: json['venue_id'] as String?,
       receiptNo: (json['receipt_no'] as num).toInt(),
       paidAt: DateTime.parse(json['paid_at'] as String),
       amount: (json['amount'] as num).toInt(),
@@ -118,6 +156,9 @@ class Receipt {
       listPrice: (json['list_price'] as num?)?.toInt(),
       offerName: text('offer_name'),
       discountReason: text('discount_reason'),
+      creditPaidAt: json['credit_paid_at'] == null ? null : DateTime.parse(json['credit_paid_at'] as String),
+      creditPaidMethod: json['credit_paid_method'] == null ? null : PaymentMethod.from(json['credit_paid_method'] as String),
+      creditPaidReference: text('credit_paid_reference'),
     );
   }
 
@@ -128,7 +169,7 @@ class Receipt {
         '',
         for (final (label, value) in lines) '$label: $value',
         'Amount: *${formatNu(amount)}*${isRefunded ? ' (refunded)' : ''}',
-        if (!isRefunded) 'Status: Paid',
+        if (!isRefunded) 'Status: $statusLabel',
         '',
         'Thank you!',
       ].join('\n');
@@ -144,7 +185,7 @@ class Receipt {
         details: lines,
         totalLabel: 'Amount',
         total: amount,
-        note: isRefunded ? 'Refunded' : null,
+        note: isRefunded || isOwed ? statusLabel : null,
       );
 
   /// The receipt as a page to print: the paper's lines, in plain HTML, under
@@ -179,7 +220,7 @@ ${printLogoImg(heightMm: 11)}<h1>${e(gymName)}</h1>${contact.isEmpty ? '' : '<di
 <div class="title"><span>RECEIPT ${e(number)}</span><span>${e(formatMoment(paidAt))}</span></div>
 <table>$rows</table>
 <div class="amount"><span>Amount</span><span>${e(formatNu(amount))}</span></div>
-${isRefunded ? '<div class="refunded">Refunded</div>' : ''}
+${isRefunded || isOwed ? '<div class="refunded">${e(statusLabel)}</div>' : ''}
 <div class="foot">Thank you! · Health Pro</div>
 </div></body></html>''';
   }

@@ -234,8 +234,10 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
                   focusNode: _codeFocus,
                   autofocus: _atCounter,
                   textCapitalization: TextCapitalization.characters,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 2),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 2),
                   decoration: InputDecoration(
+                    // 48 tall with its bigger letters, as the Check in key beside it.
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                     hintText: 'Code or phone',
                     // Short and plain, so the whole hint fits a phone's narrow box.
                     hintStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: 0, color: context.brand.muted),
@@ -480,7 +482,7 @@ class _ViewfinderState extends State<_Viewfinder> with SingleTickerProviderState
     final color = switch (state) {
       _ScanState.ok => brand.success,
       _ScanState.refused => brand.danger,
-      _ScanState.checking => BrandColors.blue,
+      _ScanState.checking => themeTone(context, BrandColors.blue),
       _ScanState.ready => brand.highlight,
     };
     final (IconData icon, String label) = switch (state) {
@@ -806,7 +808,7 @@ class _NotMemberCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    const color = BrandColors.blue;
+    final color = themeTone(context, BrandColors.blue);
     return SectionCard(
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -817,7 +819,7 @@ class _NotMemberCard extends StatelessWidget {
               CircleAvatar(
                 radius: 22,
                 backgroundColor: color.withValues(alpha: 0.12),
-                child: const Icon(Icons.person_add_alt_1_rounded, color: color),
+                child: Icon(Icons.person_add_alt_1_rounded, color: color),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -868,7 +870,7 @@ class _TrainerArrivalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    const color = BrandColors.blue;
+    final color = themeTone(context, BrandColors.blue);
     return Card(
       color: color.withValues(alpha: 0.1),
       child: Padding(

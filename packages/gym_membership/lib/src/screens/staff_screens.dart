@@ -664,8 +664,35 @@ Color methodColor(PaymentMethod m) => switch (m.value) {
       'cash' => BrandColors.green,
       'mbob' => BrandColors.blue,
       'bank' => BrandColors.navy,
+      'credit' => BrandColors.orange,
       _ => BrandColors.amber,
     };
+
+/// How a payment was made, in a list: 'Credit · owed' until a credit is paid.
+String paymentMethodText(Payment p) =>
+    p.method != PaymentMethod.credit ? p.method.label : (p.isOwed ? 'Credit · owed' : 'Credit · paid');
+
+/// Under How they paid: what of the period's credit is still owed.
+class _OwedNote extends StatelessWidget {
+  final int owed;
+
+  const _OwedNote(this.owed);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Row(
+          children: [
+            Icon(Icons.schedule_rounded, size: 16, color: context.brand.danger),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text('${formatNu(owed)} on credit still owed. Filter by Credit, open one and mark it paid.',
+                  style: TextStyle(color: context.brand.body, fontSize: 12.5)),
+            ),
+          ],
+        ),
+      );
+}
 
 /// Money received (owners and managers): the last twelve months as bars
 /// (tap one to open it), the month's total against the one before, how
@@ -1016,6 +1043,8 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                                             share: summary.byMethod[m]! /
                                                 summary.total,
                                           ),
+                                      if (summary.owed > 0)
+                                        _OwedNote(summary.owed),
                                     ],
                                   ),
                           ),
@@ -1042,6 +1071,7 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                                       value: formatNu(summary.byMethod[m]!),
                                       share: summary.byMethod[m]! / summary.total,
                                     ),
+                                if (summary.owed > 0) _OwedNote(summary.owed),
                               ],
                             ),
                     ),
@@ -1167,7 +1197,7 @@ class _PaymentsTable extends StatelessWidget {
             final carry = [
               if (!DataGrid.shows(context, 'receipt') && p.receiptNo != null)
                 'No. ${receiptNumber(p.receiptNo!)}',
-              if (!DataGrid.shows(context, 'method')) p.method.label,
+              if (!DataGrid.shows(context, 'method')) paymentMethodText(p),
               if (!DataGrid.shows(context, 'reference') && p.reference != null)
                 p.reference!,
               if (!DataGrid.shows(context, 'when')) formatMoment(p.createdAt),
@@ -1224,8 +1254,9 @@ class _PaymentsTable extends StatelessWidget {
           flex: 2,
           showFrom: 600,
           sortBy: (p) => p.method.label,
-          cell: (context, p) =>
-              StatusChip(label: p.method.label, color: methodColor(p.method)),
+          cell: (context, p) => StatusChip(
+              label: paymentMethodText(p),
+              color: p.isOwed ? brand.danger : methodColor(p.method)),
         ),
         GridColumn(
           key: 'reference',

@@ -15,10 +15,12 @@ import '../admin/app_reviews_screen.dart';
 import '../admin/organisation_plans_screen.dart';
 import '../admin/subscription_income_screen.dart';
 import '../masters/master_screens.dart';
+import '../masters/service_catalogue_screens.dart';
 import '../masters/service_type_screens.dart';
 import '../auth/auth_repository.dart';
 import '../auth/auth_screens.dart';
 import '../auth/auth_sheet.dart';
+import '../auth/code_check.dart';
 import '../auth/sign_in_return.dart';
 import '../errors/error_reporter.dart';
 import '../legal/legal_pages.dart';
@@ -35,15 +37,39 @@ import '../shell/start_page.dart';
 import '../theme/welcome_theme.dart';
 import '../venues/venue_screens.dart';
 import '../venues/venue_staff_screen.dart';
+import '../widgets/logo.dart';
 import '../widgets/motion.dart';
 import '../widgets/open_from_link.dart';
 import 'core_routes.dart';
 import 'route_guard.dart';
 
 /// A sign-in page, as go_router's own page would be but slid in from the
-/// right over the page it was opened from (AuthSheetPage).
-Page<void> _authPage(GoRouterState s, Widget child) =>
-    AuthSheetPage<void>(key: s.pageKey, name: s.name ?? s.path, restorationId: s.pageKey.value, child: child);
+/// right over the page it was opened from (AuthSheetPage); opened on its own
+/// on a computer (the page reloaded), over the Welcome page.
+Page<void> _authPage(GoRouterState s, Widget child) => AuthSheetPage<void>(
+      key: s.pageKey,
+      name: s.name ?? s.path,
+      restorationId: s.pageKey.value,
+      under: CoreRoutes.welcome,
+      location: s.uri.toString(),
+      child: child,
+    );
+
+/// Signed in with Google: "Signing you in…" with Google's 'G' in the ring,
+/// then Login successful with its tick over the page that opens, as signing
+/// in with a code shows (CodeCheck). Not with less motion.
+void _showGoogleCheck(GlobalKey<NavigatorState> navigatorKey) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final overlay = navigatorKey.currentState?.overlay;
+    if (overlay == null || !overlay.mounted || reduceMotion(overlay.context)) return;
+    CodeCheck.showAlone(
+      overlay,
+      title: 'Signing you in…',
+      message: 'Checking your Google account securely.',
+      mark: Image.asset('assets/auth/google_g.png', package: HealthProLogo.package, width: 20, height: 20),
+    ).letIn(title: 'Login successful', message: 'Welcome back. Taking you in…');
+  });
+}
 
 /// The app's router: the core's pages and every registered module's. Hash
 /// URLs on the web (/#/gyms), so links work on any static host.
@@ -75,7 +101,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final startedWithoutPage = kIsWeb && hasNonPageFragment(Uri.base);
   SignInReturn.capture();
 
+  final navigatorKey = GlobalKey<NavigatorState>();
   final router = GoRouter(
+    navigatorKey: navigatorKey,
     initialLocation: SignInReturn.hasError ? CoreRoutes.signIn : CoreRoutes.root,
     overridePlatformDefaultLocation: startedWithoutPage,
     refreshListenable: refresh,
@@ -87,6 +115,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final signedIn = auth.isLoggedIn;
       final justSignedOut = wasSignedIn && !signedIn;
       wasSignedIn = signedIn;
+      // Just back from Google, signed in: the code's check plays over the page they go to.
+      if (signedIn && SignInReturn.takeGoogle()) _showGoogleCheck(navigatorKey);
       return guardRoute(
         uri: state.uri,
         pattern: state.fullPath ?? state.uri.path,
@@ -187,6 +217,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(path: CoreRoutes.adminMasters, builder: (_, __) => const AdminMastersScreen()),
           GoRoute(path: CoreRoutes.adminServiceTypes, builder: (_, __) => const ServiceTypesScreen()),
+          GoRoute(path: CoreRoutes.adminServicesOffered, builder: (_, __) => const ServicesOfferedScreen()),
           GoRoute(path: CoreRoutes.adminOrganisations, builder: (_, __) => const AdminOrganisationsScreen()),
           GoRoute(
             path: CoreRoutes.adminOrganisation,

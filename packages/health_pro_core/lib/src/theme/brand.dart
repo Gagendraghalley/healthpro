@@ -234,18 +234,20 @@ class Brand extends ThemeExtension<Brand> {
     background: LightColors.background,
     surfaceAlt: LightColors.backgroundAlt,
     subtle: WelcomeColors.paper,
-    // The Welcome page's soft light: the cross's green at the top, gold at the foot.
+    // The Welcome page's soft light: the cross's green at the top, the logo's
+    // teal at the foot (the old theme's gold read as a stain on the mint).
     glowA: Color(0x172F9150),
-    glowB: Color(0x26C8A441),
+    glowB: Color(0x142196A2),
     // Solid mint-white once a page scrolls under the bar, as the Welcome page's.
     glass: Color(0xF0F2F6EF),
     glassBorder: LightColors.border,
     fieldBorder: LightColors.fieldBorder,
     card: LightColors.card,
-    // The Welcome page's soft green shadow.
+    // The Welcome page's soft green shadow: a hairline of contact and a wide,
+    // faint lift (a tighter, darker one showed as a grey lip under each card).
     cardShadow: [
       BoxShadow(color: Color(0x0A17502F), blurRadius: 2, offset: Offset(0, 1)),
-      BoxShadow(color: Color(0x1217502F), blurRadius: 20, spreadRadius: -4, offset: Offset(0, 8)),
+      BoxShadow(color: Color(0x0C17502F), blurRadius: 32, spreadRadius: -10, offset: Offset(0, 14)),
     ],
     ink: LightColors.ink,
     body: LightColors.body,

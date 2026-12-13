@@ -192,6 +192,26 @@ void main() {
     expect(s.items.single.name, 'Day pass');
   });
 
+  test('a sale on credit: owed until paid; its cash counts in the drawer it was paid into', () {
+    final owed = Sale.fromJson({
+      'id': 'c1', 'venue_id': _venueId, 'shift_id': 's1', 'subtotal': 80, 'total': 80, 'method': 'credit',
+      'status': 'completed', 'customer_name': 'Pema', 'payment_id': 'pay1', 'created_at': '2026-12-10T03:00:00Z',
+    });
+    expect((owed.isOwed, owed.methodText, owed.paymentId), (true, 'Credit · owed', 'pay1'));
+    expect(saleMessage('Peak Fitness', owed), contains('*To pay: Nu. 80*'));
+    final paid = Sale.fromJson({
+      'id': 'c2', 'venue_id': _venueId, 'shift_id': 's1', 'subtotal': 80, 'total': 80, 'method': 'credit',
+      'status': 'completed', 'created_at': '2026-12-10T03:00:00Z', 'credit_paid_at': '2026-12-11T03:00:00Z',
+      'credit_paid_method': 'cash',
+    });
+    expect((paid.isOwed, paid.methodText, paid.creditPaidLine), (false, 'Credit · paid', '11 Dec 2026, by Cash'));
+    expect(summarizeSales([owed, paid, sale('a', 300)]).owed, 80);
+    final shift = SalesShift.fromJson({
+      'id': 's1', 'venue_id': _venueId, 'opened_at': '2026-12-10T03:00:00Z', 'opening_cash': 500, 'credit_cash': 80,
+    });
+    expect(expectedCash(shift, [sale('a', 300), owed]), 880, reason: 'a credit sale puts no cash in; credit paid in cash does');
+  });
+
   test("a shift's drawer: what it started with and its cash sales", () {
     final shift = SalesShift(id: 's1', venueId: _venueId, openedAt: DateTime.now(), openingCash: 500);
     final sales = [
@@ -358,6 +378,43 @@ void main() {
       expect(repo.reference, '554433');
       expect(find.text('Sale recorded'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('on credit: only with the customer on the ticket, who then owes it', (tester) async {
+      for (final size in [const Size(1440, 1000), const Size(390, 844)]) {
+        final repo = _FakeRepo();
+        await show(tester, const CounterScreen(venueId: _venueId), size, repo: repo);
+        await tester.tap(find.text('Day pass').first);
+        await tester.pumpAndSettle();
+        if (size.width < 760) {
+          await tester.tap(find.text('See the sale'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Charge Nu. 250').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Credit'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('a sale on credit needs who owes it'), findsOneWidget);
+        await tester.tap(find.text('Complete sale on credit'));
+        await tester.pumpAndSettle();
+        expect(repo.cart, isNull, reason: 'nobody to owe it');
+        await tester.tap(find.byTooltip('Back to the sale'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Add customer'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.widgetWithText(TextField, 'Name (optional)'), 'Tashi');
+        await tester.tap(find.text('Charge Nu. 250').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Credit'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Tashi pays Nu. 250 later'), findsOneWidget);
+        await tester.enterText(find.widgetWithText(TextField, 'Note (optional)'), 'Pays on Friday');
+        await tester.tap(find.text('Complete sale on credit'));
+        await tester.pumpAndSettle();
+        expect((repo.method, repo.reference, repo.customerName), (PaymentMethod.credit, 'Pays on Friday', 'Tashi'));
+        expect(tester.takeException(), isNull);
+      }
     });
 
     Future<void> payCash(WidgetTester tester) async {

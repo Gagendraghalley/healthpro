@@ -120,8 +120,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _GoogleReturns
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _code = TextEditingController();
+  final _boxes = GlobalKey<CodeBoxesState>();
   bool _busy = false;
-  bool _hide = true;
+  // Shown at first, so the dial shows each digit; the eye hides it.
+  bool _hide = false;
   String? _error;
 
   /// All six digits are in: Sign in is only live then.
@@ -151,8 +153,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _GoogleReturns
   Future<void> _signIn() async {
     if (_busy) return;
     if (!_form.currentState!.validate()) return;
+    final auth = ref.read(authRepositoryProvider);
+    Future<void> signIn() => auth.signIn(email: _email.text, code: _code.text);
     await _run(() async {
-      await ref.read(authRepositoryProvider).signIn(email: _email.text, code: _code.text);
+      // Checked on the code's card: Login successful over the page as they go in.
+      final boxes = _boxes.currentState;
+      await (boxes == null
+          ? signIn()
+          : boxes.check(signIn, title: 'Login successful', message: 'Welcome back. Taking you in…'));
       if (mounted) context.go(widget.next ?? CoreRoutes.home);
     });
   }
@@ -194,7 +202,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _GoogleReturns
     return AuthLayout(
       side: AuthSide.signIn,
       title: 'Welcome back',
-      subtitle: 'Use your email and your 6-digit code',
+      subtitle: 'Sign in to your Health Pro account',
       onBack: () => context.go(CoreRoutes.welcome),
       children: [
         Form(
@@ -211,11 +219,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _GoogleReturns
                   decoration: const InputDecoration(labelText: 'Email address', prefixIcon: Icon(Icons.mail_outline_rounded)),
                   validator: Validators.email,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 14),
                 CodeBoxes(
+                  key: _boxes,
+                  card: true,
                   controller: _code,
-                  label: 'Your code',
-                  hint: 'Enter your 6-digit code to sign in',
                   hidden: _hide,
                   onToggleHidden: () => setState(() => _hide = !_hide),
                   autofillHints: const [AutofillHints.password],
@@ -223,38 +231,35 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _GoogleReturns
                   onCompleted: (_) => _signIn(),
                   onSubmitted: (_) => _signIn(),
                   validator: Validators.signInCode,
+                  footer: Center(
+                    child: TextButton(
+                      onPressed: _busy ? null : () => _sendCode(CodePurpose.resetCode),
+                      style: TextButton.styleFrom(
+                        foregroundColor: context.brand.accent,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 14),
+                      ),
+                      child: const Text('Forgot code?'),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
         ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: _busy ? null : () => _sendCode(CodePurpose.resetCode),
-            style: TextButton.styleFrom(
-              foregroundColor: context.brand.accent,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 14),
-            ),
-            child: const Text('Forgot code?'),
-          ),
-        ),
-        if (_error != null) ...[const SizedBox(height: 4), AuthError(_error!), const SizedBox(height: 14)],
+        const SizedBox(height: 14),
+        if (_error != null) ...[AuthError(_error!), const SizedBox(height: 14)],
         const SizedBox(height: 6),
-        AuthPrimaryButton(label: 'Sign in', icon: Icons.arrow_forward_rounded, busy: _busy, onPressed: _codeComplete ? _signIn : null),
-        const SizedBox(height: 22),
-        const AuthDivider(text: 'or continue with'),
-        const SizedBox(height: 18),
+        // No icon: in the light it ends in the Welcome page's arrow.
+        AuthPrimaryButton(label: 'Sign in', busy: _busy, onPressed: _codeComplete ? _signIn : null),
+        // No "Email me a code instead": Forgot code? emails one too, and its
+        // next page can be skipped to go on signing in with emailed codes.
         if (google) ...[
+          const SizedBox(height: 22),
+          const AuthDivider(text: 'or continue with'),
+          const SizedBox(height: 18),
           _GoogleButton(label: 'Continue with Google', onPressed: _busy ? null : _google),
-          const SizedBox(height: 12),
         ],
-        AuthSecondaryButton(
-          label: 'Email me a code instead',
-          icon: Icons.mark_email_read_outlined,
-          onPressed: _busy ? null : () => _sendCode(CodePurpose.signIn),
-        ),
         // Last of the ways in (until it's installed): signing in comes first.
         const InstallAppButton(),
         const SizedBox(height: 18),
@@ -359,7 +364,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _GoogleReturns
     final plan = !trainers && _plan == _Plan.trainer ? _Plan.member : _plan;
     return AuthLayout(
       side: AuthSide.join,
-      title: 'Sign Up',
+      title: 'Create your account',
       subtitle: 'Get started with Health Pro today',
       onBack: () => context.go(CoreRoutes.welcome),
       children: [
@@ -411,7 +416,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _GoogleReturns
         _NextSteps(plan: plan),
         if (_error != null) ...[const SizedBox(height: 14), AuthError(_error!)],
         const SizedBox(height: 22),
-        AuthPrimaryButton(label: 'Sign up', icon: Icons.person_add_alt_1_rounded, busy: _busy, onPressed: _submit),
+        AuthPrimaryButton(label: 'Sign up', busy: _busy, onPressed: _submit),
         if (google) ...[
           const SizedBox(height: 20),
           const AuthDivider(),
@@ -663,6 +668,7 @@ class _VerifyCodeScreenState extends ConsumerState<VerifyCodeScreen> {
   static const resendSeconds = 45;
 
   final _code = TextEditingController();
+  final _boxes = GlobalKey<CodeBoxesState>();
   bool _busy = false;
   String? _error;
   int _wait = resendSeconds;
@@ -700,7 +706,22 @@ class _VerifyCodeScreenState extends ConsumerState<VerifyCodeScreen> {
       _error = null;
     });
     try {
-      await ref.read(authRepositoryProvider).verifyCode(email: pending.email, code: _code.text);
+      final auth = ref.read(authRepositoryProvider);
+      Future<void> verify() => auth.verifyCode(email: pending.email, code: _code.text);
+      // Checked on the code's card: Login successful over the page while the
+      // next one opens behind it.
+      final boxes = _boxes.currentState;
+      await (boxes == null
+          ? verify()
+          : boxes.check(
+              verify,
+              title: 'Login successful',
+              message: switch (pending.purpose) {
+                CodePurpose.signUp => 'Welcome to Health Pro. Taking you in…',
+                CodePurpose.resetCode => 'Now choose your new sign-in code.',
+                _ => 'Welcome back. Taking you in…',
+              },
+            ));
       ref.read(pendingCodeProvider.notifier).state = null;
       if (!mounted) return;
       if (pending.choosesCode) {
@@ -747,7 +768,6 @@ class _VerifyCodeScreenState extends ConsumerState<VerifyCodeScreen> {
     }
     return AuthLayout(
       side: pending.purpose == CodePurpose.signUp ? AuthSide.join : AuthSide.signIn,
-      icon: Icons.mark_email_unread_rounded,
       title: 'Check your email',
       subtitle: 'We emailed a 6-digit code to',
       children: [
@@ -782,7 +802,10 @@ class _VerifyCodeScreenState extends ConsumerState<VerifyCodeScreen> {
         ),
         const SizedBox(height: 4),
         CodeBoxes(
+          key: _boxes,
+          card: true,
           controller: _code,
+          label: 'Enter your code',
           autofocus: true,
           autofillHints: const [AutofillHints.oneTimeCode],
           showPaste: true,
@@ -791,15 +814,22 @@ class _VerifyCodeScreenState extends ConsumerState<VerifyCodeScreen> {
             if (!_busy) _verify(pending);
           },
           onSubmitted: (_) => _verify(pending),
-        ),
-        const SizedBox(height: 12),
-        FadeSlideIn(
-          delay: const Duration(milliseconds: 700),
-          offset: 6,
-          child: Text(
-            "Can't see it? Check your spam folder.",
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: context.brand.muted),
+          // Where it may be, and another on its way, at the card's foot.
+          footer: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 6),
+              FadeSlideIn(
+                delay: const Duration(milliseconds: 700),
+                offset: 6,
+                child: Text(
+                  "Can't see it? Check your spam folder.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: context.brand.muted),
+                ),
+              ),
+              _resendLine(pending),
+            ],
           ),
         ),
         if (_error != null) ...[const SizedBox(height: 14), AuthError(_error!)],
@@ -810,58 +840,60 @@ class _VerifyCodeScreenState extends ConsumerState<VerifyCodeScreen> {
           busy: _busy,
           onPressed: () => _verify(pending),
         ),
-        const SizedBox(height: 10),
-        // The wait for another code: a ring running down; then the way to
-        // ask, popping in.
-        Center(
-          child: AnimatedSwitcher(
-            duration: Motion.of(context, Motion.page),
-            transitionBuilder: (child, a) => FadeTransition(
-              opacity: a,
-              child: ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(CurvedAnimation(parent: a, curve: Motion.pop)), child: child),
-            ),
-            child: _wait > 0
-                ? Padding(
-                    key: const ValueKey('wait'),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween(end: _wait / resendSeconds),
-                            duration: Motion.of(context, const Duration(seconds: 1)),
-                            builder: (context, v, _) => CircularProgressIndicator(
-                              value: v,
-                              strokeWidth: 2.5,
-                              color: context.brand.accent,
-                              backgroundColor: context.brand.accent.withValues(alpha: 0.15),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Send a new code in $_wait s',
-                          style: TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 14, color: context.brand.muted),
-                        ),
-                      ],
-                    ),
-                  )
-                : TextButton.icon(
-                    key: const ValueKey('ready'),
-                    onPressed: () => _resend(pending),
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text('Send a new code'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: context.brand.accent,
-                      textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 14),
-                    ),
-                  ),
-          ),
-        ),
       ],
+    );
+  }
+
+  // The wait for another code: a ring running down; then the way to ask,
+  // popping in.
+  Widget _resendLine(PendingCode pending) {
+    return Center(
+      child: AnimatedSwitcher(
+        duration: Motion.of(context, Motion.page),
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(CurvedAnimation(parent: a, curve: Motion.pop)), child: child),
+        ),
+        child: _wait > 0
+            ? Padding(
+                key: const ValueKey('wait'),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(end: _wait / resendSeconds),
+                        duration: Motion.of(context, const Duration(seconds: 1)),
+                        builder: (context, v, _) => CircularProgressIndicator(
+                          value: v,
+                          strokeWidth: 2.5,
+                          color: context.brand.accent,
+                          backgroundColor: context.brand.accent.withValues(alpha: 0.15),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Send a new code in $_wait s',
+                      style: TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 14, color: context.brand.muted),
+                    ),
+                  ],
+                ),
+              )
+            : TextButton.icon(
+                key: const ValueKey('ready'),
+                onPressed: () => _resend(pending),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Send a new code'),
+                style: TextButton.styleFrom(
+                  foregroundColor: context.brand.accent,
+                  textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+              ),
+      ),
     );
   }
 }

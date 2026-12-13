@@ -28,7 +28,9 @@
 # 80% Innovates, 20% the developer; voided, never changed) through subscription_income_test.sql, and each organisation's
 # plan, its invoices and the reminders before it runs out through organisation_billing_test.sql, and roles working by
 # their rights, never their names (a role the team makes answers join requests and is told like Manager), through
-# roles_by_permission_test.sql.
+# roles_by_permission_test.sql, and packages and counter sales on credit (owed until paid, cash into the taker's
+# drawer) through credit_test.sql, and the services organisations offer (the team's lists, each branch's ticks)
+# through service_catalogue_test.sql.
 # Needs PostgreSQL 14+ installed (brew install postgresql). Touches nothing else.
 #
 #   scripts/test_database.sh
@@ -84,5 +86,7 @@ db -f tests/database/subscription_income_test.sql 2>&1 | grep -E "ok  |FAIL|ERRO
 db -f tests/database/organisation_billing_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/organisation_members_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/roles_by_permission_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/credit_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/service_catalogue_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 echo "Applying supabase/seed.sql (local test data)"
 db -f supabase/seed.sql

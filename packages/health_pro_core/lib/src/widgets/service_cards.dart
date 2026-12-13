@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../shell/platform_shell.dart';
 import '../shell/service_nav.dart';
 import '../theme/brand.dart';
+import 'dashboard_kit.dart' show themeTone;
 import 'motion.dart';
 
 // The pieces every service's card is made of, on Overview and My services:
@@ -111,7 +112,8 @@ class ServiceStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = color ?? context.colors.tertiary;
+    // A service's colour as the theme shows it (the old blue is the light theme's own green).
+    final tint = color == null ? context.colors.tertiary : themeTone(context, color!);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(color: tint.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
@@ -124,7 +126,13 @@ class ServiceStat extends StatelessWidget {
             child: AnimatedCount(
               value: value,
               format: format ?? AnimatedCount.whole,
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.colors.onSurface, height: 1.15),
+              style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: context.colors.onSurface,
+                  height: 1.15,
+                  letterSpacing: -0.4,
+                  fontFeatures: const [FontFeature.tabularFigures()]),
             ),
           ),
           const SizedBox(height: 2),

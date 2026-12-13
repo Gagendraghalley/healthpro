@@ -174,7 +174,8 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
         for (final p in people) CheckedPopupMenuItem(value: p, checked: _by == p, child: Text(p)),
       ],
       child: Container(
-        height: 52,
+        // As tall as the search beside it.
+        height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: context.brand.card,

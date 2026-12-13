@@ -9,6 +9,8 @@ import '../widgets/feedback.dart';
 import '../widgets/logo.dart';
 import '../widgets/motion.dart';
 import 'auth_sheet.dart';
+import 'code_check.dart';
+import 'code_dial.dart';
 
 /// What the photo says beside the form: Health Pro's perks in a bar along
 /// the foot (signing in), or a welcome with a short list of them (joining).
@@ -25,9 +27,6 @@ class AuthLayout extends StatelessWidget {
   final String? subtitle;
   final List<Widget> children;
 
-  /// The mark over the title in the panel; else one for signing in or joining.
-  final IconData? icon;
-
   /// Where the back button goes. Given, the button always shows (signing in
   /// and up go back to the Welcome page); else it shows only when there is
   /// a page to go back to, and goes there.
@@ -40,7 +39,6 @@ class AuthLayout extends StatelessWidget {
     this.subtitle,
     required this.children,
     this.onBack,
-    this.icon,
   });
 
   /// The photo behind every sign-in page (assets/PHOTO_CREDITS.md): save
@@ -89,27 +87,17 @@ class AuthLayout extends StatelessWidget {
         FadeSlideIn(
           delay: const Duration(milliseconds: 120),
           offset: 12,
-          // The Welcome page's polished heading in the light.
-          child: context.brand.isLight
-              ? WelcomeHeading(title, size: 30)
-              : Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 30,
-                    height: 1.15,
-                    letterSpacing: -0.6,
-                    fontWeight: FontWeight.w800,
-                    color: context.brand.ink,
-                  ),
-                ),
+          child: Text(
+            title,
+            style: TextStyle(fontSize: 24, height: 1.2, letterSpacing: -0.3, fontWeight: FontWeight.w700, color: context.brand.ink),
+          ),
         ),
         if (subtitle != null) ...[
           const SizedBox(height: 8),
           FadeSlideIn(
             delay: const Duration(milliseconds: 180),
             offset: 12,
-            child: Text(subtitle!,
-                style: TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w500, color: context.brand.muted)),
+            child: Text(subtitle!, style: TextStyle(fontSize: 14, height: 1.4, color: context.brand.muted)),
           ),
         ],
         const SizedBox(height: 26),
@@ -206,10 +194,11 @@ class AuthLayout extends StatelessWidget {
   }
 
   /// The panel down the right: a bar along the top with Back (to the step
-  /// under it) and Close, then the mark, the title and the form on
-  /// white.
+  /// under it), the logo and Close, then the mark, the title and the form
+  /// on the paper, a soft green light at its top in the light.
   Widget _sheet(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final brand = context.brand;
     return Container(
       width: sheetWidth,
       decoration: BoxDecoration(
@@ -217,59 +206,58 @@ class AuthLayout extends StatelessWidget {
       ),
       child: Scaffold(
         // On the Welcome page's cream in the light, its white fields standing out as its search does.
-        backgroundColor: context.brand.pick(WelcomeColors.cream, context.colors.surface),
-        body: SafeArea(
-          child: _AuthInputs(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  height: 64,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
-                  child: Row(
-                    children: [
-                      if (AuthSheetRoute.hasStepBehind(context))
-                        IconButton(
-                          tooltip: 'Back',
-                          color: context.brand.ink,
-                          icon: const Icon(Icons.arrow_back_rounded),
-                          onPressed: () => Navigator.of(context).maybePop(),
+        backgroundColor: brand.pick(WelcomeColors.cream, context.colors.surface),
+        body: Stack(
+          children: [
+            if (!dark) const Positioned(right: -170, top: -190, child: WelcomeGlow(color: Color(0x242F9150), size: 460)),
+            SafeArea(
+              child: _AuthInputs(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      height: 68,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(color: brand.pick(brand.ink.withValues(alpha: 0.07), Theme.of(context).dividerColor)),
                         ),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: 'Close',
-                        color: context.brand.ink,
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => AuthSheetRoute.close(context),
                       ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(32, 44, 32, 32),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        FadeSlideIn(
-                          offset: 12,
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: _SheetMark(
-                              icon: icon ?? (side == AuthSide.join ? Icons.person_add_alt_1_rounded : Icons.lock_person_rounded),
+                      child: Row(
+                        children: [
+                          if (AuthSheetRoute.hasStepBehind(context)) ...[
+                            _SheetBarButton(
+                              tooltip: 'Back',
+                              icon: Icons.arrow_back_rounded,
+                              onPressed: () => Navigator.of(context).maybePop(),
                             ),
+                            const SizedBox(width: 10),
+                          ] else
+                            const SizedBox(width: 16),
+                          const HealthProLogo(height: 40),
+                          const Spacer(),
+                          _SheetBarButton(
+                            tooltip: 'Close',
+                            icon: Icons.close_rounded,
+                            onPressed: () => AuthSheetRoute.close(context),
                           ),
-                        ),
-                        const SizedBox(height: 28),
-                        _form(context),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(32, 32, 32, 32),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [_form(context)],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -924,34 +912,27 @@ class _Steps extends StatelessWidget {
   }
 }
 
-/// The panel's mark over its title: the step's icon in the brand's orange,
-/// a small soft bubble of it at its shoulder.
-class _SheetMark extends StatelessWidget {
+/// Back and Close on the panel's bar: a soft round button.
+class _SheetBarButton extends StatelessWidget {
+  final String tooltip;
   final IconData icon;
+  final VoidCallback onPressed;
 
-  const _SheetMark({required this.icon});
+  const _SheetBarButton({required this.tooltip, required this.icon, required this.onPressed});
 
   @override
   Widget build(BuildContext context) {
-    final accent = context.brand.accent;
-    // In the light, the Welcome page's gold for the bubble.
-    final bubble = context.brand.pick(WelcomeColors.gold.withValues(alpha: 0.4), accent.withValues(alpha: 0.22));
-    return SizedBox(
-      width: 60,
-      height: 54,
-      child: Stack(
-        children: [
-          Positioned(
-            right: 0,
-            top: 0,
-            child: Container(
-              width: 26,
-              height: 22,
-              decoration: BoxDecoration(color: bubble, borderRadius: BorderRadius.circular(6)),
-            ),
-          ),
-          Positioned(left: 0, bottom: 0, child: Icon(icon, size: 46, color: accent)),
-        ],
+    final brand = context.brand;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 21),
+      style: IconButton.styleFrom(
+        foregroundColor: brand.ink,
+        backgroundColor: brand.pick(brand.ink.withValues(alpha: 0.045), Colors.transparent),
+        side: brand.isLight ? BorderSide(color: brand.ink.withValues(alpha: 0.06)) : null,
+        fixedSize: const Size.square(40),
+        minimumSize: const Size.square(40),
       ),
     );
   }
@@ -1038,24 +1019,28 @@ class AuthPrimaryButton extends StatelessWidget {
     final accent = context.brand.accent;
     final light = context.brand.isLight;
     final radius = BorderRadius.circular(light ? 27 : 14);
-    // Faded while there's nothing to press yet (not while it's working); a
-    // light sweeping across it once the page has arrived.
+    final ready = busy || onPressed != null;
+    // Faded, flat, while there's nothing to press yet (not while it's
+    // working); a light sweeping across it once the page has arrived.
     return AnimatedOpacity(
-      opacity: busy || onPressed != null ? 1 : 0.45,
+      opacity: ready ? 1 : 0.5,
       duration: Motion.of(context, Motion.hover),
       child: Pressable(
         enabled: !busy && onPressed != null,
         child: _Sheen(
           delay: const Duration(milliseconds: 1100),
-          child: DecoratedBox(
+          child: AnimatedContainer(
+            duration: Motion.of(context, Motion.hover),
             decoration: BoxDecoration(
               borderRadius: radius,
               gradient: light
                   ? WelcomeColors.brand
                   : LinearGradient(colors: [context.brand.themedShade(const Color(0xFFFF8A3D)), accent]),
+              // A fine light edge in the light, as the panel's mark has.
+              border: light ? Border.all(color: Colors.white.withValues(alpha: 0.14)) : null,
               boxShadow: [
                 BoxShadow(
-                  color: (light ? WelcomeColors.blue : accent).withValues(alpha: light ? 0.3 : 0.38),
+                  color: (light ? WelcomeColors.blue : accent).withValues(alpha: ready ? (light ? 0.3 : 0.38) : 0),
                   blurRadius: 24,
                   spreadRadius: -8,
                   offset: const Offset(0, 12),
@@ -1112,13 +1097,20 @@ class CodeEye extends StatelessWidget {
   final bool hidden;
   final VoidCallback onPressed;
 
-  const CodeEye({super.key, required this.hidden, required this.onPressed});
+  /// Smaller ([compactSize] square), to sit at the end of the boxes' line.
+  final bool compact;
+  static const compactSize = 40.0;
+
+  const CodeEye({super.key, required this.hidden, required this.onPressed, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: hidden ? 'Show code' : 'Hide code',
       onPressed: onPressed,
+      padding: compact ? EdgeInsets.zero : null,
+      constraints: compact ? const BoxConstraints.tightFor(width: compactSize, height: compactSize) : null,
+      style: compact ? IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap) : null,
       icon: AnimatedSwitcher(
         duration: Motion.of(context, Motion.hover),
         transitionBuilder: (child, a) => FadeTransition(
@@ -1134,6 +1126,8 @@ class CodeEye extends StatelessWidget {
 /// A code typed into boxes, one digit each: the 6-digit sign-in code, or
 /// the 6-digit code from an email. One unseen field under the boxes takes
 /// the typing, so pasting and the keyboard's code suggestion fill them all.
+/// Rounded squares, the one waiting glowing. In a [card], the code is
+/// checked with [CodeBoxesState.check] (CodeCheck).
 class CodeBoxes extends StatefulWidget {
   final TextEditingController controller;
 
@@ -1143,7 +1137,7 @@ class CodeBoxes extends StatefulWidget {
   /// Above the boxes; with [onToggleHidden], the eye sits at its right.
   final String? label;
 
-  /// A quieter line under [label] ("Enter your 6-digit code to sign in").
+  /// A quieter line under [label].
   final String? hint;
 
   /// Dots instead of the digits.
@@ -1167,6 +1161,11 @@ class CodeBoxes extends StatefulWidget {
   /// A Paste code button under the boxes, for a code from an email (phones
   /// have no other way to paste into the boxes).
   final bool showPaste;
+
+  /// On a card of its own: [label] and [hint] centred at its top, the boxes
+  /// in the middle with room round them, [footer] at its foot.
+  final bool card;
+  final Widget? footer;
 
   /// A whole code in [text] ("895955", "895 955", "8-9-5-9-5-5", or inside
   /// a sentence), else every digit in it.
@@ -1192,13 +1191,47 @@ class CodeBoxes extends StatefulWidget {
     this.onSubmitted,
     this.refused = false,
     this.showPaste = false,
+    this.card = false,
+    this.footer,
   });
 
   @override
-  State<CodeBoxes> createState() => _CodeBoxesState();
+  State<CodeBoxes> createState() => CodeBoxesState();
 }
 
-class _CodeBoxesState extends State<CodeBoxes> with TickerProviderStateMixin {
+class CodeBoxesState extends State<CodeBoxes> with TickerProviderStateMixin {
+  /// The row of boxes, for CodeCheck to lift the digits out of.
+  final _row = GlobalKey();
+
+  /// Checks the code with [action] over the page (CodeCheck): the digits fly
+  /// out and spin away into a ring counting while it's checked; let in, a
+  /// green tick bursts out under [title] and [message] while what [action]'s
+  /// caller opens next shows behind it. Refused, the digits fly back into
+  /// their boxes and [action]'s error goes on to the caller. Off a [card], or
+  /// with less motion, just [action].
+  Future<void> check(Future<void> Function() action, {required String title, required String message}) async {
+    final card = context.findRenderObject(), row = _row.currentContext?.findRenderObject();
+    if (!widget.card || reduceMotion(context) || card is! RenderBox || row is! RenderBox || !card.hasSize || !row.hasSize) {
+      return action();
+    }
+    final text = widget.controller.text;
+    final run = CodeCheck.show(
+      context,
+      card: card,
+      row: row,
+      digits: [for (var i = 0; i < widget.length; i++) i < text.length ? (widget.hidden ? '•' : text[i]) : ''],
+      label: widget.label ?? '',
+      hint: widget.hint,
+    );
+    try {
+      await action();
+    } catch (_) {
+      await run.refuse();
+      rethrow;
+    }
+    run.letIn(title: title, message: message);
+  }
+
   FocusNode? _ownFocus;
   FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
 
@@ -1222,7 +1255,8 @@ class _CodeBoxesState extends State<CodeBoxes> with TickerProviderStateMixin {
   }
 
   @override
-  void didUpdateWidget(CodeBoxes old) {
+  void didUpdateWidget(CodeBoxes oldWidget) {
+    final old = oldWidget;
     super.didUpdateWidget(old);
     if (old.controller != widget.controller) {
       old.controller.removeListener(_changed);
@@ -1271,32 +1305,29 @@ class _CodeBoxesState extends State<CodeBoxes> with TickerProviderStateMixin {
         _error = error;
         // The box the next digit goes in (the last one once they're full).
         final active = _focus.hasFocus ? text.length.clamp(0, widget.length - 1) : -1;
-        return Column(
+        final card = widget.card;
+        final title = label == null ? null : Text(label, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: brand.ink));
+        // On a card, the eye at the end of the boxes' line.
+        final inlineEye = card && widget.onToggleHidden != null;
+        final eye = widget.onToggleHidden == null
+            ? null
+            : CodeEye(hidden: widget.hidden, onPressed: widget.onToggleHidden!, compact: inlineEye);
+        final column = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (label != null)
+            if (title != null)
               SizedBox(
-                height: 40,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: brand.ink),
-                      ),
-                    ),
-                    if (widget.onToggleHidden != null)
-                      CodeEye(hidden: widget.hidden, onPressed: widget.onToggleHidden!),
-                  ],
-                ),
+                height: CodeCheck.titleHeight,
+                // On a card, centred.
+                child: card ? Center(child: title) : Row(children: [Expanded(child: title), if (eye != null) eye]),
               ),
             if (widget.hint != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: Text(widget.hint!, style: TextStyle(fontSize: 13, color: brand.muted)),
+                child: Text(widget.hint!, textAlign: card ? TextAlign.center : null, style: TextStyle(fontSize: 13, color: brand.muted)),
               ),
-            if (label != null || widget.hint != null) const SizedBox(height: 10),
+            if (!card && (label != null || widget.hint != null)) const SizedBox(height: 10),
             Semantics(
               label: label ?? '${widget.length}-digit code',
               textField: true,
@@ -1307,139 +1338,175 @@ class _CodeBoxesState extends State<CodeBoxes> with TickerProviderStateMixin {
                   // Asked for again, so the keyboard comes back if it was put away.
                   SystemChannels.textInput.invokeMethod<void>('TextInput.show');
                 },
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: Opacity(
-                          opacity: 0,
-                          child: TextField(
-                            controller: widget.controller,
-                            focusNode: _focus,
-                            autofocus: widget.autofocus,
-                            keyboardType: TextInputType.number,
-                            maxLength: widget.length,
-                            showCursor: false,
-                            enableInteractiveSelection: false,
-                            autofillHints: widget.autofillHints,
-                            textInputAction: widget.textInputAction,
-                            inputFormatters: [_CodeFormatter(widget.length)],
-                            decoration: const InputDecoration(counterText: ''),
-                            onChanged: (v) {
-                              if (field.hasError) field.validate();
-                              if (v.length == widget.length) widget.onCompleted?.call(v);
-                            },
-                            onSubmitted: widget.onSubmitted,
+                child: SizedBox(
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: Opacity(
+                            opacity: 0,
+                            child: TextField(
+                              controller: widget.controller,
+                              focusNode: _focus,
+                              autofocus: widget.autofocus,
+                              keyboardType: TextInputType.number,
+                              maxLength: widget.length,
+                              showCursor: false,
+                              enableInteractiveSelection: false,
+                              autofillHints: widget.autofillHints,
+                              textInputAction: widget.textInputAction,
+                              inputFormatters: [_CodeFormatter(widget.length)],
+                              decoration: const InputDecoration(counterText: ''),
+                              onChanged: (v) {
+                                if (field.hasError) field.validate();
+                                if (v.length == widget.length) widget.onCompleted?.call(v);
+                              },
+                              onSubmitted: widget.onSubmitted,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    LayoutBuilder(
-                      builder: (context, box) {
-                        // Round, spread across the width, at least [gap] apart.
-                        const gap = 8.0;
-                        final size = ((box.maxWidth - gap * (widget.length - 1)) / widget.length).clamp(38.0, 64.0);
-                        // White, as a field waiting to be filled, with its edge and
-                        // soft drop (filled with the page's pale green they looked
-                        // turned off). The dark theme's card as before.
-                        final fill = brand.card;
-                        // Shaking when refused; each box bobbing in turn once
-                        // they're all filled.
-                        return AnimatedBuilder(
-                          animation: Listenable.merge([_shake, _done]),
-                          builder: (context, _) {
-                            final s = _shake.value;
-                            final shake = s == 0 || s == 1 ? 0.0 : math.sin(s * math.pi * 6) * 10 * (1 - s);
-                            double bob(int i) {
-                              final d = _done.value;
-                              if (d == 0 || d == 1) return 1;
-                              final t = ((d - i * 0.09) / 0.45).clamp(0.0, 1.0);
-                              return 1 + 0.1 * math.sin(t * math.pi);
-                            }
+                      LayoutBuilder(
+                        builder: (context, box) {
+                          // Rounded squares side by side in the middle, [gap] apart
+                          // (and the eye after them, when it's on their line); a
+                          // little smaller on a card, under the dial.
+                          final gap = box.maxWidth < 300 ? 6.0 : (card ? 8.0 : 10.0);
+                          final room = box.maxWidth - (inlineEye ? CodeEye.compactSize + gap : 0);
+                          final size = ((room - gap * (widget.length - 1)) / widget.length).clamp(28.0, card ? 44.0 : 54.0);
+                          // A touch darker than the card in the light, as a field
+                          // waiting to be filled, with its edge and soft drop. The
+                          // dark theme's card as before.
+                          final fill = brand.pick(Color.alphaBlend(brand.ink.withValues(alpha: 0.025), brand.card), brand.card);
+                          // Shaking when refused; each box bobbing in turn once
+                          // they're all filled.
+                          final boxes = AnimatedBuilder(
+                            animation: Listenable.merge([_shake, _done]),
+                            builder: (context, _) {
+                              final s = _shake.value;
+                              final shake = s == 0 || s == 1 ? 0.0 : math.sin(s * math.pi * 6) * 10 * (1 - s);
+                              double bob(int i) {
+                                final d = _done.value;
+                                if (d == 0 || d == 1) return 1;
+                                final t = ((d - i * 0.09) / 0.45).clamp(0.0, 1.0);
+                                return 1 + 0.1 * math.sin(t * math.pi);
+                              }
 
-                            return Transform.translate(
-                              offset: Offset(shake, 0),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  for (var i = 0; i < widget.length; i++) ...[
-                                    // Arriving one after another.
-                                    PopIn(
-                                      delay: Duration(milliseconds: 260 + 55 * i),
-                                      child: Transform.scale(
-                                        scale: bob(i),
-                                        child: AnimatedContainer(
-                                          duration: Motion.of(context, Motion.hover),
-                                          curve: Motion.ease,
-                                          width: size,
-                                          height: size,
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            // Filled ones warm a little; the one waiting glows.
-                                            color: i < text.length ? Color.alphaBlend(brand.accent.withValues(alpha: 0.07), fill) : fill,
-                                            border: Border.all(
-                                              color: error != null
-                                                  ? brand.danger
-                                                  : i == active
-                                                      ? brand.accent
-                                                      : i < text.length
-                                                          ? brand.accent.withValues(alpha: 0.45)
-                                                          : brand.fieldBorder,
-                                              width: i == active ? 1.8 : 1,
-                                            ),
-                                            // A soft drop under each in the light.
-                                            boxShadow: i == active && error == null
-                                                ? [BoxShadow(color: brand.accent.withValues(alpha: 0.24), blurRadius: 14, spreadRadius: 1)]
-                                                : [
-                                                    BoxShadow(
-                                                        color: brand.pick(const Color(0x1417243B), Colors.transparent),
-                                                        blurRadius: 6,
-                                                        offset: const Offset(0, 2)),
-                                                  ],
-                                          ),
-                                          // Each digit popping in as it's typed;
-                                          // the waiting box showing where it goes.
-                                          child: AnimatedSwitcher(
-                                            duration: Motion.of(context, Motion.dropdown),
-                                            transitionBuilder: (child, a) => FadeTransition(
-                                              opacity: a,
-                                              child: ScaleTransition(
-                                                scale: Tween(begin: 0.4, end: 1.0).animate(CurvedAnimation(parent: a, curve: Motion.pop)),
-                                                child: child,
+                              return Transform.translate(
+                                offset: Offset(shake, 0),
+                                child: Row(
+                                  key: _row,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (var i = 0; i < widget.length; i++) ...[
+                                      if (i > 0) SizedBox(width: gap),
+                                      // Arriving one after another.
+                                      PopIn(
+                                        delay: Duration(milliseconds: 260 + 55 * i),
+                                        child: Transform.scale(
+                                          scale: bob(i),
+                                          child: AnimatedContainer(
+                                            duration: Motion.of(context, Motion.hover),
+                                            curve: Motion.ease,
+                                            width: size,
+                                            height: size,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              borderRadius: BorderRadius.circular(size * 0.26),
+                                              // Filled ones warm a little; the one waiting glows.
+                                              color: i < text.length ? Color.alphaBlend(brand.accent.withValues(alpha: 0.07), fill) : fill,
+                                              border: Border.all(
+                                                color: error != null
+                                                    ? brand.danger
+                                                    : i == active
+                                                        ? brand.accent
+                                                        : i < text.length
+                                                            ? brand.accent.withValues(alpha: 0.45)
+                                                            : brand.fieldBorder,
+                                                width: i == active ? 1.8 : 1,
                                               ),
+                                              // The waiting one glowing, filled ones a little;
+                                              // a soft drop under the rest in the light.
+                                              boxShadow: i == active && error == null
+                                                  ? [BoxShadow(color: brand.accent.withValues(alpha: 0.32), blurRadius: 18, spreadRadius: 1)]
+                                                  : i < text.length && error == null
+                                                  ? [BoxShadow(color: brand.accent.withValues(alpha: 0.12), blurRadius: 10, offset: const Offset(0, 2))]
+                                                  : [
+                                                      BoxShadow(
+                                                          color: brand.pick(const Color(0x1417243B), Colors.transparent),
+                                                          blurRadius: 6,
+                                                          offset: const Offset(0, 2)),
+                                                    ],
                                             ),
-                                            child: i < text.length
-                                                ? Text(
-                                                    widget.hidden ? '•' : text[i],
-                                                    key: ValueKey('$i ${widget.hidden ? '•' : text[i]}'),
-                                                    style: TextStyle(fontSize: (size * 0.42).clamp(18.0, 24.0), fontWeight: FontWeight.w800, color: brand.ink),
-                                                  )
-                                                : i == active
-                                                    ? Container(
-                                                        key: const ValueKey('caret'),
-                                                        width: 2.5,
-                                                        height: size * 0.38,
-                                                        decoration: BoxDecoration(
-                                                          color: brand.accent,
-                                                          borderRadius: BorderRadius.circular(2),
-                                                        ),
-                                                      )
-                                                    : const SizedBox.shrink(key: ValueKey('empty')),
+                                            // Each digit popping in as it's typed;
+                                            // the waiting box showing where it goes.
+                                            child: AnimatedSwitcher(
+                                              duration: Motion.of(context, Motion.dropdown),
+                                              transitionBuilder: (child, a) => FadeTransition(
+                                                opacity: a,
+                                                child: ScaleTransition(
+                                                  scale: Tween(begin: 0.4, end: 1.0).animate(CurvedAnimation(parent: a, curve: Motion.pop)),
+                                                  child: child,
+                                                ),
+                                              ),
+                                              child: i < text.length
+                                                  ? Text(
+                                                      widget.hidden ? '•' : text[i],
+                                                      key: ValueKey('$i ${widget.hidden ? '•' : text[i]}'),
+                                                      style: TextStyle(fontSize: (size * 0.42).clamp(18.0, 24.0), fontWeight: FontWeight.w800, color: brand.ink),
+                                                    )
+                                                  : i == active
+                                                      ? Container(
+                                                          key: const ValueKey('caret'),
+                                                          width: 2.5,
+                                                          height: size * 0.38,
+                                                          decoration: BoxDecoration(
+                                                            color: brand.accent,
+                                                            borderRadius: BorderRadius.circular(2),
+                                                          ),
+                                                        )
+                                                      : const SizedBox.shrink(key: ValueKey('empty')),
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
+                                    ],
                                   ],
-                                ],
+                                ),
+                              );
+                            },
+                          );
+                          final line = inlineEye ? Row(mainAxisSize: MainAxisSize.min, children: [boxes, SizedBox(width: gap), eye!]) : boxes;
+                          if (!card) return line;
+                          // On a card, the dial over them, shaking with them when refused.
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SizedBox(height: 8),
+                              AnimatedBuilder(
+                                animation: _shake,
+                                builder: (context, child) {
+                                  final s = _shake.value;
+                                  return Transform.translate(offset: Offset(s == 0 || s == 1 ? 0 : math.sin(s * math.pi * 6) * 10 * (1 - s), 0), child: child);
+                                },
+                                child: CodeDial(
+                                  text: text,
+                                  length: widget.length,
+                                  size: (box.maxWidth * 0.42).clamp(144.0, 164.0),
+                                  hidden: widget.hidden,
+                                  focused: _focus.hasFocus,
+                                  refused: error != null || widget.refused,
+                                ),
                               ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ],
+                              const SizedBox(height: 16),
+                              line,
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1463,7 +1530,13 @@ class _CodeBoxesState extends State<CodeBoxes> with TickerProviderStateMixin {
                   ),
                 ),
               ),
+            if (widget.footer != null) widget.footer!,
           ],
+        );
+        if (!card) return column;
+        return DecoratedBox(
+          decoration: codeCardDecoration(brand),
+          child: Padding(padding: CodeCheck.padding, child: column),
         );
       },
     );
@@ -1538,21 +1611,30 @@ class AuthSecondaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
+    final radius = BorderRadius.circular(brand.isLight ? 26 : 14);
     return Pressable(
       enabled: onPressed != null,
-      child: OutlinedButton.icon(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(52),
-          backgroundColor: brand.card,
-          foregroundColor: brand.pick(WelcomeColors.navy, Colors.white),
-          side: BorderSide(color: brand.fieldBorder),
-          // The Welcome page's pill in the light.
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(brand.isLight ? 26 : 14)),
-          textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w600, fontSize: 15),
+      // In the light, lifted a touch off the paper.
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: brand.isLight ? const [BoxShadow(color: Color(0x0F0C1C18), blurRadius: 10, offset: Offset(0, 3))] : null,
         ),
-        icon: leading ?? Icon(icon, size: 21, color: brand.accent),
-        label: Text(label),
+        child: OutlinedButton.icon(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(52),
+            backgroundColor: brand.card,
+            // Ink in the light: the colour is the main button's.
+            foregroundColor: brand.pick(brand.ink, Colors.white),
+            side: BorderSide(color: brand.fieldBorder),
+            // The Welcome page's pill in the light.
+            shape: RoundedRectangleBorder(borderRadius: radius),
+            textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w600, fontSize: 15),
+          ),
+          icon: leading ?? Icon(icon, size: 21, color: brand.accent),
+          label: Text(label),
+        ),
       ),
     );
   }
@@ -1566,14 +1648,19 @@ class AuthDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Small spaced capitals between two hairlines.
+    final line = Expanded(child: Divider(height: 1, color: context.brand.pick(context.brand.fieldBorder, Theme.of(context).dividerColor)));
     return Row(
       children: [
-        const Expanded(child: Divider()),
+        line,
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Text(text, style: TextStyle(color: context.brand.muted, fontSize: 13.5, fontWeight: FontWeight.w500)),
+          child: Text(
+            text.toUpperCase(),
+            style: TextStyle(color: context.brand.muted, fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 1.1),
+          ),
         ),
-        const Expanded(child: Divider()),
+        line,
       ],
     );
   }

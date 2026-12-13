@@ -208,7 +208,9 @@ class _PackageFieldsState extends ConsumerState<PackageFields> {
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(
-            labelText: 'Amount received',
+            labelText: _method == PaymentMethod.credit
+                ? 'Amount on credit'
+                : 'Amount received',
             prefixText: 'Nu. ',
             helperText: plan == null
                 ? null
@@ -262,15 +264,27 @@ class _PackageFieldsState extends ConsumerState<PackageFields> {
                 ),
             ],
           ),
-          if (_method != PaymentMethod.cash)
+          if (_method == PaymentMethod.credit)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: FormHint(
+                  'They pay ${formatNu(amount)} later. It shows as owed in Payments & income '
+                  'until you open its receipt and mark it paid.'),
+            )
+          else if (_method != PaymentMethod.cash)
             _DeskPaymentQr(venueId: widget.venueId, amount: amount, plan: plan),
           const SizedBox(height: 14),
           TextFormField(
             controller: _reference,
             decoration: InputDecoration(
-              labelText: _method == PaymentMethod.mbob
-                  ? 'mBoB journal number'
-                  : 'Reference (optional)',
+              labelText: switch (_method) {
+                PaymentMethod.mbob => 'mBoB journal number',
+                PaymentMethod.credit => 'Note (optional)',
+                _ => 'Reference (optional)',
+              },
+              hintText: _method == PaymentMethod.credit
+                  ? 'e.g. Pays on the 1st'
+                  : null,
             ),
             onChanged: (_) => _emit(),
             validator: (v) =>

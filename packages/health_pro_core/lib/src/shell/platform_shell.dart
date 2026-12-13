@@ -648,13 +648,19 @@ class SideNavTile extends StatefulWidget {
 class _SideNavTileState extends State<SideNavTile> with SingleTickerProviderStateMixin {
   bool _hover = false;
 
-  // The open page's light slides from the line that was open to the new one,
-  // so the eye follows it from page to page. A menu has one open line: the
-  // one that just closed is kept here until the new one has been laid out.
+  // The open page's light glides from the line that was open to the new one,
+  // so the eye follows it from page to page: it stretches out to the new line
+  // (its front edge there first) and its back edge catches up. A menu has one
+  // open line: the one that just closed is kept here until the new one has
+  // been laid out.
   static _SideNavTileState? _left;
   static DateTime? _leftAt;
-  late final AnimationController _slide = AnimationController(vsync: this, duration: Motion.page);
+  late final AnimationController _slide = AnimationController(vsync: this, duration: Motion.slide);
+
+  /// Where the line it comes from starts, from this line's top; and how much
+  /// taller this line is than that one.
   double _from = 0;
+  double _grow = 0;
 
   /// Newly open, the light waits a frame to learn where it slides from.
   bool _waiting = false;
@@ -683,10 +689,12 @@ class _SideNavTileState extends State<SideNavTile> with SingleTickerProviderStat
     super.dispose();
   }
 
-  double? _top() {
+  RenderBox? _box() {
     final box = context.findRenderObject();
-    return box is RenderBox && box.attached && box.hasSize ? box.localToGlobal(Offset.zero).dy : null;
+    return box is RenderBox && box.attached && box.hasSize ? box : null;
   }
+
+  double? _top() => _box()?.localToGlobal(Offset.zero).dy;
 
   // After the frame both lines are laid out, so the gap between them is known.
   void _arrive() {
@@ -696,15 +704,20 @@ class _SideNavTileState extends State<SideNavTile> with SingleTickerProviderStat
       final left = _left, at = _leftAt;
       _left = null;
       double? from;
+      var grow = 0.0;
       if (left != null && left != this && left.mounted && at != null &&
           DateTime.now().difference(at) < const Duration(milliseconds: 600) && !reduceMotion(context)) {
         final a = left._top(), b = _top();
-        if (a != null && b != null && (a - b).abs() >= 1) from = a - b;
+        if (a != null && b != null && (a - b).abs() >= 1) {
+          from = a - b;
+          grow = (_box()?.size.height ?? 0) - (left._box()?.size.height ?? 0);
+        }
       }
       setState(() {
         _waiting = false;
         if (from != null) {
           _from = from;
+          _grow = grow;
           _slide.forward(from: 0);
         }
       });
@@ -779,13 +792,8 @@ class _SideNavTileState extends State<SideNavTile> with SingleTickerProviderStat
       );
     }
     // The open page's soft light and the bar down its left, as one layer that
-    // slides in from the line open before (_arrive), or fades in on its own.
-    final light = AnimatedBuilder(
-      animation: _slide,
-      builder: (context, child) => Transform.translate(
-        offset: Offset(0, _slide.isAnimating ? _from * (1 - Motion.ease.transform(_slide.value)) : 0),
-        child: child,
-      ),
+    // glides in from the line open before (_arrive), or fades in on its own.
+    final light = IgnorePointer(
       child: AnimatedOpacity(
         opacity: selected && !_waiting ? 1 : 0,
         duration: _slide.isAnimating || _waiting ? Duration.zero : const Duration(milliseconds: 160),
@@ -811,8 +819,29 @@ class _SideNavTileState extends State<SideNavTile> with SingleTickerProviderStat
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: Stack(
+        // The light reaches back to the line it comes from as it glides.
+        clipBehavior: Clip.none,
         children: [
-          Positioned.fill(child: IgnorePointer(child: light)),
+          AnimatedBuilder(
+            animation: _slide,
+            builder: (context, child) {
+              if (!_slide.isAnimating) return Positioned.fill(child: child!);
+              final v = _slide.value;
+              // The edge going towards this line leads; the other trails.
+              final lead = Motion.ease.transform((v / 0.6).clamp(0.0, 1.0));
+              final trail = Motion.easeInOut.transform(((v - 0.12) / 0.88).clamp(0.0, 1.0));
+              final down = _from < 0;
+              final top = down ? trail : lead, bottom = down ? lead : trail;
+              return Positioned(
+                left: 0,
+                right: 0,
+                top: _from * (1 - top),
+                bottom: (_grow - _from) * (1 - bottom),
+                child: child!,
+              );
+            },
+            child: light,
+          ),
           AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOut,

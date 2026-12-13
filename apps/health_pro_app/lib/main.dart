@@ -23,6 +23,8 @@ Future<void> main() async {
   // The splash's logo is read while Supabase starts, so the first frame shows
   // it and the launch screen hands over without a blink.
   final splashLogo = HealthProSplash.precacheLogo();
+  // Back from Google: noted before Supabase signs them in and clears the address.
+  SignInReturn.noteStart();
   await Supabase.initialize(url: Env.supabaseUrl, publishableKey: Env.supabaseAnonKey);
   // From here, what goes wrong reaches Admin -> App errors (release builds).
   ErrorReporter.install(Supabase.instance.client);

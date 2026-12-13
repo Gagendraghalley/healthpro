@@ -1019,7 +1019,7 @@ class _RecordSubscriptionPaymentDialogState extends ConsumerState<RecordSubscrip
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final m in PaymentMethod.values)
+                    for (final m in PaymentMethod.received)
                       ChoiceChip(
                         label: Text(m.label),
                         selected: _method == m,

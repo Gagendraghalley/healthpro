@@ -29,6 +29,8 @@ class MemberPhoto extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final data = bytes ?? (path == null ? null : ref.watch(gymMemberPhotoProvider(path!)).valueOrNull);
     final radius = BorderRadius.circular(size * 0.28);
+    // The light theme's own green, not the old blue (blue in the dark, as before).
+    final tone = themeTone(context, BrandColors.blue);
     if (data != null) {
       return ClipRRect(
         borderRadius: radius,
@@ -39,9 +41,9 @@ class MemberPhoto extends ConsumerWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: BrandColors.blue.withValues(alpha: 0.14), borderRadius: radius),
+      decoration: BoxDecoration(color: tone.withValues(alpha: 0.12), borderRadius: radius),
       child: Text(PersonAvatar.initialsOf(name),
-          style: TextStyle(color: BrandColors.blue, fontWeight: FontWeight.w800, fontSize: size * 0.34)),
+          style: TextStyle(color: tone, fontWeight: FontWeight.w700, fontSize: size * 0.34, letterSpacing: 0.2)),
     );
     // The gym's own photo is still loading: hold the initials, don't flash theirs.
     final url = photoUrl;

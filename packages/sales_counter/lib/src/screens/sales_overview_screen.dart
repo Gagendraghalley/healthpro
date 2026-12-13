@@ -134,7 +134,7 @@ class _OverviewState extends ConsumerState<_Overview> {
       ),
     );
     final best = _BestSellers(items: summary.items, total: summary.total);
-    final methods = _Methods(byMethod: summary.byMethod, total: summary.total);
+    final methods = _Methods(byMethod: summary.byMethod, total: summary.total, owed: summary.owed);
     final shiftsCard = _OpenShifts(open: open, sales: all, venueId: _id);
     final latest = ConsoleCard(
       icon: Icons.history_rounded,
@@ -231,7 +231,10 @@ class _Methods extends StatelessWidget {
   final Map<PaymentMethod, int> byMethod;
   final int total;
 
-  const _Methods({required this.byMethod, required this.total});
+  /// Sold on credit and not paid yet.
+  final int owed;
+
+  const _Methods({required this.byMethod, required this.total, this.owed = 0});
 
   @override
   Widget build(BuildContext context) {
@@ -252,6 +255,18 @@ class _Methods extends StatelessWidget {
                     value: formatNu(byMethod[m]!),
                     share: byMethod[m]! / total,
                   ),
+              if (owed > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Row(children: [
+                    Icon(Icons.schedule_rounded, size: 16, color: context.brand.danger),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text('${formatNu(owed)} on credit still owed. Open the sale in Receipts to mark it paid.',
+                          style: TextStyle(color: context.brand.body, fontSize: 12.5)),
+                    ),
+                  ]),
+                ),
             ]),
     );
   }

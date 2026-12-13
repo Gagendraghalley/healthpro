@@ -50,14 +50,15 @@ abstract final class AppTheme {
           surface: LightColors.card,
           onSurface: LightColors.ink,
           onSurfaceVariant: LightColors.muted,
-          surfaceDim: const Color(0xFFE9E2CF),
+          // Cool mint greys, as the pages are (the old cream theme's sand is gone).
+          surfaceDim: const Color(0xFFE2EBE4),
           surfaceBright: LightColors.card,
           surfaceContainerLowest: LightColors.card,
           surfaceContainerLow: WelcomeColors.paper,
           surfaceContainer: WelcomeColors.pale,
           surfaceContainerHigh: LightColors.backgroundAlt,
-          surfaceContainerHighest: const Color(0xFFE9E2CF),
-          outline: const Color(0xFFC4B999),
+          surfaceContainerHighest: const Color(0xFFE2EBE4),
+          outline: const Color(0xFFAEC2B4),
           outlineVariant: LightColors.border,
           inverseSurface: LightColors.ink,
           onInverseSurface: LightColors.background,
@@ -126,13 +127,31 @@ abstract final class AppTheme {
     bool on(Set<WidgetState> states) => states.contains(WidgetState.selected);
     // Bar icons a little quieter than the title, in the light.
     const barIcons = IconThemeData(color: Color(0xFF4F5566));
+    // Fewer, calmer weights read as finished: headings bold (700) and drawn a
+    // little tighter as they grow, body text at the font's own spacing
+    // (Material's +0.25 to +0.5 left Plus Jakarta Sans airy), labels semibold.
+    TextStyle? heading(TextStyle? style, double tracking) =>
+        style?.copyWith(fontWeight: FontWeight.w700, letterSpacing: tracking, height: 1.2);
+    final type = base.textTheme;
+    const buttonText = TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w600, fontSize: 15, letterSpacing: 0.1);
     // The Welcome page's pills for buttons and chips, in the light.
     final OutlinedBorder buttonShape = light ? const StadiumBorder() : RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
     return base.copyWith(
-      textTheme: base.textTheme.copyWith(
-        headlineSmall: base.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-        titleLarge: base.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-        titleMedium: base.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      textTheme: type.copyWith(
+        displayLarge: heading(type.displayLarge, -1.2),
+        displayMedium: heading(type.displayMedium, -1),
+        displaySmall: heading(type.displaySmall, -0.8),
+        headlineLarge: heading(type.headlineLarge, -0.6),
+        headlineMedium: heading(type.headlineMedium, -0.5),
+        headlineSmall: heading(type.headlineSmall, -0.4),
+        titleLarge: heading(type.titleLarge, -0.3),
+        titleMedium: type.titleMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.1),
+        titleSmall: type.titleSmall?.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0),
+        bodyLarge: type.bodyLarge?.copyWith(letterSpacing: 0),
+        bodyMedium: type.bodyMedium?.copyWith(letterSpacing: 0),
+        bodySmall: type.bodySmall?.copyWith(letterSpacing: 0.1),
+        labelLarge: type.labelLarge?.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.1),
+        labelMedium: type.labelMedium?.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.2),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -143,7 +162,7 @@ abstract final class AppTheme {
         foregroundColor: colors.onSurface,
         iconTheme: light ? barIcons : null,
         actionsIconTheme: light ? barIcons : null,
-        titleTextStyle: base.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: colors.onSurface),
+        titleTextStyle: heading(type.titleLarge, -0.3)?.copyWith(color: colors.onSurface),
       ),
       cardTheme: CardThemeData(
         color: brand.card,
@@ -154,21 +173,24 @@ abstract final class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(64, 52),
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 22),
           shape: buttonShape,
-          textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 16),
+          textStyle: buttonText,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 52),
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 22),
           shape: buttonShape,
           // White on the grey page, so it reads as a button and not a hole.
           backgroundColor: light ? LightColors.card : null,
           side: BorderSide(color: brand.fieldBorder),
-          textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 16),
+          textStyle: buttonText,
         ),
       ),
+      textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(textStyle: buttonText)),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: brand.card,
@@ -176,7 +198,7 @@ abstract final class AppTheme {
         enabledBorder: field(brand.fieldBorder),
         // Light: orange where they're typing, as on the sign-in card.
         focusedBorder: light ? field(brand.accent, 1.6) : field(colors.primary, 2),
-        hintStyle: light ? const TextStyle(color: Color(0xFF9C978A)) : null,
+        hintStyle: light ? const TextStyle(color: Color(0xFF98A2B3)) : null,
         prefixIconColor: light ? brand.muted : null,
         suffixIconColor: light ? brand.muted : null,
         floatingLabelStyle: light
@@ -188,7 +210,8 @@ abstract final class AppTheme {
                           : brand.muted,
                 ))
             : null,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        // 48 tall, as the buttons are, so a field and the buttons beside it line up.
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       ),
       chipTheme: base.chipTheme.copyWith(
         shape: light ? const StadiumBorder() : RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -213,7 +236,7 @@ abstract final class AppTheme {
       switchTheme: light
           ? SwitchThemeData(
               trackColor: WidgetStateProperty.resolveWith((s) => on(s) ? brand.accent : colors.surfaceContainerHighest),
-              thumbColor: WidgetStateProperty.resolveWith((s) => on(s) ? Colors.white : const Color(0xFFB3AC99)),
+              thumbColor: WidgetStateProperty.resolveWith((s) => on(s) ? Colors.white : const Color(0xFF98AA9E)),
               trackOutlineColor: WidgetStateProperty.resolveWith((s) => on(s) ? Colors.transparent : brand.fieldBorder),
             )
           : base.switchTheme,
@@ -221,7 +244,7 @@ abstract final class AppTheme {
           ? CheckboxThemeData(
               fillColor: WidgetStateProperty.resolveWith((s) => on(s) ? brand.accent : null),
               checkColor: const WidgetStatePropertyAll(Colors.white),
-              side: const BorderSide(color: Color(0xFFC4B999), width: 1.6),
+              side: const BorderSide(color: Color(0xFFAEC2B4), width: 1.6),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
             )
           : base.checkboxTheme,
@@ -233,7 +256,7 @@ abstract final class AppTheme {
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
-        dragHandleColor: light ? const Color(0xFFD8D0BC) : null,
+        dragHandleColor: light ? const Color(0xFFCFDDD3) : null,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       ),
       dialogTheme: DialogThemeData(
@@ -287,6 +310,15 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: brand.glassBorder)),
       ),
       dividerTheme: DividerThemeData(color: brand.glassBorder, space: 1),
+      // Thin and quiet in the light, a little firmer under the mouse.
+      scrollbarTheme: light
+          ? ScrollbarThemeData(
+              thickness: const WidgetStatePropertyAll(6),
+              radius: const Radius.circular(6),
+              thumbColor: WidgetStateProperty.resolveWith((s) => LightColors.muted
+                  .withValues(alpha: s.contains(WidgetState.hovered) || s.contains(WidgetState.dragged) ? 0.45 : 0.28)),
+            )
+          : base.scrollbarTheme,
     );
   }
 }

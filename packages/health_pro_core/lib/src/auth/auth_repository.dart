@@ -98,8 +98,10 @@ class AuthRepository {
   /// Signs in with the email and the 6-digit code they chose. Supabase Auth
   /// keeps it as the account's password (6 is the shortest it takes:
   /// minimum_password_length in supabase/config.toml).
-  Future<void> signIn({required String email, required String code}) =>
-      _auth.signInWithPassword(email: email.trim().toLowerCase(), password: code.trim());
+  Future<void> signIn({required String email, required String code}) {
+    SignInReturn.forgetGoogle();
+    return _auth.signInWithPassword(email: email.trim().toLowerCase(), password: code.trim());
+  }
 
   /// Emails a code that makes the account when it's entered.
   Future<void> sendSignUpCode({required String email, required String fullName, String? phone}) =>
@@ -115,8 +117,10 @@ class AuthRepository {
       _auth.signInWithOtp(email: email.trim().toLowerCase(), shouldCreateUser: false);
 
   /// Signs in with the emailed code.
-  Future<void> verifyCode({required String email, required String code}) =>
-      _auth.verifyOTP(email: email.trim().toLowerCase(), token: code.trim(), type: OtpType.email);
+  Future<void> verifyCode({required String email, required String code}) {
+    SignInReturn.forgetGoogle();
+    return _auth.verifyOTP(email: email.trim().toLowerCase(), token: code.trim(), type: OtpType.email);
+  }
 
   /// Where Google sends the apps back: this link opens the app (Android's
   /// intent filter, iOS's URL type) and Supabase signs them in from it.
@@ -137,6 +141,8 @@ class AuthRepository {
     if (!kIsWeb) {
       _nextAfterGoogle = next;
       _closeBrowserOnReturn();
+      // Back signed in, the check plays over the page (the website notes it as it reloads).
+      SignInReturn.googleStarted();
     }
     await _auth.signInWithOAuth(
       OAuthProvider.google,

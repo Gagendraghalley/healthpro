@@ -34,6 +34,31 @@ abstract final class SignInReturn {
     _error = null;
     return error;
   }
+
+  /// When a Google sign-in was last on its way: the check plays over the
+  /// page once it has signed them in (the router), as a code's does.
+  static DateTime? _googleAt;
+
+  /// main.dart, before Supabase.initialize signs them in with it and takes
+  /// it out of the address: the website opening with Google's answer
+  /// ('?code=' before the '#').
+  static void noteStart() {
+    if (kIsWeb && Uri.base.queryParameters.containsKey('code')) _googleAt = DateTime.now();
+  }
+
+  /// In the apps: off to Google in a browser over the app.
+  static void googleStarted() => _googleAt = DateTime.now();
+
+  /// Signed in some other way (a code): not Google's to show.
+  static void forgetGoogle() => _googleAt = null;
+
+  /// Once, as the router first finds them signed in: whether Google has just
+  /// done it (within ten minutes, so one left unfinished doesn't show later).
+  static bool takeGoogle() {
+    final at = _googleAt;
+    _googleAt = null;
+    return at != null && DateTime.now().difference(at) < const Duration(minutes: 10);
+  }
 }
 
 const _errorParams = {'error', 'error_code', 'error_description'};

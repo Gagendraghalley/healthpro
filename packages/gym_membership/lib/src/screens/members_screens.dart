@@ -405,7 +405,8 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
       onSelected: (s) => setState(() => _sort = s),
       itemBuilder: (_) => [for (final s in _Sort.values) CheckedPopupMenuItem(value: s, checked: s == _sort, child: Text(s.label))],
       child: Container(
-        height: 52,
+        // As tall as the search beside it.
+        height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: context.brand.card,
@@ -525,7 +526,11 @@ class _MembersTable extends StatelessWidget {
               if (!DataGrid.shows(context, 'package') && _package(r) != '—') _package(r),
               if (!DataGrid.shows(context, 'phone')) formatPhone(r.member.phone),
             ];
+            // With the other columns' lines under the name (a phone), the
+            // photo sits level with the name rather than floating mid-row.
+            final stacked = carry.isNotEmpty || !DataGrid.shows(context, 'status');
             return Row(
+              crossAxisAlignment: stacked ? CrossAxisAlignment.start : CrossAxisAlignment.center,
               children: [
                 MemberPhoto(path: r.member.photoPath, photoUrl: r.member.avatarUrl, name: r.member.fullName, size: 40),
                 const SizedBox(width: 12),
@@ -1202,7 +1207,7 @@ class _AddingPerson extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = BrandColors.blue;
+    final color = themeTone(context, BrandColors.blue);
     final brand = context.brand;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -1216,7 +1221,7 @@ class _AddingPerson extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.verified_user_outlined, color: color),
+            Icon(Icons.verified_user_outlined, color: color),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

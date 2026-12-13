@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 import 'package:health_pro_core/src/auth/auth_layout.dart';
+import 'package:health_pro_core/src/auth/code_check.dart';
+import 'package:health_pro_core/src/auth/code_dial.dart';
 
 void main() {
   Future<TextEditingController> pump(WidgetTester tester,
@@ -113,5 +117,138 @@ void main() {
     await tester.pump();
     expect(controller.text, '895955');
     expect(find.textContaining('No code copied yet'), findsOneWidget);
+  });
+
+  group('on a card, the code checked over the page', () {
+    Future<GlobalKey<CodeBoxesState>> pumpCard(WidgetTester tester) async {
+      final key = GlobalKey<CodeBoxesState>();
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 420,
+              child: CodeBoxes(
+                key: key,
+                card: true,
+                controller: TextEditingController(text: '412967'),
+                label: 'Enter your code',
+                hint: 'A 6-digit code has been sent to your email.',
+                footer: const Text('Send a new code'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      return key;
+    }
+
+    testWidgets('a dial over the boxes: the last digit in its middle', (tester) async {
+      await pumpCard(tester);
+      expect(find.byType(CodeDial), findsOneWidget);
+      expect(find.text('9'), findsOneWidget, reason: 'in its box');
+      expect(find.text('7'), findsNWidgets(2), reason: 'in its box and in the middle of the dial');
+    });
+
+    testWidgets('nothing typed: a faint 0 in the middle of the dial', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(body: CodeBoxes(card: true, controller: TextEditingController())),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('0'), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
+    });
+
+    testWidgets('let in: Verifying, then Login successful with its badge, then gone', (tester) async {
+      UiSounds.debugReset();
+      final played = <UiSound>[];
+      UiSounds.debugPlayed = played.add;
+      addTearDown(() => UiSounds.debugPlayed = null);
+      final key = await pumpCard(tester);
+      expect(find.text('Enter your code'), findsOneWidget);
+      expect(find.text('Send a new code'), findsOneWidget);
+
+      final answer = Completer<void>();
+      var done = false;
+      key.currentState!
+          .check(() => answer.future, title: 'Login successful', message: 'Welcome back. Taking you in…')
+          .then((_) => done = true);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Verifying…'), findsOneWidget);
+      // The digits lifted out of the boxes, over them.
+      expect(find.text('9'), findsNWidgets(2));
+
+      answer.complete();
+      await tester.pump();
+      expect(done, isTrue);
+      // The ring counting to 100, then the tick and its badge.
+      for (var i = 0; i < 22; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('Login successful'), findsOneWidget);
+      expect(find.text('VERIFIED'), findsOneWidget);
+      expect(played, contains(UiSound.success));
+
+      await tester.pumpAndSettle();
+      expect(find.text('Login successful'), findsNothing);
+      expect(find.text('Verifying…'), findsNothing);
+    });
+
+    testWidgets('refused: the digits fly back, the page clears and the error goes on', (tester) async {
+      final key = await pumpCard(tester);
+      Object? error;
+      final checked = key.currentState!
+          .check(() async {
+            await Future<void>.delayed(const Duration(milliseconds: 300));
+            throw Exception('Wrong code');
+          }, title: 'Login successful', message: '')
+          .catchError((Object e) => error = e);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Verifying…'), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      await checked;
+      expect(error, isA<Exception>());
+      expect(find.text('Verifying…'), findsNothing);
+      expect(find.text('Login successful'), findsNothing);
+      expect(find.text('9'), findsOneWidget);
+    });
+
+    testWidgets('with no card (back from Google): Signing you in…, then Login successful, then gone', (tester) async {
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const Scaffold(body: Text('Home'))));
+      final overlay = tester.state<NavigatorState>(find.byType(Navigator)).overlay!;
+      CodeCheck.showAlone(overlay, title: 'Signing you in…', message: 'Checking your Google account securely.')
+          .letIn(title: 'Login successful', message: 'Welcome back. Taking you in…');
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Signing you in…'), findsOneWidget);
+      expect(find.text('SECURE SIGN-IN'), findsOneWidget);
+      for (var i = 0; i < 22; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('Login successful'), findsOneWidget);
+      expect(find.text('VERIFIED'), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(find.text('Login successful'), findsNothing);
+      expect(find.text('Home'), findsOneWidget);
+    });
+
+    testWidgets('with less motion, just the check', (tester) async {
+      final key = GlobalKey<CodeBoxesState>();
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Scaffold(body: CodeBoxes(key: key, card: true, controller: TextEditingController(text: '412967'))),
+        ),
+      ));
+      var ran = false;
+      await key.currentState!.check(() async => ran = true, title: 'Login successful', message: '');
+      await tester.pump();
+      expect(ran, isTrue);
+      expect(find.text('Verifying…'), findsNothing);
+    });
   });
 }

@@ -5,6 +5,7 @@ import 'package:health_pro_core/health_pro_core.dart';
 
 import '../data/sales_models.dart';
 import '../data/sales_repository.dart';
+import '../sales_permissions.dart';
 import 'pos_kit.dart';
 
 /// An amount in whole Ngultrum; [large] with the figures big, as a till's
@@ -56,19 +57,22 @@ class MoneyField extends StatelessWidget {
 class MethodBadge extends StatelessWidget {
   final PaymentMethod method;
 
-  const MethodBadge(this.method, {super.key});
+  /// A sale on credit not paid yet: 'Credit · owed', in red.
+  final bool owed;
 
-  /// Plain: grey, like the rest of a sales row.
+  const MethodBadge(this.method, {super.key, this.owed = false});
+
+  /// Plain: grey, like the rest of a sales row; red while owed.
   @override
   Widget build(BuildContext context) {
-    final color = context.brand.muted;
+    final color = owed ? context.brand.danger : context.brand.muted;
     return Container(
       padding: const EdgeInsets.fromLTRB(7, 3, 9, 3),
       decoration: BoxDecoration(color: ConsoleInk.of(context).tint, borderRadius: BorderRadius.circular(20)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(methodIcon(method), size: 13, color: color),
         const SizedBox(width: 4),
-        Text(method.label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
+        Text(owed ? 'Credit · owed' : method.label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
       ]),
     );
   }
@@ -635,6 +639,7 @@ class _CloseShiftDialogState extends ConsumerState<_CloseShiftDialog> {
               child: Column(children: [
                 line('Opened ${formatMoment(widget.shift.openedAt)} with', formatNu(widget.shift.openingCash)),
                 line('Cash sales', '+ ${formatNu(cashSales)}'),
+                if (widget.shift.creditCash > 0) line('Credit paid in cash', '+ ${formatNu(widget.shift.creditCash)}'),
                 line('Paid other ways (not in the drawer)', formatNu(summary.total - cashSales), quiet: true),
               ]),
             ),
@@ -728,8 +733,9 @@ class _CountResult extends StatelessWidget {
 /// A sale as its receipt: where, when, its lines, discount, payment and who
 /// sold it; printing it on this
 /// device's receipt printer and sending it on WhatsApp (to the customer's
-/// phone when the sale has one); voiding it with [canVoid]. [cashGiven]
-/// (just rung up, in cash) adds the cash and change.
+/// phone when the sale has one); voiding it with [canVoid]; a sale on credit
+/// still owed has Mark as paid. [cashGiven] (just rung up, in cash) adds the
+/// cash and change.
 /// Whether it was voided.
 Future<bool> showSale(BuildContext context, WidgetRef ref, Sale sale,
     {required bool canVoid, String title = 'Sale', int? cashGiven}) async {
@@ -758,11 +764,23 @@ class _SaleDialog extends ConsumerWidget {
     Navigator.pop(context, true);
   }
 
+  Future<void> _markPaid(BuildContext context, WidgetRef ref) async {
+    final paid = await showSettleCreditDialog(context,
+        paymentId: sale.paymentId!, amount: sale.total, who: sale.customerName, counter: true);
+    if (!paid || !context.mounted) return;
+    refreshSales(ref, sale.venueId);
+    Navigator.pop(context, false);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
-    final venue = ref.watch(venueAccessProvider(sale.venueId)).valueOrNull?.venue;
+    final access = ref.watch(venueAccessProvider(sale.venueId)).valueOrNull;
+    final venue = access?.venue;
+    final canMarkPaid = sale.isOwed &&
+        sale.paymentId != null &&
+        (access?.can(SalesPermission.counter) == true || access?.can(SalesPermission.manage) == true);
     final place = venue?.name ?? 'Health Pro';
     final contact = [
       if (venue?.address?.trim().isNotEmpty ?? false) venue!.address!.trim(),
@@ -800,7 +818,7 @@ class _SaleDialog extends ConsumerWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(title, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: ink.heading)),
-                      Text('${formatNu(sale.total)} · ${sale.method.label}',
+                      Text('${formatNu(sale.total)} · ${sale.methodText}',
                           style: TextStyle(fontSize: 13, color: brand.muted, fontFeatures: figures, decoration: sale.isVoided ? TextDecoration.lineThrough : null)),
                     ]),
                   ),
@@ -813,6 +831,14 @@ class _SaleDialog extends ConsumerWidget {
                 _ReceiptShare(sale: sale, place: place, contact: contact, cashGiven: given),
               ],
               const SizedBox(height: 12),
+              if (canMarkPaid && !recorded) ...[
+                FilledButton.tonalIcon(
+                  onPressed: () => _markPaid(context, ref),
+                  icon: const Icon(Icons.price_check_rounded, size: 18),
+                  label: Text('Mark as paid · ${formatNu(sale.total)}'),
+                ),
+                const SizedBox(height: 10),
+              ],
               // Straight on to the next customer: the key is in reach, and Enter presses it.
               if (recorded)
                 PosPrimaryButton(
@@ -953,12 +979,14 @@ class SaleReceipt extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(children: [
-              Text('Paid by', style: label),
-              const Spacer(),
-              MethodBadge(sale.method),
+              Expanded(child: Text(sale.onCredit ? 'On credit' : 'Paid by', style: label)),
+              const SizedBox(width: 8),
+              MethodBadge(sale.method, owed: sale.isOwed),
             ]),
           ),
-          if (sale.reference != null) pair('Reference', sale.reference!),
+          if (sale.reference != null) pair(sale.onCredit ? 'Note' : 'Reference', sale.reference!),
+          if (sale.creditPaidLine != null) pair('Credit paid', sale.creditPaidLine!, color: brand.success),
+          if (sale.isOwed) pair('To pay', formatNu(sale.total), color: brand.danger),
           if (given != null && given >= sale.total) ...[
             pair('Cash received', formatNu(given)),
             pair('Change', formatNu(given - sale.total), color: brand.success),
@@ -1145,7 +1173,7 @@ class _RecordedBanner extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-              Text('${formatNu(sale.total)} · ${sale.method.label}',
+              Text('${formatNu(sale.total)} · ${sale.methodText}',
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontFeatures: figures)),
             ]),
           ),
@@ -1399,6 +1427,7 @@ IconData methodIcon(PaymentMethod m) => switch (m) {
       PaymentMethod.mbob => Icons.qr_code_2_rounded,
       PaymentMethod.bank => Icons.account_balance_rounded,
       PaymentMethod.other => Icons.more_horiz_rounded,
+      PaymentMethod.credit => Icons.schedule_rounded,
     };
 
 
@@ -1645,7 +1674,7 @@ class SaleRow extends StatelessWidget {
         textAlign: TextAlign.right,
         maxLines: 1,
         style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: voided ? brand.muted : ink.heading, decoration: struck, fontFeatures: figures));
-    final how = voided ? StatusChip(label: 'Voided', color: brand.danger) : MethodBadge(sale.method);
+    final how = voided ? StatusChip(label: 'Voided', color: brand.danger) : MethodBadge(sale.method, owed: sale.isOwed);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),

@@ -14,8 +14,8 @@ class SalesRepository {
   final SupabaseClient _client;
 
   static const _sale = '*, lines:sale_lines(item_id, name, unit_price, quantity), seller:profiles!sales_sold_by_fkey(full_name)';
-  static const _shift =
-      '*, opener:profiles!sales_shifts_opened_by_fkey(full_name), closer:profiles!sales_shifts_closed_by_fkey(full_name)';
+  static const _shift = '*, credit_cash, opener:profiles!sales_shifts_opened_by_fkey(full_name), '
+      'closer:profiles!sales_shifts_closed_by_fkey(full_name)';
 
   Future<List<SalesItem>> items(String venueId) async {
     final rows = await _client.from('sales_items').select().eq('venue_id', venueId).order('name');
