@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../router/app_router.dart';
+import '../sound/tap_sounds.dart';
 import '../router/core_routes.dart';
 import '../theme/app_theme.dart';
 import '../theme/brand.dart';
@@ -86,10 +87,10 @@ class _HealthProAppState extends ConsumerState<HealthProApp> {
           // Their own Reduce motion decides, off until they turn it on; the
           // phone's accessibility setting doesn't switch it on. On, everything
           // that asks reduceMotion(context) stands still. On a phone, everything
-          // is a little smaller (PhoneSized).
+          // is a little smaller (PhoneSized). Whatever is pressed taps (TapSounds).
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(disableAnimations: lessMotion),
-            child: PhoneSized(child: child!),
+            child: TapSounds(child: PhoneSized(child: child!)),
           ),
           routerConfig: router,
         );

@@ -61,10 +61,39 @@ void main() {
       await show(tester, const AccountScreen(), Size(width, 1800));
       expect(tester.takeException(), isNull);
       expect(find.text('Reduce motion'), findsOneWidget);
+      expect(find.text('Sounds'), findsOneWidget);
+      expect(find.byType(Slider), findsOneWidget);
       expect(find.text('4K7P9Q'), findsOneWidget);
       expect(find.text('PD'), findsOneWidget);
     });
   }
+
+  testWidgets('Account: the Sounds volume under its switch, kept on the device and heard at its new level',
+      (tester) async {
+    UiSounds.debugReset();
+    final played = <UiSound>[];
+    UiSounds.debugPlayed = played.add;
+    addTearDown(() {
+      UiSounds.debugPlayed = null;
+      UiSounds.debugReset();
+    });
+    await show(tester, const AccountScreen(), const Size(1180, 1800));
+    expect(find.text('100%'), findsOneWidget);
+    await tester.ensureVisible(find.byType(Slider));
+    played.clear(); // the page's own loading
+    await tester.drag(find.byType(Slider), const Offset(-1000, 0));
+    await tester.pumpAndSettle();
+    expect(UiSounds.volume.value, UiSounds.quietest);
+    expect(find.text('10%'), findsOneWidget);
+    expect(played, [UiSound.success]);
+    expect((await SharedPreferences.getInstance()).getDouble('ui_sounds_volume'), UiSounds.quietest);
+    // Sounds off: the volume stays, greyed, not to be set.
+    await tester.tap(find.text('Sounds'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(UiSounds.on.value, isFalse);
+    expect(tester.widget<Slider>(find.byType(Slider)).onChanged, isNull);
+  });
 
   testWidgets('Account: their QR code on white in both themes, to enlarge, copy, share or save', (tester) async {
     for (final (theme, size) in [(AppTheme.light, const Size(390, 1800)), (AppTheme.dark, const Size(1440, 1800))]) {

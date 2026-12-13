@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../sound/loading_sounds.dart';
 import '../theme/brand.dart';
 
 /// Health Pro's loading spinner, in the colours of the logo's 'S': an orange
@@ -34,17 +35,20 @@ class _HealthProLoaderState extends State<HealthProLoader> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: widget.semanticsLabel,
-      child: SizedBox.square(
-        dimension: widget.size,
-        child: RepaintBoundary(
-          child: CustomPaint(
-            painter: _LoaderPainter(
-              cycle: _cycle,
-              arc: context.brand.accent,
-              inner: context.colors.tertiary,
-              track: context.brand.glassBorder,
+    // The loading sounds (LoadingSound): a breath as it waits, a bubble as it's done.
+    return LoadingSound(
+      child: Semantics(
+        label: widget.semanticsLabel,
+        child: SizedBox.square(
+          dimension: widget.size,
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: _LoaderPainter(
+                cycle: _cycle,
+                arc: context.brand.accent,
+                inner: context.colors.tertiary,
+                track: context.brand.glassBorder,
+              ),
             ),
           ),
         ),

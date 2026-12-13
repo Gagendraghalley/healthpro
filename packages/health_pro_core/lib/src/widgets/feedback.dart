@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../sound/tap_sounds.dart';
+import '../sound/ui_sounds.dart';
 import '../theme/brand.dart';
 import '../utils/friendly_error.dart';
 import 'motion.dart';
@@ -20,20 +22,23 @@ Future<bool> runAction(BuildContext context, Future<void> Function() action, {St
 }
 
 /// Tells the person how something went, at the foot of the page: a tick (or
-/// a warning, for a [problem]) that pops in beside [message]. The theme
-/// slides it in.
+/// a warning, for a [problem]) that pops in beside [message], with its chime
+/// (UiSound.success or .error) as it arrives. The theme slides it in.
 SnackBar feedbackBar(String message, {bool problem = false, Color? color}) => SnackBar(
       backgroundColor: problem ? (color ?? BrandColors.red) : BrandColors.navy,
-      content: Row(
-        children: [
-          PopIn(
-            delay: const Duration(milliseconds: 120),
-            child: Icon(problem ? Icons.error_outline_rounded : Icons.check_circle_rounded,
-                color: problem ? Colors.white : const Color(0xFF4CC983), size: 22),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Text(message)),
-        ],
+      content: PlaySound(
+        problem ? UiSound.error : UiSound.success,
+        child: Row(
+          children: [
+            PopIn(
+              delay: const Duration(milliseconds: 120),
+              child: Icon(problem ? Icons.error_outline_rounded : Icons.check_circle_rounded,
+                  color: problem ? Colors.white : const Color(0xFF4CC983), size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(message)),
+          ],
+        ),
       ),
     );
 

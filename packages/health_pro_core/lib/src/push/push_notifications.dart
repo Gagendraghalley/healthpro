@@ -10,6 +10,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../auth/auth_repository.dart';
 import '../config/env.dart';
 import '../pwa/pwa_stub.dart' if (dart.library.js_interop) '../pwa/pwa_web.dart';
+import '../sound/tap_sounds.dart';
+import '../sound/ui_sounds.dart';
 import '../supabase/supabase_provider.dart';
 import '../theme/brand.dart';
 import '../widgets/feedback.dart';
@@ -183,28 +185,31 @@ abstract final class PushNotifications {
 }
 
 /// A notification that came while Health Pro is open: its title and text,
-/// and View to open its page.
+/// and View to open its page; it chimes (UiSound.notify) as it arrives.
 SnackBar _arrivedBar(String title, String body, VoidCallback onView) => SnackBar(
       backgroundColor: BrandColors.navy,
       duration: const Duration(seconds: 6),
-      content: Row(
-        children: [
-          const PopIn(
-            delay: Duration(milliseconds: 120),
-            child: Icon(Icons.notifications_active_rounded, color: Color(0xFF4CC983), size: 22),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                if (body.isNotEmpty) Text(body, maxLines: 2, overflow: TextOverflow.ellipsis),
-              ],
+      content: PlaySound(
+        UiSound.notify,
+        child: Row(
+          children: [
+            const PopIn(
+              delay: Duration(milliseconds: 120),
+              child: Icon(Icons.notifications_active_rounded, color: Color(0xFF4CC983), size: 22),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  if (body.isNotEmpty) Text(body, maxLines: 2, overflow: TextOverflow.ellipsis),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
       action: SnackBarAction(label: 'View', onPressed: onView),
     );

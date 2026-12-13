@@ -151,6 +151,7 @@ class _CounterState extends ConsumerState<_Counter> {
     if (!mounted) return;
     setState(() => _charging = false);
     if (!ok) return;
+    UiSounds.play(UiSound.sale);
     refreshSales(ref, _id);
     _clear();
     if (sale != null) await showSale(context, ref, sale!, canVoid: false, title: 'Sale recorded', cashGiven: pay.cashGiven);

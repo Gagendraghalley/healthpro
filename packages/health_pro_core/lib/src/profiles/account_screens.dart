@@ -8,6 +8,7 @@ import '../auth/auth_repository.dart';
 import '../legal/legal_pages.dart';
 import '../people/my_qr_screen.dart';
 import '../router/core_routes.dart';
+import '../sound/ui_sounds.dart';
 import '../theme/brand.dart';
 import '../theme/theme_mode.dart';
 import '../theme/theme_picker.dart';
@@ -687,6 +688,73 @@ class _PreferencesCard extends ConsumerWidget {
                 trailing: Switch(value: still, onChanged: keepStill),
                 onTap: () => keepStill(!still),
               ),
+            ),
+            Divider(height: 9, color: brand.glassBorder),
+            // On until they turn it off, and how loud while on; kept on the device.
+            ValueListenableBuilder<bool>(
+              valueListenable: UiSounds.on,
+              builder: (context, on, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  MergeSemantics(
+                    child: SettingRow(
+                      icon: on ? Icons.volume_up_outlined : Icons.volume_off_outlined,
+                      title: 'Sounds',
+                      subtitle: 'Taps, switches and tabs, pages loading, saves, check-ins, sales and notifications',
+                      trailing: Switch(value: on, onChanged: UiSounds.set),
+                      onTap: () => UiSounds.set(!on),
+                    ),
+                  ),
+                  // Always there (the card beside it shares its height), greyed while off.
+                  _SoundVolume(enabled: on),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// How loud the sounds are, under the Sounds switch: quiet to full, in tenths.
+/// Let go, a chime plays at the new volume. Turned off with the sounds.
+class _SoundVolume extends StatelessWidget {
+  final bool enabled;
+
+  const _SoundVolume({required this.enabled});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final tone = enabled ? brand.muted : brand.muted.withValues(alpha: 0.45);
+    return ValueListenableBuilder<double>(
+      valueListenable: UiSounds.volume,
+      builder: (context, volume, _) => Padding(
+        // In line with the row's words, past its icon.
+        padding: const EdgeInsets.fromLTRB(60, 0, 8, 6),
+        child: Row(
+          children: [
+            Icon(Icons.volume_mute_rounded, size: 18, color: tone),
+            Expanded(
+              child: Semantics(
+                label: 'Sounds volume',
+                child: Slider(
+                  value: volume,
+                  min: UiSounds.quietest,
+                  divisions: 9,
+                  semanticFormatterCallback: (v) => '${(v * 100).round()}%',
+                  onChanged: enabled ? (v) => UiSounds.volume.value = v : null,
+                  onChangeEnd: enabled ? UiSounds.setVolume : null,
+                ),
+              ),
+            ),
+            Icon(Icons.volume_up_rounded, size: 18, color: tone),
+            SizedBox(
+              width: 44,
+              child: Text('${(volume * 100).round()}%',
+                  textAlign: TextAlign.end,
+                  style: TextStyle(color: tone, fontSize: 13, fontWeight: FontWeight.w700)),
             ),
           ],
         ),

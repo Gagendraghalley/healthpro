@@ -27,6 +27,8 @@ Future<void> main() async {
   // From here, what goes wrong reaches Admin -> App errors (release builds).
   ErrorReporter.install(Supabase.instance.client);
   final reduceMotion = await ReduceMotionController.saved();
+  // Sounds on or off (Account -> Preferences); they load while the app starts.
+  await UiSounds.load();
   // Whoever is still signed in opens in their own light or dark and colours;
   // a visitor in light.
   final signedIn = Supabase.instance.client.auth.currentUser?.id;

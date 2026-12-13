@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../push/push_notifications.dart';
 import '../router/core_routes.dart';
+import '../sound/ui_sounds.dart';
 import '../theme/brand.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_page.dart';
@@ -129,6 +130,15 @@ class _NotificationBellState extends ConsumerState<NotificationBell> with Single
     final unread = ref.watch(unreadCountProvider);
     ref.listen<int>(unreadCountProvider, (before, now) {
       if (now > (before ?? 0) && !reduceMotion(context)) _ring.forward(from: 0);
+    });
+    // A new one that came while they're here chimes; the ones there when the
+    // list first loads don't.
+    ref.listen<AsyncValue<List<AppNotification>>>(notificationsProvider, (before, now) {
+      final had = before?.valueOrNull;
+      final has = now.valueOrNull;
+      if (had == null || has == null) return;
+      final known = {for (final n in had) n.id};
+      if (has.any((n) => !n.isRead && !known.contains(n.id))) UiSounds.play(UiSound.notify);
     });
     return IconButton(
       tooltip: unread == 0 ? 'Notifications' : 'Notifications, $unread unread',

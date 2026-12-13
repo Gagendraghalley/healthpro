@@ -91,6 +91,9 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
   void _show(_ScanState state) {
     _settle?.cancel();
     setState(() => _scan = state);
+    // Heard across the desk: a bell for in, a low "uh-uh" for not.
+    if (state == _ScanState.ok) UiSounds.play(UiSound.checkIn);
+    if (state == _ScanState.refused) UiSounds.play(UiSound.refused);
     if (state == _ScanState.ok || state == _ScanState.refused) {
       _settle = Timer(const Duration(milliseconds: 1600), () {
         if (mounted) setState(() => _scan = _ScanState.ready);

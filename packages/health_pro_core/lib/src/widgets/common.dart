@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../sound/tap_sounds.dart';
+import '../sound/ui_sounds.dart';
 import '../theme/brand.dart';
 import '../utils/friendly_error.dart';
 import 'motion.dart';
 
 /// Loading (the shape of the page, shimmering), error (with Try again) and
-/// data, for an [AsyncValue]; the data fades in.
+/// data, for an [AsyncValue]; the data fades in. Each has its sound: the
+/// loader's (LoadingSound), and the error's as it shows.
 class AsyncValueView<T> extends StatelessWidget {
   final AsyncValue<T> value;
   final Widget Function(T data) data;
@@ -27,12 +30,15 @@ class AsyncValueView<T> extends StatelessWidget {
       loading: () => KeyedSubtree(key: const ValueKey('async-loading'), child: loading ?? const LoadingSkeleton()),
       error: (e, _) => KeyedSubtree(
         key: const ValueKey('async-error'),
-        child: EmptyState(
-          icon: Icons.cloud_off_rounded,
-          title: 'Could not load this',
-          message: friendlyError(e),
-          actionLabel: onRetry == null ? null : 'Try again',
-          onAction: onRetry,
+        child: PlaySound(
+          UiSound.error,
+          child: EmptyState(
+            icon: Icons.cloud_off_rounded,
+            title: 'Could not load this',
+            message: friendlyError(e),
+            actionLabel: onRetry == null ? null : 'Try again',
+            onAction: onRetry,
+          ),
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../sound/loading_sounds.dart';
 import '../theme/brand.dart';
 
 // Motion every service shares: numbers that count up, cards that arrive one
@@ -605,13 +606,16 @@ class LoadingSkeleton extends StatelessWidget {
         ),
       );
     }
-    return Semantics(
-      label: semanticsLabel,
-      child: ExcludeSemantics(
-        child: Shimmer(
-          // Its own height in a list; clipped in a smaller box.
-          child: ClipRect(
-            child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), primary: false, child: shape),
+    // The loading sounds (LoadingSound): a breath as it waits, a bubble as the data comes.
+    return LoadingSound(
+      child: Semantics(
+        label: semanticsLabel,
+        child: ExcludeSemantics(
+          child: Shimmer(
+            // Its own height in a list; clipped in a smaller box.
+            child: ClipRect(
+              child: SingleChildScrollView(physics: const NeverScrollableScrollPhysics(), primary: false, child: shape),
+            ),
           ),
         ),
       ),

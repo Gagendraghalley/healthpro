@@ -30,6 +30,7 @@ dependencies:
   http: ^1.2.0 # asks Supabase Auth whether Google sign-in is on (googleSignInProvider)
   firebase_core: ^5.1.0 # push notifications on the Android and iOS apps (Firebase Cloud Messaging)
   firebase_messaging: ^17.0.1 # ...the phone's token, and opening a notification's page
+  audioplayers: ^6.5.0 # the app's sounds on Android and iOS (UiSounds; the website plays them with Web Audio)
 
 dev_dependencies:
   flutter_test:
@@ -46,6 +47,8 @@ flutter:
     - assets/icons3d/
     # A 3D picture for each service icon (VenueTypeIcons.art), same source and licence, at 160px.
     - assets/services3d/
+    # The app's sounds (UiSound): our own, made by tool/ui_sounds.dart.
+    - assets/sounds/
   fonts:
     # The platform's typeface, every service's (brandFont, used as
     # 'packages/health_pro_core/PlusJakartaSans'). Plus Jakarta Sans, SIL Open
