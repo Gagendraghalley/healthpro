@@ -1226,6 +1226,8 @@ isn't set up yet"). That isn't a bug.
 - Email + a 6-digit code the person chooses. Sign-up and "Forgot code?" use an emailed 6-digit code
   (`supabase/templates/code.html`). Accounts made by an admin or owner start on `123456` and must choose their own
   at first sign-in.
+- **Session:** signed out after 8 hours without use (`[auth.sessions] inactivity_timeout` in `supabase/config.toml`,
+  sent by the deploy's `config push`). No fixed limit while in use; the 1-hour token renews itself.
 - Supabase's built-in email is for testing only (a few an hour, team addresses). Before launch set SMTP under
   Authentication → Emails. Check with `scripts/check_email.sh [email]`.
 - **Google:** shown once Google is on for the project. Same account as email (matched by Gmail). Asks for a phone once
