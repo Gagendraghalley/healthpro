@@ -247,8 +247,11 @@ void main() {
       expect(page, contains('INV-0007'));
       expect(page, contains('Amount due'));
       expect(page, contains('Please write INV-0007 with your payment.'));
-      expect(page, isNot(contains('class="stamp')));
-      expect(invoiceHtml(paid, from), contains('class="stamp paid"'));
+      expect(page, contains('INVOICE INV-0007'));
+      expect(page, contains('>Open</span>'));
+      expect(invoiceHtml(paid, from), contains('>Paid</span>'));
+      expect(invoiceHtml(paid, from), contains('Amount paid'));
+      expect(invoiceHtml(paid, from), isNot(contains('How to pay')));
     });
   });
 
@@ -356,7 +359,7 @@ void main() {
       // An invoice opens as paper, with its PDF and WhatsApp (Print is on the website only).
       await tapInView(tester, find.text('INV-0007'));
       expect(find.byType(InvoicePaper), findsOneWidget);
-      expect(find.descendant(of: find.byType(InvoicePaper), matching: find.text('INVOICE')), findsOneWidget);
+      expect(find.descendant(of: find.byType(InvoicePaper), matching: find.text('INVOICE INV-0007')), findsOneWidget);
       expect(find.descendant(of: find.byType(InvoicePaper), matching: find.text('Due by 26 Dec 2026')), findsNothing);
       expect(find.text('Share PDF'), findsOneWidget);
       expect(find.text('Share on WhatsApp'), findsOneWidget);

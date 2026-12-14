@@ -542,7 +542,7 @@ class _InvoiceDetailsState extends ConsumerState<_InvoiceDetails> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InvoiceLines(invoice: i, forTeam: true),
+          InvoiceLines(invoice: i, from: settings, forTeam: true),
           const SizedBox(height: 16),
           Wrap(
             spacing: 10,

@@ -13,6 +13,49 @@ List<String> issuerLines(BillingSettings from) => [
       if (from.taxNumber != null) 'TPN ${from.taxNumber}',
     ];
 
+/// An invoice's paper colours (ARGB), the receipt's: ink, muted text, rules,
+/// the how-to-pay box; and green, red and blue for how an invoice stands.
+const invoiceInk = 0xFF0B1530, invoiceMuted = 0xFF5B6478, invoiceRule = 0xFFD8DEE9, invoiceSoft = 0xFFF4F6FA;
+const invoiceGreen = 0xFF1B8A4B, invoiceRed = 0xFFC62828, invoiceBlue = 0xFF1E5FB4;
+
+/// Paid green, Overdue and Voided red, Open blue.
+int invoiceStatusArgb(InvoiceStatus status) => switch (status) {
+      InvoiceStatus.paid => invoiceGreen,
+      InvoiceStatus.overdue || InvoiceStatus.voided => invoiceRed,
+      InvoiceStatus.open => invoiceBlue,
+    };
+
+/// 'Amount due' while open, 'Amount paid' once paid, 'Amount' when voided.
+String invoiceAmountLabel(SubscriptionInvoice i) => i.isPaid ? 'Amount paid' : (i.isOpen ? 'Amount due' : 'Amount');
+
+/// A line on an invoice's paper: its name, its value, and its colour (ARGB) when it has one.
+typedef InvoicePaperLine = (String, String, int?);
+
+/// [invoice] on paper, as a receipt is: a line each, in two groups (what it's
+/// for, when it's due and paid; who it's billed to) with a thin rule between.
+/// The app's paper, the A4 page and the PDF all show these. Due by turns red
+/// once overdue; Paid is green.
+List<List<InvoicePaperLine>> invoicePaperLines(SubscriptionInvoice invoice) {
+  final i = invoice;
+  final overdue = i.statusOn(BhutanTime.today()) == InvoiceStatus.overdue;
+  final paid = [if (i.paidOn != null) formatDate(i.paidOn!) else if (i.paidAt != null) formatMoment(i.paidAt!), if (i.receiptNumber != null) i.receiptNumber!];
+  return [
+    [
+      ('For', i.description, null),
+      ('Covers', i.coversLabel, null),
+      ('Due by', formatDate(i.dueOn), overdue ? invoiceRed : null),
+      if (i.isPaid) ('Paid', paid.isEmpty ? 'Yes' : paid.join(' · '), invoiceGreen),
+    ],
+    [
+      ('Organisation', i.organisationId == null ? '${i.organisationName} (no longer on Health Pro)' : i.organisationName, null),
+      if (i.billToName != null) ('Billed to', i.billToName!, null),
+      if (i.billToEmail != null) ('Email', i.billToEmail!, null),
+      if (i.billToPhone != null) ('Phone', formatPhone(i.billToPhone!), null),
+      if (i.note != null) ('Note', i.note!, null),
+    ],
+  ];
+}
+
 /// 'Paid on 11 Dec 2026 · receipt HP-0001', 'Overdue since 18 Dec 2026',
 /// 'Due by 18 Dec 2026', 'Voided: nothing to pay'.
 String invoiceStatusLine(SubscriptionInvoice i, DateTime today) => switch (i.statusOn(today)) {
@@ -78,92 +121,58 @@ PrintedReceipt invoicePrinted(SubscriptionInvoice invoice, BillingSettings from)
   );
 }
 
-/// [invoice] as an A4 page to print on a normal printer, laid out as its
-/// PDF: who it's from and to, the plan as its line, the totals and balance,
-/// how to pay, and Paid or Voided across it.
+/// [invoice] as a page to print on a normal printer, laid out as a receipt
+/// is (and as its paper in the app and its PDF): Health Pro's logo and how it
+/// stands, the number and date in a ruled bar, a line each, the amount under
+/// a heavy rule, and how to pay while it's open.
 String invoiceHtml(SubscriptionInvoice invoice, BillingSettings from) {
   String e(String s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-  String lines(Iterable<String?> parts) => [for (final p in parts) if (p != null && p.trim().isNotEmpty) '<div>${e(p.trim())}</div>'].join();
+  String hex(int argb) => '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
   final i = invoice;
-  final today = BhutanTime.today();
-  final status = i.statusOn(today);
-  final stamp = switch (status) {
-    InvoiceStatus.paid => '<div class="stamp paid">PAID</div>',
-    InvoiceStatus.voided => '<div class="stamp void">VOIDED</div>',
-    _ => '',
-  };
-  final balance = i.isOpen ? i.amount : 0;
-  // Paid, or voided: what took the total off the balance.
-  final paidRow = i.isOpen ? '' : '<tr><td>${e(invoiceStatusLine(i, today))}</td><td class="r">− ${e(formatChetrum(i.amount))}</td></tr>';
+  final status = i.statusOn(BhutanTime.today());
+  final contact = issuerLines(from).map(e).join(' · ');
+  final groups = [
+    for (final g in invoicePaperLines(i))
+      '<table>${[
+        for (final (label, value, argb) in g) '<tr><th>${e(label)}</th><td${argb == null ? '' : ' style="color: ${hex(argb)}"'}>${e(value)}</td></tr>'
+      ].join()}</table>',
+  ];
   final pay = i.isOpen && from.howToPay != null
-      ? '<div class="section"><div class="label">How to pay</div>${lines([from.howToPay])}'
-          '<div class="muted small">Please write ${e(i.number)} with your payment.</div></div>'
+      ? '<div class="pay"><b>How to pay</b><div>${e(from.howToPay!)}</div>'
+          '<div class="small">Please write ${e(i.number)} with your payment.</div></div>'
       : '';
-  final note = i.note == null ? '' : '<div class="section"><div class="label">Note</div>${lines([i.note])}</div>';
   return '''<!doctype html><html><head><meta charset="utf-8"><title>${e('Health Pro invoice ${i.number} ${i.organisationName}')}</title>
 <style>
   @page { size: A4; margin: 16mm; }
-  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { margin: 0; color: #14261C; font: 13px/1.5 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
-  .sheet { position: relative; max-width: 780px; margin: 24px auto; padding: 44px 48px; border: 1px solid #E5E7EB; border-radius: 12px; }
-  .top { display: flex; justify-content: space-between; gap: 32px; align-items: flex-start; }
-  .logo { display: block; margin-bottom: 8px; }
-  .issuer { font-size: 15px; font-weight: 800; margin-bottom: 2px; }
-  .muted { color: #6B7280; }
-  .small { font-size: 11.5px; }
-  h1 { margin: 0 0 10px; font-size: 26px; letter-spacing: 4px; text-align: right; }
-  table { border-collapse: collapse; }
-  .facts td { padding: 2px 0 2px 18px; text-align: right; white-space: nowrap; }
-  .facts td:first-child { color: #6B7280; }
-  .facts td:last-child { font-weight: 700; }
-  .label { font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #6B7280; font-weight: 700; margin-bottom: 4px; }
-  .bill { display: flex; justify-content: space-between; gap: 24px; margin-top: 30px; padding: 16px 18px; background: #F6F8F6; border-radius: 10px; }
-  .bill .org { font-size: 15px; font-weight: 800; }
-  .bill .due { text-align: right; }
-  .bill .big { font-size: 20px; font-weight: 800; color: #1B8A4B; }
-  .items { width: 100%; margin-top: 26px; }
-  .items th { text-align: left; padding: 8px 0; border-bottom: 1px solid #E5E7EB; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #6B7280; }
-  .items td { padding: 14px 0; border-bottom: 1px solid #E5E7EB; vertical-align: top; }
-  .items td.desc { font-weight: 700; }
-  .r { text-align: right; padding-left: 16px; white-space: nowrap; }
-  .totals { margin: 14px 0 0 auto; min-width: 300px; }
-  .totals td { padding: 4px 0; }
-  .totals td:first-child { color: #6B7280; }
-  .totals .grand td { border-top: 2px solid #14261C; padding-top: 10px; font-size: 17px; font-weight: 800; color: #14261C; }
-  .section { margin-top: 26px; }
-  .foot { margin-top: 44px; padding-top: 12px; border-top: 1px solid #E5E7EB; }
-  .stamp { position: absolute; right: 52px; top: 168px; transform: rotate(-18deg); border: 3px solid; border-radius: 8px; padding: 4px 16px; font-size: 28px; font-weight: 800; letter-spacing: 4px; opacity: 0.85; }
-  .stamp.paid { color: #1B8A4B; } .stamp.void { color: #C62828; }
-  @media print { .sheet { border: none; margin: 0; padding: 0; max-width: none; } }
-</style></head><body><div class="sheet">
-$stamp
-<div class="top">
-  <div>${printLogoImg(heightMm: 14)}${from.issuerName == 'Health Pro' ? '' : '<div class="issuer">${e(from.issuerName)}</div>'}
-    <div class="muted small">${lines(issuerLines(from))}</div></div>
-  <div><h1>INVOICE</h1><table class="facts">
-    <tr><td>Invoice No.</td><td>${e(i.number)}</td></tr>
-    <tr><td>Date</td><td>${e(formatDate(i.issuedOn))}</td></tr>
-    <tr><td>Due date</td><td>${e(formatDate(i.dueOn))}</td></tr>
-  </table></div>
-</div>
-<div class="bill">
-  <div><div class="label">Billed to</div><div class="org">${e(i.organisationName)}</div>
-    <div class="muted">${lines([if (i.billToName != i.organisationName) i.billToName, i.billToEmail, if (i.billToPhone != null) formatPhone(i.billToPhone!)])}</div></div>
-  <div class="due"><div class="label">${i.isOpen ? 'Amount due' : 'Balance'}</div><div class="big">${e(formatChetrum(balance))}</div>
-    <div class="muted small">${e(invoiceStatusLine(i, today))}</div></div>
-</div>
-<table class="items">
-  <thead><tr><th>Description</th><th>Period</th><th class="r">Qty</th><th class="r">Amount</th></tr></thead>
-  <tbody><tr><td class="desc">Health Pro subscription: ${e(i.description)}</td><td>${e(i.coversLabel)}</td><td class="r">1</td>
-    <td class="r">${e(formatChetrum(i.amount))}</td></tr></tbody>
-</table>
-<table class="totals">
-  <tr><td>Subtotal</td><td class="r">${e(formatChetrum(i.amount))}</td></tr>
-  <tr><td>Total</td><td class="r">${e(formatChetrum(i.amount))}</td></tr>
-  $paidRow
-  <tr class="grand"><td>Balance due</td><td class="r">${e(formatChetrum(balance))}</td></tr>
-</table>
-$pay$note
-<div class="foot muted small">${from.invoiceNote == null ? '' : '<div>${e(from.invoiceNote!)}</div>'}<div>${e('${from.issuerName} · ${i.number} · Made with Health Pro')}</div></div>
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: ${hex(invoiceInk)}; margin: 0; }
+  .paper { max-width: 560px; margin: 24px auto; padding: 28px; border: 1px solid ${hex(invoiceRule)}; border-radius: 12px; }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .status { margin-left: auto; border: 1.5px solid; border-radius: 999px; padding: 3px 12px; font-size: 12.5px; font-weight: 700; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .contact { color: ${hex(invoiceMuted)}; font-size: 12px; }
+  .title { display: flex; justify-content: space-between; font-weight: 700; border-top: 2px solid ${hex(invoiceInk)};
+           border-bottom: 1px solid ${hex(invoiceRule)}; padding: 8px 0; margin: 14px 0 8px; }
+  .title span:last-child { color: ${hex(invoiceMuted)}; font-weight: 400; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: ${hex(invoiceMuted)}; font-weight: 500; padding: 5px 12px 5px 0; vertical-align: top; width: 32%; }
+  td { padding: 5px 0; font-weight: 600; }
+  hr { border: 0; border-top: 1px solid ${hex(invoiceRule)}; margin: 6px 0; }
+  .amount { display: flex; justify-content: space-between; align-items: baseline; border-top: 2px solid ${hex(invoiceInk)};
+            margin-top: 10px; padding-top: 10px; font-size: 22px; font-weight: 800; }
+  .amount span:first-child { font-size: 16px; font-weight: 700; }
+  .voided { color: ${hex(invoiceRed)}; font-size: 14px; font-weight: 700; margin-top: 6px; }
+  .pay { margin-top: 16px; padding: 12px 14px; background: ${hex(invoiceSoft)}; border-radius: 10px; font-size: 14px; line-height: 1.45; }
+  .small { color: ${hex(invoiceMuted)}; font-size: 12px; }
+  .foot { text-align: center; color: ${hex(invoiceMuted)}; font-size: 12px; margin-top: 18px; line-height: 1.5; }
+  @media print { .paper { border: none; margin: 0 auto; } }
+</style></head><body><div class="paper">
+<div class="head">${printLogoImg(heightMm: 11)}<span class="status" style="color: ${hex(invoiceStatusArgb(status))}">${e(status.label)}</span></div>
+${from.issuerName == 'Health Pro' ? '' : '<h1>${e(from.issuerName)}</h1>'}${contact.isEmpty ? '' : '<div class="contact">$contact</div>'}
+<div class="title"><span>INVOICE ${e(i.number)}</span><span>${e(formatDate(i.issuedOn))}</span></div>
+${groups.join('<hr>')}
+<div class="amount"><span>${invoiceAmountLabel(i)}</span><span>${e(formatChetrum(i.amount))}</span></div>
+${i.isVoided ? '<div class="voided">Voided: nothing to pay</div>' : ''}$pay
+<div class="foot">${from.invoiceNote == null ? '' : '<div>${e(from.invoiceNote!)}</div>'}Thank you! · Health Pro</div>
 </div></body></html>''';
 }

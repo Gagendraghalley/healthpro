@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 13 December 2026
+Last updated: 14 December 2026
 
 ## Contents
 
@@ -969,6 +969,10 @@ All dates are Bhutan dates (Asia/Thimphu), both ends included.
 - **Health Pro's logo heads every bill**: receipts (gym, Sales & counter, the customer's bill), invoices on screen,
   printed (page and roll; in greys on a roll) and in the PDF. Always the app's own picture (`HealthProLogo`); printed
   pages get it inside the page (`PrintLogo`, `widgets/print_logo.dart`, read as a receipt shows).
+- **Invoices look like receipts**: on screen (the team's details and View & print, the owner's paper), the A4 page and
+  the PDF all use one layout: the logo with the status (Open, Overdue, Paid, Voided) beside it, `INVOICE INV-0001` and its
+  date in a ruled bar, a line each, the amount under a heavy rule, how to pay while open. The lines and colours come from
+  `invoicePaperLines` (`org_plans/invoice_print.dart`), so the three can't drift apart.
 - **Offers & discounts** (`gym.plans`): percentage or amount off (e.g. Student 10%, Couple Nu. 500). The desk picks an
   offer or takes less **with a reason**. Every sale keeps its full price (`gym_subscriptions.list_price`, from
   `gym_package_price`) and the discount; receipts show both; the month's discounts are listed and those without a

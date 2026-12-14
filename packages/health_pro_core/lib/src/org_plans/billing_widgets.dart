@@ -8,7 +8,6 @@ import '../widgets/common.dart';
 import '../widgets/feedback.dart';
 import 'invoice_pdf.dart';
 import 'organisation_billing.dart';
-import 'subscription_income.dart';
 
 /// What the team's page and the owner's page share about plans and invoices.
 
@@ -79,78 +78,5 @@ Future<void> downloadInvoice(BuildContext context, SubscriptionInvoice invoice, 
     await saveFile(context, bytes, name: '${invoiceFileName(invoice)}.pdf', mimeType: 'application/pdf');
   } catch (e) {
     if (context.mounted) showFeedback(context, "Couldn't make the PDF. Try again.", problem: true);
-  }
-}
-
-/// An invoice's details, a line each.
-class InvoiceLines extends StatelessWidget {
-  final SubscriptionInvoice invoice;
-
-  /// The team sees who made it and why a voided one was.
-  final bool forTeam;
-
-  const InvoiceLines({super.key, required this.invoice, this.forTeam = false});
-
-  @override
-  Widget build(BuildContext context) {
-    final brand = context.brand;
-    final i = invoice;
-    Widget line(String label, String value, {bool strong = false, Color? color}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(width: 130, child: Text(label, style: TextStyle(color: brand.muted))),
-              Expanded(
-                child: Text(value,
-                    style: TextStyle(color: color ?? brand.ink, fontWeight: strong ? FontWeight.w700 : FontWeight.w500)),
-              ),
-            ],
-          ),
-        );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (i.isVoided)
-          Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: brand.danger.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: brand.danger.withValues(alpha: 0.3)),
-            ),
-            child: Text(
-              forTeam
-                  ? 'Voided${i.voidedByName == null ? '' : ' by ${i.voidedByName}'} on ${formatMoment(i.voidedAt!)}: ${i.voidReason ?? ''}'
-                  : 'Cancelled by Health Pro: nothing to pay.',
-              style: TextStyle(color: brand.danger, fontWeight: FontWeight.w600),
-            ),
-          ),
-        Row(children: [
-          Expanded(child: Text(formatChetrum(i.amount), style: context.text.headlineSmall?.copyWith(fontWeight: FontWeight.w800))),
-          InvoiceStatusChip(invoice: i),
-        ]),
-        const SizedBox(height: 8),
-        line('For', i.description),
-        line('Covers', i.coversLabel),
-        line('Made on', formatDate(i.issuedOn)),
-        line('Due by', formatDate(i.dueOn), color: i.statusOn(BhutanTime.today()) == InvoiceStatus.overdue ? brand.danger : null),
-        if (i.isPaid)
-          line('Paid', [if (i.paidOn != null) formatDate(i.paidOn!) else if (i.paidAt != null) formatMoment(i.paidAt!), if (i.receiptNumber != null) i.receiptNumber!].join(' · '),
-              color: brand.success),
-        const Divider(height: 22),
-        line('Organisation', i.organisationId == null ? '${i.organisationName} (no longer on Health Pro)' : i.organisationName),
-        if (i.billToName != null) line('Billed to', i.billToName!),
-        if (i.billToEmail != null) line('Email', i.billToEmail!),
-        if (i.billToPhone != null) line('Phone', formatPhone(i.billToPhone!)),
-        if (i.note != null) line('Note', i.note!),
-        if (forTeam) ...[
-          const Divider(height: 22),
-          line('Made', [if (i.createdAt != null) formatMoment(i.createdAt!), if (i.createdByName != null) 'by ${i.createdByName}'].join(' ')),
-          line('Sent', i.sentCount == 0 ? 'Not yet' : '${formatMoment(i.sentAt!)}${i.sentCount > 1 ? ' (${i.sentCount} times)' : ''}'),
-        ],
-      ],
-    );
   }
 }
