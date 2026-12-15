@@ -278,7 +278,7 @@ void main() {
         venuePaymentsProvider.overrideWith((ref, q) async => [payment(8000, day(0))]),
       ]);
       await tester.pumpAndSettle();
-      expect(find.text('Payments in'), findsOneWidget);
+      expect(find.text('PAYMENTS IN'), findsOneWidget);
       expect(find.text('Profit'), findsWidgets);
       expect(find.text('Rent'), findsWidgets);
       expect(find.text('Last 12 months'), findsOneWidget);

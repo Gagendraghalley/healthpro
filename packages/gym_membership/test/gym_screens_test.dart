@@ -176,13 +176,13 @@ void main() {
         await show(tester, const IncomeScreen(venueId: 'g1'), size: size, dark: dark);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('Received'), findsOneWidget);
+        expect(find.text('RECEIVED'), findsOneWidget);
       });
       testWidgets('Reports fit a $look', (tester) async {
         await show(tester, const ReportsScreen(venueId: 'g1'), size: size, dark: dark);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('New members'), findsOneWidget);
+        expect(find.text('NEW MEMBERS'), findsOneWidget);
       });
     }
   }

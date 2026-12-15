@@ -417,51 +417,60 @@ class _PlatformSidebarState extends ConsumerState<PlatformSidebar> {
                       ),
                     const SizedBox(height: 18),
                     Expanded(
-                      child: ListView(
-                        padding: EdgeInsets.zero,
-                        children: [
-                          if (widget.platformPages) ...[
-                            SideNavTile(
-                              icon: Icons.space_dashboard_rounded,
-                              label: 'Overview',
-                              selected: location == CoreRoutes.home,
-                              onTap: () => _open(CoreRoutes.home),
-                            ),
-                            SideNavTile(
-                              icon: Icons.apps_rounded,
-                              label: 'Modules',
-                              selected: location == CoreRoutes.services,
-                              onTap: () => _open(CoreRoutes.services),
-                            ),
+                      // As the menu opens, its lines come in from the left one
+                      // after another, top to bottom (a service's whole block at
+                      // once; its lines come in on their own as it opens).
+                      child: PageReveal(
+                        sweep: false,
+                        child: ListView(
+                          padding: EdgeInsets.zero,
+                          children: [
+                            for (final line in [
+                              if (widget.platformPages) ...[
+                                SideNavTile(
+                                  icon: Icons.space_dashboard_rounded,
+                                  label: 'Overview',
+                                  selected: location == CoreRoutes.home,
+                                  onTap: () => _open(CoreRoutes.home),
+                                ),
+                                SideNavTile(
+                                  icon: Icons.apps_rounded,
+                                  label: 'Modules',
+                                  selected: location == CoreRoutes.services,
+                                  onTap: () => _open(CoreRoutes.services),
+                                ),
+                              ],
+                              // Everyone's own pages, as the services give them
+                              // (My services, where they start, then Services). My
+                              // dashboard is no longer in the menu (the user's
+                              // call, 10 Dec 2026). Their alerts are the bell at
+                              // the top.
+                              if (widget.memberItems.isNotEmpty) const SideNavHeading('My Health Pro'),
+                              for (final item in widget.memberItems)
+                                SideNavTile(
+                                  icon: item.icon,
+                                  label: item.title,
+                                  selected: location == item.route,
+                                  onTap: () => _open(item.route!),
+                                ),
+                              if (widget.services.isNotEmpty) ...[
+                                SideNavHeading('Services', count: widget.services.length),
+                                if (widget.services.length >= _findFrom && !folded) _FindService(onChanged: (v) => setState(() => _find = v)),
+                                for (final nav in services) section(nav),
+                                if (services.isEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                                    child: Text('No service called "$_find"', style: TextStyle(color: ink.quiet, fontSize: 12.5)),
+                                  ),
+                              ],
+                              if (widget.admin != null) ...[
+                                const SideNavHeading('Administration'),
+                                section(widget.admin!),
+                              ],
+                            ])
+                              StepIn(fromLeft: true, offset: 12, child: line),
                           ],
-                          // Everyone's own pages, as the services give them
-                          // (My services, where they start, then Services). My
-                          // dashboard is no longer in the menu (the user's
-                          // call, 10 Dec 2026). Their alerts are the bell at
-                          // the top.
-                          if (widget.memberItems.isNotEmpty) const SideNavHeading('My Health Pro'),
-                          for (final item in widget.memberItems)
-                            SideNavTile(
-                              icon: item.icon,
-                              label: item.title,
-                              selected: location == item.route,
-                              onTap: () => _open(item.route!),
-                            ),
-                          if (widget.services.isNotEmpty) ...[
-                            SideNavHeading('Services', count: widget.services.length),
-                            if (widget.services.length >= _findFrom && !folded) _FindService(onChanged: (v) => setState(() => _find = v)),
-                            for (final nav in services) section(nav),
-                            if (services.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-                                child: Text('No service called "$_find"', style: TextStyle(color: ink.quiet, fontSize: 12.5)),
-                              ),
-                          ],
-                          if (widget.admin != null) ...[
-                            const SideNavHeading('Administration'),
-                            section(widget.admin!),
-                          ],
-                        ],
+                        ),
                       ),
                     ),
                     const _Company(),

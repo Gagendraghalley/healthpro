@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 14 December 2026
+Last updated: 15 December 2026
 
 ## Contents
 
@@ -1323,8 +1323,14 @@ doesn't change.
   `Motion.reveal`, and for that long after it opens, its data arrives (`AsyncValueView`) or another tab is picked
   (`ViewTabs`), its `StepIn` blocks (`SectionCard`, `ConsoleCard`, `ConsoleKpi`, `PageActions`, `SectionTitle`,
   `MenuTile`, `SettingRow`, `InfoRow`, `DataGrid` rows) fade and rise in one after another, top to bottom and left to
-  right by where they sit; not again inside a page's own `FadeSlideIn` / `staggered`. Everything stands still when
-  `reduceMotion(context)`.
+  right by where they sit; not again inside a page's own `FadeSlideIn` / `staggered`. Arrivals (`StepIn`,
+  `FadeSlideIn`) are quick off the mark with a long soft settle (`Motion.rise`, 600 ms, `Motion.arrive` = expo out,
+  50 ms apart). After another tab is picked, the new view's blocks slide in from that tab's side instead
+  (`PageReveal.restart(side:)`), and the tabs' pill glides to the tab picked (`ViewTabs`, pill track). As the shell
+  opens, the side menu's lines come in from the left one after another (`PageReveal(sweep: false)` + `StepIn(fromLeft:)`).
+  Dialogs (`showAppDialog`) drop in from a little above and land with a touch of give (`Motion.drop`), and leave
+  quicker (`Motion.modalOut`). Stat tiles (`ConsoleKpi`) caption their number in small spaced capitals. Everything
+  stands still when `reduceMotion(context)`.
 - **Phone sizing is global** (`PhoneSized`); don't shrink sizes per screen.
 - **Top bar stays clear:** a page's own buttons go in `PageActions` at the top of its content, never
   `AppPage(actions:)`.

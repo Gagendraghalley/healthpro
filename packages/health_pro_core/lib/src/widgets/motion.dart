@@ -47,7 +47,15 @@ abstract final class Motion {
 
   /// A card arriving; the next of a row [stagger] after it.
   static const card = Duration(milliseconds: 420);
-  static const stagger = Duration(milliseconds: 70);
+  static const stagger = Duration(milliseconds: 50);
+
+  /// What arrives on a page ([StepIn], [FadeSlideIn]): off the mark at once,
+  /// then a long, soft settle ([arrive]).
+  static const rise = Duration(milliseconds: 600);
+  static const arrive = Curves.easeOutExpo;
+
+  /// A dialog dropping in from a little above and landing with a touch of give.
+  static const drop = Duration(milliseconds: 380);
 
   /// A page building itself up ([StepIn]): blocks that show within [reveal]
   /// of it opening (or of its data arriving) step in, the lowest [revealSpread]
@@ -291,7 +299,7 @@ class FadeSlideIn extends StatefulWidget {
   final Duration duration;
 
   const FadeSlideIn(
-      {super.key, required this.child, this.delay = Duration.zero, this.offset = 22, this.duration = Motion.card});
+      {super.key, required this.child, this.delay = Duration.zero, this.offset = 18, this.duration = Motion.rise});
 
   @override
   State<FadeSlideIn> createState() => _FadeSlideInState();
@@ -303,7 +311,7 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
       AnimationController(vsync: this, duration: widget.delay + _length);
   late final Animation<double> _t = CurvedAnimation(
     parent: _controller,
-    curve: Interval(widget.delay.inMilliseconds / (widget.delay + _length).inMilliseconds, 1, curve: Motion.ease),
+    curve: Interval(widget.delay.inMilliseconds / (widget.delay + _length).inMilliseconds, 1, curve: Motion.arrive),
   );
   bool _started = false;
 
@@ -350,7 +358,7 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
 
 /// [children] arriving one after another, [step] apart (the first eight;
 /// the rest with the eighth).
-List<Widget> staggered(Iterable<Widget> children, {Duration step = Motion.stagger, double offset = 22}) {
+List<Widget> staggered(Iterable<Widget> children, {Duration step = Motion.stagger, double offset = 18}) {
   var i = 0;
   return [
     for (final c in children) FadeSlideIn(delay: step * (i < 8 ? i++ : 8), offset: offset, child: c),
@@ -368,11 +376,23 @@ List<Widget> staggered(Iterable<Widget> children, {Duration step = Motion.stagge
 class PageReveal extends StatefulWidget {
   final Widget child;
 
-  const PageReveal({super.key, required this.child});
+  /// Whether the whole of it also shows from the top down (a page); the side
+  /// menu's lines only step in.
+  final bool sweep;
+
+  const PageReveal({super.key, required this.child, this.sweep = true});
 
   /// What shows next on the page (another tab's) builds itself up too.
   /// Its time starts with the next frame drawn (the last may be long past).
-  static void restart(BuildContext context) => _Reveal.of(context)?._since = null;
+  /// From a tab further along, [side] 1, its blocks come in from the right;
+  /// from one before it, -1, from the left; 0, they rise.
+  static void restart(BuildContext context, {double side = 0}) {
+    final page = _Reveal.of(context);
+    if (page == null) return;
+    page
+      .._since = null
+      .._side = side;
+  }
 
   @override
   State<PageReveal> createState() => _PageRevealState();
@@ -384,6 +404,9 @@ Duration _frameTime() => WidgetsBinding.instance.currentSystemFrameTimeStamp;
 class _PageRevealState extends State<PageReveal> with SingleTickerProviderStateMixin {
   /// When it opened, or was restarted (null: from the frame being drawn).
   Duration? _since = _frameTime();
+
+  /// Where its blocks come in from ([PageReveal.restart]).
+  double _side = 0;
   late final AnimationController _sweep = AnimationController(vsync: this, duration: Motion.reveal);
   bool _started = false;
 
@@ -394,7 +417,7 @@ class _PageRevealState extends State<PageReveal> with SingleTickerProviderStateM
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    if (reduceMotion(context)) {
+    if (reduceMotion(context) || !widget.sweep) {
       _sweep.value = 1;
     } else {
       _sweep.forward();
@@ -410,11 +433,13 @@ class _PageRevealState extends State<PageReveal> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) => _Reveal(
         page: this,
-        child: AnimatedBuilder(
-          animation: _sweep,
-          builder: (context, child) => _Sweep(t: Curves.easeOut.transform(_sweep.value), child: child),
-          child: widget.child,
-        ),
+        child: !widget.sweep
+            ? widget.child
+            : AnimatedBuilder(
+                animation: _sweep,
+                builder: (context, child) => _Sweep(t: Curves.easeOut.transform(_sweep.value), child: child),
+                child: widget.child,
+              ),
       );
 }
 
@@ -515,21 +540,29 @@ class _RevealRestartState extends State<RevealRestart> {
 
 /// A block of a page (a card, the page's buttons, a table's row) that steps
 /// in as the page builds itself up ([PageReveal]): it fades in and rises
-/// [offset] into place, later the lower and further right it sits. Shown at
+/// [offset] into place, later the lower and further right it sits; after
+/// another tab is picked, it slides in from that tab's side instead. Shown at
 /// once when the page is already up, inside something arriving on its own,
 /// outside the shell, or with less motion.
 class StepIn extends StatefulWidget {
   final Widget child;
   final double offset;
 
-  const StepIn({super.key, required this.child, this.offset = 18});
+  /// Comes in [offset] from the left rather than rising (the side menu's lines).
+  final bool fromLeft;
+
+  const StepIn({super.key, required this.child, this.offset = 18, this.fromLeft = false});
 
   @override
   State<StepIn> createState() => _StepInState();
 }
 
 class _StepInState extends State<StepIn> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(vsync: this, duration: Motion.card);
+  late final AnimationController _controller = AnimationController(vsync: this, duration: Motion.rise);
+
+  /// How far across it comes in from (0: it rises).
+  static const _across = 28.0;
+  double _dx = 0;
 
   /// Where in [_controller]'s run it starts to show (its delay).
   double _start = 0;
@@ -545,11 +578,12 @@ class _StepInState extends State<StepIn> with SingleTickerProviderStateMixin {
       _controller.value = 1;
       return;
     }
+    _dx = widget.fromLeft ? -widget.offset : page._side * _across;
     // Hidden for a frame, until it's laid out and knows where it sits.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final delay = _delay(page);
-      final run = delay + Motion.card;
+      final run = delay + Motion.rise;
       _start = delay.inMicroseconds / run.inMicroseconds;
       _controller
         ..duration = run
@@ -582,10 +616,11 @@ class _StepInState extends State<StepIn> with SingleTickerProviderStateMixin {
       builder: (context, child) {
         // One shape throughout, so what's inside keeps its state; at rest
         // (fully shown, in place) it paints as if it weren't there.
-        final t = Motion.ease.transform(((_controller.value - _start) / (1 - _start)).clamp(0.0, 1.0));
+        final t = Motion.arrive.transform(((_controller.value - _start) / (1 - _start)).clamp(0.0, 1.0));
+        final away = _dx == 0 ? Offset(0, widget.offset) : Offset(_dx, 0);
         return Opacity(
           opacity: t,
-          child: Transform.translate(offset: Offset(0, widget.offset * (1 - t)), child: child),
+          child: Transform.translate(offset: away * (1 - t), child: child),
         );
       },
     );

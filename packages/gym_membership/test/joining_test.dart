@@ -233,7 +233,7 @@ void main() {
         myMembershipsProvider.overrideWith((ref) async => _mine(member: true, waiting: true)),
       ]);
       await tester.pumpAndSettle();
-      for (final label in ['My services', 'Active packages', 'Days left', 'Visits in 7 days']) {
+      for (final label in ['My services', 'ACTIVE PACKAGES', 'DAYS LEFT', 'VISITS IN 7 DAYS']) {
         expect(find.text(label), findsWidgets, reason: label);
       }
       expect(find.text('1 request waiting'), findsOneWidget);

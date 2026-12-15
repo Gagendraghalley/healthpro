@@ -232,7 +232,7 @@ void main() {
     expect(find.text('1 payment to confirm'), findsOneWidget);
     expect(find.text("You're all caught up"), findsNothing);
     expect(find.textContaining('vs yesterday'), findsOneWidget, reason: "today's trend says what it's against");
-    for (final kpi in ['Active members', 'Check-ins today', 'Joined this month']) {
+    for (final kpi in ['ACTIVE MEMBERS', 'CHECK-INS TODAY', 'JOINED THIS MONTH']) {
       expect(find.text(kpi), findsOneWidget, reason: kpi);
     }
     expect(find.text('of 4 registered'), findsOneWidget);

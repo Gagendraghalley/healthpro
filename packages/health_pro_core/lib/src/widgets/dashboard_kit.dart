@@ -303,12 +303,14 @@ class ConsoleKpi extends StatelessWidget {
                             ? Text(value, style: numberStyle)
                             : AnimatedCount(value: count!, format: format ?? AnimatedCount.whole, style: numberStyle),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
+                      // A small, spaced-out caption under the number.
                       Text(
-                        label,
+                        label.toUpperCase(),
+                        semanticsLabel: label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ink.heading),
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: ink.heading),
                       ),
                       const SizedBox(height: 2),
                       Text(

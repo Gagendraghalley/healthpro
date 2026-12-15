@@ -42,35 +42,47 @@ SnackBar feedbackBar(String message, {bool problem = false, Color? color}) => Sn
       ),
     );
 
-/// A dialog that arrives: it fades in as it grows the last few percent and
-/// rises a touch; it leaves quicker than it came. Use it as showDialog.
+/// A dialog that arrives: it fades in as it drops from a little above and
+/// lands with a touch of give; it leaves quicker than it came. Use it as
+/// showDialog.
 Future<T?> showAppDialog<T>({required BuildContext context, required WidgetBuilder builder, bool barrierDismissible = true}) {
   final navigator = Navigator.of(context, rootNavigator: true);
   // The page's themes (a service's type, say) carried into the dialog, as
   // showDialog does.
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
-  final still = reduceMotion(context);
-  return showGeneralDialog<T>(
-    context: context,
+  return navigator.push<T>(_DropDialogRoute<T>(
+    still: reduceMotion(context),
     barrierDismissible: barrierDismissible,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: Colors.black54,
-    transitionDuration: still ? Duration.zero : Motion.modal,
     pageBuilder: (context, _, __) => themes.wrap(SafeArea(child: Builder(builder: builder))),
-    transitionBuilder: (context, animation, _, child) {
-      final curved = CurvedAnimation(parent: animation, curve: Motion.ease, reverseCurve: Motion.easeIn);
-      return FadeTransition(
-        opacity: curved,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.95, end: 1.0).animate(curved),
-          child: SlideTransition(
-            position: Tween(begin: const Offset(0, 0.02), end: Offset.zero).animate(curved),
-            child: child,
-          ),
+  ));
+}
+
+class _DropDialogRoute<T> extends RawDialogRoute<T> {
+  final bool still;
+
+  _DropDialogRoute({required this.still, required super.pageBuilder, super.barrierDismissible, super.barrierLabel})
+      : super(barrierColor: Colors.black54, transitionDuration: still ? Duration.zero : Motion.drop, transitionBuilder: _drop);
+
+  @override
+  Duration get reverseTransitionDuration => still ? Duration.zero : Motion.modalOut;
+
+  static Widget _drop(BuildContext context, Animation<double> animation, Animation<double> _, Widget child) {
+    final fade = CurvedAnimation(parent: animation, curve: const Interval(0, 0.6, curve: Curves.easeOut), reverseCurve: Motion.easeIn);
+    // Past its place and back a touch as it lands (Motion.pop).
+    final land = CurvedAnimation(parent: animation, curve: Motion.pop, reverseCurve: Motion.easeIn);
+    return FadeTransition(
+      opacity: fade,
+      child: AnimatedBuilder(
+        animation: land,
+        child: child,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(0, -18 * (1 - land.value)),
+          child: Transform.scale(scale: 0.97 + 0.03 * land.value, child: child),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
 /// Shows [feedbackBar] on [context]'s page.
