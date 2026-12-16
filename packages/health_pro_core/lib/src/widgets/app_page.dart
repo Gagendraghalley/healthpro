@@ -59,7 +59,8 @@ class AppPage extends StatelessWidget {
   Widget build(BuildContext context) {
     // In the app's frame on a phone, a page with nothing to go back to opens
     // the menu from its bar. In the frame (signed in), the bar ends with
-    // light or dark, their notifications and their account.
+    // their notifications and their account; light or dark is at the side
+    // (ThemeSideSwitch: the frame's own, or the page's for a visitor).
     final scope = AppShellScope.maybeOf(context);
     final openMenu = scope?.openMenu;
     final service = scope?.service;
@@ -84,6 +85,15 @@ class AppPage extends StatelessWidget {
     final gutter = pageGutter(context);
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final askAi = AskAiScope.of(context);
+    final page = ScrollProgressOverlay(
+      top: MediaQuery.paddingOf(context).top + kToolbarHeight - 2,
+      child: BrandBackdrop(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth ?? wideWidth), child: body),
+        ),
+      ),
+    );
     return Scaffold(
       extendBodyBehindAppBar: true,
       extendBody: true,
@@ -108,7 +118,6 @@ class AppPage extends StatelessWidget {
             if (wide && askAi != null) ...[AskAiBarButton(onPressed: askAi), const SizedBox(width: 10)],
             _BarTray(children: [
               if (!wide && askAi != null) AskAiBarButton(onPressed: askAi),
-              const ThemeModeButton(),
               const NotificationBell(),
             ]),
             if (wide) const _BarDivider(),
@@ -121,15 +130,7 @@ class AppPage extends StatelessWidget {
         ],
         leading: lead,
       ),
-      body: ScrollProgressOverlay(
-        top: MediaQuery.paddingOf(context).top + kToolbarHeight - 2,
-        child: BrandBackdrop(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth ?? wideWidth), child: body),
-          ),
-        ),
-      ),
+      body: scope == null ? WithThemeSwitch(child: page) : page,
       floatingActionButton: floatingActionButton,
       bottomNavigationBar: bottomBar == null ? null : GlassBar(child: SafeArea(top: false, child: bottomBar!)),
     );

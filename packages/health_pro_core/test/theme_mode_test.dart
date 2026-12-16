@@ -24,7 +24,7 @@ void main() {
             theme: AppTheme.light,
             darkTheme: AppTheme.dark,
             themeMode: ref.watch(themeModeProvider),
-            home: const Scaffold(body: Center(child: ThemeModeButton())),
+            home: const Scaffold(body: Center(child: ThemeSideSwitch())),
           ),
         ),
       ),
@@ -32,27 +32,48 @@ void main() {
     return container;
   }
 
-  testWidgets('light goes dark, and dark goes light', (tester) async {
-    final container = await show(tester, ThemeMode.light);
-    expect(find.byIcon(Icons.dark_mode_outlined), findsOneWidget);
+  /// Whether the moon ('Dark mode') or the sun ('Light mode') is the one lit.
+  bool lit(WidgetTester tester, String label) =>
+      tester.widget<Semantics>(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == label)).properties.toggled!;
 
-    await tester.tap(find.byType(ThemeModeButton));
+  testWidgets('the moon makes it dark, the sun light; the one showing is lit', (tester) async {
+    final container = await show(tester, ThemeMode.light);
+    await tester.pumpAndSettle();
+    expect(lit(tester, 'Light mode'), isTrue);
+    expect(lit(tester, 'Dark mode'), isFalse);
+
+    await tester.tap(find.bySemanticsLabel('Dark mode'));
     await tester.pumpAndSettle();
     expect(container.read(themeModeProvider), ThemeMode.dark);
-    expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
+    expect(lit(tester, 'Dark mode'), isTrue);
 
-    await tester.tap(find.byType(ThemeModeButton));
+    await tester.tap(find.bySemanticsLabel('Dark mode'));
+    await tester.pumpAndSettle();
+    expect(container.read(themeModeProvider), ThemeMode.dark, reason: 'already showing');
+
+    await tester.tap(find.bySemanticsLabel('Light mode'));
+    await tester.pumpAndSettle();
+    expect(container.read(themeModeProvider), ThemeMode.light);
+    expect(lit(tester, 'Light mode'), isTrue);
+  });
+
+  testWidgets('under Auto it lights what the phone shows', (tester) async {
+    final container = await show(tester, ThemeMode.system, phone: Brightness.dark);
+    await tester.pumpAndSettle();
+    expect(lit(tester, 'Dark mode'), isTrue);
+
+    await tester.tap(find.bySemanticsLabel('Light mode'));
     await tester.pumpAndSettle();
     expect(container.read(themeModeProvider), ThemeMode.light);
   });
 
-  testWidgets('under Auto it flips what the phone shows', (tester) async {
-    final container = await show(tester, ThemeMode.system, phone: Brightness.dark);
-    expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
-
-    await tester.tap(find.byType(ThemeModeButton));
+  testWidgets('a change made elsewhere (Account -> Appearance) moves it too', (tester) async {
+    final container = await show(tester, ThemeMode.light);
     await tester.pumpAndSettle();
-    expect(container.read(themeModeProvider), ThemeMode.light);
+    await container.read(themeModeProvider.notifier).set(ThemeMode.dark);
+    await tester.pumpAndSettle();
+    expect(lit(tester, 'Dark mode'), isTrue);
+    expect(lit(tester, 'Light mode'), isFalse);
   });
 
   testWidgets('before they choose, it is light, even on a phone set to dark', (tester) async {
@@ -72,25 +93,28 @@ void main() {
 
   testWidgets('the choice is kept on the device, for that account only', (tester) async {
     await show(tester, ThemeMode.light);
-    await tester.tap(find.byType(ThemeModeButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Dark mode'));
     await tester.pumpAndSettle();
     expect(await ThemeModeController.saved('u1'), ThemeMode.dark);
     expect(await ThemeModeController.saved('u2'), ThemeMode.light, reason: 'someone else on this device');
     expect(await ThemeModeController.shown(), ThemeMode.dark, reason: 'the splash opens in it');
   });
 
-  testWidgets('signed out it is light, and stays light whatever they pick', (tester) async {
+  testWidgets("a visitor (signed out) picks their own, kept on the device apart from every account's", (tester) async {
     SharedPreferences.setMockInitialValues({'app_theme_mode.u1': 'dark', 'app_theme_mode': 'dark'});
+    expect(await ThemeModeController.saved(null), ThemeMode.light, reason: "an account's dark isn't the visitor's");
     final container = ProviderContainer(overrides: [
       currentUserIdProvider.overrideWithValue(null),
-      themeModeProvider.overrideWith(() => ThemeModeController(ThemeMode.dark, 'u1')),
+      themeModeProvider.overrideWith(() => ThemeModeController(ThemeMode.light)),
     ]);
     addTearDown(container.dispose);
     expect(container.read(themeModeProvider), ThemeMode.light);
     await container.read(themeModeProvider.notifier).set(ThemeMode.dark);
-    expect(container.read(themeModeProvider), ThemeMode.light);
-    await tester.pump();
-    expect(await ThemeModeController.shown(), ThemeMode.light, reason: 'the next splash is white');
+    expect(container.read(themeModeProvider), ThemeMode.dark);
+    expect(await ThemeModeController.saved(null), ThemeMode.dark, reason: 'the next visit opens in it');
+    expect(await ThemeModeController.shown(), ThemeMode.dark, reason: 'so does the splash');
+    expect(await ThemeModeController.saved('u2'), ThemeMode.light, reason: 'not an account on this device');
   });
 
   // Plain async: switching accounts schedules Riverpod's own zero timers.

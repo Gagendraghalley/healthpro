@@ -106,15 +106,32 @@ class _GymWelcomePageState extends ConsumerState<GymWelcomePage> {
     }
   }
 
-  /// The light theme, as every visitor has.
+  /// Health Pro's own themes, whatever colours a signed-in person picked.
   static final _light = AppTheme.light;
+  static final _dark = AppTheme.dark;
+
+  /// Every part of the page builds again, the const ones too, so each takes
+  /// the palette's colours now (_C reads [_C.night]).
+  static void _rebuildAll(Element page) {
+    void mark(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(mark);
+    }
+
+    page.visitChildren(mark);
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Always light (the user's call): the page has no light or dark switch,
-    // so a device left on dark still opens it in the light theme.
+    // Light or dark as the visitor picked (the switch at the side), gliding
+    // with the app's theme: the page's own colours follow it.
+    final night = context.brand.darkness;
+    if (night != _C.night) {
+      _C.night = night;
+      _rebuildAll(context as Element);
+    }
     return Theme(
-      data: _light,
+      data: night <= 0 ? _light : (night >= 1 ? _dark : ThemeData.lerp(_light, _dark, night)),
       child: _FitWide(
         child: Builder(
           builder: (context) => GymType(
@@ -129,7 +146,7 @@ class _GymWelcomePageState extends ConsumerState<GymWelcomePage> {
     );
   }
 
-  /// [context] is under the light theme.
+  /// [context] is under the page's light or dark theme.
   Widget _page(BuildContext context, _Layout layout) {
     final modules = ref.watch(enabledModulesProvider).valueOrNull ?? const <HealthProModule>[];
     final appModules = ref.watch(appModulesProvider).valueOrNull ?? const <AppModuleRow>[];
@@ -210,6 +227,13 @@ class _GymWelcomePageState extends ConsumerState<GymWelcomePage> {
             bottom: MediaQuery.paddingOf(context).bottom + (layout.medium ? 28 : 20),
             child: BackToTopButton(scroll: _scroll, showAfter: MediaQuery.sizeOf(context).height * 0.8, onPressed: _toTop),
           ),
+          // Light or dark, half way down the right edge.
+          Positioned(
+            right: ThemeSideSwitch.edgeGap(context),
+            top: 0,
+            bottom: 0,
+            child: const Center(child: ThemeSideSwitch()),
+          ),
         ],
       ),
     );
@@ -257,35 +281,79 @@ class _Layout {
 /// Navy is the frame, the cross's blue what can be pressed (arrows, focus,
 /// the lit step), gold the highlights (a heading's last words, ticks, rings).
 /// Shared with sign in, sign up and Find services (WelcomeColors).
+///
+/// In the dark (the switch at the side, ThemeSideSwitch) the paper is a deep
+/// green night, the cards a step lighter and the words light; the deep greens
+/// that fill the bands, the main buttons and the chosen plan stay as they are.
+/// The page sets [night] as it builds, and every colour that changes is read
+/// from it, gliding with the app's own while the theme changes.
 abstract final class _C {
-  static const cream = WelcomeColors.cream;
-  static const navy = WelcomeColors.navy;
+  /// How far toward the dark: 0 in the light, 1 in the dark (Brand.darkness).
+  static double night = 0;
+
+  static Color _pick(Color light, Color dark) => night <= 0 ? light : (night >= 1 ? dark : Color.lerp(light, dark, night)!);
+
+  static Color get cream => _pick(WelcomeColors.cream, const Color(0xFF09130F));
+
+  /// The logo's deep green as words and icons: a soft light green in the dark.
+  static Color get navy => _pick(WelcomeColors.navy, const Color(0xFF8BD9A6));
+  static Color get goldText => _pick(WelcomeColors.goldText, const Color(0xFF6CCF8C));
+  static Color get blueText => _pick(WelcomeColors.blueText, const Color(0xFF6FD39A));
+  static Color get blueSoft => _pick(WelcomeColors.blueSoft, const Color(0xFF173A2B));
+  static Color get goldDeep => _pick(WelcomeColors.goldDeep, const Color(0xFF5BD08A));
+  static Color get goldSoft => _pick(WelcomeColors.goldSoft, const Color(0xFF183326));
+  static Color get sand => _pick(WelcomeColors.sand, const Color(0xFF0F1D17));
+  static Color get paper => _pick(WelcomeColors.paper, const Color(0xFF12211B));
+  static Color get pale => _pick(WelcomeColors.pale, const Color(0xFF172A22));
+  static Color get ink => _pick(WelcomeColors.ink, const Color(0xFFEAF3EE));
+  static Color get body => _pick(WelcomeColors.body, const Color(0xFFAFC0B6));
+  static Color get muted => _pick(WelcomeColors.muted, const Color(0xFF8A9C92));
+  static Color get line => _pick(WelcomeColors.line, const Color(0xFF223A2F));
+
+  /// The white cards, chips and fields on the paper.
+  static Color get card => _pick(Colors.white, const Color(0xFF13241D));
+
+  /// Where Where are you looking is typed: a warm white.
+  static Color get field => _pick(const Color(0xFFFFFEFB), const Color(0xFF13241D));
+
+  /// Hairlines on the Why choose us band.
+  static Color get rule => _pick(const Color(0x2E145A37), const Color(0x1FFFFFFF));
+
+  /// The Why choose us band, and its sage side.
+  static Color get bandEnd => _pick(const Color(0xFFF1F8F2), const Color(0xFF0D1A15));
+  static List<Color> get sageSide => [_pick(const Color(0xFFD5E6D9), const Color(0xFF163026)), _pick(const Color(0xFFDDEBE0), const Color(0xFF12271F))];
+
+  /// The sky above the top's photo (pale cloud), a little deeper at the page's top; night in the dark.
+  static LinearGradient get sky => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [_pick(const Color(0xFFE2ECF5), const Color(0xFF0B1813)), _pick(const Color(0xFFEDF4FA), const Color(0xFF0E1E18))],
+      );
+
+  /// The deepest green, where "Stronger body." starts; near white in the dark.
+  static Color get headline => _pick(const Color(0xFF0B3A29), const Color(0xFFE6F4EA));
+
+  /// Contact a service's pale mint, a little deeper under the mouse.
+  static Color get mint => _pick(const Color(0xFFCDEFD8), const Color(0xFF173A2B));
+  static Color get mintLit => _pick(const Color(0xFFBDE8CB), const Color(0xFF1D4734));
+  static Color get mintText => _pick(const Color(0xFF124B2B), const Color(0xFFA8E3B9));
+
+  // The same in both themes.
+
+  /// The logo's deep green as a fill (a chosen chip, a card behind its photo, shadows).
+  static const forest = WelcomeColors.navy;
   static const navyDeep = WelcomeColors.navyDeep;
   static const gold = WelcomeColors.gold;
-  static const goldText = WelcomeColors.goldText;
   static const blue = WelcomeColors.blue;
-  static const blueText = WelcomeColors.blueText;
-  static const blueSoft = WelcomeColors.blueSoft;
   static const navyBlue = WelcomeColors.navyBlue;
-  static const goldDeep = WelcomeColors.goldDeep;
   static const brand = WelcomeColors.brand;
   static const brandLit = WelcomeColors.brandLit;
   static const metal = WelcomeColors.metal;
   static const goldLight = WelcomeColors.goldLight;
-  static const goldSoft = WelcomeColors.goldSoft;
-  static const sand = WelcomeColors.sand;
-  static const paper = WelcomeColors.paper;
-  static const pale = WelcomeColors.pale;
-  static const ink = WelcomeColors.ink;
-  static const body = WelcomeColors.body;
-  static const line = WelcomeColors.line;
-
-  /// The deepest green, where "Stronger body." starts.
-  static const headline = Color(0xFF0B3A29);
 
   /// The forest-green design's own touches: the plan most take (a deep green
   /// card), its button (lime into soft gold, deep green words) and its gold
-  /// Recommended badge; Contact a service's pale mint.
+  /// Recommended badge.
   static const planDeep = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -296,28 +364,33 @@ abstract final class _C {
   static const limeText = Color(0xFF10531E);
   static const badge = LinearGradient(colors: [Color(0xFFFFDA70), Color(0xFFEFBC46)]);
   static const badgeText = Color(0xFF4A3000);
-  static const mint = Color(0xFFCDEFD8);
-  static const mintText = Color(0xFF124B2B);
 
-  static List<BoxShadow> shadow({double alpha = 0.08, double blur = 26, double dy = 12}) =>
-      WelcomeColors.shadow(alpha: alpha, blur: blur, dy: dy);
+  /// A soft green shadow on the paper; a deeper black one in the dark.
+  static List<BoxShadow> shadow({double alpha = 0.08, double blur = 26, double dy = 12}) => [
+        BoxShadow(
+          color: _pick(forest.withValues(alpha: alpha), Colors.black.withValues(alpha: math.min(alpha * 4, 0.5))),
+          blurRadius: blur,
+          spreadRadius: -4,
+          offset: Offset(0, dy),
+        ),
+      ];
 }
 
 /// A section's heading, as the user's green design has them: a semibold
 /// serif (serifFont), set a little tight, as display type is. The top's
 /// headline stays in the app's own sans.
-TextStyle _titleStyle(double size, {Color color = _C.ink}) => TextStyle(
+TextStyle _titleStyle(double size, {Color? color}) => TextStyle(
       fontFamily: serifFont,
       fontSize: size,
       fontWeight: FontWeight.w600,
       height: 1.16,
       letterSpacing: -size * 0.012,
-      color: color,
+      color: color ?? _C.ink,
     );
 
 /// Body text on the cream.
-TextStyle _bodyText(_Layout layout, {Color color = _C.body}) =>
-    TextStyle(fontSize: layout.wide ? 16 : 15, height: 1.6, fontWeight: FontWeight.w500, color: color);
+TextStyle _bodyText(_Layout layout, {Color? color}) =>
+    TextStyle(fontSize: layout.wide ? 16 : 15, height: 1.6, fontWeight: FontWeight.w500, color: color ?? _C.body);
 
 /// [text] with its last two words held together, so no line ends on one word alone.
 String _noWidow(String text) {
@@ -406,13 +479,14 @@ class _Frame extends StatelessWidget {
 class _Eyebrow extends StatelessWidget {
   final String text;
 
-  /// Its words' and rules' colour (lime on a deep green panel).
-  final Color color;
+  /// Its words' and rules' colour (lime on a deep green panel); the logo's deep green when null.
+  final Color? color;
 
-  const _Eyebrow(this.text, {this.color = _C.navy});
+  const _Eyebrow(this.text, {this.color});
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? _C.navy;
     // The rules draw out from the words as the section comes into view.
     final shown = _Revealed.of(context);
     Widget rule(Alignment from) => TweenAnimationBuilder<double>(
@@ -443,7 +517,8 @@ class _Eyebrow extends StatelessWidget {
 /// [title] in the headings' serif, its last words ([accent], how it ends) in
 /// [gold] when given; in the green design they are all one ink, so none is by
 /// default. Polished, as light on metal (_Sheen).
-Widget _heading(String title, {String? accent, required double size, Color color = _C.ink, Color? gold, TextAlign? align}) {
+Widget _heading(String title, {String? accent, required double size, Color? color, Color? gold, TextAlign? align}) {
+  color ??= _C.ink;
   gold ??= color;
   final style = _titleStyle(size, color: color);
   final line = size * style.height!;
@@ -600,10 +675,10 @@ class _ButtonState extends State<_Button> {
       _Look.navy => (hover ? _C.brandLit : _C.brand, _C.blue, Colors.white, null, _C.blue),
       _Look.forest => (
           LinearGradient(colors: hover ? const [Color(0xFF12904F), Color(0xFF0A6A3C)] : const [Color(0xFF0B8048), Color(0xFF055A34)]),
-          _C.navy,
+          _C.forest,
           Colors.white,
           null,
-          _C.navy
+          _C.forest
         ),
       _Look.deep => (
           LinearGradient(colors: hover ? const [Color(0xFF0E7746), Color(0xFF075034)] : const [Color(0xFF096A3E), Color(0xFF02432A)]),
@@ -613,8 +688,8 @@ class _ButtonState extends State<_Button> {
           _C.navyDeep
         ),
       _Look.gold => (hover ? _C.limeLit : _C.lime, _C.gold, _C.limeText, null, const Color(0xFFE6D36A)),
-      _Look.mint => (null, hover ? const Color(0xFFBDE8CB) : _C.mint, _C.mintText, null, _C.gold),
-      _Look.white => (null, hover ? _C.pale : Colors.white, _C.navyDeep, null, null),
+      _Look.mint => (null, hover ? _C.mintLit : _C.mint, _C.mintText, null, _C.gold),
+      _Look.white => (null, hover ? WelcomeColors.pale : Colors.white, _C.navyDeep, null, null),
       _Look.outline => (null, hover ? _C.blue.withValues(alpha: 0.08) : Colors.transparent, _C.blueText, _C.blue.withValues(alpha: 0.75), null),
       // On navy: a white outline, filling a little under the mouse.
       _Look.ghost => (
@@ -719,8 +794,8 @@ class _NavBar extends StatelessWidget {
         color: scrolled ? _C.cream : _C.cream.withValues(alpha: 0),
         border: Border(bottom: BorderSide(color: scrolled ? _C.line.withValues(alpha: 0.8) : Colors.transparent)),
         boxShadow: [
-          BoxShadow(color: _C.navy.withValues(alpha: scrolled ? 0.06 : 0), blurRadius: 18, offset: const Offset(0, 4)),
-          BoxShadow(color: _C.navy.withValues(alpha: scrolled ? 0.04 : 0), blurRadius: 2, offset: const Offset(0, 1)),
+          BoxShadow(color: _C.forest.withValues(alpha: scrolled ? 0.06 : 0), blurRadius: 18, offset: const Offset(0, 4)),
+          BoxShadow(color: _C.forest.withValues(alpha: scrolled ? 0.04 : 0), blurRadius: 2, offset: const Offset(0, 1)),
         ],
       ),
       padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
@@ -757,7 +832,7 @@ class _NavBar extends StatelessWidget {
                           curve: Motion.ease,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: layout.medium ? const HealthProBarLogo() : const HealthProLogo(height: 34),
+                            child: layout.medium ? HealthProBarLogo(onDark: _C.night >= 0.5) : const HealthProLogo(height: 34),
                           ),
                         ),
                       ),
@@ -880,14 +955,6 @@ class _HeroPhoto extends StatelessWidget {
   /// Its width over its height.
   static const aspect = 1376 / 768;
 
-  /// The sky at its top (pale cloud), running on above it: a little deeper
-  /// at the page's top.
-  static const sky = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [Color(0xFFE2ECF5), Color(0xFFEDF4FA)],
-  );
-
   final bool beside;
 
   const _HeroPhoto({required this.beside});
@@ -902,7 +969,11 @@ class _HeroPhoto extends StatelessWidget {
         ).createShader(bounds);
     // Cut at the sides beside the words, the dzong kept (the left fades out
     // anyway); cut top and bottom under the words, her face kept.
-    final picture = GymPhoto(name, alignment: beside ? const Alignment(0.6, 1) : const Alignment(0.2, 0));
+    // In the dark, dimmed into the night around it.
+    final photoOnly = GymPhoto(name, alignment: beside ? const Alignment(0.6, 1) : const Alignment(0.2, 0));
+    final picture = _C.night == 0
+        ? photoOnly
+        : ColorFiltered(colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: 0.38 * _C.night), BlendMode.srcATop), child: photoOnly);
     // At its own shape when there is room, else at least most of the height
     // (cut at the sides, her kept); the sky above, its top melting into it.
     Widget photo = ExcludeSemantics(
@@ -912,7 +983,7 @@ class _HeroPhoto extends StatelessWidget {
           return Stack(
             fit: StackFit.expand,
             children: [
-              const DecoratedBox(decoration: BoxDecoration(gradient: sky)),
+              DecoratedBox(decoration: BoxDecoration(gradient: _C.sky)),
               Positioned(
                 left: 0,
                 right: 0,
@@ -921,7 +992,8 @@ class _HeroPhoto extends StatelessWidget {
                 child: height < box.maxHeight
                     ? ShaderMask(
                         blendMode: BlendMode.dstIn,
-                        shaderCallback: (bounds) => fade(bounds, Alignment.topCenter, Alignment.bottomCenter, const [0, 0.14]),
+                        // In the dark its pale sky melts further down into the night.
+                        shaderCallback: (bounds) => fade(bounds, Alignment.topCenter, Alignment.bottomCenter, [0, 0.14 + 0.3 * _C.night]),
                         child: picture,
                       )
                     : picture,
@@ -978,7 +1050,10 @@ class _HeroGlow extends CustomPainter {
   final double top;
   final double drift;
 
-  const _HeroGlow({required this.wide, required this.top, this.drift = 0});
+  /// The palette's (_C.night) when made: it paints again when that changes.
+  final double night = _C.night;
+
+  _HeroGlow({required this.wide, required this.top, this.drift = 0});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1017,7 +1092,7 @@ class _HeroGlow extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_HeroGlow old) => old.wide != wide || old.top != top || old.drift != drift;
+  bool shouldRepaint(_HeroGlow old) => old.wide != wide || old.top != top || old.drift != drift || old.night != night;
 }
 
 /// Whether [venue] is in [area].
@@ -1182,7 +1257,7 @@ class _HeroWordsState extends ConsumerState<_HeroWords> {
       final on = shown == area;
       return MenuItemButton(
         onPressed: () => _choose(area),
-        trailingIcon: on ? const Icon(Icons.check_rounded, size: 18, color: _C.goldText) : null,
+        trailingIcon: on ? Icon(Icons.check_rounded, size: 18, color: _C.goldText) : null,
         child: Text(label, style: TextStyle(fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: _C.ink)),
       );
     }
@@ -1191,7 +1266,7 @@ class _HeroWordsState extends ConsumerState<_HeroWords> {
       if (here == null) ...[
         MenuItemButton(
           onPressed: _locating ? null : _useMyLocation,
-          leadingIcon: const Icon(Icons.my_location_rounded, size: 18, color: _C.navy),
+          leadingIcon: Icon(Icons.my_location_rounded, size: 18, color: _C.navy),
           child: Text(_locating ? 'Finding you…' : 'Use my location'),
         ),
         const Divider(height: 9),
@@ -1200,7 +1275,7 @@ class _HeroWordsState extends ConsumerState<_HeroWords> {
       for (final a in areas) entry(a, (dzongkhag: dzongkhag, town: a)),
       if (others.isNotEmpty) ...[
         const Divider(height: 9),
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(12, 6, 12, 4),
           child: Text(
             'OTHER DZONGKHAGS',
@@ -1225,7 +1300,7 @@ class _HeroWordsState extends ConsumerState<_HeroWords> {
       style: MenuStyle(
         minimumSize: const WidgetStatePropertyAll(Size(280, 0)),
         maximumSize: const WidgetStatePropertyAll(Size(340, 380)),
-        backgroundColor: const WidgetStatePropertyAll(_C.paper),
+        backgroundColor: WidgetStatePropertyAll(_C.paper),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
         padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 8)),
@@ -1249,12 +1324,12 @@ class _HeroWordsState extends ConsumerState<_HeroWords> {
       children: [
         Row(
           children: [
-            const Icon(Icons.travel_explore_rounded, size: 19, color: _C.blueText),
+            Icon(Icons.travel_explore_rounded, size: 19, color: _C.blueText),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
                 shown == null ? 'Where are you looking?' : 'Where in ${shown.dzongkhag} are you looking?',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _C.ink),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _C.ink),
               ),
             ),
           ],
@@ -1272,7 +1347,7 @@ class _HeroWordsState extends ConsumerState<_HeroWords> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(left: 4, right: 2),
                 child: Text('Jump to', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _C.body)),
               ),
@@ -1337,7 +1412,7 @@ class _HeroWordsState extends ConsumerState<_HeroWords> {
       height: 1.08,
       letterSpacing: -size * 0.02,
       color: _C.ink,
-      shadows: [Shadow(color: _C.navy.withValues(alpha: 0.08), offset: const Offset(0, 6), blurRadius: 18)],
+      shadows: [Shadow(color: _C.forest.withValues(alpha: 0.08), offset: const Offset(0, 6), blurRadius: 18)],
     );
     // Each line rises out of a fold as the page opens, polished (_Sheen); the
     // second in the teal of the logo's "Pro", a light gleam crossing it now
@@ -1506,7 +1581,7 @@ class _GleamTextState extends State<_GleamText> with SingleTickerProviderStateMi
           blendMode: BlendMode.srcIn,
           shaderCallback: (bounds) {
             if (at == null) {
-              return const LinearGradient(colors: [_C.headline, _C.goldDeep], stops: [0.25, 0.75]).createShader(bounds);
+              return LinearGradient(colors: [_C.headline, _C.goldDeep], stops: [0.25, 0.75]).createShader(bounds);
             }
             const n = 48;
             final stops = [for (var i = 0; i <= n; i++) i / n];
@@ -1538,12 +1613,12 @@ class _Badge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.favorite_rounded, size: 16, color: _C.navy),
+          Icon(Icons.favorite_rounded, size: 16, color: _C.navy),
           const SizedBox(width: 9),
           Flexible(
             child: Text(
               text,
-              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, letterSpacing: 0.1, color: _C.ink),
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, letterSpacing: 0.1, color: _C.ink),
             ),
           ),
         ],
@@ -1553,7 +1628,7 @@ class _Badge extends StatelessWidget {
 }
 
 /// The small gold capitals over the area: AREA, or NEAR YOU.
-const _segmentLabel = TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: _C.goldText);
+TextStyle get _segmentLabel => TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: _C.goldText);
 
 /// The top's search, under its question: a white pill with the [area] (its
 /// drop-down opens under it), Use my location ([locate]) and the round arrow
@@ -1584,9 +1659,9 @@ class _AreaBarState extends State<_AreaBar> {
         height: 72,
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFFEFB),
+          color: _C.field,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: _hover ? _C.blue.withValues(alpha: 0.75) : Colors.white, width: 1.4),
+          border: Border.all(color: _hover ? _C.blue.withValues(alpha: 0.75) : _C.card, width: 1.4),
           boxShadow: _C.shadow(alpha: _hover ? 0.12 : 0.09, blur: 30, dy: 14),
         ),
         child: Row(
@@ -1654,7 +1729,7 @@ class _AreaFieldState extends State<_AreaField> {
                   duration: duration,
                   width: 44,
                   height: 44,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: lit ? Colors.white : Colors.white.withValues(alpha: 0)),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: lit ? _C.card : _C.card.withValues(alpha: 0)),
                   child: Icon(widget.nearMe ? Icons.near_me_rounded : Icons.location_on_rounded, size: 24, color: _C.navy),
                 ),
                 const SizedBox(width: 12),
@@ -1684,12 +1759,12 @@ class _AreaFieldState extends State<_AreaField> {
                   duration: duration,
                   width: 28,
                   height: 28,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: lit ? Colors.white : _C.blueSoft),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: lit ? _C.card : _C.blueSoft),
                   child: AnimatedRotation(
                     turns: widget.open ? 0.5 : 0,
                     duration: duration,
                     curve: Motion.ease,
-                    child: const Icon(Icons.expand_more_rounded, size: 20, color: _C.blueText),
+                    child: Icon(Icons.expand_more_rounded, size: 20, color: _C.blueText),
                   ),
                 ),
               ],
@@ -1753,7 +1828,7 @@ class _LocateButtonState extends State<_LocateButton> {
               height: 44,
               padding: widget.word ? const EdgeInsets.fromLTRB(12, 0, 16, 0) : null,
               decoration: BoxDecoration(
-                color: on ? _C.blueSoft : (lit ? _C.blueSoft.withValues(alpha: 0.6) : Colors.white),
+                color: on ? _C.blueSoft : (lit ? _C.blueSoft.withValues(alpha: 0.6) : _C.card),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(color: _C.blue.withValues(alpha: on || lit ? 0.6 : 0.35), width: 1.4),
               ),
@@ -1763,7 +1838,7 @@ class _LocateButtonState extends State<_LocateButton> {
                       children: [
                         turning,
                         const SizedBox(width: 6),
-                        const Text('Near me', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: _C.blueText)),
+                        Text('Near me', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: _C.blueText)),
                       ],
                     )
                   : Center(child: turning),
@@ -1821,9 +1896,9 @@ class _AreaChipState extends State<_AreaChip> {
               curve: Motion.ease,
               padding: const EdgeInsets.fromLTRB(9, 6, 12, 6),
               decoration: BoxDecoration(
-                color: on ? _C.navy : (lit ? Colors.white : Colors.white.withValues(alpha: 0.62)),
+                color: on ? _C.forest : (lit ? _C.card : _C.card.withValues(alpha: 0.62)),
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: on ? _C.navy : (lit ? _C.blue.withValues(alpha: 0.55) : _C.line)),
+                border: Border.all(color: on ? _C.forest : (lit ? _C.blue.withValues(alpha: 0.55) : _C.line)),
                 boxShadow: [if (lit) BoxShadow(color: _C.blue.withValues(alpha: 0.14), blurRadius: 12, offset: const Offset(0, 4))],
               ),
               child: Row(
@@ -2021,9 +2096,9 @@ class _StatState extends State<_Stat> {
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           transform: Matrix4.translationValues(0, lit && motion ? -2 : 0, 0),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: lit ? 1 : 0),
+            color: _C.card.withValues(alpha: lit ? 1 : 0),
             borderRadius: BorderRadius.circular(16),
-            boxShadow: [BoxShadow(color: _C.navy.withValues(alpha: lit ? 0.08 : 0), blurRadius: 16, offset: const Offset(0, 6))],
+            boxShadow: [BoxShadow(color: _C.forest.withValues(alpha: lit ? 0.08 : 0), blurRadius: 16, offset: const Offset(0, 6))],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -2073,7 +2148,7 @@ class _StatRow extends StatelessWidget {
           child: Row(
             children: [
               for (final (i, stat) in stats.indexed) ...[
-                if (i > 0) const VerticalDivider(width: 13, thickness: 1, indent: 6, endIndent: 6, color: _C.line),
+                if (i > 0) VerticalDivider(width: 13, thickness: 1, indent: 6, endIndent: 6, color: _C.line),
                 Expanded(child: stat),
               ],
             ],
@@ -2089,7 +2164,7 @@ class _StatRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               for (var at = 0; at < stats.length; at += across) ...[
-                if (at > 0) const Divider(height: 13, thickness: 1, indent: 12, endIndent: 12, color: _C.line),
+                if (at > 0) Divider(height: 13, thickness: 1, indent: 12, endIndent: 12, color: _C.line),
                 row(stats.sublist(at, math.min(at + across, stats.length))),
               ],
             ],
@@ -2639,8 +2714,8 @@ class _TypeCardWaiting extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_C.pale, _C.sand]),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.7)),
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_C.pale, _C.sand]),
+            border: Border.all(color: _C.card.withValues(alpha: 0.7)),
           ),
         ),
       ),
@@ -2673,7 +2748,7 @@ class _TypeCardState extends State<_TypeCard> {
   Widget build(BuildContext context) {
     final type = widget.type;
     final compact = widget.compact;
-    final accent = type.colorOr(_C.navy);
+    final accent = type.colorOr(_C.forest);
     // The keyboard's focus lifts it as the mouse does.
     final hover = (_hover || _focus) && !reduceMotion(context);
     final duration = Motion.of(context, Motion.card);
@@ -2683,7 +2758,7 @@ class _TypeCardState extends State<_TypeCard> {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color.lerp(accent, Colors.white, 0.45)!, Color.lerp(accent, _C.navy, 0.35)!],
+              colors: [Color.lerp(accent, Colors.white, 0.45)!, Color.lerp(accent, _C.forest, 0.35)!],
             ),
           ),
           child: Align(
@@ -2743,7 +2818,7 @@ class _TypeCardState extends State<_TypeCard> {
           borderRadius: radius,
           boxShadow: [
             BoxShadow(
-              color: _C.navy.withValues(alpha: hover ? 0.32 : 0.18),
+              color: _C.forest.withValues(alpha: hover ? 0.32 : 0.18),
               blurRadius: hover ? 34 : 20,
               spreadRadius: -4,
               offset: Offset(0, hover ? 20 : 10),
@@ -2754,7 +2829,7 @@ class _TypeCardState extends State<_TypeCard> {
         child: ClipRRect(
           borderRadius: radius,
           child: Material(
-            color: _C.navy,
+            color: _C.forest,
             child: InkWell(
               onTap: widget.onTap,
               onHover: (on) => setState(() => _hover = on),
@@ -2877,7 +2952,7 @@ class _TypeCardState extends State<_TypeCard> {
                             child: Icon(
                               type.iconData,
                               size: compact ? 13 : (widget.featured ? 17 : 15),
-                              color: hover ? Colors.white : Color.lerp(accent, _C.navy, 0.4),
+                              color: hover ? Colors.white : Color.lerp(accent, _C.forest, 0.4),
                             ),
                           ),
                           SizedBox(width: compact ? 7 : 9),
@@ -3192,7 +3267,7 @@ class _TownBand extends ConsumerWidget {
                 borderRadius: corners,
                 boxShadow: [
                   BoxShadow(color: _C.navyBlue.withValues(alpha: 0.28), blurRadius: 56, spreadRadius: -12, offset: const Offset(0, 28)),
-                  BoxShadow(color: _C.navy.withValues(alpha: 0.12), blurRadius: 16, offset: const Offset(0, 6)),
+                  BoxShadow(color: _C.forest.withValues(alpha: 0.12), blurRadius: 16, offset: const Offset(0, 6)),
                 ],
               ),
               // The frame's gold light travels slowly round it, a step each beat.
@@ -3353,11 +3428,11 @@ class _WhyUs extends StatelessWidget {
       for (final (i, (icon, label, about)) in points.indexed)
         _RevealItem(order: i, child: _WhyCard(icon: icon, label: label, about: about, compact: !layout.medium)),
     ];
-    const rule = VerticalDivider(width: 1, thickness: 1, indent: 8, endIndent: 8, color: Color(0x2E145A37));
+    final rule = VerticalDivider(width: 1, thickness: 1, indent: 8, endIndent: 8, color: _C.rule);
     Widget grid() => Column(
           children: [
             for (var r = 0; r < 2; r++) ...[
-              if (r > 0) const Divider(height: 17, thickness: 1, color: Color(0x2E145A37)),
+              if (r > 0) Divider(height: 17, thickness: 1, color: _C.rule),
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3374,8 +3449,8 @@ class _WhyUs extends StatelessWidget {
     final band = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(corner),
-        gradient: const LinearGradient(colors: [_C.sand, Color(0xFFF1F8F2)]),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.7)),
+        gradient: LinearGradient(colors: [_C.sand, _C.bandEnd]),
+        border: Border.all(color: _C.card.withValues(alpha: 0.7)),
         boxShadow: _C.shadow(alpha: 0.05, blur: 30, dy: 12),
       ),
       child: CustomPaint(
@@ -3417,7 +3492,10 @@ class _SageSide extends CustomPainter {
   final double corner;
   final double? width;
 
-  const _SageSide({required this.corner, this.width});
+  /// The palette's (_C.night) when made: it paints again when that changes.
+  final double night = _C.night;
+
+  _SageSide({required this.corner, this.width});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -3435,17 +3513,17 @@ class _SageSide extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFD5E6D9), Color(0xFFDDEBE0)],
+          colors: _C.sageSide,
         ).createShader(Offset.zero & size),
     );
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_SageSide old) => old.corner != corner || old.width != width;
+  bool shouldRepaint(_SageSide old) => old.corner != corner || old.width != width || old.night != night;
 }
 
 /// The page's one icon look, as the green design has it: a filled icon in
@@ -3471,7 +3549,7 @@ class _IconBadge extends StatelessWidget {
               border: Border.all(color: _C.blue),
               boxShadow: [BoxShadow(color: _C.blue.withValues(alpha: 0.32), blurRadius: 20, spreadRadius: -2, offset: const Offset(0, 8))],
             )
-          : const BoxDecoration(shape: BoxShape.circle, color: _C.goldSoft),
+          : BoxDecoration(shape: BoxShape.circle, color: _C.goldSoft),
       child: Icon(icon, size: size * 0.46, color: lit ? Colors.white : _C.navy),
     );
   }
@@ -3509,7 +3587,7 @@ class _WhyCardState extends State<_WhyCard> {
         padding: const EdgeInsets.fromLTRB(10, 18, 10, 16),
         transform: Matrix4.translationValues(0, _hover && !reduceMotion(context) ? -4 : 0, 0),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: _hover ? 0.6 : 0),
+          color: _C.card.withValues(alpha: _hover ? 0.6 : 0),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Column(
@@ -3526,7 +3604,7 @@ class _WhyCardState extends State<_WhyCard> {
             Text(
               _noWidow(widget.about),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: compact ? 12.5 : 13, height: 1.5, color: WelcomeColors.muted),
+              style: TextStyle(fontSize: compact ? 12.5 : 13, height: 1.5, color: _C.muted),
             ),
           ],
         ),
@@ -3877,7 +3955,7 @@ class _Plans extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.55),
+          color: _C.card.withValues(alpha: 0.55),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: _C.line),
         ),
@@ -3886,14 +3964,14 @@ class _Plans extends StatelessWidget {
           runSpacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Text('ON EACH PLACE’S PAGE', style: _segmentLabel),
+            Text('ON EACH PLACE’S PAGE', style: _segmentLabel),
             for (final (icon, label) in facts)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(icon, size: 17, color: _C.navy),
                   const SizedBox(width: 7),
-                  Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: _C.ink)),
+                  Text(label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: _C.ink)),
                 ],
               ),
           ],
@@ -3956,10 +4034,10 @@ class _PlanCard extends StatelessWidget {
           margin: const EdgeInsets.only(top: 14),
           padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
           decoration: BoxDecoration(
-            color: featured ? null : Colors.white.withValues(alpha: 0.85),
+            color: featured ? null : _C.card.withValues(alpha: 0.85),
             gradient: featured ? _C.planDeep : null,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: featured ? Colors.white.withValues(alpha: 0.3) : Colors.white, width: featured ? 1.4 : 1),
+            border: Border.all(color: featured ? Colors.white.withValues(alpha: 0.3) : _C.card, width: featured ? 1.4 : 1),
             boxShadow: featured
                 ? [
                     BoxShadow(color: _C.navyBlue.withValues(alpha: 0.34), blurRadius: 40, spreadRadius: -8, offset: const Offset(0, 22)),
@@ -4204,10 +4282,10 @@ class _OrgPlanCard extends StatelessWidget {
           margin: const EdgeInsets.only(top: 14),
           padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
           decoration: BoxDecoration(
-            color: featured ? null : Colors.white.withValues(alpha: 0.85),
+            color: featured ? null : _C.card.withValues(alpha: 0.85),
             gradient: featured ? _C.planDeep : null,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: featured ? Colors.white.withValues(alpha: 0.3) : Colors.white, width: featured ? 1.4 : 1),
+            border: Border.all(color: featured ? Colors.white.withValues(alpha: 0.3) : _C.card, width: featured ? 1.4 : 1),
             boxShadow: featured
                 ? [
                     BoxShadow(color: _C.navyBlue.withValues(alpha: 0.34), blurRadius: 40, spreadRadius: -8, offset: const Offset(0, 22)),
@@ -4328,7 +4406,7 @@ class _OrgPlanCard extends StatelessWidget {
                   gradient: featured ? _C.badge : null,
                   color: featured ? null : _C.mint,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: Colors.white.withValues(alpha: featured ? 0.6 : 1)),
+                  border: Border.all(color: featured ? Colors.white.withValues(alpha: 0.6) : _C.card),
                   boxShadow: featured
                       ? [BoxShadow(color: const Color(0xFFEFBC46).withValues(alpha: 0.45), blurRadius: 12, offset: const Offset(0, 4))]
                       : _C.shadow(alpha: 0.08, blur: 10, dy: 3),
@@ -4438,15 +4516,15 @@ class _FaqState extends State<_Faq> {
     final list = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.85),
+        color: _C.card.withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white),
+        border: Border.all(color: _C.card),
         boxShadow: _C.shadow(alpha: 0.08, blur: 30, dy: 12),
       ),
       child: Column(
         children: [
           for (final (i, (question, answer)) in _Faq.questions.indexed) ...[
-            if (i > 0) const Divider(height: 1, thickness: 1, color: _C.line),
+            if (i > 0) Divider(height: 1, thickness: 1, color: _C.line),
             _Question(
               number: i + 1,
               question: question,
@@ -4555,7 +4633,7 @@ class _QuestionState extends State<_Question> {
                     height: 28,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: widget.open || _hover ? _C.navy : _C.goldSoft,
+                      color: widget.open || _hover ? _C.forest : _C.goldSoft,
                       borderRadius: BorderRadius.circular(9),
                     ),
                     child: Text(
@@ -4601,7 +4679,7 @@ class _QuestionState extends State<_Question> {
                         // Under the question's words; on a phone, nearly to the edge.
                         child: Padding(
                           padding: EdgeInsets.fromLTRB(50, 12, MediaQuery.sizeOf(context).width < 680 ? 4 : 40, 2),
-                          child: Text(widget.answer, style: const TextStyle(fontSize: 14.5, height: 1.7, color: _C.body)),
+                          child: Text(widget.answer, style: TextStyle(fontSize: 14.5, height: 1.7, color: _C.body)),
                         ),
                       )
                     : const SizedBox(width: double.infinity),
@@ -4627,9 +4705,9 @@ class _FaqHelp extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.85),
+        color: _C.card.withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white),
+        border: Border.all(color: _C.card),
         boxShadow: _C.shadow(alpha: 0.08, blur: 30, dy: 12),
       ),
       child: CustomPaint(
@@ -4645,19 +4723,19 @@ class _FaqHelp extends StatelessWidget {
                 Container(
                   width: 54,
                   height: 54,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, color: _C.goldSoft),
-                  child: const Icon(Icons.support_agent_rounded, size: 26, color: _C.navy),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: _C.goldSoft),
+                  child: Icon(Icons.support_agent_rounded, size: 26, color: _C.navy),
                 ),
                 const SizedBox(height: 16),
-                const Text('Still have a question?', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _C.ink)),
+                Text('Still have a question?', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _C.ink)),
                 const SizedBox(height: 8),
                 Text(
                   _noWidow('The front desk at your service can help with packages, payments and your card.'),
-                  style: const TextStyle(fontSize: 14, height: 1.55, color: _C.body),
+                  style: TextStyle(fontSize: 14, height: 1.55, color: _C.body),
                 ),
                 const SizedBox(height: 20),
                 // Where to find them: on each place's page.
-                const Text('ON EACH PLACE’S PAGE', style: _segmentLabel),
+                Text('ON EACH PLACE’S PAGE', style: _segmentLabel),
                 const SizedBox(height: 12),
                 for (final (icon, words) in const [
                   (Icons.call_outlined, 'How to contact it'),
@@ -4673,14 +4751,14 @@ class _FaqHelp extends StatelessWidget {
                           height: 30,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Colors.white,
+                            color: _C.card,
                             border: Border.all(color: _C.line),
                           ),
                           child: Icon(icon, size: 15, color: _C.navy),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(words, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: _C.ink)),
+                          child: Text(words, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: _C.ink)),
                         ),
                       ],
                     ),
@@ -4810,10 +4888,10 @@ class _QuotesState extends State<_Quotes> {
           '“${review.comment}”',
           maxLines: 6,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 15, height: 1.55, fontWeight: FontWeight.w500, color: _C.ink),
+          style: TextStyle(fontSize: 15, height: 1.55, fontWeight: FontWeight.w500, color: _C.ink),
         ),
         const SizedBox(height: 16),
-        const Divider(height: 1, thickness: 1, color: _C.line),
+        Divider(height: 1, thickness: 1, color: _C.line),
         const SizedBox(height: 14),
         Row(
           children: [
@@ -4833,14 +4911,14 @@ class _QuotesState extends State<_Quotes> {
                     review.shortName.replaceAll('(Test)', '').trim(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _C.ink),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _C.ink),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     'Member · ${_monthYear(review.createdAt)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _C.body),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: _C.body),
                   ),
                 ],
               ),
@@ -4852,7 +4930,7 @@ class _QuotesState extends State<_Quotes> {
     final card = Container(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: _C.card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: _C.line),
         boxShadow: _C.shadow(alpha: 0.06, blur: 24, dy: 10),
@@ -4866,11 +4944,11 @@ class _QuotesState extends State<_Quotes> {
               Container(
                 width: 32,
                 height: 32,
-                decoration: const BoxDecoration(shape: BoxShape.circle, color: _C.goldSoft),
-                child: const Icon(Icons.format_quote_rounded, size: 20, color: _C.navy),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: _C.goldSoft),
+                child: Icon(Icons.format_quote_rounded, size: 20, color: _C.navy),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'WHAT MEMBERS SAY',
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: _C.goldText),
@@ -5010,7 +5088,7 @@ class _QuoteArrowState extends State<_QuoteArrow> {
             height: 30,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: _hover ? _C.blue : Colors.white,
+              color: _hover ? _C.blue : _C.card,
               border: Border.all(color: _hover ? _C.blue : _C.line),
             ),
             child: Icon(widget.icon, size: 18, color: _hover ? Colors.white : _C.navy),

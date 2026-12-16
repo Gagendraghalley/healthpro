@@ -13,6 +13,7 @@ import '../push/push_notifications.dart';
 import '../router/core_routes.dart';
 import '../search/global_search.dart';
 import '../theme/brand.dart';
+import '../theme/theme_mode.dart';
 import '../utils/launch.dart';
 import '../widgets/art3d.dart';
 import '../widgets/logo.dart';
@@ -165,14 +166,17 @@ class _PlatformShellState extends ConsumerState<PlatformShell> {
               child: menu(inDrawer: false),
             ),
           Expanded(
-            child: AppShellScope(
-              openMenu: beside ? null : () => _scaffold.currentState?.openDrawer(),
-              openSearch: _openSearch,
-              service: active,
-              // Each page fades up into place, quick enough not to wait for,
-              // and builds itself up: its cards step in one after another.
-              child: FadeSlideIn(
-                  key: ValueKey(location), offset: 14, duration: Motion.page, child: PageReveal(child: widget.child)),
+            // Light or dark at the content's right edge, staying put as pages change.
+            child: WithThemeSwitch(
+              child: AppShellScope(
+                openMenu: beside ? null : () => _scaffold.currentState?.openDrawer(),
+                openSearch: _openSearch,
+                service: active,
+                // Each page fades up into place, quick enough not to wait for,
+                // and builds itself up: its cards step in one after another.
+                child: FadeSlideIn(
+                    key: ValueKey(location), offset: 14, duration: Motion.page, child: PageReveal(child: widget.child)),
+              ),
             ),
           ),
         ],

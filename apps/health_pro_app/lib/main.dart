@@ -32,7 +32,7 @@ Future<void> main() async {
   // Sounds on or off (Account -> Preferences); they load while the app starts.
   await UiSounds.load();
   // Whoever is still signed in opens in their own light or dark and colours;
-  // a visitor in light.
+  // a visitor in the light or dark last picked on this device.
   final signedIn = Supabase.instance.client.auth.currentUser?.id;
   final themeMode = await ThemeModeController.saved(signedIn);
   final themeColors = await ThemeColorsController.saved(signedIn);

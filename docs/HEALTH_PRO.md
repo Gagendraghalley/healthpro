@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 15 December 2026
+Last updated: 16 December 2026
 
 ## Contents
 
@@ -672,16 +672,20 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   weeks). Signing out turns push off on that device. iPhone needs the installed app (iOS 16.4+).
 - **Search anything…** in the top bar: pages, shortcuts and records, as the role allows.
 - **Account menu** (photo, top right): who is signed in (name, email, Health Pro role), "Your places" (each place
-  with their role there, the first three then "and N more"), then Account and Sign out. Light/Dark is the bar's own
-  switch.
-- **Light/Dark**: each person's own, kept on their account (`profiles.theme_mode`: 'light', 'dark', or null before
-  they choose) so every device they sign in on opens in it, and on the device under their account
-  (`app_theme_mode.<user id>`) so it opens without waiting; the account's answer wins. The next person to sign in on
-  a device doesn't get it. Light until they choose dark. Only inside the app: signed out
-  (Welcome, Find services, signing in) and on the pages outside it (`CoreRoutes.alwaysLight`: sign-in pages, set
-  code, add phone, Privacy, Terms) it is always light. The splash is always light (see Logo, splash, loader).
-  Check: dark inside, sign out → Welcome and its loader white; another account on the device opens light; sign
-  in on another device → dark.
+  with their role there, the first three then "and N more"), then Account and Sign out. Light/Dark is the switch at
+  the side.
+- **Light/Dark**: a small frosted pill at the right edge, half way down (`ThemeSideSwitch` in `theme_mode.dart`):
+  moon over sun, the one showing lit on a round that slides across. In the app's frame (`PlatformShell`), on
+  visitors' pages (`AppPage` outside the frame) and on the Welcome page; not in the top bar. Each person's own,
+  kept on their account (`profiles.theme_mode`: 'light', 'dark', or null before they choose) so every device they
+  sign in on opens in it, and on the device under their account (`app_theme_mode.<user id>`) so it opens without
+  waiting; the account's answer wins. The next person to sign in on a device doesn't get it. Light until they
+  choose dark. A visitor (signed out) picks too, kept on the device only (`app_theme_mode.visitor`), apart from
+  every account's. Every page follows it, the Welcome page included (its own dark palette, `_C` in
+  `gym_welcome_page.dart`: a deep green night, the bands and main buttons unchanged). The splash is always light
+  (see Logo, splash, loader).
+  Check: the pill at the side, not in the bar; signed out, Welcome → moon → the whole page dark, reload → still
+  dark; sign in → the account's own; another account on the device opens light; sign in on another device → dark.
 - **Side menu**: icons when folded, a drawer on a phone; each service shows your role; a gym switcher.
 - **Sounds** (everyone, signed in or not): pressing anything pressable (whatever shows the hand pointer; not text
   fields, turned-off buttons, drags, long holds or right clicks) sounds by what it is: a button a soft tick, a

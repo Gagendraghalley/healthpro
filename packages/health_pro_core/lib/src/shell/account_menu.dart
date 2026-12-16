@@ -9,8 +9,8 @@ import '../router/core_routes.dart';
 import '../theme/brand.dart';
 
 // The account menu (their account, sign out): at the top right of every
-// signed-in page, and under the side menu. Light or dark is the bar's own
-// switch (ThemeModeButton).
+// signed-in page, and under the side menu. Light or dark is the switch at the
+// page's side (ThemeSideSwitch).
 
 /// The account menu's choices.
 List<PopupMenuEntry<String>> accountMenuEntries() => const [

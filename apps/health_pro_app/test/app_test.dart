@@ -183,7 +183,7 @@ void main() {
     }
   });
 
-  testWidgets('dark is their own and only inside the app: the pages outside it, and visitors, stay light', (tester) async {
+  testWidgets('dark is their own on every page, and a visitor picks their own too', (tester) async {
     Brightness shown() => Theme.of(tester.element(find.byType(Navigator).first)).brightness;
     final container = await pumpApp(tester, userId: 'u1');
     final router = container.read(appRouterProvider);
@@ -194,18 +194,18 @@ void main() {
     for (final page in [CoreRoutes.privacy, CoreRoutes.terms]) {
       router.go(page);
       await tester.pumpAndSettle();
-      expect(shown(), Brightness.light, reason: page);
+      expect(shown(), Brightness.dark, reason: page);
     }
-    router.go(CoreRoutes.myQr);
-    await tester.pumpAndSettle();
-    expect(shown(), Brightness.dark, reason: 'back inside');
 
-    // A visitor on this device: light, and the switch can't make it dark.
+    // A visitor on this device: light until they pick dark at the side of the Welcome page.
     final visitor = await pumpApp(tester);
-    unawaited(visitor.read(themeModeProvider.notifier).set(ThemeMode.dark));
     await tester.pumpAndSettle();
     expect(visitor.read(appRouterProvider).routerDelegate.currentConfiguration.uri.path, CoreRoutes.welcome);
-    expect(shown(), Brightness.light, reason: 'Welcome');
+    expect(shown(), Brightness.light, reason: 'Welcome, before they pick');
+    await tester.tap(find.bySemanticsLabel('Dark mode'));
+    await tester.pumpAndSettle();
+    expect(visitor.read(themeModeProvider), ThemeMode.dark);
+    expect(shown(), Brightness.dark, reason: 'Welcome, in the dark');
   });
 
   testWidgets('the super admin, running no gym yet: Overview shows how to start', (tester) async {

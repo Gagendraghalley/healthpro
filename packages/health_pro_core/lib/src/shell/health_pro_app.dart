@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../router/app_router.dart';
 import '../sound/tap_sounds.dart';
-import '../router/core_routes.dart';
 import '../theme/app_theme.dart';
 import '../theme/brand.dart';
 import '../theme/theme_colors.dart';
@@ -15,59 +12,20 @@ import '../widgets/motion.dart';
 
 /// The app, the same on the web, Android and iOS. main.dart wraps it in a
 /// ProviderScope that registers the modules.
-class HealthProApp extends ConsumerStatefulWidget {
+class HealthProApp extends ConsumerWidget {
   const HealthProApp({super.key});
 
   @override
-  ConsumerState<HealthProApp> createState() => _HealthProAppState();
-}
-
-class _HealthProAppState extends ConsumerState<HealthProApp> {
-  GoRouter? _router;
-
-  /// Whether the page showing is outside the app (CoreRoutes.alwaysLight):
-  /// light, whatever they chose.
-  bool _outside = false;
-
-  bool _outsideNow() => CoreRoutes.alwaysLight.contains(_router?.routerDelegate.currentConfiguration.fullPath);
-
-  /// Every page change. The first page is set while the app builds, so a
-  /// change then waits for the frame to end.
-  void _pageChanged() {
-    if (_outsideNow() == _outside) return;
-    void apply() {
-      if (mounted && _outsideNow() != _outside) setState(() => _outside = _outsideNow());
-    }
-
-    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
-      SchedulerBinding.instance.addPostFrameCallback((_) => apply());
-    } else {
-      apply();
-    }
-  }
-
-  @override
-  void dispose() {
-    _router?.routerDelegate.removeListener(_pageChanged);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final lessMotion = ref.watch(reduceMotionProvider);
     // The colours they picked (Account -> Appearance), in both themes.
     final colors = ref.watch(themeColorsProvider);
-    // Light or dark: the signed-in person's own (light when signed out).
-    final chosen = ref.watch(themeModeProvider);
+    // Light or dark: the signed-in person's own, or a visitor's on this
+    // device, on every page (the switch at the side, ThemeSideSwitch).
+    final mode = ref.watch(themeModeProvider);
     final router = ref.watch(appRouterProvider);
-    if (!identical(router, _router)) {
-      _router?.routerDelegate.removeListener(_pageChanged);
-      _router = router..routerDelegate.addListener(_pageChanged);
-      _outside = _outsideNow();
-    }
     return Builder(
       builder: (context) {
-        final mode = _outside ? ThemeMode.light : chosen;
         final dark =
             mode == ThemeMode.dark || (mode == ThemeMode.system && MediaQuery.platformBrightnessOf(context) == Brightness.dark);
         return MaterialApp.router(

@@ -654,13 +654,21 @@ void main() {
 
   for (final MapEntry(key: name, value: size) in sizes.entries) {
     for (final dark in [false, true]) {
-      testWidgets('Welcome fits a $name, white even when the app is ${dark ? 'dark' : 'light'}', (tester) async {
+      testWidgets('Welcome fits a $name, in the ${dark ? 'dark' : 'light'}', (tester) async {
         await show(tester, size, dark: dark);
         // The whole page is laid out (it scrolls as one), so an overflow
         // anywhere on it fails here.
         expect(tester.takeException(), isNull);
         final page = tester.widget<Scaffold>(find.byType(Scaffold).first);
-        expect(page.backgroundColor, LightColors.cream, reason: "the design's cream, the logo's paper");
+        if (dark) {
+          expect(page.backgroundColor!.computeLuminance(), lessThan(0.02), reason: 'a deep green night');
+        } else {
+          expect(page.backgroundColor, LightColors.cream, reason: "the design's cream, the logo's paper");
+        }
+        // Light or dark at the side, half way down the right edge.
+        final side = find.byType(ThemeSideSwitch);
+        expect(side, findsOneWidget);
+        expect(tester.getTopRight(side).dx, greaterThan(size.width - 30));
         // Each heading in sentence case (the user's call), its last two words held together; not a
         // two-word one, which would then break inside a word in a narrow column ("Have questions" / "?").
         // The members' plans are hidden for now (the user's call); with no organisation plans yet, so is theirs.
@@ -677,7 +685,7 @@ void main() {
     testWidgets("on a $name the bar has just the logo and Log in / Sign up (the user's call)", (tester) async {
       await show(tester, size);
       expect(find.text('Log in / Sign up'), findsOneWidget);
-      for (final gone in [find.text('Ask AI'), find.byTooltip('Ask AI'), find.byType(ThemeModeButton), find.byType(GlobalSearchBox),
+      for (final gone in [find.text('Ask AI'), find.byTooltip('Ask AI'), find.byType(GlobalSearchBox),
         find.byTooltip('Search services'), find.byTooltip('Register as a professional')]) {
         expect(gone, findsNothing);
       }

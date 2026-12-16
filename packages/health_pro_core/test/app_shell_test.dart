@@ -214,15 +214,19 @@ void main() {
     expect(inMenu('Users'), findsOneWidget);
   });
 
-  testWidgets('every page in the frame ends its bar with light or dark, the bell and the account menu', (tester) async {
+  testWidgets('every page in the frame ends its bar with the bell and the account menu; light or dark is at the side',
+      (tester) async {
     for (final team in [false, true]) {
       await showShell(tester, const [shop], at: '/shop', team: team);
       final bar = find.byType(AppBar);
-      final theme = find.descendant(of: bar, matching: find.byType(ThemeModeButton));
       final bell = find.descendant(of: bar, matching: find.byTooltip('Notifications, 3 unread'));
       expect(bell, findsOneWidget, reason: 'team: $team');
-      expect(theme, findsOneWidget, reason: 'team: $team');
-      expect(tester.getCenter(theme).dx, lessThan(tester.getCenter(bell).dx), reason: 'light or dark comes before the bell');
+      expect(find.descendant(of: bar, matching: find.byType(ThemeSideSwitch)), findsNothing, reason: 'not in the bar');
+      final side = find.byType(ThemeSideSwitch);
+      expect(side, findsOneWidget, reason: 'team: $team');
+      final window = tester.view.physicalSize / tester.view.devicePixelRatio;
+      expect(tester.getTopRight(side).dx, greaterThan(window.width - 30), reason: 'on the right edge');
+      expect(tester.getCenter(side).dy, closeTo(window.height / 2, 2), reason: 'half way down');
       await tester.tap(find.descendant(of: bar, matching: find.byTooltip('Account and settings')));
       await tester.pumpAndSettle();
       for (final item in ['Pema Dorji', 'pema@sportshub.bt', 'Account', 'Sign out']) {
