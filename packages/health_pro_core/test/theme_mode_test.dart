@@ -32,48 +32,93 @@ void main() {
     return container;
   }
 
-  /// Whether the moon ('Dark mode') or the sun ('Light mode') is the one lit.
-  bool lit(WidgetTester tester, String label) =>
-      tester.widget<Semantics>(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == label)).properties.toggled!;
+  /// Whether the one button shows dark (the moon) or light (the sun).
+  bool dark(WidgetTester tester) =>
+      tester.widget<Semantics>(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Dark mode')).properties.toggled!;
+  final moon = find.byIcon(Icons.dark_mode_rounded);
+  final sun = find.byIcon(Icons.light_mode_rounded);
 
-  testWidgets('the moon makes it dark, the sun light; the one showing is lit', (tester) async {
+  testWidgets('one button, one icon at a time: the sun by day, the moon at night; each press switches', (tester) async {
     final container = await show(tester, ThemeMode.light);
     await tester.pumpAndSettle();
-    expect(lit(tester, 'Light mode'), isTrue);
-    expect(lit(tester, 'Dark mode'), isFalse);
+    expect(dark(tester), isFalse);
+    expect(sun, findsOneWidget);
+    expect(moon, findsNothing);
 
     await tester.tap(find.bySemanticsLabel('Dark mode'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(sun, findsOneWidget, reason: 'mid-switch the sun is on its way out');
+    expect(moon, findsOneWidget);
     await tester.pumpAndSettle();
     expect(container.read(themeModeProvider), ThemeMode.dark);
-    expect(lit(tester, 'Dark mode'), isTrue);
+    expect(dark(tester), isTrue);
+    expect(moon, findsOneWidget);
+    expect(sun, findsNothing);
 
     await tester.tap(find.bySemanticsLabel('Dark mode'));
     await tester.pumpAndSettle();
-    expect(container.read(themeModeProvider), ThemeMode.dark, reason: 'already showing');
-
-    await tester.tap(find.bySemanticsLabel('Light mode'));
-    await tester.pumpAndSettle();
     expect(container.read(themeModeProvider), ThemeMode.light);
-    expect(lit(tester, 'Light mode'), isTrue);
+    expect(dark(tester), isFalse);
+    expect(sun, findsOneWidget);
+    expect(moon, findsNothing);
   });
 
-  testWidgets('under Auto it lights what the phone shows', (tester) async {
+  testWidgets('under Auto it shows what the phone shows', (tester) async {
     final container = await show(tester, ThemeMode.system, phone: Brightness.dark);
     await tester.pumpAndSettle();
-    expect(lit(tester, 'Dark mode'), isTrue);
+    expect(dark(tester), isTrue);
 
-    await tester.tap(find.bySemanticsLabel('Light mode'));
+    await tester.tap(find.bySemanticsLabel('Dark mode'));
     await tester.pumpAndSettle();
     expect(container.read(themeModeProvider), ThemeMode.light);
   });
 
-  testWidgets('a change made elsewhere (Account -> Appearance) moves it too', (tester) async {
+  testWidgets('a change made elsewhere (Account -> Appearance) switches it too', (tester) async {
     final container = await show(tester, ThemeMode.light);
     await tester.pumpAndSettle();
     await container.read(themeModeProvider.notifier).set(ThemeMode.dark);
     await tester.pumpAndSettle();
-    expect(lit(tester, 'Dark mode'), isTrue);
-    expect(lit(tester, 'Light mode'), isFalse);
+    expect(dark(tester), isTrue);
+    expect(moon, findsOneWidget);
+    expect(sun, findsNothing);
+  });
+
+  testWidgets('in the app the new theme sweeps across from the button, then the picture of the old page goes',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer(overrides: [
+      currentUserIdProvider.overrideWithValue('u1'),
+      themeModeProvider.overrideWith(() => ThemeModeController(ThemeMode.light, 'u1')),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: Consumer(
+        builder: (context, ref, _) => MaterialApp(
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: ref.watch(themeModeProvider),
+          builder: (context, child) => ThemeReveal(child: child!),
+          home: const Scaffold(body: Center(child: ThemeSideSwitch())),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final sweep = find.descendant(of: find.byType(ThemeReveal), matching: find.byType(CustomPaint));
+    final before = tester.widgetList(sweep).length;
+
+    await tester.tap(find.bySemanticsLabel('Dark mode'));
+    // The picture of the page as it was is taken outside the test's clock.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+    expect(container.read(themeModeProvider), ThemeMode.dark);
+    expect(container.read(themeRevealingProvider), isTrue, reason: 'the cross-fade stands aside');
+    expect(tester.widgetList(sweep).length, before + 1, reason: 'the old page laid over, being wiped away');
+
+    await tester.pump(ThemeReveal.duration);
+    await tester.pumpAndSettle();
+    expect(container.read(themeRevealingProvider), isFalse);
+    expect(tester.widgetList(sweep).length, before, reason: 'gone once the sweep lands');
   });
 
   testWidgets('before they choose, it is light, even on a phone set to dark', (tester) async {

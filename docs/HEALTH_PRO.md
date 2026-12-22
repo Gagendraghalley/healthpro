@@ -675,8 +675,13 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 - **Account menu** (photo, top right): who is signed in (name, email, Health Pro role), "Your places" (each place
   with their role there, the first three then "and N more"), then Account and Sign out. Light/Dark is the switch at
   the side.
-- **Light/Dark**: a small frosted pill at the right edge, half way down (`ThemeSideSwitch` in `theme_mode.dart`):
-  moon over sun, the one showing lit on a round that slides across. In the app's frame (`PlatformShell`), on
+- **Light/Dark**: one small frosted round button at the right edge, half way down (`ThemeSideSwitch` in
+  `theme_mode.dart`): one icon at a time, the sun by day and the moon at night; each press switches, the icon
+  sinking out as the other drops in. Pressed, the new theme sweeps across the whole app from the button
+  (`ThemeReveal` in `theme_reveal.dart`, round HealthProApp): the dark grows out of it as a great soft-edged round
+  with gold light on its edge, the light it covers dimming; back to light, the dark draws in again to the button.
+  1.6 s; the app's cross-fade stands aside meanwhile (`themeRevealingProvider`). Changed in Account → Appearance it
+  still fades; with Reduce motion it changes at once. In the app's frame (`PlatformShell`), on
   visitors' pages (`AppPage` outside the frame) and on the Welcome page; not in the top bar. Each person's own,
   kept on their account (`profiles.theme_mode`: 'light', 'dark', or null before they choose) so every device they
   sign in on opens in it, and on the device under their account (`app_theme_mode.<user id>`) so it opens without
@@ -685,7 +690,8 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   every account's. Every page follows it, the Welcome page included (its own dark palette, `_C` in
   `gym_welcome_page.dart`: a deep green night, the bands and main buttons unchanged). The splash is always light
   (see Logo, splash, loader).
-  Check: the pill at the side, not in the bar; signed out, Welcome → moon → the whole page dark, reload → still
+  Check: the button at the side, not in the bar, one icon at a time; press it → the dark sweeps out from it across
+  the page, press again → it draws back in; signed out, Welcome → moon → the whole page dark, reload → still
   dark; sign in → the account's own; another account on the device opens light; sign in on another device → dark.
 - **Side menu**: icons when folded, a drawer on a phone; each service shows your role; a gym switcher.
 - **Sounds** (everyone, signed in or not): pressing anything pressable (whatever shows the hand pointer; not text
@@ -1128,7 +1134,8 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
 - **GST** (20261222000001; Bhutan's GST is 5% from 1 January 2026, and only a registered business charges it): Back
   office → **GST settings** (`/sales/:id/settings`), one setting for every branch of the organisation
   (`sales_settings`): GST on or off, its rate in whole percent (5 until changed; 1 to 30) and the TPN (needed to turn
-  it on). Managers see it; only the owner changes it (`sales_set_gst`). Prices on the price list are **before GST**
+  it on). On a computer the page runs the full width: a band with the rate and a worked example (a Nu. 1,000 sale +
+  GST = to pay), the form beside How it works. Managers see it; only the owner changes it (`sales_set_gst`). Prices on the price list are **before GST**
   and the till adds the rate on top (the revenue department's way: the base price, then 5% of it). An item can be
   **No GST** (exempt, e.g. medical treatment; `sales_items.gst_exempt`), and so can Something else. The GST is the
   rate of what is left to pay of the taxable lines (a discount comes off them in proportion), rounded to the nearest

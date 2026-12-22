@@ -9,6 +9,7 @@ import '../auth/auth_repository.dart';
 import '../profiles/profile_repository.dart';
 import '../widgets/motion.dart';
 import 'brand.dart';
+import 'theme_reveal.dart';
 
 /// Light or dark (the switch at the side, ThemeSideSwitch, or Account ->
 /// Appearance): each person's own, kept on their account (profiles.theme_mode)
@@ -177,23 +178,23 @@ class ReduceMotionController extends Notifier<bool> {
   }
 }
 
-/// Light or dark at the side of the page, as a frosted-glass pill standing
-/// on the right edge half way down: the moon over the sun, the one showing
-/// lit (a silver moon, a gold sun) on a polished round. Pressed, the round
-/// slides to the other with a little spring, stretching as it travels and
-/// turning from indigo (night) to charcoal (day), and rings out where it
-/// lands; the sun spins in, the moon swings in with two sparkles. The pill
-/// slides in from the edge as the page opens and lifts under the mouse.
-/// Everything stands still with Reduce motion. In the app's frame
-/// (PlatformShell), on the visitors' pages (AppPage) and on the Welcome page;
-/// the top bars don't have it.
+/// Light or dark at the side of the page: one frosted-glass button standing on
+/// the right edge half way down, showing the mode that's on (a gold sun by day,
+/// a silver moon at night) on a polished round. Pressed, it switches: the icon
+/// showing sinks out of the round as the other drops in spinning (the sun half a
+/// turn, the moon swinging in with two sparkles), the round turns from charcoal
+/// (day) to indigo (night) with a little pop, and a ring of its light spreads
+/// round it. It slides in from the edge as the page opens and lifts under the
+/// mouse, with what a press does beside it. Everything stands still with Reduce
+/// motion. In the app's frame (PlatformShell), on the visitors' pages (AppPage)
+/// and on the Welcome page; the top bars don't have it.
 class ThemeSideSwitch extends ConsumerStatefulWidget {
   const ThemeSideSwitch({super.key});
 
-  /// The pill's width; each round fills it less its edge.
+  /// The button's width (and height); the round fills it less its edge.
   static const width = 40.0;
 
-  /// Space between the pill and the window's right edge.
+  /// Space between the button and the window's right edge.
   static double edgeGap(BuildContext context) => MediaQuery.sizeOf(context).width >= 700 ? 16 : 6;
 
   @override
@@ -203,11 +204,7 @@ class ThemeSideSwitch extends ConsumerStatefulWidget {
 class _ThemeSideSwitchState extends ConsumerState<ThemeSideSwitch> with TickerProviderStateMixin {
   static const _pad = 4.0;
   static const _round = ThemeSideSwitch.width - _pad * 2;
-  static const _gap = 4.0;
-  static const _icon = 16.0;
-
-  /// From the moon's place to the sun's.
-  static const _travel = _round + _gap;
+  static const _icon = 17.0;
 
   /// The lit icons: a warm gold sun, a silver moon.
   static const _sun = [Color(0xFFFFE89A), Color(0xFFFFB21E)];
@@ -221,24 +218,15 @@ class _ThemeSideSwitchState extends ConsumerState<ThemeSideSwitch> with TickerPr
   static const _nightGlow = Color(0xFF7D8DFF);
   static const _dayGlow = Color(0xFFFFB21E);
 
-  late final _slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 560), value: 1);
+  late final _flip = AnimationController(vsync: this, duration: const Duration(milliseconds: 640), value: 1);
   late final _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 750));
 
-  /// Where the round is going: the moon (dark) or the sun. Null until first built.
+  /// The mode showing: the moon (dark) or the sun. Null until first built.
   bool? _dark;
 
-  /// Where it set off from: 0 the moon's place, 1 the sun's.
-  double _from = 0;
-
-  /// The sun's half turns, one more each time it lights.
-  int _spins = 0;
-
   bool _hover = false;
-  bool? _hoverSlot;
-  bool? _pressed;
-
-  /// The last round under the mouse, so its label fades out with its words.
-  bool? _lastHover;
+  bool _focus = false;
+  bool _pressed = false;
 
   @override
   void didChangeDependencies() {
@@ -246,7 +234,6 @@ class _ThemeSideSwitchState extends ConsumerState<ThemeSideSwitch> with TickerPr
     final dark = Theme.of(context).brightness == Brightness.dark;
     if (_dark == null) {
       _dark = dark;
-      _from = dark ? 0 : 1;
       if (reduceMotion(context)) {
         _intro.value = 1;
       } else {
@@ -260,34 +247,54 @@ class _ThemeSideSwitchState extends ConsumerState<ThemeSideSwitch> with TickerPr
 
   @override
   void dispose() {
-    _slide.dispose();
+    _flip.dispose();
     _intro.dispose();
     super.dispose();
   }
 
-  /// The round's place now: 0 the moon's, 1 the sun's, a little past while it springs.
-  double get _at {
-    final to = _dark! ? 0.0 : 1.0;
-    return _from + (to - _from) * Curves.easeOutBack.transform(_slide.value);
-  }
-
   void _go(bool dark) {
-    _from = _at.clamp(0.0, 1.0);
     _dark = dark;
-    if (!dark) _spins++;
     if (reduceMotion(context)) {
-      _slide.value = 1;
+      _flip.value = 1;
     } else {
-      _slide.forward(from: 0);
+      _flip.forward(from: 0);
     }
     setState(() {});
   }
 
-  /// The round moves at once; the theme follows.
-  void _pick(bool dark) {
-    if (dark == _dark) return;
+  /// The icon switches at once; the theme follows, sweeping out from here
+  /// across the app (ThemeReveal).
+  void _toggle() {
+    final dark = !_dark!;
     _go(dark);
-    ref.read(themeModeProvider.notifier).set(dark ? ThemeMode.dark : ThemeMode.light);
+    final box = context.findRenderObject() as RenderBox?;
+    final from = box != null && box.hasSize ? box.localToGlobal(box.size.center(Offset.zero)) : null;
+    final mode = ref.read(themeModeProvider.notifier);
+    ThemeReveal.change(context, toDark: dark, from: from, apply: () => mode.set(dark ? ThemeMode.dark : ThemeMode.light));
+  }
+
+  /// The moon or the sun, lit in its own colours; the moon with its sparkles
+  /// grown to [sparkle] (0 to 1).
+  Widget _glyph(bool moon, {double sparkle = 1}) {
+    final lit = ShaderMask(
+      blendMode: BlendMode.srcIn,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: moon ? _moon : _sun,
+      ).createShader(bounds),
+      child: Icon(moon ? Icons.dark_mode_rounded : Icons.light_mode_rounded, size: _icon, color: Colors.white),
+    );
+    if (!moon || sparkle <= 0) return lit;
+    Widget spark(double size, double dx, double dy) => Positioned(
+          left: _icon / 2 + dx,
+          top: _icon / 2 + dy,
+          child: Opacity(
+            opacity: sparkle.clamp(0.0, 1.0),
+            child: Transform.scale(scale: sparkle, child: Icon(Icons.auto_awesome, size: size, color: const Color(0xFFDCE2FF))),
+          ),
+        );
+    return Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [lit, spark(6, 4, -11), spark(4, 9.5, -4)]);
   }
 
   @override
@@ -300,7 +307,7 @@ class _ThemeSideSwitchState extends ConsumerState<ThemeSideSwitch> with TickerPr
     // The glass: near white by day, smoked charcoal at night, lit along its top edge.
     final glass = DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(ThemeSideSwitch.width / 2),
+        shape: BoxShape.circle,
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -320,235 +327,186 @@ class _ThemeSideSwitchState extends ConsumerState<ThemeSideSwitch> with TickerPr
       ],
     );
 
-    final pill = AnimatedBuilder(
-      animation: _slide,
+    final round = AnimatedBuilder(
+      animation: _flip,
       builder: (context, _) {
-        final at = _at;
-        final t = _slide.value;
-        // Mid-way the round stretches along its path, a little narrower, as a drop does.
-        final stretch = still ? 0.0 : math.sin(math.pi * t.clamp(0.0, 1.0)) * 10;
-        final centre = _round / 2 + at * _travel;
-        final h = _round + stretch;
-        final w = _round - stretch * 0.22;
-        final glow = Color.lerp(_nightGlow, _dayGlow, at.clamp(0.0, 1.0))!;
-        final landing = _dark! ? _round / 2 : _round / 2 + _travel;
-        final ring = still || t >= 1 ? null : Curves.easeOut.transform(t);
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Where it lands, a ring of its light spreads and fades.
-            if (ring != null)
-              Positioned(
-                left: _round / 2 - (_round / 2 + 12 * ring),
-                top: landing - (_round / 2 + 12 * ring),
-                child: IgnorePointer(
-                  child: Container(
-                    width: _round + 24 * ring,
-                    height: _round + 24 * ring,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: glow.withValues(alpha: 0.55 * (1 - ring)), width: 1.6),
-                    ),
-                  ),
-                ),
+        final t = _flip.value;
+        final moving = !still && t < 1;
+        final dark = _dark!;
+        // How much of the day the round shows: 1 the sun's charcoal, 0 the moon's indigo.
+        final e = Curves.easeOutCubic.transform(t);
+        final day = (dark ? 1 - e : e).clamp(0.0, 1.0);
+        final glow = Color.lerp(_nightGlow, _dayGlow, day)!;
+        // The one coming drops in from the top, spinning; the one going sinks away below.
+        final come = moving ? Curves.easeOutBack.transform(const Interval(0.18, 1).transform(t)) : 1.0;
+        final go = moving ? Curves.easeInCubic.transform(const Interval(0, 0.5).transform(t)) : 1.0;
+        final sparkle = moving ? Curves.easeOutBack.transform(const Interval(0.6, 1).transform(t)) : 1.0;
+        final turns = dark ? -0.16 : -0.5;
+        final coming = Opacity(
+          opacity: come.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, -_round * 0.75 * (1 - come)),
+            child: Transform.rotate(angle: turns * (1 - come) * 2 * math.pi, child: _glyph(dark, sparkle: sparkle)),
+          ),
+        );
+        final going = Opacity(
+          opacity: (1 - go).clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, _round * 0.75 * go),
+            child: Transform.rotate(angle: 0.25 * go * 2 * math.pi, child: _glyph(!dark, sparkle: 0)),
+          ),
+        );
+        // A little pop as it switches.
+        final pop = moving ? math.sin(math.pi * t) * 0.07 : 0.0;
+        return Transform.scale(
+          scale: 1 + pop,
+          child: Container(
+            width: _round,
+            height: _round,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [for (var i = 0; i < 2; i++) Color.lerp(_nightRound[i], _dayRound[i], day)!],
               ),
-            Positioned(
-              left: (_round - w) / 2,
-              top: centre - h / 2,
-              child: Container(
-                width: w,
-                height: h,
+              border: Border.all(color: const Color(0x24FFFFFF)),
+              boxShadow: [
+                BoxShadow(color: glow.withValues(alpha: hover ? 0.6 : 0.42), blurRadius: hover ? 18 : 13, spreadRadius: -3),
+                const BoxShadow(color: Color(0x40000000), blurRadius: 8, offset: Offset(0, 3)),
+              ],
+            ),
+            child: Stack(fit: StackFit.expand, children: [
+              // Its sheen: light across the top half, as on glass.
+              const DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(_round / 2),
+                  shape: BoxShape.circle,
                   gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      for (var i = 0; i < 2; i++) Color.lerp(_nightRound[i], _dayRound[i], at.clamp(0.0, 1.0))!,
-                    ],
-                  ),
-                  border: Border.all(color: const Color(0x24FFFFFF)),
-                  boxShadow: [
-                    BoxShadow(color: glow.withValues(alpha: hover ? 0.6 : 0.42), blurRadius: hover ? 18 : 13, spreadRadius: -3),
-                    const BoxShadow(color: Color(0x40000000), blurRadius: 8, offset: Offset(0, 3)),
-                  ],
-                ),
-                // Its sheen: light across the top half, as on glass.
-                foregroundDecoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(_round / 2),
-                  gradient: const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.center,
                     colors: [Color(0x2EFFFFFF), Color(0x00FFFFFF)],
                   ),
                 ),
               ),
-            ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [_slot(context, true), const SizedBox(height: _gap), _slot(context, false)],
-            ),
-          ],
+              // The icons pass in and out through the round, as through a window.
+              ClipOval(child: Stack(alignment: Alignment.center, children: [if (moving) going, coming])),
+            ]),
+          ),
         );
       },
     );
 
-    final body = MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
+    final body = AnimatedScale(
+      scale: _pressed && !still ? 0.9 : 1,
+      duration: Motion.of(context, Motion.press),
+      curve: Motion.ease,
       child: AnimatedContainer(
         duration: quick,
         curve: Motion.ease,
         transform: Matrix4.translationValues(hover ? -2 : 0, 0, 0),
+        width: ThemeSideSwitch.width,
+        height: ThemeSideSwitch.width,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(ThemeSideSwitch.width / 2),
+          shape: BoxShape.circle,
           gradient: edge,
           boxShadow: [
             BoxShadow(color: brand.pick(const Color(0x12000000), const Color(0x33000000)), blurRadius: 3, offset: const Offset(0, 1)),
             BoxShadow(
               color: brand.pick(Color(hover ? 0x2B0B3A29 : 0x1F0B3A29), Color(hover ? 0x99000000 : 0x80000000)),
-              blurRadius: hover ? 40 : 30,
+              blurRadius: hover ? 32 : 24,
               spreadRadius: -6,
-              offset: Offset(0, hover ? 18 : 14),
+              offset: Offset(0, hover ? 14 : 10),
             ),
           ],
         ),
         // The edge's one pixel of light, then the frosted glass.
         padding: const EdgeInsets.all(1),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(ThemeSideSwitch.width / 2),
+        child: ClipOval(
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-            child: Stack(
-              children: [
-                Positioned.fill(child: glass),
-                Padding(padding: const EdgeInsets.all(_pad - 1), child: pill),
-              ],
-            ),
+            child: Stack(children: [
+              Positioned.fill(child: glass),
+              Center(child: round),
+            ]),
           ),
         ),
       ),
     );
 
-    // Its label beside it, level with the round under the mouse.
-    final slotTop = 1 + _pad + (_lastHover == false ? _travel : 0);
-    final withLabel = Stack(
-      clipBehavior: Clip.none,
-      children: [
-        body,
-        Positioned(right: ThemeSideSwitch.width + 10, top: slotTop, height: _round, child: Center(child: _label(context))),
-      ],
-    );
-
-    // In from the right edge as the page opens.
-    return AnimatedBuilder(
-      animation: _intro,
-      child: Material(type: MaterialType.transparency, child: withLabel),
-      builder: (context, child) {
-        final t = Curves.easeOutCubic.transform(_intro.value);
-        return Opacity(opacity: t, child: Transform.translate(offset: Offset(28 * (1 - t), 0), child: child));
-      },
-    );
-  }
-
-  /// The moon's place ([forDark]) or the sun's.
-  Widget _slot(BuildContext context, bool forDark) {
-    final brand = context.brand;
-    final still = reduceMotion(context);
-    final lit = forDark == _dark;
-    final hovered = _hoverSlot == forDark && !lit;
-    final pressed = _pressed == forDark;
-    final slow = Motion.of(context, const Duration(milliseconds: 520));
-    final quick = Motion.of(context, Motion.hover);
-    final label = forDark ? 'Dark mode' : 'Light mode';
-
-    Widget glyph = Icon(forDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded, size: _icon, color: Colors.white);
-    glyph = lit
-        ? ShaderMask(
-            blendMode: BlendMode.srcIn,
-            shaderCallback: (bounds) => LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: forDark ? _moon : _sun,
-            ).createShader(bounds),
-            child: glyph,
-          )
-        : IconTheme.merge(
-            data: IconThemeData(color: brand.body.withValues(alpha: hovered ? 0.95 : 0.55)),
-            child: Icon(forDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded, size: _icon),
-          );
-    // The sun spins half a turn as it lights; the moon swings up into place.
-    glyph = forDark
-        ? TweenAnimationBuilder<double>(
-            key: ValueKey(lit),
-            tween: Tween(begin: lit && !still ? -0.14 : 0, end: 0),
-            duration: slow,
-            curve: Curves.easeOutBack,
-            child: glyph,
-            builder: (context, turns, moon) => Transform.rotate(angle: turns * 2 * math.pi, child: moon),
-          )
-        : AnimatedRotation(turns: _spins * 0.5, duration: slow, curve: Curves.easeOutCubic, child: glyph);
-    glyph = AnimatedScale(
-      scale: pressed ? 0.82 : (lit ? 1 : (hovered ? 1.12 : 0.9)),
-      duration: pressed ? Motion.of(context, Motion.press) : slow,
-      curve: pressed ? Motion.ease : Curves.easeOutBack,
-      child: AnimatedSwitcher(duration: quick, child: KeyedSubtree(key: ValueKey(lit), child: glyph)),
-    );
-    // By the lit moon, two small sparkles.
-    if (forDark) {
-      Widget spark(double size, double dx, double dy, int delay) => Positioned(
-            left: _icon / 2 + dx,
-            top: _icon / 2 + dy,
-            child: IgnorePointer(
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(end: lit ? 1 : 0),
-                duration: still ? Duration.zero : Duration(milliseconds: 380 + delay),
-                curve: Curves.easeOutBack,
-                builder: (context, t, star) => Opacity(
-                  opacity: t.clamp(0.0, 1.0),
-                  child: Transform.scale(scale: t, child: star),
-                ),
-                child: Icon(Icons.auto_awesome, size: size, color: const Color(0xFFDCE2FF)),
+    // As it switches, a ring of the new light spreads round it and fades.
+    final ripple = AnimatedBuilder(
+      animation: _flip,
+      builder: (context, _) {
+        final t = _flip.value;
+        if (still || t >= 1) return const SizedBox.shrink();
+        final r = Curves.easeOut.transform(t);
+        final size = ThemeSideSwitch.width + 28 * r;
+        return IgnorePointer(
+          child: OverflowBox(
+            maxWidth: size,
+            maxHeight: size,
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: (_dark! ? _nightGlow : _dayGlow).withValues(alpha: 0.55 * (1 - r)), width: 1.6),
               ),
             ),
-          );
-      glyph = Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [glyph, spark(6, 4, -11, 0), spark(4, 9.5, -4, 140)],
-      );
-    }
+          ),
+        );
+      },
+    );
 
-    return Semantics(
+    final button = Semantics(
       button: true,
-      toggled: lit,
-      label: label,
+      toggled: _dark,
+      label: 'Dark mode',
       excludeSemantics: true,
+      onTap: _toggle,
       child: InkResponse(
-        onTap: () => _pick(forDark),
-        onTapDown: (_) => setState(() => _pressed = forDark),
-        onTapCancel: () => setState(() => _pressed = null),
-        onHover: (on) => setState(() => _hoverSlot = on ? (_lastHover = forDark) : null),
-        onFocusChange: (on) => setState(() => _hoverSlot = on ? (_lastHover = forDark) : null),
-        mouseCursor: lit ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        onTap: _toggle,
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapCancel: () => setState(() => _pressed = false),
+        onHover: (on) => setState(() => _hover = on),
+        onFocusChange: (on) => setState(() => _focus = on),
+        mouseCursor: SystemMouseCursors.click,
         splashFactory: NoSplash.splashFactory,
         highlightColor: Colors.transparent,
         hoverColor: Colors.transparent,
         focusColor: brand.body.withValues(alpha: 0.12),
-        radius: _round / 2,
-        child: Listener(
-          onPointerUp: (_) => setState(() => _pressed = null),
-          child: SizedBox.square(dimension: _round, child: Center(child: glyph)),
-        ),
+        customBorder: const CircleBorder(),
+        radius: ThemeSideSwitch.width / 2,
+        child: Listener(onPointerUp: (_) => setState(() => _pressed = false), child: body),
+      ),
+    );
+
+    // What a press does, beside it on the left, under the mouse or with the keyboard on it.
+    final withLabel = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(child: ripple),
+        button,
+        Positioned(right: ThemeSideSwitch.width + 10, top: 0, bottom: 0, child: Center(child: _label(context))),
+      ],
+    );
+
+    // In from the right edge as the page opens. Its own layer: as its icon
+    // turns over, only the button repaints, not the page under it.
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _intro,
+        child: Material(type: MaterialType.transparency, child: withLabel),
+        builder: (context, child) {
+          final t = Curves.easeOutCubic.transform(_intro.value);
+          return Opacity(opacity: t, child: Transform.translate(offset: Offset(28 * (1 - t), 0), child: child));
+        },
       ),
     );
   }
 
-  /// What the round under the mouse does, sliding out to the pill's left
-  /// (a tooltip above or below would cover the other round).
   Widget _label(BuildContext context) {
-    final slot = _hoverSlot ?? _lastHover;
-    final shown = _hoverSlot != null;
+    final shown = _hover || _focus;
     final quick = Motion.of(context, Motion.hover);
     return IgnorePointer(
       child: AnimatedOpacity(
@@ -568,7 +526,7 @@ class _ThemeSideSwitchState extends ConsumerState<ThemeSideSwitch> with TickerPr
               boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 4))],
             ),
             child: Text(
-              slot == true ? 'Dark mode' : 'Light mode',
+              _dark! ? 'Switch to light mode' : 'Switch to dark mode',
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.1, color: Colors.white),
             ),
           ),

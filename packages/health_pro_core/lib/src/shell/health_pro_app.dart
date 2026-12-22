@@ -8,6 +8,7 @@ import '../theme/brand.dart';
 import '../theme/theme_colors.dart';
 import '../theme/phone_size.dart';
 import '../theme/theme_mode.dart';
+import '../theme/theme_reveal.dart';
 import '../widgets/motion.dart';
 
 /// The app, the same on the web, Android and iOS. main.dart wraps it in a
@@ -23,6 +24,8 @@ class HealthProApp extends ConsumerWidget {
     // Light or dark: the signed-in person's own, or a visitor's on this
     // device, on every page (the switch at the side, ThemeSideSwitch).
     final mode = ref.watch(themeModeProvider);
+    // Switched at the side, the new theme sweeps across (ThemeReveal) instead of fading.
+    final sweeping = ref.watch(themeRevealingProvider);
     final router = ref.watch(appRouterProvider);
     return Builder(
       builder: (context) {
@@ -40,15 +43,16 @@ class HealthProApp extends ConsumerWidget {
           themeMode: mode,
           // Light and dark cross-fade: every colour (and the side menu's and
           // cards' own, through Brand.darkness) glides to its other self.
-          themeAnimationDuration: lessMotion ? Duration.zero : Motion.theme,
+          themeAnimationDuration: lessMotion || sweeping ? Duration.zero : Motion.theme,
           themeAnimationCurve: Motion.easeInOut,
           // Their own Reduce motion decides, off until they turn it on; the
           // phone's accessibility setting doesn't switch it on. On, everything
           // that asks reduceMotion(context) stands still. On a phone, everything
           // is a little smaller (PhoneSized). Whatever is pressed taps (TapSounds).
+          // Light or dark from the side switch sweeps across it all (ThemeReveal).
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(disableAnimations: lessMotion),
-            child: TapSounds(child: PhoneSized(child: child!)),
+            child: ThemeReveal(child: TapSounds(child: PhoneSized(child: child!))),
           ),
           routerConfig: router,
         );

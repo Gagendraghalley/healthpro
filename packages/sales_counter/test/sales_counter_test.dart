@@ -711,7 +711,14 @@ void main() {
         await tester.tap(find.text('Charge GST'));
         await tester.pumpAndSettle();
         expect(find.text('GST IS ON'), findsOneWidget);
-        expect(find.text('A Nu. 1,000 sale: Nu. 50 GST, Nu. 1,050 to pay'), findsOneWidget);
+        if (name == 'phone') {
+          expect(find.text('A Nu. 1,000 sale: Nu. 50 GST, Nu. 1,050 to pay'), findsOneWidget);
+        } else {
+          // A computer shows the example as figures under the headline.
+          for (final t in ['GST 5%', 'Nu. 50', 'TO PAY', 'Nu. 1,050']) {
+            expect(find.text(t), findsOneWidget, reason: t);
+          }
+        }
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
         expect(find.text('Enter the TPN: it goes on every tax invoice'), findsOneWidget);

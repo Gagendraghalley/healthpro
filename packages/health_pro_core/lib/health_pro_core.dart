@@ -55,6 +55,7 @@ export 'src/theme/brand.dart';
 export 'src/theme/theme_colors.dart';
 export 'src/theme/theme_mode.dart';
 export 'src/theme/theme_picker.dart';
+export 'src/theme/theme_reveal.dart';
 export 'src/theme/welcome_theme.dart';
 export 'src/utils/bhutan_time.dart';
 export 'src/utils/dzongkhags.dart';
