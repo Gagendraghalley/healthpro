@@ -30,7 +30,8 @@
 # their rights, never their names (a role the team makes answers join requests and is told like Manager), through
 # roles_by_permission_test.sql, and packages and counter sales on credit (owed until paid, cash into the taker's
 # drawer) through credit_test.sql, and the services organisations offer (the team's lists, each branch's ticks)
-# through service_catalogue_test.sql.
+# through service_catalogue_test.sql, and GST at the counter (5% on top, the owner's TPN, exempt items) through
+# sales_gst_test.sql.
 # Needs PostgreSQL 14+ installed (brew install postgresql). Touches nothing else.
 #
 #   scripts/test_database.sh
@@ -88,5 +89,6 @@ db -f tests/database/organisation_members_test.sql 2>&1 | grep -E "ok  |FAIL|ERR
 db -f tests/database/roles_by_permission_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/credit_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/service_catalogue_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/sales_gst_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 echo "Applying supabase/seed.sql (local test data)"
 db -f supabase/seed.sql

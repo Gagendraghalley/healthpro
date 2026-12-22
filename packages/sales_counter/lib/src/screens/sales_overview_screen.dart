@@ -85,7 +85,7 @@ class _OverviewState extends ConsumerState<_Overview> {
         count: summary.total,
         format: (v) => formatNu(v.round()),
         label: 'Takings',
-        note: 'Sales ${_period.description}',
+        note: summary.gst > 0 ? 'Incl. ${formatNu(summary.gst)} GST' : 'Sales ${_period.description}',
         trailing: change == null || _period == SalesPeriod.quarter
             ? null
             : ConsoleTrend.percent(change, tooltip: 'Against the $days days before'),
@@ -111,7 +111,7 @@ class _OverviewState extends ConsumerState<_Overview> {
         count: summary.discounts,
         format: (v) => formatNu(v.round()),
         label: 'Discounts given',
-        note: summary.total == 0 ? '–' : '${(100 * summary.discounts / (summary.total + summary.discounts)).round()}% off the list',
+        note: summary.total == 0 ? '–' : '${summary.discountShare}% off the list',
       ),
     ];
 

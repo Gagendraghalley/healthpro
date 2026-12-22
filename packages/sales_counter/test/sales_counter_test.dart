@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 import 'package:sales_counter/sales_counter.dart';
 import 'package:sales_counter/src/screens/counter_screen.dart';
+import 'package:sales_counter/src/screens/gst_settings_screen.dart';
+import 'package:sales_counter/src/screens/items_screen.dart';
 import 'package:sales_counter/src/screens/sales_widgets.dart' show SaleReceipt;
 import 'package:sales_counter/src/screens/sales_overview_screen.dart';
 import 'package:sales_counter/src/screens/shifts_screen.dart';
@@ -20,6 +22,13 @@ class _FakeRepo implements SalesRepository {
   String? customerPhone;
   String? memberId;
   String? openedWithPin;
+
+  /// What the owner last saved in GST settings.
+  ({bool registered, String? gstNumber, int? percent})? savedGst;
+
+  @override
+  Future<void> setGst(String venueId, {required bool registered, String? gstNumber, int? percent}) async =>
+      savedGst = (registered: registered, gstNumber: gstNumber, percent: percent);
 
   /// The PIN that opens the drawer; any other is refused.
   static const pin = '4826';
@@ -54,6 +63,9 @@ class _FakeRepo implements SalesRepository {
         receiptNo: 7,
         subtotal: cart!.subtotal,
         discount: cart!.discount,
+        gst: cart!.gst,
+        gstRate: cart!.gstRate,
+        gstNumber: cart!.withGst ? 'BAB12345' : null,
         total: cart!.total,
         method: method!,
         reference: reference == null || reference!.isEmpty ? null : reference,
@@ -62,7 +74,9 @@ class _FakeRepo implements SalesRepository {
         memberId: memberId,
         sellerName: 'Dawa Desk',
         createdAt: DateTime.now().toUtc(),
-        lines: [for (final l in cart!.lines) SaleLine(itemId: l.itemId, name: l.name, unitPrice: l.price, quantity: l.quantity)],
+        lines: [
+          for (final l in cart!.lines) SaleLine(itemId: l.itemId, name: l.name, unitPrice: l.price, quantity: l.quantity, gstExempt: l.gstExempt),
+        ],
       );
 
   @override
@@ -162,6 +176,90 @@ void main() {
         method: PaymentMethod.cash, createdAt: DateTime.utc(2026), isVoided: true, voidReason: 'Mistake')), ReceiptPrinter.page);
     expect(voided, contains('VOIDED: MISTAKE'));
     expect(voided, contains('max-width: 420px'));
+  });
+
+  group('GST', () {
+    const physio = SalesItem(id: 'i4', venueId: _venueId, name: 'Physio session', price: 500, gstExempt: true);
+
+    test('the rate of what is left to pay of the taxable part, to the nearest Ngultrum: as sales_gst_of() works it out', () {
+      int gst(int subtotal, int taxable, int discount, [int rate = 5]) =>
+          gstOn(subtotal: subtotal, taxable: taxable, discount: discount, rate: rate);
+      expect(gst(30, 30, 0), 2, reason: '1.50 rounds up');
+      expect(gst(20, 20, 0), 1);
+      expect(gst(29, 29, 0), 1, reason: '1.45 rounds down');
+      expect(gst(590, 90, 30), 4, reason: 'the discount comes off the taxable part in proportion');
+      expect(gst(500, 0, 0), 0, reason: 'nothing taxable');
+      expect(gst(30, 30, 0, 0), 0, reason: 'GST off');
+      expect(gst(100, 100, 0, 7), 7, reason: 'the rate the owner set');
+    });
+
+    test('the cart adds GST on top, leaves exempt lines out, and keeps its rate as it changes', () {
+      var cart = Cart.empty.withGstRate(5).add(water).add(water).add(water).add(physio).withDiscount(30);
+      expect((cart.subtotal, cart.taxable, cart.gst, cart.total), (590, 90, 4, 564));
+      cart = cart.setQuantity(0, 1).addCustom('Towel', 100);
+      expect(cart.gstRate, 5);
+      expect(cart.gst, gstOn(subtotal: 630, taxable: 130, discount: 30, rate: 5));
+      expect(Cart.empty.add(water).total, 30, reason: 'no GST until it is on');
+      expect(Cart.empty.addCustom('Consultation', 200, gstExempt: true).lines.single.toJson(),
+          {'name': 'Consultation', 'price': 200, 'quantity': 1, 'gst_exempt': true});
+    });
+
+    test("a refused ticket takes the price list's prices now", () {
+      final cart = Cart.empty.withGstRate(5).add(water).addCustom('Locker', 50).repriced(const [
+        SalesItem(id: 'i1', venueId: _venueId, name: 'Bottled water', price: 40, gstExempt: true),
+      ]);
+      expect((cart.lines.first.price, cart.lines.first.gstExempt, cart.lines.last.name), (40, true, 'Locker'));
+      expect(cart.gst, 3, reason: 'only the locker is taxed now: 2.50 rounds up');
+    });
+
+    test('a sale with GST is a tax invoice: the TPN, the GST and the exempt lines, on WhatsApp and printed', () {
+      final s = Sale(
+        id: 'g',
+        venueId: _venueId,
+        shiftId: 's1',
+        receiptNo: 8,
+        subtotal: 590,
+        discount: 30,
+        gst: 4,
+        gstRate: 5,
+        gstNumber: 'BAB12345',
+        total: 564,
+        method: PaymentMethod.cash,
+        sellerName: 'Dawa Desk',
+        createdAt: DateTime.utc(2026, 12, 22, 4, 30),
+        lines: const [
+          SaleLine(itemId: 'i1', name: 'Bottled water', unitPrice: 30, quantity: 3),
+          SaleLine(itemId: 'i4', name: 'Physio session', unitPrice: 500, quantity: 1, gstExempt: true),
+        ],
+      );
+      final message = saleMessage('Druk Pool', s);
+      expect(message, startsWith('*Druk Pool*\nTPN: BAB12345\nTax invoice No. 8\n'));
+      expect(message, contains('Physio session (no GST)\n   1 × Nu. 500'));
+      expect(message, contains('Subtotal: Nu. 590\nDiscount: -Nu. 30\nBefore GST: Nu. 560\nGST 5%: Nu. 4\n*TOTAL: Nu. 564*'));
+      final roll = receiptHtml(salePrinted('Druk Pool', s), ReceiptPrinter.thermal80);
+      expect(roll, contains('TAX INVOICE'));
+      expect(roll, contains('TPN</td><td class="r">BAB12345'));
+      expect(roll, contains('GST 5%</td><td class="r">Nu. 4'));
+      expect(roll, contains('Physio session (no GST)'));
+      expect(saleMessage('Druk Pool', sale('p', 300)), isNot(contains('GST')), reason: 'without GST, as before');
+    });
+
+    test('takings say the GST in them; the discount share leaves it out', () {
+      final summary = summarizeSales([
+        Sale(id: 'a', venueId: _venueId, shiftId: 's1', subtotal: 200, gst: 10, gstRate: 5, gstNumber: 'X', total: 210,
+            method: PaymentMethod.cash, createdAt: DateTime.utc(2026)),
+        Sale(id: 'b', venueId: _venueId, shiftId: 's1', subtotal: 100, discount: 20, total: 80, method: PaymentMethod.cash,
+            createdAt: DateTime.utc(2026)),
+      ]);
+      expect((summary.total, summary.gst, summary.discountShare), (290, 10, 7));
+    });
+
+    test('the GST setting as the database gives it', () {
+      final off = SalesGst.fromJson({'registered': false, 'gst_number': null, 'gst_rate': 5, 'rate': 0});
+      expect((off.charged, off.percent, off.rate), (false, 5, 0));
+      final on = SalesGst.fromJson({'registered': true, 'gst_number': 'BAB12345', 'gst_rate': 7, 'rate': 7});
+      expect((on.charged, on.percent, on.rate, on.gstNumber), (true, 7, 7, 'BAB12345'));
+    });
   });
 
   test("the bank QR comes from the organisation's payment settings, or nothing", () {
@@ -272,8 +370,14 @@ void main() {
           SalesRoutes.overviewFor(_venueId));
     });
 
-    List<Override> overrides({required String role, bool shiftOpen = true, bool pinSet = true, SalesRepository? repo}) {
-      final permissions = role == VenueRole.staff ? const {SalesPermission.counter} : const <String>{};
+    List<Override> overrides(
+        {required String role,
+        bool shiftOpen = true,
+        bool pinSet = true,
+        SalesRepository? repo,
+        SalesGst gst = SalesGst.none,
+        Set<String>? rights}) {
+      final permissions = rights ?? (role == VenueRole.staff ? const {SalesPermission.counter} : const <String>{});
       final shift = SalesShift(id: 's1', venueId: _venueId, openedBy: 'u1', openerName: 'Dawa Desk', openedAt: DateTime.now().toUtc(), openingCash: 500);
       final sales = [sale('a', 300), sale('b', 120, method: PaymentMethod.mbob), sale('c', 250, daysAgo: 3)];
       return [
@@ -282,6 +386,7 @@ void main() {
         myVenuesProvider.overrideWith((ref) async => [MyVenue(venue, role, permissions: permissions)]),
         myOpenShiftProvider.overrideWith((ref, id) async => shiftOpen ? shift : null),
         salesItemsProvider.overrideWith((ref, id) async => const [water, pass, cap]),
+        salesGstProvider.overrideWith((ref, id) async => gst),
         shiftSalesProvider.overrideWith((ref, id) async => sales),
         salesProvider.overrideWith((ref, q) async => sales),
         salesShiftsProvider.overrideWith((ref, id) async => [shift]),
@@ -298,13 +403,19 @@ void main() {
     }
 
     Future<void> show(WidgetTester tester, Widget page, Size size,
-        {String role = VenueRole.owner, bool dark = false, bool shiftOpen = true, bool pinSet = true, SalesRepository? repo}) async {
+        {String role = VenueRole.owner,
+        bool dark = false,
+        bool shiftOpen = true,
+        bool pinSet = true,
+        SalesRepository? repo,
+        SalesGst gst = SalesGst.none,
+        Set<String>? rights}) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
         key: UniqueKey(),
-        overrides: overrides(role: role, shiftOpen: shiftOpen, pinSet: pinSet, repo: repo),
+        overrides: overrides(role: role, shiftOpen: shiftOpen, pinSet: pinSet, repo: repo, gst: gst, rights: rights),
         child: MaterialApp(theme: dark ? AppTheme.dark : AppTheme.light, home: page),
       ));
       await tester.pumpAndSettle();
@@ -564,6 +675,77 @@ void main() {
       expect(find.text("Your role here doesn't include this"), findsOneWidget);
       await show(tester, const CounterScreen(venueId: _venueId), const Size(1440, 1000), role: VenueRole.staff);
       expect(find.textContaining('Cash drawer open since'), findsOneWidget);
+    });
+
+    const gstOn5 = SalesGst(registered: true, gstNumber: 'BAB12345', percent: 5, rate: 5);
+
+    for (final (name, size) in [('computer', const Size(1440, 1000)), ('phone', const Size(390, 844))]) {
+      testWidgets('with GST on, the counter on a $name adds it, and the sale is a tax invoice', (tester) async {
+        final repo = _FakeRepo();
+        await show(tester, const CounterScreen(venueId: _venueId), size, repo: repo, gst: gstOn5);
+        await tester.tap(find.text('Day pass'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Bottled water'));
+        await tester.pumpAndSettle();
+        // 280 and 5% (14) on top.
+        expect(find.text('Charge Nu. 294'), findsOneWidget);
+        await tester.tap(find.text('Charge Nu. 294'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('incl. Nu. 14 GST'), findsOneWidget);
+        await tester.tap(find.text('Nu. 300'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Complete sale'));
+        await tester.pumpAndSettle();
+        expect((repo.cart!.gst, repo.cart!.total), (14, 294));
+        expect(find.text('TAX INVOICE'), findsOneWidget);
+        for (final t in ['TPN', 'BAB12345', 'GST 5%', 'Nu. 14']) {
+          expect(find.descendant(of: find.byType(SaleReceipt), matching: find.text(t)), findsOneWidget, reason: t);
+        }
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('GST settings fit a $name: the owner turns GST on, with the TPN and the rate', (tester) async {
+        final repo = _FakeRepo();
+        await show(tester, const GstSettingsScreen(venueId: _venueId), size, repo: repo);
+        expect(find.text('GST IS OFF'), findsOneWidget);
+        await tester.tap(find.text('Charge GST'));
+        await tester.pumpAndSettle();
+        expect(find.text('GST IS ON'), findsOneWidget);
+        expect(find.text('A Nu. 1,000 sale: Nu. 50 GST, Nu. 1,050 to pay'), findsOneWidget);
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(find.text('Enter the TPN: it goes on every tax invoice'), findsOneWidget);
+        expect(repo.savedGst, isNull);
+        await tester.enterText(find.widgetWithText(TextFormField, 'TPN *'), 'bab12345');
+        await tester.enterText(find.widgetWithText(TextFormField, 'Percent *'), '7');
+        await tester.pumpAndSettle();
+        expect(find.text('7% on every sale'), findsOneWidget);
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(repo.savedGst, (registered: true, gstNumber: 'bab12345', percent: 7));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a manager sees GST settings in the back office, but only the owner changes them', (tester) async {
+      await show(tester, const GstSettingsScreen(venueId: _venueId), const Size(1440, 1000),
+          role: VenueRole.staff, rights: const {SalesPermission.manage}, gst: gstOn5);
+      expect(find.text('GST IS ON'), findsOneWidget);
+      expect(find.text('5% on every sale'), findsOneWidget);
+      expect(find.text('Only the owner changes GST.'), findsOneWidget);
+      expect(find.text('Save'), findsNothing);
+      await show(tester, const GstSettingsScreen(venueId: _venueId), const Size(1440, 1000), role: VenueRole.staff);
+      expect(find.text("Your role here doesn't include this"), findsOneWidget, reason: 'the desk has no back office');
+    });
+
+    testWidgets('the price list says whether GST is on and marks exempt items', (tester) async {
+      await show(tester, const ItemsScreen(venueId: _venueId), const Size(1440, 1000), gst: gstOn5);
+      expect(find.text('On · 5%'), findsOneWidget);
+      expect(find.text('GST settings'), findsOneWidget);
+      await tester.tap(find.text('Bottled water'));
+      await tester.pumpAndSettle();
+      expect(find.text('No GST'), findsOneWidget, reason: 'the switch, where GST is charged');
+      expect(tester.takeException(), isNull);
     });
   });
 }

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
 import '../data/sales_models.dart';
 import '../data/sales_repository.dart';
 import '../sales_permissions.dart';
+import '../sales_routes.dart';
 import '../shell/sales_navigation.dart';
 import 'pos_kit.dart';
 import 'sales_widgets.dart';
@@ -63,6 +65,7 @@ class _ItemsState extends ConsumerState<_Items> {
 
   @override
   Widget build(BuildContext context) {
+    final gst = ref.watch(salesGstProvider(_id)).valueOrNull;
     return AppPage(
       title: 'Price list',
       body: AsyncValueView<List<SalesItem>>(
@@ -84,6 +87,10 @@ class _ItemsState extends ConsumerState<_Items> {
                   ),
                 ],
               ),
+              if (gst != null) ...[
+                _GstPanel(gst: gst, venueId: _id),
+                const SizedBox(height: 20),
+              ],
               if (items.isEmpty)
                 EmptyState(
                   icon: Icons.sell_outlined,
@@ -100,7 +107,7 @@ class _ItemsState extends ConsumerState<_Items> {
                     child: Column(children: [
                       for (final (i, item) in e.value.indexed) ...[
                         if (i > 0) Divider(height: 1, color: context.brand.glassBorder),
-                        _ItemRow(item: item, onTap: () => _edit(item)),
+                        _ItemRow(item: item, withGst: gst?.charged ?? false, onTap: () => _edit(item)),
                       ],
                     ]),
                   ),
@@ -114,13 +121,74 @@ class _ItemsState extends ConsumerState<_Items> {
   }
 }
 
+/// GST at the organisation: on (its rate added at the counter, the TPN on
+/// every tax invoice) or off, and the way to Back office → GST settings.
+class _GstPanel extends StatelessWidget {
+  final SalesGst gst;
+  final String venueId;
+
+  const _GstPanel({required this.gst, required this.venueId});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final on = gst.charged;
+    final text = on
+        ? 'Prices here are before GST: the counter adds ${gst.rate}%, and each receipt is a tax invoice with '
+            'TPN ${gst.gstNumber}. Items marked No GST are left out.'
+        : 'Registered for GST? Turn it on in GST settings, and the counter adds ${gst.percent}% to these prices.';
+    final action = OutlinedButton.icon(
+      onPressed: () => context.go(SalesRoutes.settingsFor(venueId)),
+      icon: const Icon(Icons.percent_rounded, size: 18),
+      label: const Text('GST settings'),
+    );
+    return PosPanel(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: LayoutBuilder(builder: (context, c) {
+        final wide = c.maxWidth >= 560;
+        final about = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: ink.tint, borderRadius: BorderRadius.circular(12), border: Border.all(color: brand.glassBorder)),
+            child: Icon(Icons.account_balance_outlined, size: 20, color: on ? brand.accentText : brand.muted),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text('GST', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ink.heading)),
+                on
+                    ? StatusChip(label: 'On · ${gst.rate}%', color: brand.success, icon: Icons.check_circle_rounded)
+                    : StatusChip(label: 'Off', color: brand.muted, icon: Icons.remove_circle_outline_rounded),
+              ]),
+              const SizedBox(height: 4),
+              Text(text, style: TextStyle(fontSize: 13, height: 1.4, color: brand.muted)),
+            ]),
+          ),
+        ]);
+        if (wide) return Row(children: [Expanded(child: about), const SizedBox(width: 16), action]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          about,
+          const SizedBox(height: 12),
+          Align(alignment: Alignment.centerRight, child: action),
+        ]);
+      }),
+    );
+  }
+}
+
 /// A price-list line: the item's initials (as on its key at the counter),
-/// the name, whether it's off sale, and the price.
+/// the name, whether it's off sale or (with GST) exempt, and the price.
 class _ItemRow extends StatelessWidget {
   final SalesItem item;
   final VoidCallback onTap;
 
-  const _ItemRow({required this.item, required this.onTap});
+  /// The organisation charges GST: an exempt item says so.
+  final bool withGst;
+
+  const _ItemRow({required this.item, required this.onTap, this.withGst = false});
 
   @override
   Widget build(BuildContext context) {
@@ -140,6 +208,10 @@ class _ItemRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: on ? ink.heading : brand.muted)),
           ),
+          if (withGst && item.gstExempt) ...[
+            StatusChip(label: 'No GST', color: brand.muted, icon: Icons.money_off_rounded),
+            const SizedBox(width: 10),
+          ],
           if (!on) ...[
             StatusChip(label: 'Not on sale', color: brand.muted, icon: Icons.visibility_off_outlined),
             const SizedBox(width: 10),
@@ -172,6 +244,7 @@ class _ItemDialogState extends ConsumerState<_ItemDialog> {
   late final _category = TextEditingController(text: widget.item?.category ?? '');
   late final _price = TextEditingController(text: widget.item == null ? '' : '${widget.item!.price}');
   late bool _active = widget.item?.isActive ?? true;
+  late bool _noGst = widget.item?.gstExempt ?? false;
   bool _saving = false;
 
   bool get _editing => widget.item != null;
@@ -191,7 +264,12 @@ class _ItemDialogState extends ConsumerState<_ItemDialog> {
       context,
       () => ref.read(salesRepositoryProvider).saveItem(
             widget.venueId,
-            SalesItem.details(name: _name.text, category: _category.text, price: int.parse(_price.text.trim()), isActive: _active),
+            SalesItem.details(
+                name: _name.text,
+                category: _category.text,
+                price: int.parse(_price.text.trim()),
+                isActive: _active,
+                gstExempt: _noGst),
             itemId: widget.item?.id,
           ),
       success: _editing ? 'Saved' : 'Added to the price list',
@@ -227,7 +305,9 @@ class _ItemDialogState extends ConsumerState<_ItemDialog> {
       // Its key at the counter, its initials changing as the name is typed.
       leading: PosMonogram(name: _name.text, size: 44, lit: true),
       title: _editing ? widget.item!.name : 'New item',
-      subtitle: _editing ? 'Its name, category, price and whether the counter sells it.' : 'A product or a service the counter sells.',
+      subtitle: _editing
+          ? 'Its name, category, price (before GST) and whether the counter sells it.'
+          : 'A product or a service the counter sells.',
       width: 500,
       busy: _saving,
       footerStart: _editing
@@ -288,6 +368,11 @@ class _ItemDialogState extends ConsumerState<_ItemDialog> {
                 subtitle: const Text('Shown at the counter'),
               ),
             ),
+            // Only where GST is charged (an item keeps its choice either way).
+            if (ref.watch(salesGstProvider(widget.venueId)).valueOrNull?.charged ?? false) ...[
+              const SizedBox(height: 10),
+              NoGstSwitch(value: _noGst, onChanged: (v) => setState(() => _noGst = v)),
+            ],
           ],
         ),
       ),

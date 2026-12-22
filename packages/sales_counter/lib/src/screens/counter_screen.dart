@@ -113,17 +113,37 @@ class _CounterState extends ConsumerState<_Counter> {
     _searchFocus.requestFocus();
   }
 
+  /// The ticket as the till charges it: with the organisation's GST, once known.
+  Cart get _till => _cart.withGstRate(ref.read(salesGstProvider(_id)).valueOrNull?.rate ?? 0);
+
   Future<void> _addCustom() async {
-    final line = await showAppDialog<CartLine>(context: context, builder: (_) => const _CustomLineDialog());
-    if (line != null) setState(() => _cart = _cart.addCustom(line.name, line.price, quantity: line.quantity));
+    final line = await showAppDialog<CartLine>(context: context, builder: (_) => _CustomLineDialog(withGst: _till.withGst));
+    if (line != null) {
+      setState(() => _cart = _cart.addCustom(line.name, line.price, quantity: line.quantity, gstExempt: line.gstExempt));
+    }
   }
 
   void _showCustomer() =>
-      showCustomerBill(context, venueId: _id, place: widget.access.venue.name, cart: _cart, customer: _member?.fullName ?? _customer.text);
+      showCustomerBill(context, venueId: _id, place: widget.access.venue.name, cart: _till, customer: _member?.fullName ?? _customer.text);
+
+  /// After a refused sale: GST and the price list again, and the ticket's
+  /// items at their prices now, so its total is what the database charges.
+  Future<void> _reprice() async {
+    ref.invalidate(salesGstProvider(_id));
+    ref.invalidate(salesItemsProvider(_id));
+    try {
+      final items = await ref.read(salesItemsProvider(_id).future);
+      await ref.read(salesGstProvider(_id).future);
+      if (mounted) setState(() => _cart = _cart.repriced(items));
+    } catch (_) {
+      // Offline: the ticket stays as it was; the next try says so again.
+    }
+  }
 
   Future<void> _charge() async {
-    if (_cart.isEmpty || _charging) return;
-    if (!_cart.discountFits) {
+    final cart = _till;
+    if (cart.isEmpty || _charging) return;
+    if (!cart.discountFits) {
       showFeedback(context, "A discount can't take the whole price.", problem: true);
       return;
     }
@@ -136,13 +156,13 @@ class _CounterState extends ConsumerState<_Counter> {
     }
     final customer = _member?.fullName ?? (_customer.text.trim().isEmpty ? null : _customer.text.trim());
     final pay = await showAppDialog<_Payment>(
-        context: context, builder: (_) => _PayDialog(venueId: _id, cart: _cart, customer: customer));
+        context: context, builder: (_) => _PayDialog(venueId: _id, cart: cart, customer: customer));
     if (pay == null || !mounted) return;
     setState(() => _charging = true);
     final repo = ref.read(salesRepositoryProvider);
     Sale? sale;
     final ok = await runAction(context, () async {
-      final id = await repo.recordSale(_id, _cart,
+      final id = await repo.recordSale(_id, cart,
           method: pay.method,
           reference: pay.reference,
           customerName: _member == null ? _customer.text : null,
@@ -152,7 +172,10 @@ class _CounterState extends ConsumerState<_Counter> {
     });
     if (!mounted) return;
     setState(() => _charging = false);
-    if (!ok) return;
+    if (!ok) {
+      await _reprice();
+      return;
+    }
     UiSounds.play(UiSound.sale);
     refreshSales(ref, _id);
     _clear();
@@ -274,6 +297,8 @@ class _CounterState extends ConsumerState<_Counter> {
 
   Widget _open(BuildContext context, SalesShift shift) {
     final items = ref.watch(salesItemsProvider(_id));
+    ref.watch(salesGstProvider(_id));
+    final cart = _till;
     final shiftSales = ref.watch(shiftSalesProvider(shift.id)).valueOrNull ?? const <Sale>[];
     final drawer = _DrawerButton(
       shift: shift,
@@ -288,7 +313,7 @@ class _CounterState extends ConsumerState<_Counter> {
         onRetry: () => ref.invalidate(salesItemsProvider(_id)),
         data: (all) => _Catalogue(
           items: all.where((i) => i.isActive).toList(),
-          cart: _cart,
+          cart: cart,
           query: _query,
           category: _category,
           search: _search,
@@ -304,7 +329,7 @@ class _CounterState extends ConsumerState<_Counter> {
         ),
       );
       Widget ticket({required bool till}) => _Ticket(
-            cart: _cart,
+            cart: cart,
             discount: _discount,
             customer: _customer,
             phone: _phone,
@@ -330,7 +355,7 @@ class _CounterState extends ConsumerState<_Counter> {
           ],
         );
       }
-      final showTicket = _ticket && !_cart.isEmpty;
+      final showTicket = _ticket && !cart.isEmpty;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -345,7 +370,7 @@ class _CounterState extends ConsumerState<_Counter> {
             ),
           ),
           _TicketBar(
-            cart: _cart,
+            cart: cart,
             charging: _charging,
             showingTicket: showTicket,
             onToggle: () => setState(() => _ticket = !_ticket),
@@ -885,9 +910,14 @@ class _TicketState extends State<_Ticket> {
     Widget totalRow(Color soft, Color strong) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             PosEyebrow('TOTAL', color: soft),
-            if (cart.discount > 0 && cart.discountFits) ...[
+            if ((cart.discount > 0 && cart.discountFits) || cart.withGst) ...[
               const SizedBox(height: 2),
-              Text('${formatNu(cart.discount)} off', style: TextStyle(fontSize: 12.5, color: soft, fontFeatures: figures)),
+              Text(
+                  [
+                    if (cart.discount > 0 && cart.discountFits) '${formatNu(cart.discount)} off',
+                    if (cart.withGst) 'incl. GST',
+                  ].join(' · '),
+                  style: TextStyle(fontSize: 12.5, color: soft, fontFeatures: figures)),
             ],
           ]),
           const SizedBox(width: 12),
@@ -1058,6 +1088,7 @@ class _TicketState extends State<_Ticket> {
                       key: ValueKey(cart.lines[i].itemId ?? 'other-$i-${cart.lines[i].name}'),
                       line: cart.lines[i],
                       enabled: enabled,
+                      noGst: cart.withGst && cart.lines[i].gstExempt,
                       onQuantity: (q) => widget.onQuantity(i, q),
                     ),
                   ),
@@ -1075,6 +1106,7 @@ class _TicketState extends State<_Ticket> {
                     money('Subtotal', formatNu(cart.subtotal)),
                     if (cart.discount > 0)
                       money('Discount', '− ${formatNu(cart.discount)}', color: cart.discountFits ? brand.success : brand.danger),
+                    if (cart.withGst) money('GST ${cart.gstRate}%', formatNu(cart.gst)),
                   ]),
                 ),
                 const SizedBox(height: 10),
@@ -1291,7 +1323,10 @@ class _TicketLine extends StatelessWidget {
   final bool enabled;
   final ValueChanged<int> onQuantity;
 
-  const _TicketLine({super.key, required this.line, required this.enabled, required this.onQuantity});
+  /// GST is charged, but not on this line (it's exempt).
+  final bool noGst;
+
+  const _TicketLine({super.key, required this.line, required this.enabled, required this.onQuantity, this.noGst = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1318,7 +1353,8 @@ class _TicketLine extends StatelessWidget {
               Text(line.name,
                   maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ink.heading)),
               const SizedBox(height: 2),
-              Text('${formatNu(line.price)} each', style: TextStyle(fontSize: 12.5, color: brand.muted, fontFeatures: figures)),
+              Text('${formatNu(line.price)} each${noGst ? ' · no GST' : ''}',
+                  style: TextStyle(fontSize: 12.5, color: brand.muted, fontFeatures: figures)),
             ]),
           ),
           const SizedBox(width: 8),
@@ -1548,7 +1584,8 @@ class _PayDialogState extends State<_PayDialog> {
 
   String get _itemsNote {
     final cart = widget.cart;
-    return '${cart.count} ${cart.count == 1 ? 'item' : 'items'}${cart.discount > 0 ? ' · ${formatNu(cart.discount)} off' : ''}';
+    return '${cart.count} ${cart.count == 1 ? 'item' : 'items'}${cart.discount > 0 ? ' · ${formatNu(cart.discount)} off' : ''}'
+        '${cart.withGst ? ' · incl. ${formatNu(cart.gst)} GST' : ''}';
   }
 
   @override
@@ -1701,12 +1738,13 @@ class _PayDialogState extends State<_PayDialog> {
           padding: const EdgeInsets.only(top: 4),
           child: Text('and ${cart.lines.length - shown} more', style: TextStyle(color: soft)),
         ),
-      if (cart.discount > 0) ...[
+      if (cart.discount > 0 || cart.withGst) ...[
         const SizedBox(height: 12),
         rule,
         const SizedBox(height: 10),
         money('Subtotal', formatNu(cart.subtotal)),
-        money('Discount', '− ${formatNu(cart.discount)}'),
+        if (cart.discount > 0) money('Discount', '− ${formatNu(cart.discount)}'),
+        if (cart.withGst) money('GST ${cart.gstRate}%', formatNu(cart.gst)),
       ],
     ]);
   }
@@ -2080,9 +2118,12 @@ class _Keypad extends StatelessWidget {
   }
 }
 
-/// Something not on the price list: its name, price and how many.
+/// Something not on the price list: its name, price and how many, and with
+/// GST charged, whether it is exempt.
 class _CustomLineDialog extends StatefulWidget {
-  const _CustomLineDialog();
+  final bool withGst;
+
+  const _CustomLineDialog({this.withGst = false});
 
   @override
   State<_CustomLineDialog> createState() => _CustomLineDialogState();
@@ -2093,6 +2134,7 @@ class _CustomLineDialogState extends State<_CustomLineDialog> {
   final _name = TextEditingController();
   final _price = TextEditingController();
   final _quantity = TextEditingController(text: '1');
+  bool _noGst = false;
 
   @override
   void dispose() {
@@ -2106,7 +2148,11 @@ class _CustomLineDialogState extends State<_CustomLineDialog> {
     if (!_form.currentState!.validate()) return;
     Navigator.pop(
       context,
-      CartLine(name: _name.text.trim(), price: int.parse(_price.text.trim()), quantity: int.parse(_quantity.text.trim())),
+      CartLine(
+          name: _name.text.trim(),
+          price: int.parse(_price.text.trim()),
+          quantity: int.parse(_quantity.text.trim()),
+          gstExempt: widget.withGst && _noGst),
     );
   }
 
@@ -2157,6 +2203,10 @@ class _CustomLineDialogState extends State<_CustomLineDialog> {
               ),
               validator: (v) => Validators.wholeNumber(v, min: 1, max: 1000, what: 'How many'),
             ),
+            if (widget.withGst) ...[
+              const SizedBox(height: 14),
+              NoGstSwitch(value: _noGst, onChanged: (v) => setState(() => _noGst = v)),
+            ],
           ],
         ),
       ),

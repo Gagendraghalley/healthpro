@@ -94,6 +94,33 @@ class CashResultChip extends StatelessWidget {
   }
 }
 
+/// Whether GST is left off something sold (an exempt supply): a switch in a
+/// tinted well, as the price list's On sale.
+class NoGstSwitch extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const NoGstSwitch({super.key, required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    return Container(
+      decoration: BoxDecoration(color: ink.tint, borderRadius: BorderRadius.circular(14), border: Border.all(color: brand.glassBorder)),
+      child: SwitchListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        value: value,
+        onChanged: onChanged,
+        secondary: Icon(Icons.money_off_rounded, color: value ? brand.accentText : brand.muted),
+        title: Text('No GST', style: TextStyle(fontWeight: FontWeight.w700, color: ink.heading)),
+        subtitle: const Text('Exempt from GST, e.g. medical treatment'),
+      ),
+    );
+  }
+}
+
 /// Asks for the cash in the drawer and opens the person's shift. Whether it opened.
 Future<bool> openShift(BuildContext context, WidgetRef ref, String venueId) async {
   final opened = await showAppDialog<bool>(context: context, builder: (_) => _OpenShiftDialog(venueId: venueId));
@@ -868,7 +895,8 @@ class _SaleDialog extends ConsumerWidget {
 }
 
 /// A sale's receipt as a till prints it: Health Pro's logo, the place and
-/// how to reach it, SALES RECEIPT with its number, date, cashier and customer, the items in
+/// how to reach it, SALES RECEIPT (TAX INVOICE and the TPN when GST was charged) with its number, date, cashier and
+/// customer, the items in
 /// columns (Qty, Rate, Amount; the rate under the name when narrow), the
 /// sums, the total between double rules, the payment (and [cashGiven]'s
 /// change), the void if it was voided, and a thank-you.
@@ -942,10 +970,11 @@ class SaleReceipt extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(vertical: 5),
             decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: brand.fieldBorder))),
-            child: Text('SALES RECEIPT',
+            child: Text(saleTitle(sale).toUpperCase(),
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, letterSpacing: 2.4, color: ink.heading)),
           ),
           const SizedBox(height: 8),
+          if (sale.withGst && sale.gstNumber != null) pair('TPN', sale.gstNumber!),
           pair('Receipt No.', sale.receiptNo == null ? '-' : '${sale.receiptNo}'),
           pair('Date', '${formatDate(BhutanTime.toBhutan(sale.createdAt))}, ${formatTime(sale.createdAt)}'),
           if (sale.sellerName != null) pair('Cashier', firstWord(sale.sellerName!)),
@@ -960,7 +989,13 @@ class SaleReceipt extends StatelessWidget {
               child: cells(
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(l.name, style: body.copyWith(fontWeight: FontWeight.w700)),
-                  if (!wide) Text('@ ${amount(l.unitPrice)}', style: TextStyle(fontSize: 12, color: brand.muted, fontFeatures: figures)),
+                  if (!wide || (sale.withGst && l.gstExempt))
+                    Text(
+                        [
+                          if (!wide) '@ ${amount(l.unitPrice)}',
+                          if (sale.withGst && l.gstExempt) 'No GST',
+                        ].join(' · '),
+                        style: TextStyle(fontSize: 12, color: brand.muted, fontFeatures: figures)),
                 ]),
                 '${l.quantity}',
                 amount(l.unitPrice),
@@ -969,10 +1004,8 @@ class SaleReceipt extends StatelessWidget {
               ),
             ),
           const DashedLine(height: 18),
-          if (sale.discount > 0) ...[
-            pair('Subtotal', formatNu(sale.subtotal)),
-            pair('Discount', '− ${formatNu(sale.discount)}', color: brand.success),
-          ],
+          for (final (name, value) in sale.sums)
+            name == 'Discount' ? pair(name, '− ${formatNu(sale.discount)}', color: brand.success) : pair(name, value),
           doubleRule(),
           pair('TOTAL', formatNu(sale.total), strong: true),
           doubleRule(),
@@ -1364,16 +1397,18 @@ class _CustomerBill extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(l.name, style: TextStyle(fontWeight: FontWeight.w700, color: ink.heading)),
-                    Text('${l.quantity} × ${formatNu(l.price)}', style: TextStyle(fontSize: 12.5, color: brand.muted, fontFeatures: figures)),
+                    Text('${l.quantity} × ${formatNu(l.price)}${cart.withGst && l.gstExempt ? ' · no GST' : ''}',
+                        style: TextStyle(fontSize: 12.5, color: brand.muted, fontFeatures: figures)),
                   ]),
                 ),
                 Text(formatNu(l.total), style: TextStyle(fontWeight: FontWeight.w700, color: ink.heading, fontFeatures: figures)),
               ]),
             ),
           const DashedLine(),
-          if (cart.discount > 0) ...[
+          if (cart.discount > 0 || cart.withGst) ...[
             money('Subtotal', formatNu(cart.subtotal)),
-            money('Discount', '− ${formatNu(cart.discount)}', color: brand.success),
+            if (cart.discount > 0) money('Discount', '− ${formatNu(cart.discount)}', color: brand.success),
+            if (cart.withGst) money('GST ${cart.gstRate}%', formatNu(cart.gst)),
           ],
           money('TO PAY', formatNu(cart.total), strong: true),
         ],

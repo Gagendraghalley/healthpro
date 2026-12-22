@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 16 December 2026
+Last updated: 22 December 2026
 
 ## Contents
 
@@ -242,7 +242,7 @@ Cash drawer ends with the person's own drawer: a green dot and Open, or a grey d
 |---|---|---|
 | (top) | Counter | `sales.counter` |
 | (top) | Cash drawer, Receipts | either right (at the counter: their own) |
-| Back office | Sales overview, Price list | `sales.manage` |
+| Back office | Sales overview, Price list, GST settings | `sales.manage` |
 
 Shortcuts: New sale (`sales.counter`), Add to the price list (`sales.manage`).
 
@@ -492,6 +492,7 @@ All URLs are under `/#/`.
 | `/sales/:id/history` | Receipts (the sales history) |
 | `/sales/:id/shifts` | Cash drawer (route name kept from "shifts") |
 | `/sales/:id/items` (`?new=1` opens the form) | Price list |
+| `/sales/:id/settings` | GST settings (Back office; only the owner changes them) |
 
 ---
 
@@ -1049,7 +1050,8 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
 ---
 
 ### 8.14 Sales & counter (`sales_counter`, every organisation)
-- **Price list** (`sales_items`): name (unique per organisation), category, whole-Ngultrum price, on sale or not.
+- **Price list** (`sales_items`): name (unique per organisation), category, whole-Ngultrum price (before GST), on
+  sale or not, No GST or not (shown only where GST is charged). Its top says whether GST is on, and links to GST settings.
   Removing an item keeps its sales (lines copy the name and price). No stock is kept.
 - **A sale needs the seller's open cash drawer.** One open cash drawer per person per organisation. List items are priced by the
   database, never the app; a line not on the list has its own name and price. A discount can't take the whole price.
@@ -1119,6 +1121,21 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
 - **Closing a cash drawer** (a `sales_shifts` row): expected cash = opening cash + its cash sales not voided; the closer enters what they counted
   (counted − expected: 0 matches, below 0 short). Its opener closes it, or anyone with `sales.manage` (left open).
   Refusals name the right (Sales management), never a role.
+- **GST** (20261222000001; Bhutan's GST is 5% from 1 January 2026, and only a registered business charges it): Back
+  office → **GST settings** (`/sales/:id/settings`), one setting for every branch of the organisation
+  (`sales_settings`): GST on or off, its rate in whole percent (5 until changed; 1 to 30) and the TPN (needed to turn
+  it on). Managers see it; only the owner changes it (`sales_set_gst`). Prices on the price list are **before GST**
+  and the till adds the rate on top (the revenue department's way: the base price, then 5% of it). An item can be
+  **No GST** (exempt, e.g. medical treatment; `sales_items.gst_exempt`), and so can Something else. The GST is the
+  rate of what is left to pay of the taxable lines (a discount comes off them in proportion), rounded to the nearest
+  Ngultrum, half up (`sales_gst_of`; the app's `gstOn` the same). A sale keeps its `gst`, `gst_rate` and
+  `gst_number` (`total = subtotal - discount + gst`); a change of setting touches only later sales. The ticket, Take
+  payment and the customer's bill show the GST line; the receipt (on screen, printed, WhatsApp) becomes a **TAX
+  INVOICE** with the TPN, Subtotal, Discount, Before GST, GST n% and the TOTAL, exempt lines marked "no GST". The
+  overview's Takings and Receipts' Taken say the GST in them. The app sends the total it showed (`expected_total`);
+  if the price list or GST changed meanwhile, the sale is refused with the new total and the ticket is repriced.
+  Check: the desk and managers can't change GST; another organisation can't read it; a voided sale leaves its GST
+  out of every total.
 - Counter sales are not in the gym's Payments & income (it reads `gym_membership` payments); the owner Dashboard
   and Sales overview show them. Check: another organisation sees none of it; the desk can't void or change prices.
 
@@ -1141,7 +1158,7 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Gym: classes | `gym_classes`, `gym_class_bookings`, `gym_class_days` |
 | Gym: coaching | `gym_body_measurements`, `gym_member_goals`, `gym_member_plans`, `gym_plan_templates`, `gym_coaching_nudges`, `diet_foods` |
 | Gym: audit | `gym_audit_log` |
-| Sales & counter | `sales_items`, `sales_shifts`, `sales`, `sale_lines` |
+| Sales & counter | `sales_items`, `sales_shifts`, `sales`, `sale_lines`, `sales_settings` (GST, one row per organisation) |
 | Trainers | `trainer_profiles`, `trainer_certificates`, `gym_trainers`, `trainer_slots`, `trainer_check_ins`, `trainer_links`, `trainer_reviews` |
 | Suppliers | `inventory_suppliers` (plus the kept `gym_inventory_items`, `gym_inventory_moves`) |
 | Private | `private.email_outbox`, `private.settings`, `private.sales_pins` (cash drawer PIN hashes), `private.organisation_plan_reminders` |
@@ -1176,7 +1193,7 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Subscription income | `record_subscription_payment` (numbers it, splits it 80/20, tells `revenue.view` and the owners; `invoice_id` pays that invoice), `void_subscription_payment` (reason required, once; its invoice opens again), `subscription_organisations`; a trigger (`subscription_payments_kept`) refuses every other change and every delete |
 | Organisation billing | `register_venue` (`plan_id`), `choose_organisation_plan` (owner, while none), `set_organisation_plan`, `organisation_billing`, `organisation_plan_of_venue`, `create_subscription_invoice`, `send_subscription_invoice`, `void_subscription_invoice`, `save_billing_settings`, `organisation_plan_reminders`; helpers `organisation_paid_until`, `organisation_plan_standing`, `notify_organisation_owners`; a trigger (`subscription_invoices_kept`) refuses other changes and every delete |
 | Push | `push_claim_notification` |
-| Sales & counter | `sales_save_item`, `sales_delete_item`, `sales_open_shift`, `sales_close_shift` (both take the PIN), `sales_record_sale` (member or phone), `sales_members`, `sales_void_sale`, `sales_set_pin`, `sales_remove_pin`, `sales_drawer_pins`, `sales_my_pin` |
+| Sales & counter | `sales_save_item`, `sales_delete_item`, `sales_open_shift`, `sales_close_shift` (both take the PIN), `sales_record_sale` (member or phone, GST, `expected_total`), `sales_members`, `sales_gst`, `sales_set_gst` (owner), `sales_gst_of`, `sales_void_sale`, `sales_set_pin`, `sales_remove_pin`, `sales_drawer_pins`, `sales_my_pin` |
 | Daily | `gym_daily_maintenance`, `gym_birthday_wishes`, `gym_coaching_nudges` |
 
 ### 9.4 Security patterns

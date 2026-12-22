@@ -74,6 +74,7 @@ ServiceNav? salesNavigation(WidgetRef ref, String location,
         NavDestination(
             label: 'Sales overview', icon: Icons.insights_rounded, art: Art3D.chartIncreasing, route: SalesRoutes.overviewFor(id), exact: true),
         NavDestination(label: 'Price list', icon: Icons.sell_outlined, art: Art3D.priceTag, route: SalesRoutes.itemsFor(id)),
+        NavDestination(label: 'GST settings', icon: Icons.percent_rounded, art: Art3D.gear, route: SalesRoutes.settingsFor(id)),
       ]),
   ];
   return ServiceNav(

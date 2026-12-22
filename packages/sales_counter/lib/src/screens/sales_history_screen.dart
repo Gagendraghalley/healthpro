@@ -114,7 +114,12 @@ class _HistoryState extends ConsumerState<_History> {
                         value: '${summary.count}',
                         note: summary.count == 0 ? 'None yet' : 'Paid receipts',
                       ),
-                      PosStat(icon: Icons.payments_rounded, label: 'Taken', value: formatNu(summary.total), note: 'After discounts'),
+                      PosStat(
+                        icon: Icons.payments_rounded,
+                        label: 'Taken',
+                        value: formatNu(summary.total),
+                        note: summary.gst > 0 ? 'Incl. ${formatNu(summary.gst)} GST' : 'After discounts',
+                      ),
                       PosStat(
                         icon: Icons.local_offer_rounded,
                         label: 'Discounts',

@@ -13,7 +13,8 @@ class SalesRepository {
   SalesRepository(this._client);
   final SupabaseClient _client;
 
-  static const _sale = '*, lines:sale_lines(item_id, name, unit_price, quantity), seller:profiles!sales_sold_by_fkey(full_name)';
+  static const _sale =
+      '*, lines:sale_lines(item_id, name, unit_price, quantity, gst_exempt), seller:profiles!sales_sold_by_fkey(full_name)';
   static const _shift = '*, credit_cash, opener:profiles!sales_shifts_opened_by_fkey(full_name), '
       'closer:profiles!sales_shifts_closed_by_fkey(full_name)';
 
@@ -26,6 +27,20 @@ class SalesRepository {
       await _client.rpc('sales_save_item', params: {'venue_id': venueId, 'item_id': itemId, 'details': details}) as String;
 
   Future<void> deleteItem(String itemId) => _client.rpc('sales_delete_item', params: {'item_id': itemId});
+
+  /// GST at [venueId]'s organisation (20261222000001_sales_gst.sql).
+  Future<SalesGst> gst(String venueId) async =>
+      SalesGst.fromJson(Map<String, dynamic>.from(await _client.rpc('sales_gst', params: {'venue_id': venueId}) as Map));
+
+  /// The owner turns GST on or off for the organisation (every branch), with
+  /// its TPN and its rate in whole percent (null keeps it).
+  Future<void> setGst(String venueId, {required bool registered, String? gstNumber, int? percent}) =>
+      _client.rpc('sales_set_gst', params: {
+        'venue_id': venueId,
+        'registered': registered,
+        'gst_number': gstNumber?.trim() ?? '',
+        'gst_rate': percent,
+      });
 
   /// Sales from [from] up to (not including) [to], newest first.
   Future<List<Sale>> sales(String venueId, {required DateTime from, required DateTime to}) async {
@@ -112,7 +127,8 @@ class SalesRepository {
     return difference.toInt();
   }
 
-  /// The sale's id.
+  /// The sale's id. The database refuses it when its total (GST and all)
+  /// isn't the [cart]'s: the price list or GST changed meanwhile.
   Future<String> recordSale(
     String venueId,
     Cart cart, {
@@ -127,6 +143,7 @@ class SalesRepository {
         'details': {
           'lines': [for (final l in cart.lines) l.toJson()],
           'discount': cart.discount,
+          'expected_total': cart.total,
           'method': method.value,
           'reference': reference?.trim() ?? '',
           'customer_name': customerName?.trim() ?? '',
@@ -161,6 +178,10 @@ final salesRepositoryProvider = Provider<SalesRepository>((ref) => SalesReposito
 
 final salesItemsProvider =
     FutureProvider.family<List<SalesItem>, String>((ref, venueId) => ref.watch(salesRepositoryProvider).items(venueId));
+
+/// GST at a branch's organisation: whether the till adds it, and the TPN.
+final salesGstProvider =
+    FutureProvider.family<SalesGst, String>((ref, venueId) => ref.watch(salesRepositoryProvider).gst(venueId));
 
 /// A venue's sales over Bhutan days [from] to [to], both included.
 final salesProvider = FutureProvider.family<List<Sale>, ({String venueId, DateTime from, DateTime to})>(

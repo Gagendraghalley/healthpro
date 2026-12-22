@@ -7,6 +7,7 @@ import 'data/sales_models.dart';
 import 'sales_permissions.dart';
 import 'sales_routes.dart';
 import 'screens/counter_screen.dart';
+import 'screens/gst_settings_screen.dart';
 import 'screens/items_screen.dart';
 import 'screens/sales_history_screen.dart';
 import 'screens/sales_overview_screen.dart';
@@ -49,6 +50,7 @@ class SalesModule extends HealthProModule {
           path: SalesRoutes.items,
           builder: (_, s) => ItemsScreen(venueId: s.pathParameters['id']!, add: s.uri.queryParameters['new'] == '1'),
         ),
+        GoRoute(path: SalesRoutes.settings, builder: (_, s) => GstSettingsScreen(venueId: s.pathParameters['id']!)),
         GoRoute(path: SalesRoutes.overview, builder: (_, s) => SalesOverviewScreen(venueId: s.pathParameters['id']!)),
       ];
 

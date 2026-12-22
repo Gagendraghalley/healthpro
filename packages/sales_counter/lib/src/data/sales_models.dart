@@ -13,6 +13,9 @@ class SalesItem {
   final int price;
   final bool isActive;
 
+  /// No GST on it (an exempt supply, e.g. medical treatment).
+  final bool gstExempt;
+
   const SalesItem({
     required this.id,
     required this.venueId,
@@ -20,6 +23,7 @@ class SalesItem {
     required this.price,
     this.category,
     this.isActive = true,
+    this.gstExempt = false,
   });
 
   factory SalesItem.fromJson(Map<String, dynamic> json) => SalesItem(
@@ -29,11 +33,54 @@ class SalesItem {
         category: json['category'] as String?,
         price: (json['price'] as num).toInt(),
         isActive: json['is_active'] as bool? ?? true,
+        gstExempt: json['gst_exempt'] as bool? ?? false,
       );
 
   /// What sales_save_item takes.
-  static Map<String, dynamic> details({required String name, String? category, required int price, bool isActive = true}) =>
-      {'name': name.trim(), 'category': category?.trim() ?? '', 'price': price, 'is_active': isActive};
+  static Map<String, dynamic> details(
+          {required String name, String? category, required int price, bool isActive = true, bool gstExempt = false}) =>
+      {'name': name.trim(), 'category': category?.trim() ?? '', 'price': price, 'is_active': isActive, 'gst_exempt': gstExempt};
+}
+
+/// GST at an organisation (sales_gst): whether it is on, its TPN, its
+/// [percent] (Bhutan's 5% unless the owner set another) and the [rate] the
+/// till adds ([percent] when on, 0 when off).
+class SalesGst {
+  final bool registered;
+  final String? gstNumber;
+  final int percent;
+  final int rate;
+
+  const SalesGst({this.registered = false, this.gstNumber, this.percent = bhutanGstRate, this.rate = 0});
+
+  static const none = SalesGst();
+
+  bool get charged => registered && rate > 0;
+
+  factory SalesGst.fromJson(Map<String, dynamic> json) => SalesGst(
+        registered: json['registered'] as bool? ?? false,
+        gstNumber: json['gst_number'] as String?,
+        percent: (json['gst_rate'] as num?)?.toInt() ?? bhutanGstRate,
+        rate: (json['rate'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// Bhutan's GST rate in percent: an organisation's until its owner sets another.
+const bhutanGstRate = 5;
+
+/// The GST rates an owner may set, in whole percent (sales_settings.gst_rate).
+const gstRateMin = 1;
+const gstRateMax = 30;
+
+/// The GST on a sale of [subtotal], [taxable] of it not exempt, with
+/// [discount] off the whole sale, at [rate]%: the discount comes off the
+/// taxable part in proportion, and the GST is rounded to the nearest
+/// Ngultrum, half up. As sales_gst_of() works it out.
+int gstOn({required int subtotal, required int taxable, required int discount, required int rate}) {
+  if (rate <= 0 || taxable <= 0 || subtotal <= 0 || discount >= subtotal) return 0;
+  final share = taxable * (subtotal - (discount < 0 ? 0 : discount)) * rate;
+  final whole = 100 * subtotal;
+  return (2 * share + whole) ~/ (2 * whole);
 }
 
 /// The price list by category (no category last, as 'Other'), each A to Z.
@@ -57,7 +104,10 @@ class SaleLine {
   final int unitPrice;
   final int quantity;
 
-  const SaleLine({required this.name, required this.unitPrice, required this.quantity, this.itemId});
+  /// Sold without GST (an exempt supply).
+  final bool gstExempt;
+
+  const SaleLine({required this.name, required this.unitPrice, required this.quantity, this.itemId, this.gstExempt = false});
 
   int get total => unitPrice * quantity;
 
@@ -66,6 +116,7 @@ class SaleLine {
         name: json['name'] as String,
         unitPrice: (json['unit_price'] as num).toInt(),
         quantity: (json['quantity'] as num).toInt(),
+        gstExempt: json['gst_exempt'] as bool? ?? false,
       );
 }
 
@@ -82,6 +133,12 @@ class Sale {
   final String? customerPhone;
   final int subtotal;
   final int discount;
+
+  /// The GST charged (Nu.), its rate (5; 0 when none was charged) and the
+  /// organisation's TPN then. total = subtotal - discount + gst.
+  final int gst;
+  final int gstRate;
+  final String? gstNumber;
   final int total;
   final PaymentMethod method;
   final String? reference;
@@ -110,6 +167,9 @@ class Sale {
     required this.method,
     required this.createdAt,
     this.discount = 0,
+    this.gst = 0,
+    this.gstRate = 0,
+    this.gstNumber,
     this.receiptNo,
     this.customerName,
     this.memberId,
@@ -128,6 +188,21 @@ class Sale {
   });
 
   bool get onCredit => method == PaymentMethod.credit;
+
+  /// Sold with GST: its receipt is a tax invoice.
+  bool get withGst => gstRate > 0;
+
+  /// The sums between the lines and the total, as every receipt shows them:
+  /// the subtotal and discount, and with GST the price before it and the GST.
+  List<(String, String)> get sums => [
+        if (discount > 0 || withGst) ('Subtotal', formatNu(subtotal)),
+        if (discount > 0) ('Discount', '- ${formatNu(discount)}'),
+        if (withGst && discount > 0) ('Before GST', formatNu(subtotal - discount)),
+        if (withGst) ('GST $gstRate%', formatNu(gst)),
+      ];
+
+  /// Some lines were sold without GST: the receipt marks them.
+  bool get hasExemptLines => withGst && lines.any((l) => l.gstExempt);
 
   /// On credit, not paid yet and not voided.
   bool get isOwed => onCredit && !isVoided && creditPaidAt == null;
@@ -161,6 +236,9 @@ class Sale {
         customerPhone: json['customer_phone'] as String?,
         subtotal: (json['subtotal'] as num).toInt(),
         discount: (json['discount'] as num?)?.toInt() ?? 0,
+        gst: (json['gst'] as num?)?.toInt() ?? 0,
+        gstRate: (json['gst_rate'] as num?)?.toInt() ?? 0,
+        gstNumber: json['gst_number'] as String?,
         total: (json['total'] as num).toInt(),
         method: PaymentMethod.from(json['method'] as String),
         reference: json['reference'] as String?,
@@ -251,23 +329,29 @@ class CartLine {
   final int price;
   final int quantity;
 
-  const CartLine({required this.name, required this.price, required this.quantity, this.itemId});
+  /// No GST on it (an exempt supply).
+  final bool gstExempt;
+
+  const CartLine({required this.name, required this.price, required this.quantity, this.itemId, this.gstExempt = false});
 
   int get total => price * quantity;
 
-  CartLine withQuantity(int q) => CartLine(itemId: itemId, name: name, price: price, quantity: q);
+  CartLine withQuantity(int q) => CartLine(itemId: itemId, name: name, price: price, quantity: q, gstExempt: gstExempt);
 
-  /// For sales_record_sale: the database prices list items itself.
-  Map<String, dynamic> toJson() =>
-      itemId != null ? {'item_id': itemId, 'quantity': quantity} : {'name': name, 'price': price, 'quantity': quantity};
+  /// For sales_record_sale: the database prices list items itself (and knows whether they're exempt).
+  Map<String, dynamic> toJson() => itemId != null
+      ? {'item_id': itemId, 'quantity': quantity}
+      : {'name': name, 'price': price, 'quantity': quantity, if (gstExempt) 'gst_exempt': true};
 }
 
-/// What's being rung up at the counter.
+/// What's being rung up at the counter, and the GST the till adds
+/// ([gstRate]%, 0 when the organisation charges none).
 class Cart {
   final List<CartLine> lines;
   final int discount;
+  final int gstRate;
 
-  const Cart({this.lines = const [], this.discount = 0});
+  const Cart({this.lines = const [], this.discount = 0, this.gstRate = 0});
 
   static const empty = Cart();
 
@@ -275,19 +359,35 @@ class Cart {
   int get subtotal => lines.fold(0, (n, l) => n + l.total);
   int get count => lines.fold(0, (n, l) => n + l.quantity);
 
-  /// What they pay: never below 0 (the database refuses a discount of it all).
-  int get total => subtotal - discount < 0 ? 0 : subtotal - discount;
+  /// The lines GST is charged on.
+  int get taxable => lines.where((l) => !l.gstExempt).fold(0, (n, l) => n + l.total);
+
+  bool get withGst => gstRate > 0;
+
+  /// The GST on it, as the database will charge it.
+  int get gst => gstOn(subtotal: subtotal, taxable: taxable, discount: discount, rate: gstRate);
+
+  /// What they pay, GST and all: never below 0 (the database refuses a discount of it all).
+  int get total => subtotal - discount < 0 ? 0 : subtotal - discount + gst;
+
+  /// The same lines at [rate]% GST.
+  Cart withGstRate(int rate) => rate == gstRate ? this : Cart(lines: lines, discount: discount, gstRate: rate);
 
   /// One more of [item]: its line grows, or a new line.
   Cart add(SalesItem item) {
     final i = lines.indexWhere((l) => l.itemId == item.id);
-    if (i < 0) return Cart(lines: [...lines, CartLine(itemId: item.id, name: item.name, price: item.price, quantity: 1)], discount: discount);
+    if (i < 0) {
+      final line = CartLine(itemId: item.id, name: item.name, price: item.price, quantity: 1, gstExempt: item.gstExempt);
+      return Cart(lines: [...lines, line], discount: discount, gstRate: gstRate);
+    }
     return setQuantity(i, lines[i].quantity + 1);
   }
 
   /// Something not on the price list.
-  Cart addCustom(String name, int price, {int quantity = 1}) =>
-      Cart(lines: [...lines, CartLine(name: name.trim(), price: price, quantity: quantity)], discount: discount);
+  Cart addCustom(String name, int price, {int quantity = 1, bool gstExempt = false}) => Cart(
+      lines: [...lines, CartLine(name: name.trim(), price: price, quantity: quantity, gstExempt: gstExempt)],
+      discount: discount,
+      gstRate: gstRate);
 
   /// Line [index] to [quantity]; 0 or less takes it out.
   Cart setQuantity(int index, int quantity) {
@@ -297,10 +397,27 @@ class Cart {
     } else {
       next[index] = next[index].withQuantity(quantity > 1000 ? 1000 : quantity);
     }
-    return Cart(lines: next, discount: next.isEmpty ? 0 : discount);
+    return Cart(lines: next, discount: next.isEmpty ? 0 : discount, gstRate: gstRate);
   }
 
-  Cart withDiscount(int amount) => Cart(lines: lines, discount: amount < 0 ? 0 : amount);
+  Cart withDiscount(int amount) => Cart(lines: lines, discount: amount < 0 ? 0 : amount, gstRate: gstRate);
+
+  /// Its price-list lines as [items] has them now (name, price, GST); the
+  /// rest as they are.
+  Cart repriced(Iterable<SalesItem> items) {
+    final now = {for (final i in items) i.id: i};
+    return Cart(
+      lines: [
+        for (final l in lines)
+          switch (now[l.itemId]) {
+            final i? => CartLine(itemId: i.id, name: i.name, price: i.price, quantity: l.quantity, gstExempt: i.gstExempt),
+            null => l,
+          },
+      ],
+      discount: discount,
+      gstRate: gstRate,
+    );
+  }
 
   /// The discount leaves something to pay.
   bool get discountFits => discount < subtotal || (discount == 0 && subtotal == 0);
@@ -373,20 +490,27 @@ class CounterMember {
       );
 }
 
+/// What [sale]'s receipt is called: a tax invoice when GST was charged.
+String saleTitle(Sale sale) => sale.withGst ? 'Tax invoice' : 'Sales receipt';
+
+/// [line]'s name on a receipt: marked when it was sold without GST.
+String saleLineName(Sale sale, SaleLine line) => sale.withGst && line.gstExempt ? '${line.name} (no GST)' : line.name;
+
 /// [sale]'s receipt from [place] as a WhatsApp message, laid out as the
-/// printed one: the place, its number and date, the customer, each line, the
-/// sums, the total, how it was paid and a thank-you.
+/// printed one: the place (and its TPN with GST), its number and date, the
+/// customer, each line, the sums, the total, how it was paid and a thank-you.
 String saleMessage(String place, Sale sale) {
   const rule = '------------------------------';
   return [
     '*$place*',
-    'Sales receipt${sale.receiptNo == null ? '' : ' No. ${sale.receiptNo}'}',
+    if (sale.withGst && sale.gstNumber != null) 'TPN: ${sale.gstNumber}',
+    '${saleTitle(sale)}${sale.receiptNo == null ? '' : ' No. ${sale.receiptNo}'}',
     '${formatDate(BhutanTime.toBhutan(sale.createdAt))}, ${formatTime(sale.createdAt)}',
     if (sale.customerName != null) 'Customer: ${sale.customerName}',
     rule,
-    for (final l in sale.lines) '${l.name}\n   ${l.quantity} × ${formatNu(l.unitPrice)} = ${formatNu(l.total)}',
+    for (final l in sale.lines) '${saleLineName(sale, l)}\n   ${l.quantity} × ${formatNu(l.unitPrice)} = ${formatNu(l.total)}',
     rule,
-    if (sale.discount > 0) ...['Subtotal: ${formatNu(sale.subtotal)}', 'Discount: -${formatNu(sale.discount)}'],
+    for (final (label, value) in sale.sums) label == 'Discount' ? 'Discount: -${formatNu(sale.discount)}' : '$label: $value',
     '*TOTAL: ${formatNu(sale.total)}*${sale.isVoided ? ' (voided)' : ''}',
     if (sale.onCredit) ...[
       'On credit${sale.reference == null ? '' : ' (${sale.reference})'}',
@@ -404,16 +528,17 @@ String saleMessage(String place, Sale sale) {
 PrintedReceipt salePrinted(String place, Sale sale, {int? cashGiven, String? contact}) => PrintedReceipt(
       place: place,
       contact: contact,
-      title: 'Sales receipt',
+      title: saleTitle(sale),
       number: sale.receiptNo == null ? '-' : '${sale.receiptNo}',
       at: sale.createdAt,
       details: [
+        if (sale.withGst && sale.gstNumber != null) ('TPN', sale.gstNumber!),
         if (sale.sellerName != null) ('Cashier', firstWord(sale.sellerName!)),
         if (sale.customerName != null) ('Customer', sale.customerName!),
         if (sale.customerPhone != null) ('Phone', localPhone(sale.customerPhone!)),
       ],
-      items: [for (final l in sale.lines) (name: l.name, quantity: l.quantity, unitPrice: l.unitPrice)],
-      sums: sale.discount > 0 ? [('Subtotal', formatNu(sale.subtotal)), ('Discount', '- ${formatNu(sale.discount)}')] : const [],
+      items: [for (final l in sale.lines) (name: saleLineName(sale, l), quantity: l.quantity, unitPrice: l.unitPrice)],
+      sums: sale.sums,
       total: sale.total,
       payment: [
         ('Paid with', sale.onCredit ? 'Credit (pay later)' : sale.method.label),
@@ -475,6 +600,9 @@ class SalesSummary {
   /// What of the sales on credit is not paid yet.
   final int owed;
 
+  /// The GST in [total]: what is owed to the Department of Revenue and Customs.
+  final int gst;
+
   const SalesSummary({
     required this.total,
     required this.count,
@@ -483,9 +611,13 @@ class SalesSummary {
     required this.byMethod,
     required this.items,
     this.owed = 0,
+    this.gst = 0,
   });
 
   int get average => count == 0 ? 0 : (total / count).round();
+
+  /// Of the list prices, how much the discounts took: 0 to 100.
+  int get discountShare => total - gst + discounts <= 0 ? 0 : (100 * discounts / (total - gst + discounts)).round();
 }
 
 SalesSummary summarizeSales(Iterable<Sale> sales) {
@@ -494,6 +626,7 @@ SalesSummary summarizeSales(Iterable<Sale> sales) {
   var discounts = 0;
   var voided = 0;
   var owed = 0;
+  var gst = 0;
   final byMethod = <PaymentMethod, int>{};
   final items = <String, (int, int)>{};
   for (final s in sales) {
@@ -504,6 +637,7 @@ SalesSummary summarizeSales(Iterable<Sale> sales) {
     total += s.total;
     count++;
     discounts += s.discount;
+    gst += s.gst;
     byMethod[s.method] = (byMethod[s.method] ?? 0) + s.total;
     if (s.isOwed) owed += s.total;
     for (final l in s.lines) {
@@ -514,7 +648,7 @@ SalesSummary summarizeSales(Iterable<Sale> sales) {
   final ranked = [for (final e in items.entries) ItemSales(name: e.key, quantity: e.value.$1, amount: e.value.$2)]
     ..sort((a, b) => b.amount != a.amount ? b.amount.compareTo(a.amount) : a.name.compareTo(b.name));
   return SalesSummary(
-      total: total, count: count, discounts: discounts, voided: voided, byMethod: byMethod, items: ranked, owed: owed);
+      total: total, count: count, discounts: discounts, voided: voided, byMethod: byMethod, items: ranked, owed: owed, gst: gst);
 }
 
 /// Sales (not voided) in [from] to [to] (Bhutan dates, both included).
