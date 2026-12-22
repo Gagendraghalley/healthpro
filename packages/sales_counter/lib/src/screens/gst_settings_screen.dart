@@ -227,7 +227,7 @@ class _GstFormState extends ConsumerState<_GstForm> {
               enabled: edit,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFeatures: figures),
+              style: const TextStyle(fontFamily: displayFont, fontSize: 22, fontWeight: FontWeight.w800, fontFeatures: figures),
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(labelText: 'Percent *', suffixText: '%'),
               validator: (v) => _typedPercent == null ? 'A whole number, $gstRateMin to $gstRateMax' : null,

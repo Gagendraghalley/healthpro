@@ -85,6 +85,8 @@ Future<GoRouter> showApp(WidgetTester tester, Size size, List<Override> who,
             (GymRoutes.income, 'Income'),
             (GymRoutes.reports, 'Reports'),
             (GymRoutes.suppliers, 'Suppliers'),
+            (GymRoutes.my, 'My services'),
+            (GymRoutes.gyms, 'Find services'),
           ])
             GoRoute(path: path, builder: (_, __) => page(name)),
         ],
@@ -102,11 +104,14 @@ Future<GoRouter> showApp(WidgetTester tester, Size size, List<Override> who,
 
 Finder inMenu(String label) => find.descendant(of: find.byType(PlatformSidebar), matching: find.text(label));
 
-/// The gym's section opens with its pages; from elsewhere, open it from its
-/// line.
+/// A space in the menu's rail, by its full name (its tooltip).
+Finder inRail(String name) => find.descendant(of: find.byType(PlatformSidebar), matching: find.byTooltip(name));
+
+/// The gym's pages show beside the rail on its pages; from elsewhere, choose
+/// it in the rail.
 Future<void> openGym(WidgetTester tester) async {
   if (inMenu('Dashboard').evaluate().isNotEmpty) return;
-  await tester.tap(inMenu('Service management'));
+  await tester.tap(inRail('Service management'));
   await tester.pumpAndSettle();
 }
 
@@ -140,8 +145,8 @@ void main() {
       expect(inMenu(label), findsNothing, reason: "$label: the super admin's");
     }
     expect(inMenu('My dashboard'), findsNothing, reason: 'not in the menu: My Health Pro is Services and My services');
-    expect(inMenu('Services'), findsNothing, reason: 'an owner has no need of Find services (the client, 13 Dec 2026)');
-    expect(inMenu('My services'), findsOneWidget, reason: 'where they register the services their place offers');
+    expect(inRail('Home'), findsOneWidget, reason: 'their own pages, above the service');
+    expect(inMenu('Manage'), findsOneWidget, reason: 'the service, short, under its icon in the rail');
     for (final label in ['My QR code', 'My gyms', 'Notifications']) {
       expect(inMenu(label), findsNothing, reason: '$label: on the dashboard, or the bell at the top');
     }
@@ -175,7 +180,7 @@ void main() {
     expect(inMenu(previousPage), findsNothing, reason: '$previous: closed again');
     expect(inMenu('Check-in'), findsNothing);
     await openGroup(tester, 'Daily operations');
-    expect(inMenu('ADMINISTRATION'), findsNothing);
+    expect(inRail('Health Pro admin'), findsNothing);
     expect(selected(tester, 'Dashboard'), isTrue);
 
     await tester.tap(inMenu('Members'));
@@ -196,6 +201,14 @@ void main() {
     await tester.tap(inMenu('Check-in'));
     await tester.pumpAndSettle();
     expect(selected(tester, 'Check-in'), isTrue);
+
+    // Home: My services, where they register what their place offers; no Find services.
+    await tester.tap(inRail('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Page: My services'), findsOneWidget);
+    expect(selected(tester, 'My services'), isTrue);
+    expect(inMenu('Services'), findsNothing, reason: 'an owner has no need of Find services (the client, 13 Dec 2026)');
+    expect(inMenu('Check-in'), findsNothing, reason: "the service's pages give way to Home's");
   });
 
   testWidgets("the core's pages for the gym (Staff, Gym settings) are the gym's in the menu", (tester) async {
@@ -228,7 +241,6 @@ void main() {
     }
     for (final hidden in [
       'Memberships & packages', 'Payments & income', 'Suppliers', 'Staff', 'Roles & permissions', 'Gym settings',
-      'Manage',
     ]) {
       expect(inMenu(hidden), findsNothing, reason: hidden);
     }
@@ -242,14 +254,15 @@ void main() {
     expect(inMenu('Set up your service'), findsOneWidget);
     expect(inMenu('Not set up yet'), findsOneWidget);
     expect(inMenu('Dashboard'), findsNothing);
-    expect(inMenu('ADMINISTRATION'), findsOneWidget);
+    expect(inRail('Health Pro admin'), findsOneWidget);
   });
 
   testWidgets("no gym, and not the super admin: nothing they haven't been given", (tester) async {
     await showApp(tester, computer, person(), at: CoreRoutes.account);
-    for (final label in ['Overview', 'Modules', 'Service management', 'Set up your service', 'ADMINISTRATION']) {
+    for (final label in ['Overview', 'Modules', 'Service management', 'Set up your service', 'Admin']) {
       expect(inMenu(label), findsNothing, reason: label);
     }
+    expect(inRail('Service management'), findsNothing);
     expect(inMenu('My dashboard'), findsNothing, reason: 'not in the menu');
     expect(inMenu('My services'), findsOneWidget, reason: "a member's own");
     expect(inMenu('Services'), findsOneWidget, reason: 'every organisation on Health Pro, to join');

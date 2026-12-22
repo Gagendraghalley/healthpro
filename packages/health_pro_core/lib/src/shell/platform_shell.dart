@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,30 +18,35 @@ import '../theme/brand.dart';
 import '../theme/theme_mode.dart';
 import '../utils/launch.dart';
 import '../widgets/art3d.dart';
-import '../widgets/logo.dart';
 import '../widgets/motion.dart';
 import 'app_shell.dart';
+import 'menu_frame.dart';
 import 'service_nav.dart';
 import 'start_page.dart';
 
 /// Widths at which the menu shows beside the page; under it, a drawer.
 const sideMenuFrom = 1100.0;
 
-/// The side menu's widths: open, and folded to its icons.
-const sideMenuWidth = 276.0;
-const sideMenuFoldedWidth = 84.0;
+/// The panel of the open space's pages, beside the rail.
+const sideMenuPanelWidth = 244.0;
 
-/// The platform's frame around every signed-in page: one menu down the side
-/// (a drawer on a phone, foldable to icons on a computer), the page beside
-/// it.
+/// The side menu's widths: the rail and its panel, and folded to the rail.
+const sideMenuWidth = MenuFrame.column + sideMenuPanelWidth;
+const sideMenuFoldedWidth = MenuFrame.column + 20;
+
+/// The key of Home, the space of everyone's own pages.
+const homeSpaceKey = 'home';
+
+/// The platform's frame around every signed-in page, after soft paper: a
+/// rail down the side with a space for each part of Health Pro (Home, each
+/// service, Administration), the open space's pages in a panel beside it,
+/// and the page on a sheet next to them (a drawer on a phone; folded on a
+/// computer, the rail alone).
 ///
-/// The menu is made of services, not features: the platform's own pages
-/// (Overview, My services, Notifications), then a section per service, each
-/// with its icon, what it's working on (a gym of several) and its pages,
-/// then Administration for the Health Pro team, then the company. Every
-/// section starts closed, each one line, so twenty services stay one short
-/// list; once the person has opened one, the section of the page being used
-/// opens with it.
+/// The menu is made of services, not features: choosing one in the rail
+/// goes to its first page and lists its pages beside it, with what it's
+/// working on (a gym of several). The space of the page open is the one
+/// raised in the rail.
 class PlatformShell extends ConsumerStatefulWidget {
   /// The page's path, for the menu to mark it.
   final String location;
@@ -51,14 +58,16 @@ class PlatformShell extends ConsumerStatefulWidget {
   ConsumerState<PlatformShell> createState() => _PlatformShellState();
 }
 
-class _PlatformShellState extends ConsumerState<PlatformShell> {
+class _PlatformShellState extends ConsumerState<PlatformShell> with SingleTickerProviderStateMixin {
   final _scaffold = GlobalKey<ScaffoldState>();
 
-  /// A section opened (or closed, with null) by hand since the last page.
-  /// Otherwise the section holding the page is open, from the first page on
-  /// (folded, a staff member's Check-in and Members were out of sight).
-  String? _opened;
-  bool _openedByHand = false;
+  /// Where the rail's knob is, for the sheet to curve round.
+  final _knob = MenuKnob();
+
+  /// The frame coming in, once, as the person arrives: the rail swells from
+  /// a drop and stretches, its icons appear, the knob pops out and the sheet
+  /// settles beside it.
+  late final AnimationController _entrance = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
 
   /// What the search finds without asking the services: the menu's pages
   /// and shortcuts, as of the last build.
@@ -72,7 +81,13 @@ class _PlatformShellState extends ConsumerState<PlatformShell> {
     // After signing in, not on first opening: notifications on this device?
     // On the phone apps, a tapped notification also opens its page from here.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !PushNotifications.configured) return;
+      if (!mounted) return;
+      if (reduceMotion(context)) {
+        _entrance.value = 1;
+      } else {
+        _entrance.forward();
+      }
+      if (!PushNotifications.configured) return;
       PushNotifications.listen(context, ref);
       PushNotifications.maybeAsk(context, ref);
     });
@@ -81,6 +96,8 @@ class _PlatformShellState extends ConsumerState<PlatformShell> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    _entrance.dispose();
+    _knob.dispose();
     super.dispose();
   }
 
@@ -95,12 +112,6 @@ class _PlatformShellState extends ConsumerState<PlatformShell> {
     if (_searching) return;
     _searching = true;
     showGlobalSearch(context, pages: _pages).whenComplete(() => _searching = false);
-  }
-
-  @override
-  void didUpdateWidget(PlatformShell oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.location != widget.location) _openedByHand = false;
   }
 
   @override
@@ -120,13 +131,18 @@ class _PlatformShellState extends ConsumerState<PlatformShell> {
         for (final item in m.playerMenuItems(ref))
           if (item.route != null) item,
     ];
+    // The service holding the page: its name over the page's title, its shortcuts.
     final active = [
       for (final s in services)
         if (s.nav.isOpenAt(location) || s.module.ownsPath(location)) s.nav,
       if (admin != null && admin.isOpenAt(location)) admin,
     ].firstOrNull;
-    // Closed by default: only the service holding the page opens with it.
-    final open = _openedByHand ? _opened : active?.key;
+    final home = homeNav(platformPages: platformPages, memberItems: memberItems);
+    final spaces = [if (home != null) home, for (final s in services) s.nav, if (admin != null) admin];
+    // The space raised in the rail, its pages beside it: the one listing the
+    // page (Home's My services, though under the gym's paths), else the
+    // service holding it, else Home.
+    final open = spaces.where((s) => s.isOpenAt(location)).firstOrNull ?? active ?? home ?? spaces.firstOrNull;
     _pages = searchablePages(
       platformPages: platformPages,
       services: [for (final s in services) s.nav],
@@ -134,55 +150,131 @@ class _PlatformShellState extends ConsumerState<PlatformShell> {
       memberItems: memberItems,
     );
 
+    final ink = SideInk.of(context);
     final beside = MediaQuery.sizeOf(context).width >= sideMenuFrom;
     final folded = beside && ref.watch(sideMenuCollapsedProvider);
     Widget menu({required bool inDrawer}) => PlatformSidebar(
           location: location,
-          services: [for (final s in services) s.nav],
-          admin: admin,
-          memberItems: memberItems,
-          platformPages: platformPages,
-          openSection: open,
+          spaces: spaces,
+          open: open,
           inDrawer: inDrawer,
-          onToggleSection: (key) => setState(() {
-            _openedByHand = true;
-            _opened = open == key ? null : key;
-          }),
+          knob: _knob,
+          entrance: inDrawer ? null : _entrance,
           onFold: inDrawer ? null : () => ref.read(sideMenuCollapsedProvider.notifier).toggle(),
         );
 
+    final page = AppShellScope(
+      openMenu: beside ? null : () => _scaffold.currentState?.openDrawer(),
+      openSearch: _openSearch,
+      service: active,
+      // Each page fades up into place, quick enough not to wait for,
+      // and builds itself up: its cards step in one after another.
+      child: FadeSlideIn(key: ValueKey(location), offset: 14, duration: Motion.page, child: PageReveal(child: widget.child)),
+    );
+
+    // A phone: the page alone, the menu in a drawer (the rail and its panel,
+    // on their own sheet).
+    if (!beside) {
+      final pad = MediaQuery.paddingOf(context);
+      return Scaffold(
+        key: _scaffold,
+        backgroundColor: context.brand.background,
+        drawer: Drawer(
+          width: sideMenuWidth,
+          backgroundColor: ink.ground.first,
+          child: CustomPaint(
+            painter: MenuGroundPainter(
+              ink: ink,
+              knob: _knob,
+              sheet: EdgeInsets.fromLTRB(MenuFrame.column, pad.top + 10, 0, pad.bottom + 10),
+              rightRadius: 0,
+            ),
+            child: menu(inDrawer: true),
+          ),
+        ),
+        // Light or dark at the content's right edge, staying put as pages change.
+        body: WithThemeSwitch(child: page),
+      );
+    }
+
+    // A computer: the rail on the ground, and one sheet holding the open
+    // space's pages and the page, curving round the rail's knob.
+    const m = MenuFrame.sheetMargin;
+    final pad = MediaQuery.paddingOf(context);
+    final pageIn = CurvedAnimation(parent: _entrance, curve: const Interval(0.45, 1, curve: Motion.ease));
     return Scaffold(
       key: _scaffold,
-      backgroundColor: context.brand.background,
-      drawer: beside ? null : Drawer(width: 300, child: menu(inDrawer: true)),
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (beside)
+      backgroundColor: ink.ground.last,
+      body: CustomPaint(
+        painter: MenuGroundPainter(
+          ink: ink,
+          knob: _knob,
+          entrance: _entrance,
+          sheet: EdgeInsets.fromLTRB(MenuFrame.column, pad.top + m, pad.right + m, pad.bottom + m),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
+              duration: Motion.of(context, const Duration(milliseconds: 280)),
+              curve: Motion.easeInOut,
               width: folded ? sideMenuFoldedWidth : sideMenuWidth,
               child: menu(inDrawer: false),
             ),
-          Expanded(
-            // Light or dark at the content's right edge, staying put as pages change.
-            child: WithThemeSwitch(
-              child: AppShellScope(
-                openMenu: beside ? null : () => _scaffold.currentState?.openDrawer(),
-                openSearch: _openSearch,
-                service: active,
-                // Each page fades up into place, quick enough not to wait for,
-                // and builds itself up: its cards step in one after another.
-                child: FadeSlideIn(
-                    key: ValueKey(location), offset: 14, duration: Motion.page, child: PageReveal(child: widget.child)),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(0, pad.top + m, pad.right + m, pad.bottom + m),
+                child: FadeTransition(
+                  opacity: pageIn,
+                  child: SlideTransition(
+                    position: Tween(begin: const Offset(0.012, 0), end: Offset.zero).animate(pageIn),
+                    // Light or dark at the sheet's right edge, staying put as pages change.
+                    child: WithThemeSwitch(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.horizontal(
+                          left: Radius.circular(folded ? 18 : 0),
+                          right: const Radius.circular(MenuFrame.sheetRadius),
+                        ),
+                        child: MediaQuery.removePadding(
+                            context: context, removeTop: true, removeRight: true, removeBottom: true, child: page),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Home in the rail: the super admin's Overview and Modules, then
+/// everyone's own pages from the services (My services, Services, a
+/// trainer's). Null with none of them.
+ServiceNav? homeNav({required bool platformPages, List<ModuleMenuItem> memberItems = const []}) {
+  final items = [
+    if (platformPages) ...[
+      const NavDestination(
+          label: 'Overview', icon: Icons.space_dashboard_rounded, art: Art3D.house, route: CoreRoutes.home, exact: true),
+      const NavDestination(label: 'Modules', icon: Icons.apps_rounded, art: Art3D.puzzle, route: CoreRoutes.services, exact: true),
+    ],
+    // My dashboard is no longer in the menu (the user's call, 10 Dec 2026);
+    // their alerts are the bell at the top.
+    for (final item in memberItems)
+      if (item.route != null) NavDestination(label: item.title, icon: item.icon, art: item.art, route: item.route, exact: true),
+  ];
+  if (items.isEmpty) return null;
+  return ServiceNav(
+    key: homeSpaceKey,
+    name: 'Home',
+    icon: Icons.home_rounded,
+    art: Art3D.house,
+    color: BrandColors.orange,
+    tagline: 'My Health Pro',
+    sections: [NavSection(items: items)],
+  );
 }
 
 /// Venues waiting for the team to verify them, for those who verify.
@@ -200,6 +292,8 @@ ServiceNav? adminNav(PlatformAccess access, {int pending = 0}) {
   return ServiceNav(
     key: 'platform_admin',
     name: 'Health Pro admin',
+    shortName: 'Admin',
+    art: Art3D.classicalBuilding,
     icon: Icons.admin_panel_settings_rounded,
     color: BrandColors.blue,
     tagline: access.isSuperAdmin ? 'Super admin' : 'Health Pro team',
@@ -252,9 +346,9 @@ ServiceNav? adminNav(PlatformAccess access, {int pending = 0}) {
   );
 }
 
-/// The side menu's colours: the Welcome page's paper with a sand hairline in
-/// the light theme, deep navy in the dark; mixed while the theme switches,
-/// so the menu glides with the page.
+/// The menu's colours, soft paper: a sage-grey ground, the rail and knob
+/// raised off it in white, the sheet the page's own cream; deep navy in the
+/// dark. Mixed while the theme switches, so the menu glides with the page.
 class SideInk {
   /// 0 light, 1 dark ([Brand.darkness]).
   final double t;
@@ -265,13 +359,42 @@ class SideInk {
 
   bool get dark => t >= 0.5;
 
+  /// A strength for the light and one for the dark (glows, tints and washes
+  /// in a space's colour read stronger on the navy), mixed by [t].
+  double mix(double light, double dark) => lerpDouble(light, dark, t)!;
+
   Color _pick(Color light, Color dark) => Color.lerp(light, dark, t)!;
   Color _white(Color light, double alpha) => _pick(light, Colors.white.withValues(alpha: alpha));
 
-  /// The menu behind everything, top to bottom; its edge against the page.
-  List<Color> get background =>
-      [_pick(WelcomeColors.paper, BrandColors.slateNavy), _pick(WelcomeColors.paper, BrandColors.navy)];
-  Color? get edge => t >= 1 ? null : _pick(LightColors.border, BrandColors.navy);
+  /// Daylight falling on the ground from the top left; a faint cool glow in
+  /// the dark.
+  Color get daylight => _pick(Colors.white.withValues(alpha: 0.7), const Color(0xFF8FB0FF).withValues(alpha: 0.08));
+
+  /// The rail's rim: caught by the light along its top, shaded underneath.
+  Color get rimLight => _pick(Colors.white, Colors.white.withValues(alpha: 0.16));
+  Color get rimShade => _pick(const Color(0x1F1E3A2C), Colors.black.withValues(alpha: 0.35));
+
+  /// Behind everything, top left to bottom right.
+  List<Color> get ground =>
+      [_pick(const Color(0xFFEDF1EE), const Color(0xFF0A1226)), _pick(const Color(0xFFE1E7E3), BrandColors.night)];
+
+  /// The sheet the panel and the page lie on (the page's own background),
+  /// its edge and its shadow on the ground.
+  Color get sheet => _pick(LightColors.background, BrandColors.navy);
+  Color get sheetEdge => _white(const Color(0xFFDDE6DF), 0.07);
+  Color get sheetShadow => _pick(const Color(0x1F1E3A2C), Colors.black.withValues(alpha: 0.5));
+
+  /// The rail, lit from the top left; its edge and shadow.
+  List<Color> get rail => [_pick(Colors.white, const Color(0xFF1F2B49)), _pick(const Color(0xFFF2F6F3), BrandColors.slateNavy)];
+  Color get railEdge => _white(const Color(0xFFE3EAE5), 0.08);
+  Color get railShadow => _pick(const Color(0x2B1E3A2C), Colors.black.withValues(alpha: 0.55));
+
+  /// The knob: the open space's raised button in the rail.
+  List<Color> get knob => [_pick(Colors.white, const Color(0xFF2C3A5C)), _pick(const Color(0xFFF1F5F2), const Color(0xFF222E4D))];
+
+  /// The open page's raised pill in the panel, and its shadow.
+  Color get pill => _white(Colors.white, 0.09);
+  Color get pillShadow => _pick(const Color(0x1C1E3A2C), Colors.black.withValues(alpha: 0.35));
 
   /// A service's name, the page that's open, what's being worked on.
   Color get strong => _pick(LightColors.ink, Colors.white);
@@ -283,70 +406,59 @@ class SideInk {
   /// Taglines, details, the company line.
   Color get quiet => _white(LightColors.muted, 0.5);
 
-  /// Group headings ('SERVICES') and a service's own headings.
-  Color get heading => _white(WelcomeColors.goldDeep, 0.42);
-
   /// Small icons at a line's end (a chevron, opens elsewhere).
   Color get faint => _white(const Color(0xFFB0A994), 0.6);
 
-  /// Behind a line under the mouse, and the open page's (in its [accent]).
+  /// Behind a line under the mouse.
   Color get hover => _white(WelcomeColors.pale, 0.05);
-  Color selected(Color accent) => _white(accent.withValues(alpha: 0.09), 0.1);
 
-  /// Behind a service's header when it's open, and under the mouse.
+  /// The gym's initials in the switcher, and their edge.
   Color get sectionOpen => _white(LightColors.background, 0.06);
-  Color get sectionHover => _white(const Color(0xFFF7F3E7), 0.04);
-
-  /// The switcher's well, the find box and the fold button.
-  Color get well => _white(LightColors.card, 0.05);
   Color get wellEdge => _white(LightColors.border, 0.08);
-  Color get field => _white(LightColors.background, 0.06);
-  Color get button => _white(LightColors.background, 0.08);
-  Color get buttonIcon => _white(LightColors.muted, 0.85);
 
-  /// Rules between groups.
-  Color get rule => _white(LightColors.border, 0.08);  Color get foldedRule => _white(LightColors.border, 0.12);
+  /// The hairline between the panel and the page, and over the company.
+  Color get rule => _white(LightColors.border, 0.08);
 }
 
-/// The menu itself: the logo, the platform's pages, each service's section,
-/// Administration, and the company (Innovates). Navy in the dark theme,
-/// white in the light ([SideInk]).
+/// The menu: the rail of spaces ([MenuRail]) and, beside it, the open
+/// space's panel: its name and the person's role in it, what it's working on
+/// (a gym of several, with a switcher), its pages in groups that open and
+/// close under their headings ([navGroupsProvider]), and the company at the
+/// foot. Choosing a space in the rail goes to its first page; folded to the
+/// rail, it opens the space's pages in a menu beside it.
 class PlatformSidebar extends ConsumerStatefulWidget {
   final String location;
-  final List<ServiceNav> services;
-  final ServiceNav? admin;
 
-  /// Everyone's own pages from the services (a member's gyms), under Me with
-  /// their QR code.
-  final List<ModuleMenuItem> memberItems;
+  /// Home, each service, Administration: what the rail holds.
+  final List<ServiceNav> spaces;
 
-  /// Overview, My services and Notifications: the super admin's.
-  final bool platformPages;
-
-  /// The key of the section that's open.
-  final String? openSection;
-  final ValueChanged<String> onToggleSection;
+  /// The space whose pages the panel shows.
+  final ServiceNav? open;
 
   /// In the phone's drawer, which closes before a page opens.
   final bool inDrawer;
 
-  /// Folds the menu to its icons and back; null for no button (a drawer).
+  /// Folds the menu to its rail and back; null for no button (a drawer).
   final VoidCallback? onFold;
+
+  /// Told where the rail's knob is, for the sheet behind to curve round.
+  final MenuKnob? knob;
+
+  /// The frame's first showing, as the person arrives.
+  final Animation<double>? entrance;
 
   const PlatformSidebar({
     super.key,
     required this.location,
-    required this.services,
-    required this.openSection,
-    required this.onToggleSection,
-    this.admin,
-    this.memberItems = const [],
-    this.platformPages = true,
+    required this.spaces,
+    required this.open,
     this.inDrawer = false,
     this.onFold,
+    this.knob,
+    this.entrance,
   });
 
-  /// Whether the menu around [context] shows only icons.
+  /// Whether the menu around [context] shows only its rail.
   static bool isFolded(BuildContext context) => context.dependOnInheritedWidgetOfExactType<_Folded>()?.folded ?? false;
 
   @override
@@ -354,10 +466,6 @@ class PlatformSidebar extends ConsumerStatefulWidget {
 }
 
 class _PlatformSidebarState extends ConsumerState<PlatformSidebar> {
-  /// With many services, a box to find one.
-  static const _findFrom = 7;
-  String _find = '';
-
   void _open(String route) {
     if (widget.inDrawer) Navigator.of(context).pop();
     context.go(route);
@@ -368,122 +476,279 @@ class _PlatformSidebarState extends ConsumerState<PlatformSidebar> {
     openExternal(context, url);
   }
 
+  void _go(NavDestination d) => d.isExternal ? _external(d.externalUrl!) : _open(d.route!);
+
+  /// A space chosen in the rail: its first page (in a drawer, which stays
+  /// open on its pages); folded, its pages in a menu beside the rail.
+  void _choose(ServiceNav space, BuildContext at, {required bool folded}) {
+    if (folded) {
+      _flyout(space, at);
+      return;
+    }
+    final route = space.startRoute;
+    if (route != null && route != widget.location) context.go(route);
+  }
+
+  Future<void> _flyout(ServiceNav nav, BuildContext at) async {
+    final box = at.findRenderObject()! as RenderBox;
+    final overlay = Overlay.of(at).context.findRenderObject()! as RenderBox;
+    final where = box.localToGlobal(Offset(box.size.width + 8, 0), ancestor: overlay);
+    final location = widget.location;
+    final chosen = await showMenu<NavDestination>(
+      context: at,
+      position: RelativeRect.fromLTRB(where.dx, where.dy, overlay.size.width - where.dx, 0),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      items: [
+        PopupMenuItem<NavDestination>(
+          enabled: false,
+          child: Text(
+            nav.scope == null ? nav.name : '${nav.name} · ${nav.scope!.label}',
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ),
+        const PopupMenuDivider(),
+        for (final s in nav.sections) ...[
+          if (s.title != null)
+            PopupMenuItem<NavDestination>(
+              enabled: false,
+              height: 34,
+              child: Row(children: [
+                Icon(s.icon ?? Icons.folder_outlined, size: 16, color: context.brand.muted),
+                const SizedBox(width: 8),
+                Text(s.title!, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+              ]),
+            ),
+          for (final d in s.items)
+            CheckedPopupMenuItem<NavDestination>(value: d, checked: d.isOpenAt(location), child: Text(d.label)),
+        ],
+      ],
+    );
+    if (chosen != null && mounted) _go(chosen);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final location = widget.location;
-    final services = _find.isEmpty
-        ? widget.services
-        : widget.services.where((s) => s.name.toLowerCase().contains(_find.toLowerCase())).toList();
-
-    Widget section(ServiceNav nav) => ServiceSection(
-          nav: nav,
-          location: location,
-          open: widget.openSection == nav.key,
-          onToggle: () => widget.onToggleSection(nav.key),
-          onOpen: _open,
-          onExternal: _external,
-        );
-
-    final ink = SideInk.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: ink.background,
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-        border: ink.edge == null || widget.inDrawer ? null : Border(right: BorderSide(color: ink.edge!)),
-      ),
-      child: SafeArea(
-        right: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Folded, or folding: icons only, their names as tooltips.
-            final folded = constraints.maxWidth < 200;
-            final fold = widget.onFold == null ? null : _FoldButton(folded: folded, onPressed: widget.onFold!);
-            final logo = HealthProLogo(height: folded ? 40 : 54, markOnly: folded, onDark: ink.dark);
-            return _Folded(
-              folded: folded,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(folded ? 12 : 14, 18, folded ? 12 : 14, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (folded) ...[
-                      Center(child: logo),
-                      if (fold != null) ...[const SizedBox(height: 12), Center(child: fold)],
-                    ] else
-                      Row(
-                        children: [
-                          Flexible(child: Align(alignment: Alignment.centerLeft, child: logo)),
-                          if (fold != null) ...[const SizedBox(width: 8), fold],
-                        ],
-                      ),
-                    const SizedBox(height: 18),
-                    Expanded(
-                      // As the menu opens, its lines come in from the left one
-                      // after another, top to bottom (a service's whole block at
-                      // once; its lines come in on their own as it opens).
-                      child: PageReveal(
-                        sweep: false,
-                        child: ListView(
-                          padding: EdgeInsets.zero,
-                          children: [
-                            for (final line in [
-                              if (widget.platformPages) ...[
-                                SideNavTile(
-                                  icon: Icons.space_dashboard_rounded,
-                                  label: 'Overview',
-                                  selected: location == CoreRoutes.home,
-                                  onTap: () => _open(CoreRoutes.home),
-                                ),
-                                SideNavTile(
-                                  icon: Icons.apps_rounded,
-                                  label: 'Modules',
-                                  selected: location == CoreRoutes.services,
-                                  onTap: () => _open(CoreRoutes.services),
-                                ),
-                              ],
-                              // Everyone's own pages, as the services give them
-                              // (My services, where they start, then Services). My
-                              // dashboard is no longer in the menu (the user's
-                              // call, 10 Dec 2026). Their alerts are the bell at
-                              // the top.
-                              if (widget.memberItems.isNotEmpty) const SideNavHeading('My Health Pro'),
-                              for (final item in widget.memberItems)
-                                SideNavTile(
-                                  icon: item.icon,
-                                  label: item.title,
-                                  selected: location == item.route,
-                                  onTap: () => _open(item.route!),
-                                ),
-                              if (widget.services.isNotEmpty) ...[
-                                SideNavHeading('Services', count: widget.services.length),
-                                if (widget.services.length >= _findFrom && !folded) _FindService(onChanged: (v) => setState(() => _find = v)),
-                                for (final nav in services) section(nav),
-                                if (services.isEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-                                    child: Text('No service called "$_find"', style: TextStyle(color: ink.quiet, fontSize: 12.5)),
-                                  ),
-                              ],
-                              if (widget.admin != null) ...[
-                                const SideNavHeading('Administration'),
-                                section(widget.admin!),
-                              ],
-                            ])
-                              StepIn(fromLeft: true, offset: 12, child: line),
-                          ],
+    final open = widget.open;
+    final top = MediaQuery.paddingOf(context).top;
+    final fold = widget.onFold;
+    return SafeArea(
+      right: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Folded, or folding: the rail alone; the panel fades as it narrows.
+          final room = constraints.maxWidth - MenuFrame.column;
+          final folded = room < 120;
+          final panelShows = (room - 20) / (sideMenuPanelWidth - 20);
+          return _Folded(
+            folded: folded,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: MenuFrame.column,
+                  child: MenuRail(
+                    spaces: widget.spaces,
+                    open: open?.key,
+                    knob: widget.knob,
+                    knobOffset: top,
+                    entrance: widget.entrance,
+                    onChoose: (space, at) => _choose(space, at, folded: folded),
+                    foot: fold == null ? null : _FoldButton(folded: folded, onPressed: fold),
+                  ),
+                ),
+                Expanded(
+                  child: open == null || panelShows <= 0
+                      ? const SizedBox.shrink()
+                      : ClipRect(
+                          child: OverflowBox(
+                            alignment: Alignment.topLeft,
+                            minWidth: sideMenuPanelWidth,
+                            maxWidth: sideMenuPanelWidth,
+                            child: Opacity(
+                              opacity: panelShows.clamp(0.0, 1.0),
+                              child: _SpacePanel(
+                                nav: open,
+                                location: widget.location,
+                                entrance: widget.entrance,
+                                knob: widget.knob,
+                                knobTop: top,
+                                onOpen: _open,
+                                onGo: _go,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    const _Company(),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The open space's panel on the sheet: its name and the person's role,
+/// what it's working on, its pages, the company at the foot. Choosing
+/// another space, the panel opens out of the knob as a circle, as the knob
+/// glides there, and its lines step in afresh.
+class _SpacePanel extends StatelessWidget {
+  final ServiceNav nav;
+  final String location;
+  final Animation<double>? entrance;
+  final ValueChanged<String> onOpen;
+  final ValueChanged<NavDestination> onGo;
+
+  /// The rail's knob, and the rail's top in its heights (the safe area).
+  final MenuKnob? knob;
+  final double knobTop;
+
+  const _SpacePanel({
+    required this.nav,
+    required this.location,
+    required this.onOpen,
+    required this.onGo,
+    this.entrance,
+    this.knob,
+    this.knobTop = 0,
+  });
+
+  /// The panel's padding: its pages' top left from the panel's.
+  static const _inset = Offset(20, MenuFrame.sheetMargin + 18);
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = SideInk.of(context);
+    const m = MenuFrame.sheetMargin;
+    final knob = this.knob;
+    Widget panel = Padding(
+      padding: EdgeInsets.fromLTRB(_inset.dx, _inset.dy, 12, m + 12),
+      child: AnimatedSwitcher(
+        // As long as the knob's glide; fast at first, so the pages show at once.
+        // The panel it replaces stays under it till the circle has covered it.
+        duration: Motion.of(context, Motion.slide),
+        switchInCurve: Motion.ease,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topLeft,
+          children: [...previous, if (current != null) current],
+        ),
+        transitionBuilder: (child, animation) => KnobReveal(
+          animation: animation,
+          color: themeTone(context, nav.color),
+          backing: ink.sheet,
+          // Where the knob is heading: the space just chosen.
+          center: () => switch (knob?.target) {
+            final y? => Offset(MenuFrame.knobX - MenuFrame.column, y - knobTop) - _inset,
+            null => null,
+          },
+          child: child,
+        ),
+        child: Column(
+          key: ValueKey(nav.key),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SpaceHeader(nav: nav),
+            const SizedBox(height: 14),
+            if (nav.scope case final scope?) ...[
+              _ScopeSwitcher(scope: scope, color: nav.color, onOpen: onOpen),
+              const SizedBox(height: 8),
+            ],
+            Expanded(
+              // Its lines come in from the left one after another, top to bottom.
+              child: PageReveal(
+                sweep: false,
+                child: ListView(
+                  padding: const EdgeInsets.only(top: 2, bottom: 8),
+                  children: [
+                    for (final line in spacePages(nav, location, onGo)) StepIn(fromLeft: true, offset: 12, child: line),
                   ],
                 ),
               ),
-            );
-          },
+            ),
+            const _Company(),
+          ],
         ),
+      ),
+    );
+    // Coming in after the sheet, as the person arrives.
+    final entrance = this.entrance;
+    if (entrance != null) {
+      panel = FadeTransition(
+        opacity: CurvedAnimation(parent: entrance, curve: const Interval(0.5, 1, curve: Motion.ease)),
+        child: panel,
+      );
+    }
+    // A hairline between the panel and the page.
+    return DecoratedBox(
+      decoration: BoxDecoration(border: Border(right: BorderSide(color: ink.rule))),
+      child: panel,
+    );
+  }
+}
+
+/// The space's name, large, and the person's role in it ('Owner').
+class _SpaceHeader extends StatelessWidget {
+  final ServiceNav nav;
+
+  const _SpaceHeader({required this.nav});
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = SideInk.of(context);
+    final accent = themeTone(context, nav.color);
+    // The role sits in a chip of the space's colour, its dot glowing; its
+    // word the colour deepened in the light, lifted in the dark.
+    final roleInk = Color.lerp(Color.lerp(accent, LightColors.ink, 0.35), Color.lerp(accent, Colors.white, 0.4), ink.t)!;
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            nav.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                color: ink.strong, fontSize: 17, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+          ),
+          if (nav.tagline != null) ...[
+            const SizedBox(height: 7),
+            Container(
+              padding: const EdgeInsets.fromLTRB(8, 3, 10, 3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: LinearGradient(colors: [
+                  accent.withValues(alpha: ink.mix(0.13, 0.2)),
+                  accent.withValues(alpha: ink.mix(0.05, 0.07)),
+                ]),
+                border: Border.all(color: accent.withValues(alpha: ink.mix(0.2, 0.3)), width: 0.8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
+                      boxShadow: [BoxShadow(color: accent.withValues(alpha: ink.mix(0.55, 0.7)), blurRadius: 6, spreadRadius: 0.5)],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      nav.tagline!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: roleInk, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.2),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -498,96 +763,52 @@ class _Folded extends InheritedWidget {
   bool updateShouldNotify(_Folded oldWidget) => oldWidget.folded != folded;
 }
 
-/// The round button that folds the menu, or opens it out.
-class _FoldButton extends StatelessWidget {
+/// The round button under the rail that folds the menu to it, or opens
+/// it out: raised like the rail.
+class _FoldButton extends StatefulWidget {
   final bool folded;
   final VoidCallback onPressed;
 
   const _FoldButton({required this.folded, required this.onPressed});
 
   @override
-  Widget build(BuildContext context) {
-    final ink = SideInk.of(context);
-    return IconButton(
-      tooltip: folded ? 'Expand menu' : 'Collapse menu',
-      onPressed: onPressed,
-      style: IconButton.styleFrom(
-        backgroundColor: ink.button,
-        foregroundColor: ink.buttonIcon,
-        minimumSize: const Size(36, 36),
-        fixedSize: const Size(36, 36),
-        padding: EdgeInsets.zero,
-      ),
-      icon: AnimatedRotation(
-        turns: folded ? 0.5 : 0,
-        duration: const Duration(milliseconds: 240),
-        child: const Icon(Icons.keyboard_double_arrow_left_rounded, size: 20),
-      ),
-    );
-  }
+  State<_FoldButton> createState() => _FoldButtonState();
 }
 
-/// A small heading between the menu's groups ('SERVICES 3'); a rule when
-/// it's folded.
-class SideNavHeading extends StatelessWidget {
-  final String text;
-  final int? count;
-
-  const SideNavHeading(this.text, {super.key, this.count});
+class _FoldButtonState extends State<_FoldButton> {
+  bool _hover = false;
 
   @override
   Widget build(BuildContext context) {
     final ink = SideInk.of(context);
-    if (PlatformSidebar.isFolded(context)) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Divider(height: 1, color: ink.foldedRule),
-      );
-    }
-    final style = TextStyle(color: ink.heading, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 18, 12, 8),
-      child: Row(
-        children: [
-          Expanded(child: Text(text.toUpperCase(), style: style)),
-          if (count != null) Text('$count', style: style),
-        ],
-      ),
-    );
-  }
-}
-
-/// Finding a service by name, when there are many.
-class _FindService extends StatelessWidget {
-  final ValueChanged<String> onChanged;
-
-  const _FindService({required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = SideInk.of(context);
-    final dark = ink.dark;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: TextField(
-        onChanged: onChanged,
-        style: TextStyle(color: ink.strong, fontSize: 13.5),
-        cursorColor: dark ? Colors.white : context.brand.accent,
-        decoration: InputDecoration(
-          isDense: true,
-          hintText: 'Find a service',
-          hintStyle: TextStyle(color: dark ? Colors.white.withValues(alpha: 0.45) : ink.faint),
-          prefixIcon: Icon(Icons.search_rounded, size: 18, color: dark ? Colors.white.withValues(alpha: 0.55) : ink.faint),
-          filled: true,
-          fillColor: ink.field,
-          contentPadding: const EdgeInsets.symmetric(vertical: 10),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-          enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: dark ? BorderSide.none : BorderSide(color: ink.wellEdge)),
-          focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: dark ? Colors.white.withValues(alpha: 0.3) : context.brand.accent)),
+    return Tooltip(
+      message: widget.folded ? 'Expand menu' : 'Collapse menu',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onPressed,
+          child: AnimatedContainer(
+            duration: Motion.of(context, Motion.hover),
+            curve: Motion.ease,
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(colors: ink.rail, begin: Alignment.topLeft, end: Alignment.bottomRight),
+              border: Border.all(color: ink.railEdge),
+              boxShadow: [
+                BoxShadow(color: ink.railShadow, blurRadius: _hover ? 14 : 9, offset: Offset(1, _hover ? 5 : 3)),
+              ],
+            ),
+            child: AnimatedRotation(
+              turns: widget.folded ? 0.5 : 0,
+              duration: Motion.of(context, const Duration(milliseconds: 280)),
+              curve: Motion.easeInOut,
+              child: Icon(Icons.keyboard_double_arrow_left_rounded, size: 19, color: _hover ? ink.labelHover : ink.label),
+            ),
+          ),
         ),
       ),
     );
@@ -624,6 +845,9 @@ abstract final class _MenuGrid {
 /// open (a soft light and a bar in [accent]). Folded, the icon alone.
 class SideNavTile extends StatefulWidget {
   final IconData icon;
+
+  /// Its 3D icon, in place of [icon].
+  final Art3D? art;
   final String label;
   final VoidCallback onTap;
   final bool selected;
@@ -644,6 +868,7 @@ class SideNavTile extends StatefulWidget {
   const SideNavTile({
     super.key,
     required this.icon,
+    this.art,
     required this.label,
     required this.onTap,
     this.nested = false,
@@ -754,9 +979,17 @@ class _SideNavTileState extends State<SideNavTile> with SingleTickerProviderStat
     final nested = widget.nested && !folded;
     final iconSize = nested ? _MenuGrid.childIcon : _MenuGrid.icon;
     final inset = nested ? _MenuGrid.childInset : _MenuGrid.inset;
-    // Flat: one set of icons across the menu, the bar and the pages.
+    // The page's 3D icon (the flat one where there's none), as in the search
+    // and on the cards.
+    final art = widget.art;
     final Widget glyph = SizedBox.square(
-        dimension: iconSize, child: Center(child: Icon(widget.icon, size: nested ? 18 : 20, color: iconColor)));
+      dimension: iconSize,
+      child: Center(
+        child: art == null
+            ? Icon(widget.icon, size: nested ? 18 : 20, color: iconColor)
+            : Art3DIcon(art, size: nested ? 21 : 23, fallback: widget.icon, fallbackColor: iconColor),
+      ),
+    );
     final Widget content;
     if (folded) {
       content = Center(
@@ -804,27 +1037,66 @@ class _SideNavTileState extends State<SideNavTile> with SingleTickerProviderStat
         ],
       );
     }
-    // The open page's soft light and the bar down its left, as one layer that
-    // glides in from the line open before (_arrive), or fades in on its own.
+    // The open page's raised pill, soft paper lifted off the sheet, as one
+    // layer that glides in from the line open before (_arrive), or fades in
+    // on its own. It floats a little high, edged and washed faintly in the
+    // service's colour, a short bar of it glowing at its left edge.
     final light = IgnorePointer(
       child: AnimatedOpacity(
         opacity: selected && !_waiting ? 1 : 0,
         duration: _slide.isAnimating || _waiting ? Duration.zero : const Duration(milliseconds: 160),
         curve: Curves.easeOut,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: DecoratedBox(
-                  decoration: BoxDecoration(color: ink.selected(accent), borderRadius: BorderRadius.circular(12))),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: ink.pill,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: accent.withValues(alpha: ink.mix(0.18, 0.3))),
+            boxShadow: [
+              BoxShadow(
+                  color: ink.pillShadow.withValues(alpha: ink.pillShadow.a * ink.mix(0.55, 0.6)),
+                  blurRadius: 26,
+                  offset: const Offset(0, 10)),
+              BoxShadow(color: ink.pillShadow, blurRadius: 12, offset: const Offset(0, 4)),
+              BoxShadow(color: ink.pillShadow, blurRadius: 1.5, offset: const Offset(0, 0.5)),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        stops: const [0, 0.6],
+                        colors: [accent.withValues(alpha: ink.mix(0.09, 0.16)), accent.withValues(alpha: 0)],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: Center(
+                    child: Container(
+                      width: 3.5,
+                      height: nested ? 14 : 18,
+                      decoration: BoxDecoration(
+                        borderRadius: const BorderRadius.horizontal(right: Radius.circular(3)),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color.lerp(accent, Colors.white, 0.3)!, accent],
+                        ),
+                        boxShadow: [BoxShadow(color: accent.withValues(alpha: ink.mix(0.45, 0.7)), blurRadius: 6)],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-            Positioned(
-              left: 0,
-              top: 8,
-              bottom: 8,
-              width: 3,
-              child: DecoratedBox(decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(3))),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -880,8 +1152,7 @@ class _SideNavTileState extends State<SideNavTile> with SingleTickerProviderStat
       ),
     );
     return Padding(
-      // A group's page is set in to its heading's icon column.
-      padding: EdgeInsets.only(bottom: 2, left: nested ? _MenuGrid.column - 1.5 : 0),
+      padding: const EdgeInsets.only(bottom: 2),
       child: Semantics(
         button: true,
         selected: selected,
@@ -892,170 +1163,68 @@ class _SideNavTileState extends State<SideNavTile> with SingleTickerProviderStat
   }
 }
 
-/// A service in the menu: its icon, name and the person's role in it; open,
-/// what it's working on (with a switcher) and its pages in groups that open
-/// and close under their headings ([navGroupsProvider]). Folded, its icon,
-/// which opens its pages in a menu beside it.
-class ServiceSection extends ConsumerWidget {
+/// A space's pages in its panel, line by line: the first, unheaded ones,
+/// then its groups, each heading opening and closing its pages, one group
+/// open at a time: the page's, or the one opened by hand
+/// ([navGroupsProvider]). A closed group shows its pages' counts together.
+List<Widget> spacePages(ServiceNav nav, String location, ValueChanged<NavDestination> onGo) => [
+      for (final s in nav.sections)
+        if (s.title == null)
+          for (final d in s.items) _page(nav, d, location, onGo)
+        else
+          _SpaceGroup(nav: nav, section: s, location: location, onGo: onGo),
+    ];
+
+Widget _page(ServiceNav nav, NavDestination d, String location, ValueChanged<NavDestination> onGo, {bool nested = false}) =>
+    SideNavTile(
+      icon: d.icon,
+      art: d.art,
+      label: d.label,
+      nested: nested,
+      external: d.isExternal,
+      badge: d.badge,
+      status: d.status,
+      accent: nav.color,
+      selected: d.isOpenAt(location),
+      onTap: () => onGo(d),
+    );
+
+/// One of a space's groups: its heading, and its pages opening under it.
+class _SpaceGroup extends ConsumerWidget {
   final ServiceNav nav;
+  final NavSection section;
   final String location;
-  final bool open;
-  final VoidCallback onToggle;
-  final ValueChanged<String> onOpen;
-  final ValueChanged<Uri> onExternal;
+  final ValueChanged<NavDestination> onGo;
 
-  const ServiceSection({
-    super.key,
-    required this.nav,
-    required this.location,
-    required this.open,
-    required this.onToggle,
-    required this.onOpen,
-    required this.onExternal,
-  });
-
-  void _go(NavDestination d) => d.isExternal ? onExternal(d.externalUrl!) : onOpen(d.route!);
+  const _SpaceGroup({required this.nav, required this.section, required this.location, required this.onGo});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final active = nav.isOpenAt(location);
-    if (PlatformSidebar.isFolded(context)) return _foldedTile(context, active);
-    final scope = nav.scope;
-    // One group open at a time: the page's, or the one opened by hand.
     ref.watch(navGroupsProvider);
     final groups = ref.read(navGroupsProvider.notifier);
-    final openGroup = groups.openIn(nav, location);
-    Widget page(NavDestination d, {bool nested = false}) => SideNavTile(
-          icon: d.icon,
-          label: d.label,
-          nested: nested,
-          external: d.isExternal,
-          badge: d.badge,
-          status: d.status,
-          accent: nav.color,
-          selected: d.isOpenAt(location),
-          onTap: () => _go(d),
-        );
-    // Each line's place as the section opens: they come in one after another.
-    var line = 0;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _ServiceHeader(nav: nav, open: open, active: active, onTap: onToggle),
-          Collapsible(
-            open: open,
-            child: Padding(
-              // Its lines on the menu's grid, under its header: not set in.
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (scope != null)
-                    CollapsibleItem(index: line++, child: _ScopeSwitcher(scope: scope, onOpen: onOpen)),
-                  for (final s in nav.sections)
-                    if (s.title == null)
-                      for (final d in s.items) CollapsibleItem(index: line++, child: page(d))
-                    else ...[
-                      if (openGroup == s.keyIn(nav) case final groupOpen) ...[
-                        CollapsibleItem(
-                          index: line++,
-                          child: _GroupHeading(
-                            section: s,
-                            color: s.color ?? nav.color,
-                            open: groupOpen,
-                            here: s.isOpenAt(location),
-                            onTap: () => groups.choose(nav.key, groupOpen ? null : s.keyIn(nav), at: location),
-                          ),
-                        ),
-                        CollapsibleItem(
-                          index: line++,
-                          child: Collapsible(
-                            open: groupOpen,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                for (final (j, d) in s.items.indexed)
-                                  CollapsibleItem(index: j, child: page(d, nested: true)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Folded: the service's icon, plain, on a soft square while it's in use;
-  /// its pages in a menu beside it.
-  Widget _foldedTile(BuildContext context, bool active) {
-    final ink = SideInk.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Tooltip(
-        message: nav.name,
-        preferBelow: false,
-        child: Builder(
-          builder: (context) => InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => _flyout(context),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Center(
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(color: active ? ink.sectionOpen : null, borderRadius: BorderRadius.circular(10)),
-                  child: Icon(nav.icon, size: 21, color: active ? ink.strong : ink.label),
-                ),
-              ),
-            ),
+    final s = section;
+    final open = groups.openIn(nav, location) == s.keyIn(nav);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _GroupHeading(
+          section: s,
+          color: s.color ?? nav.color,
+          open: open,
+          here: s.isOpenAt(location),
+          onTap: () => groups.choose(nav.key, open ? null : s.keyIn(nav), at: location),
+        ),
+        Collapsible(
+          open: open,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (j, d) in s.items.indexed) CollapsibleItem(index: j, child: _page(nav, d, location, onGo, nested: true)),
+            ],
           ),
         ),
-      ),
-    );
-  }
-
-  Future<void> _flyout(BuildContext context) async {
-    final box = context.findRenderObject()! as RenderBox;
-    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final at = box.localToGlobal(Offset(box.size.width + 8, 0), ancestor: overlay);
-    final chosen = await showMenu<NavDestination>(
-      context: context,
-      position: RelativeRect.fromLTRB(at.dx, at.dy, overlay.size.width - at.dx, 0),
-      items: [
-        PopupMenuItem<NavDestination>(
-          enabled: false,
-          child: Text(
-            nav.scope == null ? nav.name : '${nav.name} · ${nav.scope!.label}',
-            style: const TextStyle(fontWeight: FontWeight.w800),
-          ),
-        ),
-        const PopupMenuDivider(),
-        for (final s in nav.sections) ...[
-          if (s.title != null)
-            PopupMenuItem<NavDestination>(
-              enabled: false,
-              height: 34,
-              child: Row(children: [
-                Icon(s.icon ?? Icons.folder_outlined, size: 16, color: context.brand.muted),
-                const SizedBox(width: 8),
-                Text(s.title!, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
-              ]),
-            ),
-          for (final d in s.items)
-            CheckedPopupMenuItem<NavDestination>(value: d, checked: d.isOpenAt(location), child: Text(d.label)),
-        ],
       ],
     );
-    if (chosen != null) _go(chosen);
   }
 }
 
@@ -1104,11 +1273,14 @@ class _GroupHeadingState extends State<_GroupHeading> {
               padding: const EdgeInsets.fromLTRB(_MenuGrid.column - tile / 2, 7, 10, 7),
               child: Row(
                 children: [
-                  // Flat, as every icon in the menu and on the pages (the 3D
-                  // art is for search results and cards).
+                  // Its 3D icon, as its pages have; the flat one where there's none.
                   SizedBox.square(
                     dimension: tile,
-                    child: Center(child: Icon(s.icon ?? Icons.folder_outlined, size: 19, color: here ? ink.strong : ink.label)),
+                    child: Center(
+                      child: s.art == null
+                          ? Icon(s.icon ?? Icons.folder_outlined, size: 19, color: here ? ink.strong : ink.label)
+                          : Art3DIcon(s.art!, size: 23, fallback: s.icon, fallbackColor: ink.label),
+                    ),
                   ),
                   const SizedBox(width: _MenuGrid.label - _MenuGrid.column - tile / 2),
                   Expanded(
@@ -1116,7 +1288,11 @@ class _GroupHeadingState extends State<_GroupHeading> {
                       s.title!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: ink.strong, fontWeight: FontWeight.w800, fontSize: _MenuGrid.text),
+                      style: TextStyle(
+                          color: ink.strong,
+                          fontWeight: FontWeight.w700,
+                          fontSize: _MenuGrid.text,
+                          letterSpacing: -0.15),
                     ),
                   ),
                   // Closed over the page that's open: a dot says it's in here.
@@ -1135,11 +1311,31 @@ class _GroupHeadingState extends State<_GroupHeading> {
                       child: Text('$badge',
                           style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
                     ),
-                  AnimatedRotation(
-                    turns: widget.open ? 0.5 : 0,
-                    duration: Motion.of(context, Motion.dropdown),
+                  // The chevron, in the light in a small round well that takes
+                  // the group's colour while it's open.
+                  AnimatedContainer(
+                    duration: Motion.of(context, Motion.hover),
                     curve: Motion.ease,
-                    child: Icon(Icons.expand_more_rounded, size: 18, color: _hover || widget.open ? ink.label : ink.faint),
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: widget.open
+                          ? color.withValues(alpha: ink.mix(0.12, 0.2))
+                          : (_hover ? ink.sectionOpen : ink.sectionOpen.withValues(alpha: 0)),
+                    ),
+                    child: AnimatedRotation(
+                      turns: widget.open ? 0.5 : 0,
+                      duration: Motion.of(context, Motion.dropdown),
+                      curve: Motion.ease,
+                      child: Icon(
+                        Icons.expand_more_rounded,
+                        size: 18,
+                        color: widget.open
+                            ? color
+                            : (_hover ? ink.label : ink.faint),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -1222,142 +1418,75 @@ class ServiceIconTile extends StatelessWidget {
   }
 }
 
-class _ServiceHeader extends StatefulWidget {
-  final ServiceNav nav;
-  final bool open;
-  final bool active;
-  final VoidCallback onTap;
+/// What the service is working on (the gym); a menu to switch, and to add
+/// another.
+class _ScopeSwitcher extends StatefulWidget {
+  final ServiceScope scope;
 
-  const _ServiceHeader({required this.nav, required this.open, required this.active, required this.onTap});
+  /// The service's colour, for the initials' tile in the light.
+  final Color color;
+  final ValueChanged<String> onOpen;
+
+  const _ScopeSwitcher({required this.scope, required this.color, required this.onOpen});
 
   @override
-  State<_ServiceHeader> createState() => _ServiceHeaderState();
+  State<_ScopeSwitcher> createState() => _ScopeSwitcherState();
 }
 
-class _ServiceHeaderState extends State<_ServiceHeader> {
-  static const _tile = 32.0;
+class _ScopeSwitcherState extends State<_ScopeSwitcher> {
   bool _hover = false;
 
   @override
   Widget build(BuildContext context) {
-    final nav = widget.nav;
     final ink = SideInk.of(context);
-    return Semantics(
-      button: true,
-      expanded: widget.open,
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          decoration: BoxDecoration(
-            color: widget.active || widget.open
-                ? ink.sectionOpen
-                : (_hover ? ink.sectionHover : ink.sectionHover.withValues(alpha: 0)),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: widget.onTap,
-              borderRadius: BorderRadius.circular(14),
-              child: Padding(
-                // On the menu's grid: its tile on the icon column, its name where every name starts.
-                padding: const EdgeInsets.fromLTRB(_MenuGrid.column - _tile / 2, 8, 10, 8),
-                child: Row(
-                  children: [
-                    // Plain, like every icon in the menu.
-                    SizedBox.square(
-                      dimension: _tile,
-                      child: Center(child: Icon(nav.icon, size: 20, color: widget.active || widget.open ? ink.strong : ink.label)),
-                    ),
-                    const SizedBox(width: _MenuGrid.label - _MenuGrid.column - _tile / 2),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            nav.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: ink.strong, fontWeight: FontWeight.w700, fontSize: 14.5),
-                          ),
-                          if (nav.tagline != null)
-                            Text(
-                              nav.tagline!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: ink.quiet, fontSize: 11.5),
-                            ),
-                        ],
-                      ),
-                    ),
-                    // The chevron, on a small white chip while it's open.
-                    AnimatedContainer(
-                      duration: Motion.of(context, Motion.hover),
-                      curve: Motion.ease,
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: widget.open ? ink.well : ink.well.withValues(alpha: 0),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: widget.open ? ink.wellEdge : ink.wellEdge.withValues(alpha: 0)),
-                      ),
-                      child: AnimatedRotation(
-                        turns: widget.open ? 0.5 : 0,
-                        duration: Motion.of(context, Motion.dropdown),
-                        curve: Motion.ease,
-                        child: Icon(Icons.expand_more_rounded, color: widget.open || _hover ? ink.label : ink.faint, size: 19),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// What the service is working on (the gym); a menu to switch, and to add
-/// another.
-class _ScopeSwitcher extends StatelessWidget {
-  final ServiceScope scope;
-  final ValueChanged<String> onOpen;
-
-  const _ScopeSwitcher({required this.scope, required this.onOpen});
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = SideInk.of(context);
+    final scope = widget.scope;
+    final onOpen = widget.onOpen;
     final several = scope.options.length > 1 || scope.addRoute != null;
     final initials = scope.label.trim().split(RegExp(r'\s+')).take(2).map((w) => w.isEmpty ? '' : w[0]).join().toUpperCase();
+    // The initials stand white on a glossy tile of the service's colour.
+    final accent = themeTone(context, widget.color);
+    final deep = Color.lerp(accent, Colors.black, 0.22)!;
+    final hover = _hover && several;
     // On the menu's grid: the initials on the icon column (inside the card's
     // edge), the name where every name starts.
     const avatar = 28.0;
-    final card = Container(
+    final card = AnimatedContainer(
+      duration: Motion.of(context, Motion.hover),
+      curve: Motion.ease,
       margin: const EdgeInsets.only(bottom: 4),
       padding: const EdgeInsets.fromLTRB(_MenuGrid.column - avatar / 2 - 1, 8, 8, 8),
+      transform: Matrix4.translationValues(0, hover && !reduceMotion(context) ? -1 : 0, 0),
       decoration: BoxDecoration(
-        color: ink.well,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ink.wellEdge),
+        color: ink.pill,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: hover ? accent.withValues(alpha: ink.mix(0.35, 0.45)) : ink.railEdge),
+        boxShadow: [
+          BoxShadow(
+              color: ink.pillShadow.withValues(alpha: ink.pillShadow.a * ink.mix(0.55, 0.6)),
+              blurRadius: hover ? 28 : 22,
+              offset: Offset(0, hover ? 12 : 9)),
+          BoxShadow(color: ink.pillShadow, blurRadius: hover ? 12 : 10, offset: Offset(0, hover ? 4 : 3)),
+        ],
       ),
       child: Row(
         children: [
-          // The organisation's initials on a plain square.
+          // The organisation's initials on their tile.
           Container(
             width: avatar,
             height: avatar,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: ink.sectionOpen,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: ink.wellEdge),
+              borderRadius: BorderRadius.circular(9),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [accent, deep],
+              ),
+              border: Border.all(color: Colors.white.withValues(alpha: ink.mix(0.35, 0.22))),
+              boxShadow: [BoxShadow(color: accent.withValues(alpha: ink.mix(0.35, 0.45)), blurRadius: 8, offset: const Offset(0, 3))],
             ),
-            child: Text(initials, style: TextStyle(color: ink.strong, fontWeight: FontWeight.w700, fontSize: 11.5)),
+            child: Text(initials,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11.5, letterSpacing: 0.3)),
           ),
           const SizedBox(width: _MenuGrid.label - _MenuGrid.column - avatar / 2),
           Expanded(
@@ -1376,11 +1505,33 @@ class _ScopeSwitcher extends StatelessWidget {
               ],
             ),
           ),
-          if (several) Icon(Icons.unfold_more_rounded, color: ink.faint, size: 18),
+          // To switch: the arrows in a small round well, which takes the
+          // service's colour under the mouse.
+          if (several)
+            AnimatedContainer(
+              duration: Motion.of(context, Motion.hover),
+              curve: Motion.ease,
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: hover ? accent.withValues(alpha: ink.mix(0.12, 0.2)) : ink.sectionOpen,
+                border: Border.all(color: hover ? accent.withValues(alpha: ink.mix(0.25, 0.35)) : ink.wellEdge),
+              ),
+              child: Icon(Icons.unfold_more_rounded, color: hover ? accent : ink.label, size: 16),
+            ),
         ],
       ),
     );
     if (!several) return card;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: _scopeMenu(scope, onOpen, card),
+    );
+  }
+
+  Widget _scopeMenu(ServiceScope scope, ValueChanged<String> onOpen, Widget card) {
     return PopupMenuButton<String>(
       tooltip: scope.options.length > 1 ? 'Switch' : scope.label,
       position: PopupMenuPosition.under,

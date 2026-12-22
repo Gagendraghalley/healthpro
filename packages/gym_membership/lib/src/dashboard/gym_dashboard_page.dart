@@ -988,7 +988,7 @@ class _BandStat extends StatelessWidget {
               value: value,
               format: format,
               duration: Motion.of(context, Motion.count),
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: _onBand),
+              style: const TextStyle(fontFamily: displayFont, fontSize: 19, fontWeight: FontWeight.w800, color: _onBand),
             ),
             if (trend != null) ...[const SizedBox(width: 8), trend!],
           ]),
@@ -1663,7 +1663,7 @@ class _HealthCard extends StatelessWidget {
                 value: health.active,
                 format: AnimatedCount.whole,
                 duration: Motion.of(context, Motion.count),
-                style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: ink.heading, height: 1),
+                style: TextStyle(fontFamily: displayFont, fontSize: 30, fontWeight: FontWeight.w800, color: ink.heading, height: 1),
               ),
               const SizedBox(width: 8),
               Expanded(

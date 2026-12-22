@@ -32,8 +32,8 @@ String invoiceFileName(SubscriptionInvoice invoice) =>
 /// The app's typeface, when it can be read (not in plain tests); else the PDF's own.
 Future<(pw.Font, pw.Font)?> _fonts() async {
   try {
-    final regular = await rootBundle.load('packages/health_pro_core/assets/fonts/PlusJakartaSans-Regular.ttf');
-    final bold = await rootBundle.load('packages/health_pro_core/assets/fonts/PlusJakartaSans-Bold.ttf');
+    final regular = await rootBundle.load('packages/health_pro_core/assets/fonts/Inter-Regular.ttf');
+    final bold = await rootBundle.load('packages/health_pro_core/assets/fonts/Inter-Bold.ttf');
     return (pw.Font.ttf(regular), pw.Font.ttf(bold));
   } catch (_) {
     return null;

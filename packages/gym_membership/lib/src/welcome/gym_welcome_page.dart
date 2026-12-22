@@ -316,6 +316,13 @@ abstract final class _C {
   /// Where Where are you looking is typed: a warm white.
   static Color get field => _pick(const Color(0xFFFFFEFB), const Color(0xFF13241D));
 
+  /// Its edge: white on the white paper; a fine glass hairline in the dark,
+  /// so the bar stands out from the night.
+  static Color get fieldEdge => _pick(Colors.white, const Color(0x1FFFFFFF));
+
+  /// The top's badge's edge: none in the light, a faint green one in the dark.
+  static Color get badgeEdge => _pick(const Color(0x00FFFFFF), const Color(0x406CCF8C));
+
   /// Hairlines on the Why choose us band.
   static Color get rule => _pick(const Color(0x2E145A37), const Color(0x1FFFFFFF));
 
@@ -323,11 +330,13 @@ abstract final class _C {
   static Color get bandEnd => _pick(const Color(0xFFF1F8F2), const Color(0xFF0D1A15));
   static List<Color> get sageSide => [_pick(const Color(0xFFD5E6D9), const Color(0xFF163026)), _pick(const Color(0xFFDDEBE0), const Color(0xFF12271F))];
 
-  /// The sky above the top's photo (pale cloud), a little deeper at the page's top; night in the dark.
+  /// The sky above the top's photo (pale cloud), a little deeper at the page's
+  /// top; clear in the dark, where the page's own night and glow (_HeroGlow)
+  /// show through, with no edge round the photo's side of the page.
   static LinearGradient get sky => LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [_pick(const Color(0xFFE2ECF5), const Color(0xFF0B1813)), _pick(const Color(0xFFEDF4FA), const Color(0xFF0E1E18))],
+        colors: [_pick(const Color(0xFFE2ECF5), const Color(0x000B1813)), _pick(const Color(0xFFEDF4FA), const Color(0x000E1E18))],
       );
 
   /// The deepest green, where "Stronger body." starts; near white in the dark.
@@ -961,25 +970,52 @@ class _HeroPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Shader fade(Rect bounds, Alignment from, Alignment to, List<double> stops) => LinearGradient(
-          begin: from,
-          end: to,
-          colors: const [Color(0x00000000), Color(0xFF000000)],
-          stops: stops,
-        ).createShader(bounds);
+    // Eased in and out (smoothstep), so no edge shows where the melt starts
+    // or ends: a straight fade leaves a faint line there, the eye sharpening it.
+    Shader fade(Rect bounds, Alignment from, Alignment to, List<double> stops) {
+      const steps = 8;
+      final ts = [for (var i = 0; i <= steps; i++) i / steps];
+      return LinearGradient(
+        begin: from,
+        end: to,
+        colors: [for (final t in ts) Colors.black.withValues(alpha: t * t * (3 - 2 * t))],
+        stops: [for (final t in ts) stops[0] + (stops[1] - stops[0]) * t],
+      ).createShader(bounds);
+    }
     // Cut at the sides beside the words, the dzong kept (the left fades out
     // anyway); cut top and bottom under the words, her face kept.
-    // In the dark, dimmed into the night around it.
+    // In the dark, graded to dusk: its pale sky deep in the night, so the
+    // peaks stand against it, and she and the dzong only a little dimmed.
+    final night = _C.night;
     final photoOnly = GymPhoto(name, alignment: beside ? const Alignment(0.6, 1) : const Alignment(0.2, 0));
-    final picture = _C.night == 0
+    final picture = night == 0
         ? photoOnly
-        : ColorFiltered(colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: 0.38 * _C.night), BlendMode.srcATop), child: photoOnly);
+        : Stack(
+            fit: StackFit.expand,
+            children: [
+              photoOnly,
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [for (final a in const [0.86, 0.5, 0.14, 0.12, 0.3]) _C.cream.withValues(alpha: a * night)],
+                    stops: const [0, 0.3, 0.52, 0.8, 1],
+                  ),
+                ),
+              ),
+            ],
+          );
     // At its own shape when there is room, else at least most of the height
     // (cut at the sides, her kept); the sky above, its top melting into it.
+    // In the dark a little bigger where the side is wide enough to keep her
+    // and the dzong whole, so less of the night shows above it.
     Widget photo = ExcludeSemantics(
       child: LayoutBuilder(
         builder: (context, box) {
-          final height = math.min(box.maxHeight, math.max(box.maxHeight * 0.62, box.maxWidth / aspect));
+          final natural = box.maxWidth / aspect;
+          final bigger = math.max(natural, math.min(box.maxHeight * 0.72, natural * 1.25));
+          final height = math.min(box.maxHeight, math.max(box.maxHeight * 0.62, ui.lerpDouble(natural, bigger, night)!));
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -992,8 +1028,8 @@ class _HeroPhoto extends StatelessWidget {
                 child: height < box.maxHeight
                     ? ShaderMask(
                         blendMode: BlendMode.dstIn,
-                        // In the dark its pale sky melts further down into the night.
-                        shaderCallback: (bounds) => fade(bounds, Alignment.topCenter, Alignment.bottomCenter, [0, 0.14 + 0.3 * _C.night]),
+                        // In the dark its dusky sky melts a little further down into the night.
+                        shaderCallback: (bounds) => fade(bounds, Alignment.topCenter, Alignment.bottomCenter, [0, 0.14 + 0.16 * night]),
                         child: picture,
                       )
                     : picture,
@@ -1023,8 +1059,9 @@ class _HeroPhoto extends StatelessWidget {
       shaderCallback: (bounds) => fade(bounds, Alignment.bottomCenter, Alignment.topCenter, const [0, 0.16]),
       child: ShaderMask(
         blendMode: BlendMode.dstIn,
+        // A softer, longer melt in the dark.
         shaderCallback: (bounds) => beside
-            ? fade(bounds, Alignment.centerLeft, Alignment.centerRight, const [0, 0.24])
+            ? fade(bounds, Alignment.centerLeft, Alignment.centerRight, [0, 0.24 + 0.06 * night])
             : fade(bounds, Alignment.topCenter, Alignment.bottomCenter, const [0, 0.3]),
         child: Padding(
           padding: beside ? const EdgeInsets.only(left: inset, bottom: inset) : const EdgeInsets.symmetric(vertical: inset),
@@ -1078,7 +1115,8 @@ class _HeroGlow extends CustomPainter {
       _C.blue.withValues(alpha: 0.07),
     );
     glow(Offset(w * 0.04, h * 0.9) + wander(2, 0.04, 0.05), math.max(w * 0.3, 240) * (2 - breathe), _C.gold.withValues(alpha: 0.1));
-    // The dots: fainter the farther from the top left.
+    if (night > 0) _nightSky(canvas, size, wander, breathe);
+    // The dots: fainter the farther from the top left (and in the dark).
     final dot = Paint();
     const gap = 26.0;
     final reach = math.min(w * 0.42, 560.0);
@@ -1086,8 +1124,44 @@ class _HeroGlow extends CustomPainter {
       for (var y = gap; y < reach * 0.8; y += gap) {
         final fade = 1 - math.sqrt(x * x + y * y) / reach;
         if (fade <= 0) continue;
-        canvas.drawCircle(Offset(x, top + y), 1.1, dot..color = _C.navy.withValues(alpha: 0.1 * fade));
+        canvas.drawCircle(Offset(x, top + y), 1.1, dot..color = _C.navy.withValues(alpha: (0.1 - 0.05 * night) * fade));
       }
+    }
+  }
+
+  /// The dark's night over the photo's side: a dawn glow of the logo's greens
+  /// where its peaks meet the sky, deeper teal high in the corner, a soft
+  /// spotlight behind the headline, and a few fine stars that twinkle with
+  /// the page's beat, fading out towards the peaks. All by [night], so they
+  /// rise and fall with the theme.
+  void _nightSky(Canvas canvas, Size size, Offset Function(double, double, double) wander, double breathe) {
+    final w = size.width, h = size.height;
+    void glow(Offset centre, double radius, Color color, double alpha) {
+      final rect = Rect.fromCircle(center: centre, radius: radius);
+      canvas.drawRect(
+        rect,
+        Paint()..shader = RadialGradient(colors: [color.withValues(alpha: alpha * night), color.withValues(alpha: 0)]).createShader(rect),
+      );
+    }
+
+    // On a phone the photo is under the words, so the lights keep to the top.
+    glow(Offset(w * 0.7, wide ? h * 0.36 : h * 0.12) + wander(1, 0.03, 0.03), math.max(w * (wide ? 0.34 : 0.8), 280) * breathe, const Color(0xFF2EAE52), 0.16);
+    glow(Offset(w * 0.92, h * 0.06) + wander(3, 0.02, 0.03), math.max(w * (wide ? 0.26 : 0.6), 220), const Color(0xFF1C9C8C), 0.12);
+    glow(Offset(w * (wide ? 0.2 : 0.3), h * 0.34), math.max(w * (wide ? 0.26 : 0.7), 260), const Color(0xFF8BD9A6), 0.05);
+
+    // The stars: the same every time (a fixed seed), over the photo's side
+    // above it (all the top on a phone), fewer and fainter lower down.
+    final random = math.Random(7);
+    final star = Paint();
+    final left = wide ? w * 0.46 : 0.0, bottom = wide ? h * 0.5 : top + 80;
+    for (var i = 0; i < (wide ? 46 : 18); i++) {
+      final p = Offset(left + random.nextDouble() * (w - left), top + random.nextDouble() * (bottom - top));
+      final radius = 0.5 + random.nextDouble() * random.nextDouble() * 1.1;
+      final phase = random.nextDouble() * math.pi * 2;
+      final low = ((p.dy - top) / (bottom - top)).clamp(0.0, 1.0);
+      final twinkle = 0.65 + 0.35 * math.sin(drift * 1.3 + phase);
+      final alpha = (0.18 + 0.42 * random.nextDouble()) * (1 - low * low) * twinkle * night;
+      canvas.drawCircle(p, radius, star..color = const Color(0xFFDDF5E6).withValues(alpha: alpha));
     }
   }
 
@@ -1609,7 +1683,7 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 8, 18, 8),
-      decoration: BoxDecoration(color: _C.goldSoft, borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: _C.goldSoft, borderRadius: BorderRadius.circular(999), border: Border.all(color: _C.badgeEdge)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1659,10 +1733,22 @@ class _AreaBarState extends State<_AreaBar> {
         height: 72,
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: _C.field,
+          color: _C.night == 0 ? _C.field : null,
+          // In the dark, glass: lit a little at its top, a hairline round it.
+          gradient: _C.night == 0
+              ? null
+              : LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color.lerp(_C.field, Colors.white, 0.05 * _C.night)!, _C.field],
+                ),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: _hover ? _C.blue.withValues(alpha: 0.75) : _C.card, width: 1.4),
-          boxShadow: _C.shadow(alpha: _hover ? 0.12 : 0.09, blur: 30, dy: 14),
+          border: Border.all(color: _hover ? _C.blue.withValues(alpha: 0.75) : _C.fieldEdge, width: 1.4),
+          boxShadow: [
+            ..._C.shadow(alpha: _hover ? 0.12 : 0.09, blur: 30, dy: 14),
+            // And a soft green glow round it under the mouse.
+            if (_C.night > 0) BoxShadow(color: _C.goldDeep.withValues(alpha: (_hover ? 0.16 : 0.06) * _C.night), blurRadius: 28, spreadRadius: -6),
+          ],
         ),
         child: Row(
           children: [
@@ -4072,7 +4158,7 @@ class _PlanCard extends StatelessWidget {
               const SizedBox(height: 16),
               Container(height: 1, color: featured ? Colors.white.withValues(alpha: 0.16) : _C.line),
               const SizedBox(height: 16),
-              Text(kind.lengths, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: fore)),
+              Text(kind.lengths, style: TextStyle(fontFamily: displayFont, fontSize: 18, fontWeight: FontWeight.w800, color: fore)),
               const SizedBox(height: 12),
               for (final point in kind.points)
                 Padding(
@@ -4357,7 +4443,7 @@ class _OrgPlanCard extends StatelessWidget {
                   children: [
                     TextSpan(
                       text: plan.priceLabel.replaceAll(' ', '\u00A0'),
-                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: fore),
+                      style: TextStyle(fontFamily: displayFont, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: fore),
                     ),
                     if (plan.periodLabel != null)
                       TextSpan(

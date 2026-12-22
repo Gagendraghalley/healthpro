@@ -11,7 +11,7 @@ import 'package:gym_membership/src/screens/trainer_screens.dart';
 import 'package:gym_membership/src/widgets/trainer_widgets.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
-import 'gym_navigation_test.dart' as nav show gymId, groupBadge, inMenu, openGroup, openGym, owner, person, showApp;
+import 'gym_navigation_test.dart' as nav show gymId, groupBadge, inMenu, inRail, openGroup, openGym, owner, person, showApp;
 import 'gym_screens_test.dart' show day, inDialog, overrides, show;
 
 // Trainers: verified by each gym, their week, attendance taken at the desk,
@@ -335,6 +335,9 @@ void main() {
     await nav.openGroup(tester, 'Team & settings');
     expect(nav.inMenu('Trainers'), findsOneWidget);
     expect(nav.groupBadge('Team & settings', 1), findsNothing);
+    // A trainer's own page is under Home, with their other pages.
+    await tester.tap(nav.inRail('Home'));
+    await tester.pumpAndSettle();
     expect(nav.inMenu('Trainer profile'), findsOneWidget);
   });
 
@@ -344,6 +347,9 @@ void main() {
       gymTrainersProvider.overrideWith((ref, id) async => const <GymTrainer>[]),
       myTrainingProvider.overrideWith((ref) async => const MyTraining()),
     ], at: '/gyms/${nav.gymId}/manage');
+    await tester.tap(nav.inRail('Home'));
+    await tester.pumpAndSettle();
+    expect(nav.inMenu('My services'), findsOneWidget, reason: 'Home is open');
     expect(nav.inMenu('Trainer profile'), findsNothing);
     expect(nav.inMenu('My training'), findsNothing);
   });

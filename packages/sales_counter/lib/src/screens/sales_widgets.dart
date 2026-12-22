@@ -40,12 +40,12 @@ class MoneyField extends StatelessWidget {
       autofocus: autofocus,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
-      style: large ? const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.3, fontFeatures: figures) : null,
+      style: large ? const TextStyle(fontFamily: displayFont, fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.15, fontFeatures: figures) : null,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
         prefixText: 'Nu. ',
-        prefixStyle: large ? TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: context.brand.muted, fontFeatures: figures) : null,
+        prefixStyle: large ? TextStyle(fontFamily: displayFont, fontSize: 24, fontWeight: FontWeight.w700, color: context.brand.muted, fontFeatures: figures) : null,
       ),
       onChanged: onChanged,
       validator: (v) => optional && (v ?? '').trim().isEmpty ? null : Validators.wholeNumber(v, min: min, max: 10000000),
@@ -678,7 +678,8 @@ class _CloseShiftDialogState extends ConsumerState<_CloseShiftDialog> {
                 const SizedBox(width: 12),
                 Text(formatNu(_expected),
                     style: TextStyle(
-                        fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: PosDisplay.strong(context), fontFeatures: figures)),
+                        fontFamily: displayFont,
+                        fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.25, color: PosDisplay.strong(context), fontFeatures: figures)),
               ]),
             ),
             const SizedBox(height: 20),
@@ -844,7 +845,7 @@ class _SaleDialog extends ConsumerWidget {
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(title, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: ink.heading)),
+                      Text(title, style: TextStyle(fontFamily: displayFont, fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -0.1, color: ink.heading)),
                       Text('${formatNu(sale.total)} · ${sale.methodText}',
                           style: TextStyle(fontSize: 13, color: brand.muted, fontFeatures: figures, decoration: sale.isVoided ? TextDecoration.lineThrough : null)),
                     ]),
@@ -929,7 +930,7 @@ class SaleReceipt extends StatelessWidget {
               child: Text(value,
                   textAlign: TextAlign.right,
                   style: strong
-                      ? TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: ink.heading, fontFeatures: figures)
+                      ? TextStyle(fontFamily: displayFont, fontSize: 22, fontWeight: FontWeight.w900, color: ink.heading, fontFeatures: figures)
                       : body.copyWith(fontWeight: FontWeight.w600, color: color)),
             ),
           ]),
@@ -1206,7 +1207,7 @@ class _RecordedBanner extends StatelessWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+              Text(title, style: const TextStyle(color: Colors.white, fontFamily: displayFont, fontSize: 20, fontWeight: FontWeight.w800)),
               Text('${formatNu(sale.total)} · ${sale.methodText}',
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontFeatures: figures)),
             ]),
@@ -1216,7 +1217,7 @@ class _RecordedBanner extends StatelessWidget {
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               const Text('CHANGE TO GIVE', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
               Text(formatNu(change!),
-                  style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900, fontFeatures: figures)),
+                  style: const TextStyle(color: Colors.white, fontFamily: displayFont, fontSize: 28, fontWeight: FontWeight.w900, fontFeatures: figures)),
             ]),
           ],
         ]),
@@ -1323,7 +1324,7 @@ class PayQrPanel extends ConsumerWidget {
                   ),
                 const SizedBox(height: 10),
                 Text(formatNu(amount),
-                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: ink.heading, fontFeatures: const [FontFeature.tabularFigures()])),
+                    style: TextStyle(fontFamily: displayFont, fontSize: 28, fontWeight: FontWeight.w900, color: ink.heading, fontFeatures: const [FontFeature.tabularFigures()])),
                 Text('Scan, then type this amount in the bank app', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: brand.muted)),
                 if (pay.hasAccount) ...[
                   const SizedBox(height: 10),
@@ -1416,7 +1417,7 @@ class _CustomerBill extends StatelessWidget {
       ),
     );
     final qr = Column(mainAxisSize: MainAxisSize.min, children: [
-      Text('Scan to pay', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink.heading)),
+      Text('Scan to pay', style: TextStyle(fontFamily: displayFont, fontSize: 18, fontWeight: FontWeight.w800, color: ink.heading)),
       const SizedBox(height: 12),
       PayQrPanel(venueId: venueId, amount: cart.total, size: 200),
     ]);
@@ -1516,7 +1517,8 @@ class PosStat extends StatelessWidget {
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
     final style = TextStyle(
-        fontSize: 27, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.5, color: ink.heading, fontFeatures: const [FontFeature.tabularFigures()]);
+        fontFamily: displayFont,
+        fontSize: 27, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.25, color: ink.heading, fontFeatures: const [FontFeature.tabularFigures()]);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
       decoration: BoxDecoration(

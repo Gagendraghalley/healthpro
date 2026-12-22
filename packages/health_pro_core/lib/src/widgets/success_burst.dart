@@ -217,7 +217,7 @@ class _SuccessMomentState extends State<_SuccessMoment> with SingleTickerProvide
           Text(
             widget.title,
             textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: brandFont, fontSize: 19, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: brand.ink),
+            style: TextStyle(fontFamily: displayFont, fontSize: 19, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -0.1, color: brand.ink),
           ),
           if (widget.message != null) ...[
             const SizedBox(height: 6),

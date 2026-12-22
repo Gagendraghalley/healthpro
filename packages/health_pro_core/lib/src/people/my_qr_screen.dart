@@ -256,7 +256,7 @@ class _QrPassState extends State<_QrPass> {
                 Text(
                   widget.me.name,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFF17243B), fontSize: 20, fontWeight: FontWeight.w800),
+                  style: const TextStyle(color: Color(0xFF17243B), fontFamily: displayFont, fontSize: 20, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 2),
                 const Text('Show this at the front desk', style: TextStyle(color: LightColors.muted)),

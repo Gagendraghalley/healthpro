@@ -487,7 +487,7 @@ class _CodeCheckViewState extends State<_CodeCheckView> with TickerProviderState
           child: Center(
             child: swap(Text(_title,
                 key: ValueKey(_title),
-                style: TextStyle(fontSize: 20, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: brand.ink))),
+                style: TextStyle(fontFamily: displayFont, fontSize: 20, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -0.15, color: brand.ink))),
           ),
         ),
         if (message != null)

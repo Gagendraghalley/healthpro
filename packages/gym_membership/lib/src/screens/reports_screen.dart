@@ -261,7 +261,7 @@ class _Report extends ConsumerWidget {
                                     AnimatedCount(
                                       value: mixTotal,
                                       format: AnimatedCount.whole,
-                                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: ConsoleInk.of(context).heading),
+                                      style: TextStyle(fontFamily: displayFont, fontSize: 26, fontWeight: FontWeight.w800, color: ConsoleInk.of(context).heading),
                                     ),
                                     Text('members', style: TextStyle(color: context.brand.muted, fontSize: 12)),
                                   ],

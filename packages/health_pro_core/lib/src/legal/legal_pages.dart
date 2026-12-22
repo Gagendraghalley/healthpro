@@ -319,7 +319,7 @@ class _LegalModalState extends State<_LegalModal> {
                     Text(_doc.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: brand.ink, fontSize: 20, fontWeight: FontWeight.w900, height: 1.2)),
+                        style: TextStyle(color: brand.ink, fontFamily: displayFont, fontSize: 20, fontWeight: FontWeight.w900, height: 1.2)),
                     const SizedBox(height: 3),
                     Text('Last updated ${LegalInfo.updated}', style: TextStyle(color: brand.muted, fontSize: 13)),
                   ],
@@ -404,7 +404,7 @@ class _LegalPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(doc.title, style: TextStyle(color: brand.ink, fontSize: 26, fontWeight: FontWeight.w900, height: 1.2)),
+                      Text(doc.title, style: TextStyle(color: brand.ink, fontFamily: displayFont, fontSize: 26, fontWeight: FontWeight.w900, height: 1.2)),
                       const SizedBox(height: 4),
                       Text('Last updated ${LegalInfo.updated}', style: TextStyle(color: brand.muted, fontSize: 13.5)),
                     ],

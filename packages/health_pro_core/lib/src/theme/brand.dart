@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// The platform's typeface, Plus Jakarta Sans (this package's pubspec): every
-/// service's pages, through the theme.
-const brandFont = 'packages/health_pro_core/PlusJakartaSans';
+/// The platform's typeface, Inter (this package's pubspec): every service's
+/// pages, through the theme. Bold (700) is its heaviest; 800 draws as Bold.
+const brandFont = 'packages/health_pro_core/Inter';
+
+/// Headings and big figures, 18 px and up: Inter Display, Inter drawn for large
+/// sizes (SemiBold and Bold; 800 draws as Bold). It is set tighter by design, so
+/// it takes half the negative letter spacing Inter would.
+const displayFont = 'packages/health_pro_core/InterDisplay';
 
 /// The serif of the welcome page's section headings, as the green theme's
 /// design has them: Source Serif 4 Semibold (this package's pubspec).

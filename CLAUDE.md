@@ -41,7 +41,7 @@ Dart pub workspace (`flutter pub get` once, at the root):
 ```
 apps/health_pro_app/web/            index.html (PWA install), push_sw.js, flutter_bootstrap.js
 packages/health_pro_core/lib/src/
-  shell/          platform_shell (side menu), service_nav, start_page (assignedStart), home/services screens
+  shell/          platform_shell (side menu), menu_frame (rail, knob, sheet), service_nav, start_page (assignedStart), home/services screens
   module/         health_pro_module.dart: the module contract
   router/         app_router, core_routes, route_guard
   auth/           sign-in (email + own 6-digit code), install_app_button
@@ -57,7 +57,7 @@ packages/health_pro_core/lib/src/
   widgets/        dashboard_kit, motion (Motion, reduceMotion), common (AsyncValueView), feedback (runAction),
                   data_grid, export_button (Export to Excel), app_page, form_fields, searchable_dropdown,
                   art3d (Art3D: 3D icons for search, shortcuts and cards, assets/icons3d/, Fluent Emoji 3D, MIT; every
-                  menu entry, ServiceAction and SearchHit gets an `art:`; the side menu and top bar draw the flat `icon`)
+                  menu entry, space, ServiceAction and SearchHit gets an `art:`; the side menu draws it, the top bar the flat `icon`)
   app_reviews/    Health Pro reviews (members review Health Pro; the team shows them on the Welcome page)
   org_plans/      Organisation plans (the team sets them in Admin → Organisation plans; the Welcome page shows them);
                   subscription_income (what organisations paid Health Pro, split 80% Innovates / 20% developer;

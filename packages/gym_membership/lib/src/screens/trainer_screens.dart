@@ -138,7 +138,7 @@ class TrainerHomeScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Your services', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: brand.ink)),
+                  Text('Your services', style: TextStyle(fontFamily: displayFont, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: brand.ink)),
                   const SizedBox(height: 6),
                   // An orange rule growing under the heading.
                   GymRevealItem(

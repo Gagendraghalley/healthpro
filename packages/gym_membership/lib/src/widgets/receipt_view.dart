@@ -137,7 +137,7 @@ class ReceiptPaper extends StatelessWidget {
             // Health Pro's logo heads every bill; the paper is white in both themes.
             const Align(alignment: Alignment.centerLeft, child: HealthProLogo(height: 36, onDark: false)),
             const SizedBox(height: 12),
-            Text(r.gymName, style: const TextStyle(color: _ink, fontSize: 19, fontWeight: FontWeight.w800)),
+            Text(r.gymName, style: const TextStyle(color: _ink, fontFamily: displayFont, fontSize: 19, fontWeight: FontWeight.w800)),
             if (contact.isNotEmpty) ...[
               const SizedBox(height: 3),
               Text(contact, style: const TextStyle(color: _muted, fontSize: 12, height: 1.35)),
@@ -181,7 +181,7 @@ class ReceiptPaper extends StatelessWidget {
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   const Expanded(child: Text('Amount', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
-                  Text(formatNu(r.amount), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                  Text(formatNu(r.amount), style: const TextStyle(fontFamily: displayFont, fontSize: 22, fontWeight: FontWeight.w900)),
                 ],
               ),
             ),

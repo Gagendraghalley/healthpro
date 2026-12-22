@@ -595,7 +595,7 @@ class _GymPoster extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          color: _ink, fontSize: 25, height: 1.15, letterSpacing: -0.3, fontWeight: FontWeight.w800, fontFamily: brandFont)),
+                          color: _ink, fontSize: 25, height: 1.15, letterSpacing: -0.15, fontWeight: FontWeight.w800, fontFamily: displayFont)),
                   if (place.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Row(

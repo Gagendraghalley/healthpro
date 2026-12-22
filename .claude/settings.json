@@ -119,7 +119,30 @@
       "Bash(CLIPS=2350,3550 CLIP_H=1200 SCALE=1 node shot.mjs http://localhost:3005/welcome __TRACKED_VAR__/p.png 390 4800 60000)",
       "Bash(python3 -c \"import playwright; print\\('pw ok'\\)\")",
       "Bash(curl -s -L -o journey.jpg -w \"journey %{http_code} %{size_download}\\\\n\" \"https://images.unsplash.com/photo-1551632811-561732d1e306?w=1400&h=700&fit=crop&crop=entropy&q=55&fm=pjpg\")",
-      "WebFetch(domain:de-ssung-website.vercel.app)"
+      "WebFetch(domain:de-ssung-website.vercel.app)",
+      "Bash(ffprobe -v error -show_entries format=duration:stream=width,height -of default=nw=1 \"WhatsApp Video 2026-12-22 at 16.53.41.mp4\")",
+      "Bash(python3 -c \"import cv2; print\\(cv2.__version__\\)\")",
+      "Bash(python3 -I parts.py \"/Users/user/Documents/Personal Project/SportsHub – Innovates/myHealthPro/packages/health_pro_core/lib/src/shell/platform_shell.dart\")",
+      "Bash(cd \"/Users/user/Documents/Personal Project/SportsHub – Innovates/myHealthPro\" && cp packages/health_pro_core/test/_preview/*.png /private/tmp/claude-501/s/241209704904/scratchpad/ && rm -r packages/health_pro_core/test/_preview packages/health_pro_core/test/zz_menu_preview_test.dart && git status --short)",
+      "Bash(sips -g pixelWidth -g pixelHeight menu_light.png)",
+      "Bash(sips -Z 1200 menu_light.png --out full_small.png)",
+      "Bash(sips -c 1640 760 --cropOffset 0 0 menu_light.png --out a.png)",
+      "Bash(sips -g pixelWidth a.png)",
+      "Bash(cd \"/Users/user/Documents/Personal Project/SportsHub – Innovates/myHealthPro/packages/health_pro_core\" && flutter test --update-goldens -r failures-only test/zz_circle_shot_test.dart 2>&1 | grep -vE 'hit test|warnIfMissed|^#|silence|fatal' | tail -15; mkdir -p /private/tmp/claude-501/s/517023540161/scratchpad/shots && mv test/_shots/*.png /private/tmp/claude-501/s/517023540161/scratchpad/shots/ && rmdir test/_shots && ls /private/tmp/claude-501/s/517023540161/scratchpad/shots)",
+      "Bash(cd \"/Users/user/Documents/Personal Project/SportsHub – Innovates/myHealthPro/packages/health_pro_core\" && sed -i '' 's/Size\\(900, 700\\)/Size\\(1200, 760\\)/' test/zz_circle_shot_test.dart && flutter test --update-goldens -r failures-only test/zz_circle_shot_test.dart 2>&1 | grep -E 'could not|passed|failed' | head -5; mv test/_shots/*.png /private/tmp/claude-501/s/517023540161/scratchpad/shots/ 2>&1; rmdir test/_shots; ls /private/tmp/claude-501/s/517023540161/scratchpad/shots)",
+      "Bash(sed -i '' -e \"s#at: '/admin'#at: '/home'#\" -e \"s#byTooltip\\('Home'\\)#byTooltip\\('Health Pro admin'\\)#\" -e 's/\\\\[0, 120, 240, 360, 560\\\\]/[16, 76, 136, 196, 316]/' -e 's/ms == 0 ? 16 : 120/ms == 16 ? 16 : \\(ms == 316 ? 120 : 60\\)/' test/zz_circle_shot_test.dart)",
+      "Bash(rm -f /private/tmp/claude-501/s/517023540161/scratchpad/shots/*)",
+      "Bash(cd \"/Users/user/Documents/Personal Project/SportsHub – Innovates/myHealthPro\" && grep -rn 'Color get sheet\\\\b\\\\|final Color sheet\\\\b\\\\|get sheet =>' packages/health_pro_core/lib/src | head -3; flutter analyze packages/health_pro_core 2>&1 | tail -2; cd packages/health_pro_core && rm -f /private/tmp/claude-501/s/517023540161/scratchpad/shots/* && flutter test --update-goldens -r failures-only test/zz_circle_shot_test.dart 2>&1 | grep -E 'could not|passed|failed' | head -5; mv test/_shots/*.png /private/tmp/claude-501/s/517023540161/scratchpad/shots/; rmdir test/_shots)",
+      "Bash(sed -i '' 's/  static const _rim = 48.0;/  static const _rim = 28.0;/' lib/src/shell/menu_frame.dart)",
+      "Bash(grep -n '_rim = ' lib/src/shell/menu_frame.dart)",
+      "Bash(curl -sS -o /dev/null -w \"%{http_code} %{size_download}\\\\n\" \"https://fonts.googleapis.com/css2?family=Inter:opsz,wght@32,700\" -A \"Mozilla/4.0\")",
+      "Bash(python3 -I display_tag.py \"/Users/user/Documents/Personal Project/SportsHub – Innovates/myHealthPro/packages\")",
+      "Bash(python3 -I display_tag.py \"/Users/user/Documents/Personal Project/SportsHub – Innovates/myHealthPro/packages\" --write)",
+      "Bash(node shot.mjs 3092 ../after2 dark)",
+      "Bash(node px.mjs ../after2_wide_dark.png \"680,400 690,400 698,400 702,400 706,400 720,400 740,400\")",
+      "Bash(node shot.mjs 3092 ../after2 light)",
+      "Bash(node shot.mjs 3091 ../before light)",
+      "Bash(pkill -f \"http.server 309[12]\")"
     ],
     "deny": [
       "Read(**/*.docx)",
@@ -131,6 +154,10 @@
       "Read(**/deploy.local.sh)",
       "Read(**/env.json)",
       "Read(**/pubspec.lock)"
+    ],
+    "additionalDirectories": [
+      "/Users/user/Documents/Personal Project/SportsHub – Innovates/myHealthPro/packages/health_pro_core/test/_preview",
+      "/Users/user/Documents/Personal Project/SportsHub – Innovates/myHealthPro/packages/health_pro_core/test/_shots"
     ]
   }
 }

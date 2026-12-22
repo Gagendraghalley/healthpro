@@ -159,6 +159,12 @@ class ServiceNav {
   final IconData icon;
   final Color color;
 
+  /// A word or two under its icon in the menu's rail ('Manage'); [name] when null.
+  final String? shortName;
+
+  /// Its 3D icon in the menu's rail; [icon] where there's none.
+  final Art3D? art;
+
   /// Under its name: their role ('Owner', 'Front desk'), or 'Set it up'.
   final String? tagline;
 
@@ -182,6 +188,8 @@ class ServiceNav {
     required this.icon,
     required this.color,
     required this.sections,
+    this.shortName,
+    this.art,
     this.tagline,
     this.homeRoute,
     this.scope,
@@ -191,6 +199,15 @@ class ServiceNav {
   });
 
   Iterable<NavDestination> get destinations => sections.expand((s) => s.items);
+
+  /// Its name under its icon in the rail.
+  String get railName => shortName ?? name;
+
+  /// Where choosing it in the rail goes: its dashboard, else its first page.
+  String? get startRoute => homeRoute ?? destinations.where((d) => !d.isExternal).firstOrNull?.route;
+
+  /// Its pages' counts together, on its icon in the rail.
+  int get badge => destinations.fold(0, (sum, d) => sum + d.badge);
 
   /// The page of this service open at [location], if one is.
   NavDestination? openAt(String location) => destinations.where((d) => d.isOpenAt(location)).firstOrNull;

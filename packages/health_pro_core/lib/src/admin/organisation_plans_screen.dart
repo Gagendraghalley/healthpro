@@ -190,7 +190,7 @@ class _PageCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(page.eyebrow, style: TextStyle(color: brand.success, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
           const SizedBox(height: 4),
-          Text(page.title, style: TextStyle(color: ink.heading, fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(page.title, style: TextStyle(color: ink.heading, fontFamily: displayFont, fontSize: 18, fontWeight: FontWeight.w800)),
           if (page.intro != null) ...[
             const SizedBox(height: 4),
             Text(page.intro!, style: TextStyle(color: ink.body, fontSize: 13.5, height: 1.45)),
@@ -259,7 +259,7 @@ class _PlanRow extends StatelessWidget {
                           text: '${plan.comparePriceLabel}  ',
                           style: TextStyle(color: ink.body, fontSize: 13, decoration: TextDecoration.lineThrough),
                         ),
-                      TextSpan(text: plan.priceLabel, style: TextStyle(color: ink.heading, fontSize: 18, fontWeight: FontWeight.w800)),
+                      TextSpan(text: plan.priceLabel, style: TextStyle(color: ink.heading, fontFamily: displayFont, fontSize: 18, fontWeight: FontWeight.w800)),
                       if (plan.periodLabel != null) TextSpan(text: ' ${plan.periodLabel}', style: TextStyle(color: ink.body, fontSize: 13)),
                     ],
                   ),

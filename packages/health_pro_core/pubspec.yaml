@@ -51,19 +51,26 @@ flutter:
     - assets/sounds/
   fonts:
     # The platform's typeface, every service's (brandFont, used as
-    # 'packages/health_pro_core/PlusJakartaSans'). Plus Jakarta Sans, SIL Open
-    # Font License (assets/fonts/OFL.txt).
-    - family: PlusJakartaSans
+    # 'packages/health_pro_core/Inter'). Inter 4, SIL Open Font License
+    # (assets/fonts/OFL-Inter.txt). Bold is the heaviest on purpose: 800 and
+    # 900 draw as Bold, calmer than ExtraBold.
+    - family: Inter
       fonts:
-        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
-        - asset: assets/fonts/PlusJakartaSans-Medium.ttf
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
           weight: 500
-        - asset: assets/fonts/PlusJakartaSans-SemiBold.ttf
+        - asset: assets/fonts/Inter-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
+        - asset: assets/fonts/Inter-Bold.ttf
           weight: 700
-        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
-          weight: 800
+    # Headings and big figures (displayFont): Inter Display, Inter's own cut
+    # for large sizes (its variable font at opsz 32), same licence.
+    - family: InterDisplay
+      fonts:
+        - asset: assets/fonts/InterDisplay-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/InterDisplay-Bold.ttf
+          weight: 700
     # The welcome page's section headings in the green theme (serifFont).
     # Source Serif 4 Semibold, Adobe, SIL Open Font License
     # (assets/fonts/OFL-SourceSerif4.txt).

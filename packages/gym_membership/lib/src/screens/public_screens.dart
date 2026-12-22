@@ -834,7 +834,7 @@ class _ServiceTypeCardState extends State<ServiceTypeCard> {
                       const SizedBox(height: 14),
                       Text(
                         widget.type.name,
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3, color: brand.ink),
+                        style: TextStyle(fontFamily: displayFont, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.15, color: brand.ink),
                       ),
                       if (widget.type.description != null) ...[
                         const SizedBox(height: 4),

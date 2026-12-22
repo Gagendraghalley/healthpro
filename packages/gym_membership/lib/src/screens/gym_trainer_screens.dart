@@ -752,7 +752,7 @@ class _Stat extends StatelessWidget {
             ]),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: color ?? brand.ink, fontSize: 19, height: 1.2, fontWeight: FontWeight.w800),
+            style: TextStyle(color: color ?? brand.ink, fontFamily: displayFont, fontSize: 19, height: 1.2, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 2),
           Text(label, style: TextStyle(color: brand.muted, fontSize: 12, height: 1.3)),

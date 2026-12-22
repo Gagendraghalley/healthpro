@@ -80,6 +80,8 @@ ServiceNav? salesNavigation(WidgetRef ref, String location,
   return ServiceNav(
     key: salesModuleKey,
     name: name,
+    shortName: 'Sales',
+    art: Art3D.priceTag,
     icon: icon,
     color: color,
     tagline: v.roleName,

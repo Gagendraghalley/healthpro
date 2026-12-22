@@ -87,13 +87,13 @@ class WelcomeHeading extends StatelessWidget {
     this.align,
   });
 
-  /// The Welcome page's heading type.
+  /// The Welcome page's heading type: Inter Display from 18 px up.
   static TextStyle style(double size, {Color color = WelcomeColors.ink}) => TextStyle(
-        fontFamily: brandFont,
+        fontFamily: size >= 18 ? displayFont : brandFont,
         fontSize: size,
         fontWeight: FontWeight.w700,
         height: 1.2,
-        letterSpacing: -size * 0.01,
+        letterSpacing: -size * (size >= 18 ? 0.005 : 0.01),
         color: color,
       );
 

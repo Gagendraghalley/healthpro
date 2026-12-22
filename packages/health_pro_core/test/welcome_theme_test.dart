@@ -34,4 +34,18 @@ void main() {
     expect(Brand.light.darkness, 0);
     expect(Brand.dark.darkness, 1);
   });
+
+  test('headings in Inter Display, the rest in Inter, in both themes', () {
+    for (final theme in [AppTheme.light, AppTheme.dark]) {
+      final type = theme.textTheme;
+      for (final heading in [type.displayLarge, type.headlineSmall, type.titleLarge, theme.appBarTheme.titleTextStyle]) {
+        expect(heading?.fontFamily, displayFont);
+      }
+      for (final text in [type.titleMedium, type.bodyMedium, type.labelLarge]) {
+        expect(text?.fontFamily, brandFont);
+      }
+    }
+    expect(WelcomeHeading.style(32).fontFamily, displayFont);
+    expect(WelcomeHeading.style(15).fontFamily, brandFont);
+  });
 }

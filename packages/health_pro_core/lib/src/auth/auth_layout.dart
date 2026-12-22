@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../legal/legal_pages.dart';
 import '../theme/brand.dart';
 import '../theme/welcome_theme.dart';
 import '../widgets/feedback.dart';
@@ -89,7 +91,7 @@ class AuthLayout extends StatelessWidget {
           offset: 12,
           child: Text(
             title,
-            style: TextStyle(fontSize: 24, height: 1.2, letterSpacing: -0.3, fontWeight: FontWeight.w700, color: context.brand.ink),
+            style: TextStyle(fontFamily: displayFont, fontSize: 24, height: 1.2, letterSpacing: -0.15, fontWeight: FontWeight.w700, color: context.brand.ink),
           ),
         ),
         if (subtitle != null) ...[
@@ -142,21 +144,18 @@ class AuthLayout extends StatelessWidget {
                     children: [
                       FadeSlideIn(
                         delay: const Duration(milliseconds: 80),
-                        child: Container(
+                        child: _CardGlass(
                           width: cardWidth,
-                          clipBehavior: Clip.antiAlias,
-                          decoration: BoxDecoration(
-                            color: context.colors.surface,
-                            // The app's standard card edge; the Welcome page's rounder card in the light.
-                            borderRadius: BorderRadius.circular(dark ? 16 : 24),
-                            border: Border.all(color: context.brand.glassBorder),
-                            boxShadow: dark
-                                ? const [BoxShadow(color: Color(0x47000000), blurRadius: 50, offset: Offset(0, 24))]
-                                : WelcomeColors.shadow(alpha: 0.2, blur: 48, dy: 22),
-                          ),
                           child: Stack(
                             children: [
-                              Padding(padding: const EdgeInsets.fromLTRB(36, 36, 36, 28), child: _form(context)),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Padding(padding: const EdgeInsets.fromLTRB(36, 36, 36, 26), child: _form(context)),
+                                  const _TrustLine(band: true),
+                                ],
+                              ),
                               // An orange line growing along the card's top.
                               Positioned(
                                 left: 0,
@@ -249,7 +248,7 @@ class AuthLayout extends StatelessWidget {
                         padding: const EdgeInsets.fromLTRB(32, 32, 32, 32),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [_form(context)],
+                          children: [_form(context), const SizedBox(height: 22), const _TrustLine()],
                         ),
                       ),
                     ),
@@ -333,8 +332,8 @@ class AuthLayout extends StatelessWidget {
                           ),
                         ],
                       ),
-                      // A short strip of photo: the form comes first.
-                      const SizedBox(height: 56),
+                      // A short strip of photo: the form comes first, its Sign in in view on a phone.
+                      const SizedBox(height: 34),
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: _Pitch(
@@ -343,7 +342,7 @@ class AuthLayout extends StatelessWidget {
                           body: join
                               ? 'One account for members, trainers and organisations.'
                               : 'One account for members, trainers and organisations.',
-                          size: 36,
+                          size: 32,
                           compact: true,
                         ),
                       ),
@@ -367,11 +366,17 @@ class AuthLayout extends StatelessWidget {
                   boxShadow: light ? WelcomeColors.shadow(alpha: 0.12, blur: 30, dy: -6) : null,
                 ),
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(20, 30, 20, insets.bottom + 4),
+                  padding: EdgeInsets.fromLTRB(20, 28, 20, insets.bottom + 16),
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 480),
-                      child: FadeSlideIn(child: _form(context)),
+                      child: FadeSlideIn(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [_form(context), const SizedBox(height: 18), const _TrustLine()],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -380,6 +385,116 @@ class AuthLayout extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The card on a computer. In the light, frosted glass over the photo: the
+/// photo shows faintly through a white that is brightest at the top, inside a
+/// fine white rim, lifted by a wide soft shadow and a close one. In the dark,
+/// the app's card as before.
+class _CardGlass extends StatelessWidget {
+  final double width;
+  final Widget child;
+
+  const _CardGlass({required this.width, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.brand.isLight) {
+      return Container(
+        width: width,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: context.colors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: context.brand.glassBorder),
+          boxShadow: const [BoxShadow(color: Color(0x47000000), blurRadius: 50, offset: Offset(0, 24))],
+        ),
+        child: child,
+      );
+    }
+    final radius = BorderRadius.circular(26);
+    return Container(
+      width: width,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          // A hairline round the glass, then the wide shadow and the close one.
+          BoxShadow(color: WelcomeColors.ink.withValues(alpha: 0.07), spreadRadius: 0.8),
+          ...WelcomeColors.shadow(alpha: 0.16, blur: 70, dy: 30),
+          ...WelcomeColors.shadow(alpha: 0.06, blur: 14, dy: 4),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(color: Colors.white, width: 1.2),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.white.withValues(alpha: 0.95), Colors.white.withValues(alpha: 0.82)],
+              ),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Under the form: a lock with "Secure sign-in" (it all travels encrypted
+/// and the code is kept scrambled, as the privacy policy says), and the
+/// privacy policy and terms a tap away. On a computer, a soft band across
+/// the card's foot ([band]).
+class _TrustLine extends StatelessWidget {
+  final bool band;
+
+  const _TrustLine({this.band = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    const words = TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w600, fontSize: 12.5);
+    Widget link(String label, LegalDoc doc) => TextButton(
+          onPressed: () => showLegal(context, doc),
+          style: TextButton.styleFrom(
+            foregroundColor: brand.muted,
+            minimumSize: const Size(0, 34),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            textStyle: words,
+          ),
+          child: Text(label),
+        );
+    final row = Row(
+      children: [
+        Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: brand.accent.withValues(alpha: 0.12)),
+          child: Icon(Icons.lock_rounded, size: 12, color: brand.accentText),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: Text('Secure sign-in', overflow: TextOverflow.ellipsis, style: words.copyWith(color: brand.muted))),
+        link('Privacy', LegalDoc.privacy),
+        Text('·', style: words.copyWith(color: brand.muted)),
+        link('Terms', LegalDoc.terms),
+      ],
+    );
+    if (!band) return row;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(36, 8, 30, 8),
+      decoration: BoxDecoration(
+        color: brand.pick(WelcomeColors.pale.withValues(alpha: 0.55), Colors.white.withValues(alpha: 0.025)),
+        border: Border(top: BorderSide(color: brand.pick(WelcomeColors.line, Theme.of(context).dividerColor))),
+      ),
+      child: row,
     );
   }
 }
@@ -833,8 +948,8 @@ class _Steps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // In the light, the Welcome page's tan rules, deep gold numbers and ink words.
     final brand = context.brand;
+    if (brand.isLight) return _glass(context);
     final rule = brand.pick(WelcomeColors.tan, const Color(0xFF2A4790));
     final number = brand.pick(WelcomeColors.goldDeep, brand.highlight);
     final words = brand.pick(WelcomeColors.ink, Colors.white);
@@ -896,18 +1011,93 @@ class _Steps extends StatelessWidget {
               ],
             ),
     );
-    if (!brand.isLight) return steps;
-    // In the light, on a pane of frosted white as the Welcome page's counts,
-    // so the ink words read where the row runs onto the photo.
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.78),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white),
-        boxShadow: WelcomeColors.shadow(alpha: 0.1, blur: 28, dy: 12),
+    return steps;
+  }
+
+  /// In the light, on a pane of frosted glass, so the ink words read where
+  /// the row runs onto the photo: each number in a mint chip over its words,
+  /// hairlines between them, coming in one after another.
+  Widget _glass(BuildContext context) {
+    final divider = Container(width: 1, margin: const EdgeInsets.symmetric(horizontal: 18), color: WelcomeColors.ink.withValues(alpha: 0.08));
+    final items = <Widget>[
+      for (final (i, label) in labels.indexed)
+        FadeSlideIn(
+          delay: Duration(milliseconds: 420 + 90 * i),
+          offset: 8,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Colors.white, WelcomeColors.goldSoft],
+                  ),
+                  border: Border.all(color: WelcomeColors.goldDeep.withValues(alpha: 0.18)),
+                ),
+                child: Text(
+                  '${i + 1}'.padLeft(2, '0'),
+                  style: const TextStyle(color: WelcomeColors.goldDeep, fontSize: 11.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(label, style: const TextStyle(color: WelcomeColors.ink, fontSize: 14.5, height: 1.35, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+    ];
+    Widget row(List<Widget> cells) => IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, cell) in cells.indexed) ...[
+                if (i > 0) divider,
+                Expanded(child: cell),
+              ],
+            ],
+          ),
+        );
+    final radius = BorderRadius.circular(22);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: 140.0 * labels.length + 37 * (labels.length - 1) + 44),
+      child: DecoratedBox(
+        decoration: BoxDecoration(borderRadius: radius, boxShadow: WelcomeColors.shadow(alpha: 0.1, blur: 34, dy: 14)),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1.2),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Colors.white.withValues(alpha: 0.86), Colors.white.withValues(alpha: 0.76)],
+                ),
+              ),
+              child: wide
+                  ? row(items)
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < items.length; i += 2) ...[
+                          if (i > 0) const SizedBox(height: 18),
+                          row([items[i], if (i + 1 < items.length) items[i + 1] else const SizedBox()]),
+                        ],
+                      ],
+                    ),
+            ),
+          ),
+        ),
       ),
-      child: steps,
     );
   }
 }
@@ -947,6 +1137,27 @@ class _BackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // In the light, a disc of frosted white with a green arrow, lifted off the cream and the photo.
+    if (context.brand.isLight) {
+      return DecoratedBox(
+        decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: WelcomeColors.shadow(alpha: 0.14, blur: 18, dy: 6)),
+        child: ClipOval(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            child: Material(
+              color: Colors.white.withValues(alpha: 0.78),
+              shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.95), width: 1.2)),
+              child: IconButton(
+                tooltip: tooltip,
+                color: WelcomeColors.blueText,
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: onPressed,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     // Navy, so it shows on the bright photo.
     return Material(
       color: _navy(context).withValues(alpha: 0.88),
@@ -961,7 +1172,8 @@ class _BackButton extends StatelessWidget {
   }
 }
 
-/// The card's fields: white, with soft borders, orange when typing in them.
+/// The card's fields: white, with soft borders, and a soft glow round the one
+/// being typed in: green in the light, orange in the dark.
 class _AuthInputs extends StatelessWidget {
   final Widget child;
 
@@ -972,8 +1184,10 @@ class _AuthInputs extends StatelessWidget {
     final theme = Theme.of(context);
     final brand = context.brand;
     final dark = theme.brightness == Brightness.dark;
-    OutlineInputBorder outline(Color color, [double width = 1]) =>
-        OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: color, width: width));
+    final radius = BorderRadius.circular(14);
+    // Unlit borders carry no glow, so it grows in and out with the border.
+    InputBorder outline(Color color, {double width = 1, double glow = 0}) =>
+        _GlowBorder(borderRadius: radius, borderSide: BorderSide(color: color, width: width), glow: brand.accent, strength: glow);
     final edge = brand.fieldBorder;
     return Theme(
       data: theme.copyWith(
@@ -985,7 +1199,7 @@ class _AuthInputs extends StatelessWidget {
           contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
           border: outline(edge),
           enabledBorder: outline(edge),
-          focusedBorder: outline(brand.accent, 1.6),
+          focusedBorder: outline(brand.accent, width: 1.6, glow: 1),
           floatingLabelStyle: WidgetStateTextStyle.resolveWith((states) => TextStyle(
                 color: states.contains(WidgetState.error)
                     ? theme.colorScheme.error
@@ -1001,6 +1215,75 @@ class _AuthInputs extends StatelessWidget {
   }
 }
 
+/// A field's rounded outline with a glow of [glow] round it at [strength]
+/// (0 to 1): a soft halo just outside the edge and a faint ring a few
+/// pixels out. The field's own border animation moves between two of them,
+/// so the glow grows in as typing starts and fades as it ends.
+class _GlowBorder extends OutlineInputBorder {
+  final Color glow;
+  final double strength;
+
+  const _GlowBorder({super.borderSide, super.borderRadius, required this.glow, this.strength = 0});
+
+  @override
+  _GlowBorder copyWith({BorderSide? borderSide, BorderRadius? borderRadius, double? gapPadding}) => _GlowBorder(
+      borderSide: borderSide ?? this.borderSide, borderRadius: borderRadius ?? this.borderRadius, glow: glow, strength: strength);
+
+  @override
+  _GlowBorder scale(double t) =>
+      _GlowBorder(borderSide: borderSide.scale(t), borderRadius: borderRadius * t, glow: glow, strength: strength);
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) {
+    if (a is! OutlineInputBorder) return super.lerpFrom(a, t);
+    return _GlowBorder(
+      borderSide: BorderSide.lerp(a.borderSide, borderSide, t),
+      borderRadius: BorderRadius.lerp(a.borderRadius, borderRadius, t)!,
+      glow: glow,
+      strength: (a is _GlowBorder ? a.strength : 0) + (strength - (a is _GlowBorder ? a.strength : 0)) * t,
+    );
+  }
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) {
+    if (b is! OutlineInputBorder) return super.lerpTo(b, t);
+    final end = b is _GlowBorder ? b.strength : 0.0;
+    return _GlowBorder(
+      borderSide: BorderSide.lerp(borderSide, b.borderSide, t),
+      borderRadius: BorderRadius.lerp(borderRadius, b.borderRadius, t)!,
+      glow: glow,
+      strength: strength + (end - strength) * t,
+    );
+  }
+
+  @override
+  void paint(Canvas canvas, Rect rect,
+      {double? gapStart, double gapExtent = 0.0, double gapPercentage = 0.0, TextDirection? textDirection}) {
+    if (strength > 0.01) {
+      final edge = borderRadius.toRRect(rect);
+      // Only outside the field, so its white stays white.
+      canvas.drawRRect(
+          edge,
+          Paint()
+            ..color = glow.withValues(alpha: 0.34 * strength)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 9));
+      canvas.drawRRect(
+          edge.inflate(2.5),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..color = glow.withValues(alpha: 0.12 * strength));
+    }
+    super.paint(canvas, rect, gapStart: gapStart, gapExtent: gapExtent, gapPercentage: gapPercentage, textDirection: textDirection);
+  }
+
+  @override
+  bool operator ==(Object other) => other is _GlowBorder && super == other && other.glow == glow && other.strength == strength;
+
+  @override
+  int get hashCode => Object.hash(super.hashCode, glow, strength);
+}
+
 // ─── The card's parts ─────────────────────────────────────────────────────
 
 /// The page's main action, a spinner while it works: in the light the
@@ -1014,16 +1297,25 @@ class AuthPrimaryButton extends StatelessWidget {
 
   const AuthPrimaryButton({super.key, required this.label, this.icon, this.busy = false, required this.onPressed});
 
+  /// In the light, before it can be pressed: soft mint, the way the green runs.
+  static const _waiting = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [WelcomeColors.pale, WelcomeColors.sand],
+  );
+
   @override
   Widget build(BuildContext context) {
     final accent = context.brand.accent;
     final light = context.brand.isLight;
     final radius = BorderRadius.circular(light ? 27 : 14);
     final ready = busy || onPressed != null;
-    // Faded, flat, while there's nothing to press yet (not while it's
-    // working); a light sweeping across it once the page has arrived.
+    // Flat while there's nothing to press yet (not while it's working): in
+    // the light a soft mint pill with faint green words that fills with the
+    // green once it can be pressed, in the dark faded; a light sweeping
+    // across it once the page has arrived.
     return AnimatedOpacity(
-      opacity: ready ? 1 : 0.5,
+      opacity: ready || light ? 1 : 0.5,
       duration: Motion.of(context, Motion.hover),
       child: Pressable(
         enabled: !busy && onPressed != null,
@@ -1034,10 +1326,12 @@ class AuthPrimaryButton extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: radius,
               gradient: light
-                  ? WelcomeColors.brand
+                  ? (ready ? WelcomeColors.brand : _waiting)
                   : LinearGradient(colors: [context.brand.themedShade(const Color(0xFFFF8A3D)), accent]),
-              // A fine light edge in the light, as the panel's mark has.
-              border: light ? Border.all(color: Colors.white.withValues(alpha: 0.14)) : null,
+              // A fine light edge in the light, as the panel's mark has; a soft green one while waiting.
+              border: light
+                  ? Border.all(color: ready ? Colors.white.withValues(alpha: 0.14) : WelcomeColors.fieldLine.withValues(alpha: 0.7))
+                  : null,
               boxShadow: [
                 BoxShadow(
                   color: (light ? WelcomeColors.blue : accent).withValues(alpha: ready ? (light ? 0.3 : 0.38) : 0),
@@ -1053,7 +1347,8 @@ class AuthPrimaryButton extends StatelessWidget {
                 backgroundColor: Colors.transparent,
                 disabledBackgroundColor: Colors.transparent,
                 foregroundColor: Colors.white,
-                disabledForegroundColor: Colors.white.withValues(alpha: 0.85),
+                disabledForegroundColor:
+                    light && !ready ? WelcomeColors.blueText.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.85),
                 shadowColor: Colors.transparent,
                 minimumSize: const Size.fromHeight(54),
                 shape: RoundedRectangleBorder(borderRadius: radius),

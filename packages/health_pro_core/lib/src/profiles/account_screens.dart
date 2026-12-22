@@ -118,7 +118,7 @@ class _Heading extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: ink.heading, height: 1.2)),
+          Text(title, style: TextStyle(fontFamily: displayFont, fontSize: 24, fontWeight: FontWeight.w800, color: ink.heading, height: 1.2)),
           const SizedBox(height: 4),
           Text(note, style: TextStyle(color: context.brand.muted, fontSize: 14.5)),
         ],

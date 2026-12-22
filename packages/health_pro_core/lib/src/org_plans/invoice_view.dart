@@ -150,7 +150,7 @@ class InvoicePaper extends StatelessWidget {
             ),
             if (from.issuerName != 'Health Pro') ...[
               const SizedBox(height: 12),
-              Text(from.issuerName, style: const TextStyle(color: _ink, fontSize: 19, fontWeight: FontWeight.w800)),
+              Text(from.issuerName, style: const TextStyle(color: _ink, fontFamily: displayFont, fontSize: 19, fontWeight: FontWeight.w800)),
             ],
             if (contact.isNotEmpty) ...[
               const SizedBox(height: 6),
@@ -186,7 +186,7 @@ class InvoicePaper extends StatelessWidget {
                 textBaseline: TextBaseline.alphabetic,
                 children: [
                   Expanded(child: Text(invoiceAmountLabel(i), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
-                  Text(formatChetrum(i.amount), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                  Text(formatChetrum(i.amount), style: const TextStyle(fontFamily: displayFont, fontSize: 22, fontWeight: FontWeight.w900)),
                 ],
               ),
             ),

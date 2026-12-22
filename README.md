@@ -210,7 +210,7 @@ Folded (a computer), the menu is icons and a service's icon opens its pages besi
 
 ### Design system (health_pro_core)
 
-- **Type and colour**: Plus Jakarta Sans everywhere (`brandFont`, through the theme); `BrandColors` (navy, orange, blue, green...) through `context.brand`, light and dark. The light theme (the default on every device) is the Welcome page's look everywhere (`WelcomeColors`: cream, the new logo's navy, its cross's blue, gold highlights, pill buttons); light-only colours go through `LightColors` / `Brand.pick(light, dark)`.
+- **Type and colour**: Inter everywhere (`brandFont`, through the theme), Inter Display for headings and big figures (`displayFont`); `BrandColors` (navy, orange, blue, green...) through `context.brand`, light and dark. The light theme (the default on every device) is the Welcome page's look everywhere (`WelcomeColors`: cream, the new logo's navy, its cross's blue, gold highlights, pill buttons); light-only colours go through `LightColors` / `Brand.pick(light, dark)`.
 - **Dashboard kit** (`dashboard_kit.dart`): `ConsoleCard`, `ConsoleKpi` (numbers count up), `ConsoleLineChart` (draws itself in), `ConsoleBarChart` (bars grow in; tap and tooltips), `ConsoleRing` (sweeps round), `ConsoleShareRow`, `ConsoleRangePicker`.
 - **Motion** (`motion.dart`): `AnimatedCount`, `HoverLift` (cards rise under the mouse), `FadeSlideIn` / `staggered` (cards arrive one after another), `LoadingSkeleton` (the shape of the page, shimmering, instead of a spinner; `AsyncValueView` uses it). Pages fade and rise in (`SoftRiseTransitionsBuilder`). It all stands still when the device asks for less motion.
 - **Feedback**: `runAction` / `showFeedback` show a tick or a warning in a floating bar; `EmptyState` says what to do next.

@@ -75,7 +75,7 @@ class AppDialog extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontFamily: brandFont, fontSize: 19, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: ink.heading),
+                    fontFamily: displayFont, fontSize: 19, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -0.1, color: ink.heading),
                 child: title!,
               ),
             if (subtitle != null) ...[

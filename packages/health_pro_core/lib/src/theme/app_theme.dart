@@ -127,29 +127,30 @@ abstract final class AppTheme {
     bool on(Set<WidgetState> states) => states.contains(WidgetState.selected);
     // Bar icons a little quieter than the title, in the light.
     const barIcons = IconThemeData(color: Color(0xFF4F5566));
-    // Fewer, calmer weights read as finished: headings bold (700) and drawn a
-    // little tighter as they grow, body text at the font's own spacing
-    // (Material's +0.25 to +0.5 left Plus Jakarta Sans airy), labels semibold.
+    // Fewer, calmer weights read as finished: headings bold (700) in Inter
+    // Display and drawn a little tighter as they grow, body text a touch
+    // tighter as Inter's own guide sets it (Material's +0.25 to +0.5 reads
+    // airy), labels semibold.
     TextStyle? heading(TextStyle? style, double tracking) =>
-        style?.copyWith(fontWeight: FontWeight.w700, letterSpacing: tracking, height: 1.2);
+        style?.copyWith(fontFamily: displayFont, fontWeight: FontWeight.w700, letterSpacing: tracking, height: 1.2);
     final type = base.textTheme;
     const buttonText = TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w600, fontSize: 15, letterSpacing: 0.1);
     // The Welcome page's pills for buttons and chips, in the light.
     final OutlinedBorder buttonShape = light ? const StadiumBorder() : RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
     return base.copyWith(
       textTheme: type.copyWith(
-        displayLarge: heading(type.displayLarge, -1.2),
-        displayMedium: heading(type.displayMedium, -1),
-        displaySmall: heading(type.displaySmall, -0.8),
-        headlineLarge: heading(type.headlineLarge, -0.6),
-        headlineMedium: heading(type.headlineMedium, -0.5),
-        headlineSmall: heading(type.headlineSmall, -0.4),
-        titleLarge: heading(type.titleLarge, -0.3),
+        displayLarge: heading(type.displayLarge, -0.6),
+        displayMedium: heading(type.displayMedium, -0.5),
+        displaySmall: heading(type.displaySmall, -0.4),
+        headlineLarge: heading(type.headlineLarge, -0.3),
+        headlineMedium: heading(type.headlineMedium, -0.25),
+        headlineSmall: heading(type.headlineSmall, -0.2),
+        titleLarge: heading(type.titleLarge, -0.15),
         titleMedium: type.titleMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.1),
         titleSmall: type.titleSmall?.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0),
-        bodyLarge: type.bodyLarge?.copyWith(letterSpacing: 0),
-        bodyMedium: type.bodyMedium?.copyWith(letterSpacing: 0),
-        bodySmall: type.bodySmall?.copyWith(letterSpacing: 0.1),
+        bodyLarge: type.bodyLarge?.copyWith(letterSpacing: -0.15),
+        bodyMedium: type.bodyMedium?.copyWith(letterSpacing: -0.08),
+        bodySmall: type.bodySmall?.copyWith(letterSpacing: 0),
         labelLarge: type.labelLarge?.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.1),
         labelMedium: type.labelMedium?.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.2),
       ),
@@ -162,7 +163,7 @@ abstract final class AppTheme {
         foregroundColor: colors.onSurface,
         iconTheme: light ? barIcons : null,
         actionsIconTheme: light ? barIcons : null,
-        titleTextStyle: heading(type.titleLarge, -0.3)?.copyWith(color: colors.onSurface),
+        titleTextStyle: heading(type.titleLarge, -0.15)?.copyWith(color: colors.onSurface),
       ),
       cardTheme: CardThemeData(
         color: brand.card,

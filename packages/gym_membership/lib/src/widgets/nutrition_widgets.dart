@@ -308,7 +308,7 @@ class DietMealsView extends StatelessWidget {
             const SizedBox(height: 2),
             Text.rich(
               TextSpan(children: [
-                TextSpan(text: shown, style: TextStyle(color: brand.ink, fontSize: 18, fontWeight: FontWeight.w800, fontFeatures: figures)),
+                TextSpan(text: shown, style: TextStyle(color: brand.ink, fontFamily: displayFont, fontSize: 18, fontWeight: FontWeight.w800, fontFeatures: figures)),
                 TextSpan(
                   text: aim == null ? ' $unit' : ' of ${unit == 'kcal' ? thousands(aim) : aim} $unit',
                   style: TextStyle(color: brand.muted, fontSize: 13, fontFeatures: figures),

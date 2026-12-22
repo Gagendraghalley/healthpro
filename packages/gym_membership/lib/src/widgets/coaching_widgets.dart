@@ -88,7 +88,7 @@ class _MemberProgressState extends ConsumerState<MemberProgress> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(label, style: TextStyle(color: brand.muted, fontSize: 12.5)),
-            Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: color ?? brand.ink)),
+            Text(value, style: TextStyle(fontFamily: displayFont, fontSize: 20, fontWeight: FontWeight.w800, color: color ?? brand.ink)),
             if (note != null) Text(note, style: TextStyle(color: color ?? brand.muted, fontSize: 12.5)),
           ],
         ),

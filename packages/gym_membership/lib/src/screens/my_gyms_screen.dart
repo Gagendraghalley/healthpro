@@ -629,7 +629,7 @@ class _MyGymsBody extends StatelessWidget {
               Expanded(
                 child: Text(
                   'My services',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink.heading, letterSpacing: -0.2),
+                  style: TextStyle(fontFamily: displayFont, fontSize: 18, fontWeight: FontWeight.w800, color: ink.heading, letterSpacing: -0.1),
                 ),
               ),
               if (!owner) ConsoleLink(label: 'Services', onPressed: () => context.go(GymRoutes.gyms)),
@@ -958,6 +958,7 @@ class _JoinStep extends StatelessWidget {
             child: Text(
               '0$number',
               style: TextStyle(
+                fontFamily: displayFont,
                 fontSize: 46,
                 fontWeight: FontWeight.w800,
                 height: 1,

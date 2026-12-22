@@ -243,11 +243,12 @@ class ConsoleKpi extends StatelessWidget {
     final radius = BorderRadius.circular(20);
     // Bold, drawn tight, figures all one width so a count doesn't jiggle.
     final numberStyle = TextStyle(
+        fontFamily: displayFont,
         fontSize: 30,
         fontWeight: FontWeight.w700,
         color: ink.heading,
         height: 1.05,
-        letterSpacing: -0.9,
+        letterSpacing: -0.45,
         fontFeatures: const [FontFeature.tabularFigures()]);
     return DecoratedBox(
       decoration: BoxDecoration(borderRadius: radius, boxShadow: ink.shadow),

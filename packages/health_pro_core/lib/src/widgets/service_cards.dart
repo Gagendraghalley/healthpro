@@ -126,11 +126,12 @@ class ServiceStat extends StatelessWidget {
               value: value,
               format: format ?? AnimatedCount.whole,
               style: TextStyle(
+                  fontFamily: displayFont,
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
                   color: context.colors.onSurface,
                   height: 1.15,
-                  letterSpacing: -0.4,
+                  letterSpacing: -0.2,
                   fontFeatures: const [FontFeature.tabularFigures()]),
             ),
           ),

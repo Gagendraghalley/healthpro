@@ -244,7 +244,7 @@ class _CounterState extends ConsumerState<_Counter> {
                             PosEyebrow('COUNTER LOCKED', color: PosDisplay.soft(context)),
                             const SizedBox(height: 4),
                             Text("Your cash drawer isn't open",
-                                style: TextStyle(fontSize: 22, height: 1.2, fontWeight: FontWeight.w800, color: PosDisplay.strong(context))),
+                                style: TextStyle(fontFamily: displayFont, fontSize: 22, height: 1.2, fontWeight: FontWeight.w800, color: PosDisplay.strong(context))),
                           ]),
                         ),
                       ]),
@@ -928,7 +928,8 @@ class _TicketState extends State<_Ticket> {
               child: Text(formatNu(cart.total),
                   maxLines: 1,
                   style: TextStyle(
-                      fontSize: 26, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -0.6, color: strong, fontFeatures: figures)),
+                      fontFamily: displayFont,
+                      fontSize: 26, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: strong, fontFeatures: figures)),
             ),
           ),
         ]);
@@ -976,7 +977,7 @@ class _TicketState extends State<_Ticket> {
               ],
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text('Current sale', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: ink.heading)),
+                  Text('Current sale', style: TextStyle(fontFamily: displayFont, fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.15, color: ink.heading)),
                   const SizedBox(height: 1),
                   Text(cart.isEmpty ? 'Nothing rung up yet' : '${cart.count} ${cart.count == 1 ? 'item' : 'items'}',
                       style: TextStyle(fontSize: 12.5, color: brand.muted)),
@@ -1596,7 +1597,7 @@ class _PayDialogState extends State<_PayDialog> {
     final header = Row(children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text('Take payment', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: ink.heading)),
+          Text('Take payment', style: TextStyle(fontFamily: displayFont, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: ink.heading)),
           if (wide) Text('Choose how they pay, then complete the sale.', style: TextStyle(fontSize: 13, color: brand.muted)),
         ]),
       ),
@@ -1706,7 +1707,7 @@ class _PayDialogState extends State<_PayDialog> {
         alignment: Alignment.centerLeft,
         child: Text(formatNu(_total),
             maxLines: 1,
-            style: TextStyle(fontSize: 46, height: 1.05, fontWeight: FontWeight.w700, letterSpacing: -1.4, color: strong, fontFeatures: figures)),
+            style: TextStyle(fontFamily: displayFont, fontSize: 46, height: 1.05, fontWeight: FontWeight.w700, letterSpacing: -0.7, color: strong, fontFeatures: figures)),
       ),
       const SizedBox(height: 6),
       Text(_itemsNote, style: TextStyle(color: soft, fontFeatures: figures)),
@@ -1765,9 +1766,10 @@ class _PayDialogState extends State<_PayDialog> {
         const SizedBox(width: 12),
         Text(formatNu(_total),
             style: TextStyle(
+                fontFamily: displayFont,
                 fontSize: 30,
                 fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
+                letterSpacing: -0.25,
                 color: PosDisplay.strong(context),
                 fontFeatures: const [FontFeature.tabularFigures()])),
       ]),
@@ -1861,9 +1863,10 @@ class _PayDialogState extends State<_PayDialog> {
                 ),
                 Text(formatNu((cash - _total).abs()),
                     style: TextStyle(
+                        fontFamily: displayFont,
                         fontSize: 26,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
+                        letterSpacing: -0.25,
                         color: brand.readable(tone),
                         fontFeatures: const [FontFeature.tabularFigures()])),
               ]),
@@ -2099,6 +2102,7 @@ class _Keypad extends StatelessWidget {
                     ? Tooltip(message: 'Back a digit (hold to clear)', child: Icon(Icons.backspace_outlined, color: brand.danger))
                     : Text(k,
                         style: TextStyle(
+                            fontFamily: displayFont,
                             fontSize: 22, fontWeight: FontWeight.w700, color: ink.heading, fontFeatures: const [FontFeature.tabularFigures()])),
               ),
             ),
@@ -2193,7 +2197,7 @@ class _CustomLineDialogState extends State<_CustomLineDialog> {
               keyboardType: TextInputType.number,
               textAlign: TextAlign.center,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()]),
+              style: const TextStyle(fontFamily: displayFont, fontSize: 20, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()]),
               onChanged: (_) => setState(() {}),
               onFieldSubmitted: (_) => _add(),
               decoration: InputDecoration(

@@ -65,7 +65,7 @@ class PaymentQrCard extends StatelessWidget {
                         color: ink,
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        fontFamily: brandFont)),
+                        fontFamily: displayFont)),
               ],
             ],
           ),

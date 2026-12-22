@@ -207,7 +207,7 @@ class RegisteredMemberCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(member.fullName,
-                          maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19)),
+                          maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontFamily: displayFont, fontSize: 19)),
                       const SizedBox(height: 4),
                       Text(package, style: TextStyle(color: white.withValues(alpha: 0.8), fontSize: 13)),
                     ],

@@ -91,13 +91,25 @@ Finder inMenu(String text) => find.descendant(of: find.byType(PlatformSidebar), 
 bool selected(WidgetTester tester, String label) =>
     tester.widget<SideNavTile>(find.ancestor(of: inMenu(label), matching: find.byType(SideNavTile))).selected;
 
+/// A space in the menu's rail, by its full name (its tooltip).
+Finder inRail(String name) => find.descendant(of: find.byType(PlatformSidebar), matching: find.byTooltip(name));
+
 void main() {
   const shop = _Service('shop', 'Shop');
   const cafe = _Service('cafe', 'Cafe');
 
-  testWidgets('the super admin: the platform, then each service, then Administration', (tester) async {
+  testWidgets('the super admin: Home, then each service, then Administration, down the rail', (tester) async {
     await showShell(tester, const [shop, _Service('cafe', 'Cafe', setUp: false)], team: true);
-    for (final label in ['Overview', 'Modules', 'SERVICES', 'Shop', 'Cafe', 'ADMINISTRATION']) {
+    final rail = ['Home', 'Shop', 'Cafe', 'Health Pro admin'];
+    for (final name in rail) {
+      expect(inRail(name), findsOneWidget, reason: name);
+    }
+    for (var i = 1; i < rail.length; i++) {
+      expect(tester.getCenter(inRail(rail[i - 1])).dy, lessThan(tester.getCenter(inRail(rail[i])).dy), reason: rail[i]);
+    }
+    expect(inMenu('Admin'), findsOneWidget, reason: 'Administration, short under its icon');
+    // On Overview, Home is the space open: its pages beside the rail.
+    for (final label in ['Overview', 'Modules']) {
       expect(inMenu(label), findsOneWidget, reason: label);
     }
     expect(inMenu('My dashboard'), findsNothing, reason: 'not in the menu');
@@ -114,9 +126,9 @@ void main() {
     }
     expect(inMenu('My dashboard'), findsNothing, reason: 'not in the menu');
     expect(inMenu('Notifications'), findsNothing, reason: 'the bell at the top');
-    expect(inMenu('Shop'), findsOneWidget, reason: 'a service they work in');
-    expect(inMenu('Cafe'), findsNothing, reason: 'one they could only start');
-    expect(inMenu('ADMINISTRATION'), findsNothing, reason: 'not on the team');
+    expect(inRail('Shop'), findsOneWidget, reason: 'a service they work in');
+    expect(inRail('Cafe'), findsNothing, reason: 'one they could only start');
+    expect(inRail('Health Pro admin'), findsNothing, reason: 'not on the team');
   });
 
   testWidgets('visitors get the page alone', (tester) async {
@@ -137,30 +149,34 @@ void main() {
     expect(find.text('New'), findsNothing);
   });
 
-  testWidgets("the page's service starts open, its page marked; the others closed; it follows the page", (tester) async {
-    await showShell(tester, const [shop, cafe], at: '/cafe/orders');
-    expect(inMenu('Cafe orders'), findsOneWidget, reason: 'open with its page');
-    await tester.tap(inMenu('Cafe'));
-    await tester.pumpAndSettle();
-    expect(inMenu('Cafe orders'), findsNothing, reason: 'closed by hand');
-    await tester.tap(inMenu('Cafe'));
-    // Its lines come in one after another.
+  testWidgets("the page's service is the one raised, its pages beside the rail; choosing another goes to its first page",
+      (tester) async {
+    final router = await showShell(tester, const [shop, cafe], at: '/cafe/orders');
+    expect(inMenu('Cafe orders'), findsOneWidget, reason: 'open with its page, its group too');
+    expect(selected(tester, 'Cafe orders'), isTrue);
+    expect(selected(tester, 'Cafe home'), isFalse, reason: 'exact: the home is only its own page');
+    expect(inMenu('Shop orders'), findsNothing, reason: "another service's pages aren't listed");
+    // The page knows its service: its name over the title, its shortcuts.
+    expect(find.text('Cafe'), findsWidgets);
+    expect(find.text('New'), findsOneWidget);
+
+    await tester.tap(inRail('Shop'));
+    // The knob glides to it and its lines come in one after another.
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 40));
       expect(tester.takeException(), isNull);
     }
     await tester.pumpAndSettle();
-    expect(selected(tester, 'Cafe orders'), isTrue);
-    expect(selected(tester, 'Cafe home'), isFalse, reason: 'exact: the home is only its own page');
-    expect(inMenu('Shop orders'), findsNothing, reason: 'folded away, not just hidden');
-    // The page knows its service: its name over the title, its shortcuts.
-    expect(find.text('Cafe'), findsWidgets);
-    expect(find.text('New'), findsOneWidget);
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/shop');
+    expect(selected(tester, 'Shop home'), isTrue);
+    expect(inMenu('Cafe home'), findsNothing, reason: 'gone, not just hidden');
 
-    // Once opened, going to another of its pages keeps it open.
-    await tester.tap(inMenu('Cafe home'));
+    // Going to another of its pages keeps it open.
+    await tester.tap(inMenu('Work'));
     await tester.pumpAndSettle();
-    expect(selected(tester, 'Cafe home'), isTrue);
+    await tester.tap(inMenu('Shop orders'));
+    await tester.pumpAndSettle();
+    expect(selected(tester, 'Shop orders'), isTrue);
   });
 
   testWidgets('a service opens from its line, and the one open closes', (tester) async {
@@ -178,17 +194,20 @@ void main() {
     expect(selected(tester, 'Shop orders'), isTrue);
   });
 
-  testWidgets('twenty services stay one short list, with a box to find one', (tester) async {
+  testWidgets('twenty services: as many as fit in the rail, the rest under More, the open one always shown', (tester) async {
     final many = [for (var i = 1; i <= 20; i++) _Service('s$i', 'Service $i')];
-    await showShell(tester, many, at: '/s7/orders');
-    expect(find.text('20'), findsOneWidget, reason: 'how many, by the heading');
-    expect(inMenu('Service 7 orders'), findsOneWidget, reason: 'open with its page');
+    final router = await showShell(tester, many, at: '/s17/orders');
+    expect(inRail('Service 17'), findsOneWidget, reason: 'open with its page, brought into the rail');
+    expect(inRail('Service 18'), findsNothing, reason: 'under More');
+    expect(inMenu('Service 17 orders'), findsOneWidget);
     expect(find.descendant(of: find.byType(PlatformSidebar), matching: find.textContaining('orders')), findsOneWidget,
         reason: "only the open service's pages");
-    await tester.enterText(find.widgetWithText(TextField, 'Find a service'), 'service 1');
+    await tester.tap(find.byTooltip('More services'));
     await tester.pumpAndSettle();
-    expect(inMenu('Service 12'), findsOneWidget);
-    expect(inMenu('Service 7'), findsNothing);
+    await tester.tap(find.text('Service 18').last);
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/s18');
+    expect(inRail('Service 18'), findsOneWidget);
   });
 
   testWidgets('folded, the menu is icons; a service opens its pages beside it', (tester) async {
@@ -209,7 +228,8 @@ void main() {
 
   testWidgets("the Health Pro team get Administration, as a section like a service's", (tester) async {
     await showShell(tester, const [shop], at: '/admin', team: true);
-    expect(inMenu('ADMINISTRATION'), findsOneWidget);
+    expect(inRail('Health Pro admin'), findsOneWidget);
+    expect(inMenu('Health Pro admin'), findsOneWidget, reason: 'its name over its pages');
     expect(selected(tester, 'Admin home'), isTrue, reason: 'open with its page');
     expect(inMenu('Users'), findsOneWidget);
   });
@@ -256,6 +276,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Page /shop/orders'), findsOneWidget);
     expect(find.byType(PlatformSidebar), findsNothing, reason: 'the drawer closed');
+  });
+
+  testWidgets("in the phone's drawer, choosing a space keeps the drawer open on its pages", (tester) async {
+    final router = await showShell(tester, const [shop, cafe], at: '/shop', size: const Size(390, 844));
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    expect(inRail('Shop'), findsOneWidget);
+    await tester.tap(inRail('Cafe'));
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/cafe');
+    expect(inMenu('Cafe home'), findsOneWidget, reason: 'still open, on its pages');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a page in the frame on a phone opens the menu from its bar', (tester) async {
