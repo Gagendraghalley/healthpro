@@ -38,29 +38,29 @@ void main() {
   final moon = find.byIcon(Icons.dark_mode_rounded);
   final sun = find.byIcon(Icons.light_mode_rounded);
 
-  testWidgets('one button, one icon at a time: the sun by day, the moon at night; each press switches', (tester) async {
+  testWidgets('one button, one icon at a time, the mode a press brings: the moon by day, the sun at night', (tester) async {
     final container = await show(tester, ThemeMode.light);
     await tester.pumpAndSettle();
     expect(dark(tester), isFalse);
-    expect(sun, findsOneWidget);
-    expect(moon, findsNothing);
+    expect(moon, findsOneWidget);
+    expect(sun, findsNothing);
 
     await tester.tap(find.bySemanticsLabel('Dark mode'));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(sun, findsOneWidget, reason: 'mid-switch the sun is on its way out');
-    expect(moon, findsOneWidget);
+    expect(moon, findsOneWidget, reason: 'mid-switch the moon is on its way out');
+    expect(sun, findsOneWidget);
     await tester.pumpAndSettle();
     expect(container.read(themeModeProvider), ThemeMode.dark);
     expect(dark(tester), isTrue);
-    expect(moon, findsOneWidget);
-    expect(sun, findsNothing);
+    expect(sun, findsOneWidget);
+    expect(moon, findsNothing);
 
     await tester.tap(find.bySemanticsLabel('Dark mode'));
     await tester.pumpAndSettle();
     expect(container.read(themeModeProvider), ThemeMode.light);
     expect(dark(tester), isFalse);
-    expect(sun, findsOneWidget);
-    expect(moon, findsNothing);
+    expect(moon, findsOneWidget);
+    expect(sun, findsNothing);
   });
 
   testWidgets('under Auto it shows what the phone shows', (tester) async {
@@ -79,8 +79,8 @@ void main() {
     await container.read(themeModeProvider.notifier).set(ThemeMode.dark);
     await tester.pumpAndSettle();
     expect(dark(tester), isTrue);
-    expect(moon, findsOneWidget);
-    expect(sun, findsNothing);
+    expect(sun, findsOneWidget);
+    expect(moon, findsNothing);
   });
 
   testWidgets('in the app the new theme sweeps across from the button, then the picture of the old page goes',

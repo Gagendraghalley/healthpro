@@ -676,7 +676,7 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   with their role there, the first three then "and N more"), then Account and Sign out. Light/Dark is the switch at
   the side.
 - **Light/Dark**: one small frosted round button at the right edge, half way down (`ThemeSideSwitch` in
-  `theme_mode.dart`): one icon at a time, the sun by day and the moon at night; each press switches, the icon
+  `theme_mode.dart`): one icon at a time, the mode a press brings (the moon by day, the sun at night); each press switches, the icon
   sinking out as the other drops in. Pressed, the new theme sweeps across the whole app from the button
   (`ThemeReveal` in `theme_reveal.dart`, round HealthProApp): the dark grows out of it as a great soft-edged round
   with gold light on its edge, the light it covers dimming; back to light, the dark draws in again to the button.

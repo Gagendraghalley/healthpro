@@ -179,11 +179,11 @@ class ReduceMotionController extends Notifier<bool> {
 }
 
 /// Light or dark at the side of the page: one frosted-glass button standing on
-/// the right edge half way down, showing the mode that's on (a gold sun by day,
-/// a silver moon at night) on a polished round. Pressed, it switches: the icon
+/// the right edge half way down, showing the mode a press brings (a silver moon
+/// by day, a gold sun at night) on a polished round. Pressed, it switches: the icon
 /// showing sinks out of the round as the other drops in spinning (the sun half a
-/// turn, the moon swinging in with two sparkles), the round turns from charcoal
-/// (day) to indigo (night) with a little pop, and a ring of its light spreads
+/// turn, the moon swinging in with two sparkles), the round turns between indigo
+/// (moon) and charcoal (sun) with a little pop, and a ring of its light spreads
 /// round it. It slides in from the edge as the page opens and lifts under the
 /// mouse, with what a press does beside it. Everything stands still with Reduce
 /// motion. In the app's frame (PlatformShell), on the visitors' pages (AppPage)
@@ -221,7 +221,7 @@ class _ThemeSideSwitchState extends ConsumerState<ThemeSideSwitch> with TickerPr
   late final _flip = AnimationController(vsync: this, duration: const Duration(milliseconds: 640), value: 1);
   late final _intro = AnimationController(vsync: this, duration: const Duration(milliseconds: 750));
 
-  /// The mode showing: the moon (dark) or the sun. Null until first built.
+  /// The mode on (dark or light); the icon shows the other. Null until first built.
   bool? _dark;
 
   bool _hover = false;
@@ -332,28 +332,29 @@ class _ThemeSideSwitchState extends ConsumerState<ThemeSideSwitch> with TickerPr
       builder: (context, _) {
         final t = _flip.value;
         final moving = !still && t < 1;
-        final dark = _dark!;
+        // The icon shown is the mode a press brings: the moon by day, the sun at night.
+        final moon = !_dark!;
         // How much of the day the round shows: 1 the sun's charcoal, 0 the moon's indigo.
         final e = Curves.easeOutCubic.transform(t);
-        final day = (dark ? 1 - e : e).clamp(0.0, 1.0);
+        final day = (moon ? 1 - e : e).clamp(0.0, 1.0);
         final glow = Color.lerp(_nightGlow, _dayGlow, day)!;
         // The one coming drops in from the top, spinning; the one going sinks away below.
         final come = moving ? Curves.easeOutBack.transform(const Interval(0.18, 1).transform(t)) : 1.0;
         final go = moving ? Curves.easeInCubic.transform(const Interval(0, 0.5).transform(t)) : 1.0;
         final sparkle = moving ? Curves.easeOutBack.transform(const Interval(0.6, 1).transform(t)) : 1.0;
-        final turns = dark ? -0.16 : -0.5;
+        final turns = moon ? -0.16 : -0.5;
         final coming = Opacity(
           opacity: come.clamp(0.0, 1.0),
           child: Transform.translate(
             offset: Offset(0, -_round * 0.75 * (1 - come)),
-            child: Transform.rotate(angle: turns * (1 - come) * 2 * math.pi, child: _glyph(dark, sparkle: sparkle)),
+            child: Transform.rotate(angle: turns * (1 - come) * 2 * math.pi, child: _glyph(moon, sparkle: sparkle)),
           ),
         );
         final going = Opacity(
           opacity: (1 - go).clamp(0.0, 1.0),
           child: Transform.translate(
             offset: Offset(0, _round * 0.75 * go),
-            child: Transform.rotate(angle: 0.25 * go * 2 * math.pi, child: _glyph(!dark, sparkle: 0)),
+            child: Transform.rotate(angle: 0.25 * go * 2 * math.pi, child: _glyph(!moon, sparkle: 0)),
           ),
         );
         // A little pop as it switches.
@@ -450,7 +451,7 @@ class _ThemeSideSwitchState extends ConsumerState<ThemeSideSwitch> with TickerPr
               height: size,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: (_dark! ? _nightGlow : _dayGlow).withValues(alpha: 0.55 * (1 - r)), width: 1.6),
+                border: Border.all(color: (_dark! ? _dayGlow : _nightGlow).withValues(alpha: 0.55 * (1 - r)), width: 1.6),
               ),
             ),
           ),
