@@ -129,9 +129,9 @@ class ClassWeek extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (days.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Text('No classes in the next 7 days.', style: TextStyle(color: brand.muted)),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 6),
+            child: EmptyNote(icon: Icons.event_available_rounded, art: Art3D.calendar, message: 'No classes in the next 7 days.'),
           )
         else
           for (final (i, day) in days.entries.indexed) ...[

@@ -173,7 +173,7 @@ class _OpenShiftDialogState extends ConsumerState<_OpenShiftDialog> {
       return;
     }
     if (!mounted) return;
-    messenger.showSnackBar(feedbackBar('Cash drawer open'));
+    messenger.showSnackBar(feedbackBar('Cash drawer open', color: feedbackDone(context)));
     refreshSales(ref, widget.venueId);
     Navigator.pop(context, true);
   }
@@ -1143,7 +1143,8 @@ class _WhatsAppNumberDialogState extends State<_WhatsAppNumberDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.chat_outlined,
       title: const Text('Send the receipt on WhatsApp'),
       content: SizedBox(
         width: 360,

@@ -7,6 +7,7 @@ import '../access/user_screens.dart' show VenueRoleField;
 import '../auth/auth_repository.dart';
 import '../theme/brand.dart';
 import '../utils/validators.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
@@ -291,7 +292,8 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.person_add_alt_1_outlined,
       title: const Text('Add staff'),
       content: SizedBox(
         width: 440,
@@ -383,7 +385,8 @@ class _RoleDialogState extends State<_RoleDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.badge_outlined,
       title: Text("${widget.name}'s role"),
       content: SizedBox(
         width: 420,

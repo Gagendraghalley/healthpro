@@ -331,15 +331,6 @@ class ConsoleKpi extends StatelessWidget {
   }
 }
 
-/// [color] as the theme shows it: the brand's orange becomes their main
-/// colour, and the brand's blue the light theme's own deep colour (navy, or
-/// the one picked under Account -> Appearance); any other stays itself.
-Color themeTone(BuildContext context, Color color) {
-  final brand = context.brand;
-  if (color == BrandColors.blue) return brand.pick(Theme.of(context).colorScheme.primary, BrandColors.blue);
-  return brand.themed(color);
-}
-
 /// The [i]th colour of a chart of several parts (a package mix): the
 /// theme's main colour, its deep colour, a lighter step of each, then green
 /// and amber; round again after six.
@@ -369,6 +360,7 @@ class ToneBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = ConsoleInk.of(context).dark;
+    final color = themeTone(context, this.color);
     return Container(
       width: size,
       height: size,

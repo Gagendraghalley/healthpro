@@ -321,10 +321,10 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
                   for (final c in list.take(40))
                     ListTile(
                       leading: CircleAvatar(
-                        backgroundColor: BrandColors.green.withValues(alpha: 0.12),
+                        backgroundColor: themeTone(context, BrandColors.green).withValues(alpha: 0.12),
                         child: Text(
                           (c.memberName ?? 'M').trim().isEmpty ? 'M' : (c.memberName ?? 'M').trim()[0].toUpperCase(),
-                          style: const TextStyle(color: BrandColors.green, fontWeight: FontWeight.w800),
+                          style: TextStyle(color: themeTone(context, BrandColors.green), fontWeight: FontWeight.w800),
                         ),
                       ),
                       title: Text(c.memberName ?? 'Member', maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -652,7 +652,10 @@ class _Outcome extends StatelessWidget {
   final IconData icon;
   final Color color;
 
-  const _Outcome({required this.text, required this.icon, required this.color});
+  /// In the icon's place: a let-in's [SuccessBurst].
+  final Widget? mark;
+
+  const _Outcome({required this.text, required this.icon, required this.color, this.mark});
 
   @override
   Widget build(BuildContext context) {
@@ -660,7 +663,7 @@ class _Outcome extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 22),
+          mark ?? Icon(icon, color: color, size: 22),
           const SizedBox(width: 8),
           Flexible(
             child: Text(text, style: TextStyle(color: context.brand.readable(color), fontWeight: FontWeight.w800, letterSpacing: 1.2)),
@@ -690,7 +693,12 @@ class _ResultCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Outcome(text: 'CHECKED IN · ${formatTime(at)}', icon: Icons.check_circle_rounded, color: brand.success),
+            _Outcome(
+              text: 'CHECKED IN · ${formatTime(at)}',
+              icon: Icons.check_circle_rounded,
+              color: brand.success,
+              mark: const SuccessBurst(size: 26),
+            ),
             Row(
               children: [
                 if (result.gymMemberId != null)

@@ -169,9 +169,13 @@ class _Banner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: success.withValues(alpha: 0.1),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [success.withValues(alpha: 0.15), success.withValues(alpha: 0.04)],
+        ),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: success.withValues(alpha: 0.35)),
+        border: Border.all(color: success.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -179,15 +183,8 @@ class _Banner extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               MemberPhoto(path: member.photoPath, name: member.fullName, size: 72),
-              Positioned(
-                right: -6,
-                bottom: -6,
-                child: Container(
-                  decoration: BoxDecoration(color: success, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                  padding: const EdgeInsets.all(3),
-                  child: const Icon(Icons.check_rounded, color: Colors.white, size: 18),
-                ),
-              ),
+              // That it worked: the tick bursts in on the photo.
+              const Positioned(right: -8, bottom: -8, child: SuccessBurst(size: 30)),
             ],
           ),
           const SizedBox(width: 18),

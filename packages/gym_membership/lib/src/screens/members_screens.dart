@@ -18,6 +18,7 @@ import '../widgets/delete_member_dialog.dart';
 import '../widgets/follow_up_widgets.dart';
 import '../widgets/gym_widgets.dart';
 import '../widgets/member_card.dart';
+import '../widgets/member_hero.dart';
 import '../widgets/member_photo.dart';
 import '../widgets/package_fields.dart';
 import '../widgets/pause_widgets.dart';
@@ -1509,60 +1510,43 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
     // Off the register; a membership still paid for also needs payments.
     final canDelete = a.can(GymPermission.register) && (until == null || a.can(GymPermission.payments));
 
-    final header = SectionCard(
-      padding: const EdgeInsets.all(18),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final daysLeft = until == null ? null : BhutanTime.daysBetween(today, until) + 1;
+    final runningStart = runningOn(subs, today)?.startDate;
+    final header = MemberHero(
+      member: m,
+      standing: standing,
+      daysLeft: daysLeft,
+      spanDays: until == null || runningStart == null ? null : BhutanTime.daysBetween(runningStart, until) + 1,
+      until: until,
+      visits: visits,
+      today: today,
+      chips: [
+        StatusChip(label: 'Member code ${m.code}', color: context.colors.tertiary),
+        StandingChip(standing: standing, daysLeft: daysLeft, pausedUntil: pause?.endDate),
+      ],
+      actions: Wrap(
+        spacing: 8,
+        runSpacing: 8,
         children: [
-          MemberPhoto(path: m.photoPath, photoUrl: m.avatarUrl, name: m.fullName, size: 96),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(m.fullName, style: context.text.headlineSmall),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    StatusChip(label: 'Member code ${m.code}', color: context.colors.tertiary),
-                    StandingChip(
-                      standing: standing,
-                      daysLeft: until == null ? null : BhutanTime.daysBetween(today, until) + 1,
-                      pausedUntil: pause?.endDate,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () => callPhone(context, m.phone),
-                      icon: const Icon(Icons.call_outlined),
-                      label: Text(formatPhone(m.phone)),
-                    ),
-                    _whatsApp(today, subs, standing, until),
-                    if (a.can(GymPermission.register))
-                      OutlinedButton.icon(
-                        onPressed: () => context.go(GymRoutes.editMemberFor(_venueId, m.id)),
-                        icon: const Icon(Icons.edit_outlined),
-                        label: const Text('Edit details'),
-                      ),
-                    if (canDelete)
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(foregroundColor: context.brand.danger),
-                        onPressed: () => _delete(context, until),
-                        icon: const Icon(Icons.person_remove_outlined),
-                        label: const Text('Delete member'),
-                      ),
-                  ],
-                ),
-              ],
-            ),
+          OutlinedButton.icon(
+            onPressed: () => callPhone(context, m.phone),
+            icon: const Icon(Icons.call_outlined),
+            label: Text(formatPhone(m.phone)),
           ),
+          _whatsApp(today, subs, standing, until),
+          if (a.can(GymPermission.register))
+            OutlinedButton.icon(
+              onPressed: () => context.go(GymRoutes.editMemberFor(_venueId, m.id)),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Edit details'),
+            ),
+          if (canDelete)
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(foregroundColor: context.brand.danger),
+              onPressed: () => _delete(context, until),
+              icon: const Icon(Icons.person_remove_outlined),
+              label: const Text('Delete member'),
+            ),
         ],
       ),
     );
@@ -1780,7 +1764,8 @@ class _RenewDialogState extends ConsumerState<_RenewDialog> {
   @override
   Widget build(BuildContext context) {
     final today = BhutanTime.today();
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.card_membership_rounded,
       title: Text('Package for ${widget.member.fullName}'),
       content: SizedBox(
         width: 520,

@@ -193,7 +193,8 @@ class _WebcamDialogState extends State<WebcamDialog> {
   Widget build(BuildContext context) {
     final controller = _controller;
     final ready = controller != null && controller.value.isInitialized;
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.photo_camera_outlined,
       title: const Text("Member's photo"),
       content: SizedBox(
         width: 480,

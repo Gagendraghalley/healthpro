@@ -6,6 +6,7 @@ import '../sound/tap_sounds.dart';
 import '../sound/ui_sounds.dart';
 import '../theme/brand.dart';
 import '../utils/friendly_error.dart';
+import 'art3d.dart';
 import 'motion.dart';
 
 /// Loading (the shape of the page, shimmering), error (with Try again) and
@@ -70,15 +71,18 @@ class AsyncValueView<T> extends StatelessWidget {
   }
 }
 
-/// A friendly message where a list or page has nothing to show.
+/// A friendly message where a list or page has nothing to show: its [art] (a
+/// 3D picture, else [icon]) popping in inside two soft rings. [EmptyNote] is
+/// the small one, inside a card.
 class EmptyState extends StatelessWidget {
   final IconData icon;
+  final Art3D? art;
   final String title;
   final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
 
-  const EmptyState({super.key, required this.icon, required this.title, this.message, this.actionLabel, this.onAction});
+  const EmptyState({super.key, required this.icon, required this.title, this.message, this.art, this.actionLabel, this.onAction});
 
   @override
   Widget build(BuildContext context) {
@@ -102,18 +106,24 @@ class EmptyState extends StatelessWidget {
                     gradient: RadialGradient(colors: [blue.withValues(alpha: 0.12), blue.withValues(alpha: 0.02)]),
                   ),
                   alignment: Alignment.center,
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [accent.withValues(alpha: 0.18), blue.withValues(alpha: 0.18)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+                  child: PopIn(
+                    delay: const Duration(milliseconds: 120),
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: [accent.withValues(alpha: 0.18), blue.withValues(alpha: 0.18)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
                       ),
+                      child: art == null
+                          ? Icon(icon, size: 34, color: context.colors.primary)
+                          : Art3DIcon(art!, size: 42, fallback: icon, fallbackColor: context.colors.primary),
                     ),
-                    child: Icon(icon, size: 34, color: context.colors.primary),
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -144,6 +154,80 @@ class EmptyState extends StatelessWidget {
   }
 }
 
+/// What a card, or a part of a page, says when it has nothing to show: a soft
+/// panel of the theme's colour with its [art] (a 3D picture, else [icon])
+/// popping in on a tinted disc, the [message] under an optional [title], and a
+/// quiet action if given. As wide as it's let be; [EmptyState] is the page's.
+class EmptyNote extends StatelessWidget {
+  final IconData icon;
+  final Art3D? art;
+  final String? title;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const EmptyNote({super.key, required this.icon, required this.message, this.art, this.title, this.actionLabel, this.onAction});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final accent = brand.accent;
+    final tint = context.colors.tertiary;
+    final ink = brand.readable(accent);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [accent.withValues(alpha: brand.isLight ? 0.055 : 0.08), tint.withValues(alpha: brand.isLight ? 0.02 : 0.03)],
+        ),
+        border: Border.all(color: accent.withValues(alpha: brand.isLight ? 0.13 : 0.16)),
+      ),
+      child: Row(
+        children: [
+          PopIn(
+            delay: const Duration(milliseconds: 80),
+            child: Container(
+              width: 42,
+              height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [accent.withValues(alpha: 0.16), tint.withValues(alpha: 0.12)],
+                ),
+              ),
+              child: art == null ? Icon(icon, size: 20, color: ink) : Art3DIcon(art!, size: 26, fallback: icon, fallbackColor: ink),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (title != null) ...[
+                  Text(title!, style: TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w700, color: brand.ink)),
+                  const SizedBox(height: 2),
+                ],
+                Text(message, style: TextStyle(fontSize: 13, height: 1.4, color: brand.muted)),
+              ],
+            ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(width: 8),
+            TextButton(onPressed: onAction, child: Text(actionLabel!)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// A small coloured label: 'Active', 'Pending', 'Verified'. A change of
 /// status cross-fades: the colour glides, the words swap.
 class StatusChip extends StatelessWidget {
@@ -157,6 +241,7 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final light = brand.isLight;
+    final color = themeTone(context, this.color);
     final duration = Motion.of(context, Motion.dropdown);
     // In the light, a paler wash with a hairline of the colour, and the words
     // a shade deeper so amber and green read on white.
@@ -363,7 +448,7 @@ class StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? context.colors.primary;
+    final c = color == null ? context.colors.primary : themeTone(context, color!);
     return SectionCard(
       onTap: onTap,
       padding: const EdgeInsets.all(14),

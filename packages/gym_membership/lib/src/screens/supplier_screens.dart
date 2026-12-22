@@ -138,8 +138,8 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
     );
     return ref.watch(supplierCatalogProvider((venueId: widget.venueId, supplier: supplier.key, query: _query))).when(
           loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: 48),
-            child: Center(child: CircularProgressIndicator()),
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: LoadingSkeleton.rows(),
           ),
           error: (e, _) => _Problem(
             message: friendlyError(e),

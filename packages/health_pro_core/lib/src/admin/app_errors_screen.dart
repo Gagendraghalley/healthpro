@@ -6,6 +6,7 @@ import '../access/access.dart';
 import '../access/permission_gate.dart';
 import '../theme/brand.dart';
 import '../utils/formatters.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
@@ -74,7 +75,7 @@ class _ErrorsTable extends ConsumerWidget {
       rows: errors,
       noun: 'errors',
       rowLabel: (e) => 'Open: ${e.message}',
-      onRowTap: (e) => showDialog<void>(context: context, builder: (_) => _ErrorDialog(error: e)),
+      onRowTap: (e) => showAppDialog<void>(context: context, builder: (_) => _ErrorDialog(error: e)),
       columns: [
         GridColumn(
           key: 'error',
@@ -128,7 +129,7 @@ class _ErrorsTable extends ConsumerWidget {
         ),
         GridColumn.actions(
           cell: (context, e) =>
-              GridOpenButton(onPressed: () => showDialog<void>(context: context, builder: (_) => _ErrorDialog(error: e))),
+              GridOpenButton(onPressed: () => showAppDialog<void>(context: context, builder: (_) => _ErrorDialog(error: e))),
         ),
       ],
     );
@@ -180,7 +181,8 @@ class _ErrorDialog extends ConsumerWidget {
       if (context.mounted) Navigator.of(context).pop();
     }
 
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.bug_report_outlined,
       title: const Text('App error'),
       content: SizedBox(
         width: 640,

@@ -170,10 +170,10 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
                       ...switch (_view) {
                         _View.bookings => [
                             if (classDays.isEmpty)
-                              SectionCard(
-                                padding: const EdgeInsets.all(16),
-                                child: Text('No classes on the timetable in the last two weeks or the next two.',
-                                    style: TextStyle(color: context.brand.muted)),
+                              const EmptyNote(
+                                icon: Icons.event_note_rounded,
+                                art: Art3D.calendar,
+                                message: 'No classes on the timetable in the last two weeks or the next two.',
                               )
                             else ...[
                               SizedBox(
@@ -1023,7 +1023,8 @@ class _PickMemberDialogState extends ConsumerState<_PickMemberDialog> {
             (digits.isNotEmpty && m.phone.replaceAll(RegExp(r'\D'), '').contains(digits)))
         .take(30)
         .toList();
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.event_available_rounded,
       title: const Text('Book a member'),
       content: SizedBox(
         width: 440,
@@ -1135,7 +1136,8 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
           padding: const EdgeInsets.only(top: 14, bottom: 6),
           child: Text(text, style: TextStyle(fontWeight: FontWeight.w600, color: brand.ink)),
         );
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.event_note_rounded,
       title: Text(_old == null ? 'New class' : _old.name),
       content: SizedBox(
         width: 520,
@@ -1339,7 +1341,9 @@ class _ClassDayDialogState extends ConsumerState<_ClassDayDialog> {
             '${booked == 1 ? 'is' : 'are'} told, with your note.'} Every other ${weekdayNames[w.weekday - 1]} runs as usual.'
         : 'Only $_day changes. Every other ${weekdayNames[w.weekday - 1]} stays $usual.'
             '${booked == 0 ? '' : ' The $booked booked keep their place and are told what changed.'}';
-    return AlertDialog(
+    return AppDialog(
+      icon: widget.cancel ? Icons.event_busy_rounded : Icons.edit_calendar_rounded,
+      danger: widget.cancel,
       title: Text(widget.cancel ? 'Cancel ${_now.name} ${_onDay(widget.session.date)}?' : '${_now.name}, $_day only'),
       content: SizedBox(
         width: 520,

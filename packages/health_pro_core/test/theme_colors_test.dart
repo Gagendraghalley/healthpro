@@ -93,14 +93,22 @@ void main() {
       expect(light.colorScheme.secondary, blue.light);
       expect(brandOf(light).accent, blue.light);
       expect(brandOf(light).accentText, blue.text);
-      // The brand's orange (a service's colour) follows; other colours stay.
+      // The brand's orange (a service's colour) follows; in the light the dark
+      // palette's green, amber and red are the theme's own status colours;
+      // any other colour stays.
       expect(brandOf(light).themed(BrandColors.orange), blue.light);
-      expect(brandOf(light).themed(BrandColors.green), BrandColors.green);
+      expect(brandOf(light).themed(BrandColors.green), LightColors.success);
+      expect(brandOf(light).themed(BrandColors.amber), LightColors.warning);
+      expect(brandOf(light).themed(BrandColors.red), LightColors.danger);
+      expect(brandOf(light).themed(const Color(0xFF7C4DFF)), const Color(0xFF7C4DFF));
 
       final dark = AppTheme.darkWith(picked);
       expect(dark.colorScheme.primary, blue.dark);
       expect(dark.colorScheme.secondary, plum.dark);
       expect(brandOf(dark).highlight, blue.dark);
+      // The dark theme keeps its palette.
+      expect(brandOf(dark).themed(BrandColors.green), BrandColors.green);
+      expect(brandOf(dark).themed(BrandColors.red), BrandColors.red);
     });
   });
 

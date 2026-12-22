@@ -73,7 +73,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.calls, [('m1', true)]);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(AppDialog), findsNothing);
     expect(find.text('Deleted Karma Wangmo. They were told in Health Pro.'), findsOneWidget);
   });
 

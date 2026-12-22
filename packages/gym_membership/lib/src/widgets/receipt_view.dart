@@ -63,7 +63,9 @@ class _ReceiptDialogState extends ConsumerState<ReceiptDialog> {
         r.isOwed &&
         r.venueId != null &&
         (ref.watch(venueAccessProvider(r.venueId!)).valueOrNull?.can(GymPermission.payments) ?? false);
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.receipt_long_rounded,
+      title: const Text('Receipt'),
       contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       content: SizedBox(
         width: 420,
@@ -75,7 +77,6 @@ class _ReceiptDialogState extends ConsumerState<ReceiptDialog> {
           ),
         ),
       ),
-      actionsOverflowButtonSpacing: 8,
       actions: [
         if (canMarkPaid)
           FilledButton.tonalIcon(

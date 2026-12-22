@@ -370,7 +370,7 @@ class ServiceActionsButton extends StatelessWidget {
       menuChildren: [
         for (final a in service.actions)
           MenuItemButton(
-            leadingIcon: Icon(a.icon, size: 20, color: context.brand.themed(service.color)),
+            leadingIcon: Icon(a.icon, size: 20, color: themeTone(context, service.color)),
             onPressed: () => GoRouter.of(context).go(a.route),
             child: Padding(padding: const EdgeInsets.only(right: 16), child: Text(a.label)),
           ),

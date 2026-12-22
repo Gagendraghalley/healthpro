@@ -6,7 +6,9 @@ import '../access/access.dart';
 import '../access/permission_gate.dart';
 import '../router/core_routes.dart';
 import '../theme/brand.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
+import '../widgets/art3d.dart';
 import '../widgets/common.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
@@ -179,9 +181,9 @@ class _CategoryCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               if (c.offerings.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text('No services in this group yet.', style: TextStyle(color: brand.muted)),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: EmptyNote(icon: Icons.medical_services_outlined, art: Art3D.cardFileBox, message: 'No services in this group yet.'),
                 ),
               for (final o in c.offerings)
                 ListTile(
@@ -368,7 +370,8 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.category != null;
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.folder_outlined,
       title: Text(editing ? 'Change ${widget.category!.name}' : 'Add a group'),
       content: SizedBox(
         width: 460,
@@ -492,7 +495,8 @@ class _OfferingDialogState extends ConsumerState<_OfferingDialog> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.offering != null;
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.medical_services_outlined,
       title: Text(editing ? 'Change ${widget.offering!.name}' : 'Add a service'),
       content: SizedBox(
         width: 460,

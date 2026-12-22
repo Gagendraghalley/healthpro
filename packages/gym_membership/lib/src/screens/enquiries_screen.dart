@@ -442,7 +442,8 @@ class _EnquiryDialogState extends ConsumerState<_EnquiryDialog> {
           padding: const EdgeInsets.only(top: 14, bottom: 6),
           child: Text(text, style: TextStyle(fontWeight: FontWeight.w600, color: brand.ink)),
         );
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.contact_phone_outlined,
       title: Text(_editing ? widget.enquiry!.fullName : 'New enquiry'),
       content: SizedBox(
         width: 520,

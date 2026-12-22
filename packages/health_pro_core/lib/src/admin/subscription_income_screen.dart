@@ -12,7 +12,9 @@ import '../payments/payment.dart';
 import '../theme/brand.dart';
 import '../utils/bhutan_time.dart';
 import '../utils/formatters.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
+import '../widgets/art3d.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_kit.dart';
 import '../widgets/data_grid.dart';
@@ -373,9 +375,9 @@ class _OrganisationsTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand;
     if (rows.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 18),
-        child: Text('No organisations yet.', style: TextStyle(color: brand.muted)),
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: EmptyNote(icon: Icons.business_outlined, art: Art3D.officeBuilding, message: 'No organisations yet.'),
       );
     }
     return DataGrid<OrganisationIncome>(
@@ -751,7 +753,9 @@ class _VoidSubscriptionPaymentDialogState extends ConsumerState<VoidSubscription
   Widget build(BuildContext context) {
     final p = widget.payment;
     final brand = context.brand;
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.block_rounded,
+      danger: true,
       title: Text('Void ${p.number}?'),
       content: SizedBox(
         width: 440,
@@ -897,7 +901,8 @@ class _RecordSubscriptionPaymentDialogState extends ConsumerState<RecordSubscrip
           ),
         );
 
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.payments_outlined,
       title: Text(widget.invoice == null ? 'Record a payment' : 'Record payment of ${widget.invoice!.number}'),
       content: SizedBox(
         width: 520,
@@ -1043,7 +1048,7 @@ class _RecordSubscriptionPaymentDialogState extends ConsumerState<RecordSubscrip
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: _innovatesColor.withValues(alpha: 0.06),
+                    color: themeTone(context, _innovatesColor).withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: brand.glassBorder),
                   ),

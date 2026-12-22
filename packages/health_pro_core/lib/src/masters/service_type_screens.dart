@@ -8,6 +8,7 @@ import '../router/core_routes.dart';
 import '../theme/brand.dart';
 import '../venues/venue_repository.dart';
 import '../venues/venue_type.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
@@ -254,7 +255,8 @@ class _ServiceTypeDialogState extends ConsumerState<ServiceTypeDialog> {
   Widget build(BuildContext context) {
     final editing = widget.type != null;
     final brand = context.brand;
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.category_outlined,
       title: Text(editing ? 'Change ${widget.type!.name}' : 'Add a service type'),
       content: SizedBox(
         width: 480,

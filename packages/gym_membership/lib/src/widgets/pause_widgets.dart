@@ -186,7 +186,8 @@ class _PauseDialogState extends ConsumerState<_PauseDialog> {
     final until = days == null ? null : runsUntilAfterPause(widget.subscriptions, _start, days);
     final lastPaused = days == null ? null : DateTime(_start.year, _start.month, _start.day + days - 1);
     final brand = context.brand;
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.pause_circle_outline_rounded,
       title: Text('Pause ${widget.member.fullName}\'s membership'),
       content: SizedBox(
         width: 480,

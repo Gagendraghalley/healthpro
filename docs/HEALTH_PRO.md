@@ -771,22 +771,26 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   (or something not on it), a discount, the customer (a member from a dropdown, or a walk-in's name and phone), how
   they paid, then **Charge**: a numbered receipt to print or send on WhatsApp. Close the cash drawer with
   the cash counted: matches, short or over. Their own sales and cash drawers only.
-- **Check-in**: camera, USB scanner or the 6-character member code. Checked in: photo, days left, medical notes. Not
+- **Check-in**: camera, USB scanner or the 6-character member code. Checked in (a `SuccessBurst` on its line): photo,
+  days left, medical notes. Not
   checked in: the reason and a Renew button. Paused members refused. Not a member here yet: **Add to this gym**. A
   verified trainer's QR records **Trainer arrived**. Check: an ended package is refused; one ending today is let in;
   a waiting online payment shows here.
 - **Register member**: name, phone, email, dzongkhag/gewog/village, occupation, emergency contact, blood group, date
   of birth, date of joining, medical issues; photo (webcam/camera, Retake, Upload); package, months (1–24), amount
-  paid, offer or lower price with a reason. Expiry computed. After saving: QR card (Download, Share, WhatsApp) and
-  receipt. Check: joining 8 Nov 2026 for 3 months expires 8 Feb 2027.
+  paid, offer or lower price with a reason. Expiry computed. After saving (the tick bursts in on their photo): QR card
+  (Download, Share, WhatsApp) and receipt. Check: joining 8 Nov 2026 for 3 months expires 8 Feb 2027.
 - **Members**: search, status filters with counts, sort, table or cards, Export to Excel; "Ending in 7 days" and
   "Ended" lists with WhatsApp reminders ("Reminded yesterday" for a week). Each row with a paid package has its
   invoice (the receipt opens, Send invoice on WhatsApp).
-- **A member's page**: edit, New card, receipts, history, progress and plans, assign trainer, birthday wish, Renew,
+- **A member's page** (its top `MemberHero`, 22 Dec 2026): their photo in a ring of their standing's colour, name, member
+  code and standing chips, Call / WhatsApp / Edit details / Delete member, a ring of the days their package has left
+  (its share of the paid stretch; or paused, starts soon, ended, no package), and visits in the last 30 days, the last
+  visit and paid until, on a faint wash of that colour. Then: edit, New card, receipts, history, progress and plans, assign trainer, birthday wish, Renew,
   Pause / Resume / Take back, Delete member. Each paid package: its receipt, and **Send invoice on WhatsApp** in one
   tap (the package invoice, paid, as a message to the member's phone).
 - **Requests**: Join requests (Add = filled form, saving approves; Decline with a note), Payments to confirm (Confirm or
-  Not found), Enquiries & trials.
+  Not found; a confirmed one says so in the middle of the screen, `showSuccessMoment`), Enquiries & trials.
 - **Classes**: who's booked each day; book members in, take them out (not after the class), register a newcomer.
 - **Trainers**: verify or don't (with a note); times here, days here in the last 30, recent arrivals, Mark arrived,
   make inactive.
@@ -1074,7 +1078,7 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   Open cash drawer) are that colour, lighter to deeper, with a soft glow; the **till's display** (the total, To pay, the
   locked counter, a drawer's "should be in the drawer") is its deepest shade with white figures in the light, a quiet
   well in the dark. A locked counter shows the display with a lock, the three steps (count the cash, type your PIN,
-  start selling) and Open cash drawer. **Its dialogs** (`PosDialog`: open and close a cash drawer, set a PIN, Drawer
+  start selling) and Open cash drawer. **Its dialogs** (`PosDialog`, built on the app's `AppDialog` (12): open and close a cash drawer, set a PIN, Drawer
   PINs, an item on the price list, something else) share one frame: the icon on the theme's colour (an item shows its
   initials, changing as its name is typed), title and a line under it, the form, and a footer bar with the main key
   last. Opening is numbered (1 count the cash, big figures; 2 your PIN). Closing shows the drawer's sum, what should be
@@ -1360,7 +1364,29 @@ doesn't change.
   `PageActions` line (a short note, then their buttons): the bar already names the page and the gym (7 Dec 2026).
 - **Dashboard kit** (`dashboard_kit.dart`): `ConsoleCard`, `ConsoleKpi`, `ConsoleLineChart`, `ConsoleBarChart`,
   `ConsoleRing`, `ConsoleShareRow`, `ConsoleRangePicker`.
-- **Feedback:** `runAction` / `showFeedback` (tick or warning bar); `EmptyState` says what to do next.
+- **Feedback:** `runAction` / `showFeedback` (tick or warning bar; a bar that worked is the footer's deepest green in the light, `feedbackDone`, navy in the dark); `EmptyState` says what to do next.
+- **It worked** (22 Dec 2026): `SuccessBurst` (`widgets/success_burst.dart`) plays once: a disc pops in, its tick draws
+  itself, a ring ripples and bits fly off; still with Reduce motion. `showSuccessMoment` shows it on a card in the
+  middle of the screen with a title, a line and the success chime for about two seconds, never taking a tap (payment
+  confirmed). Check-in's let-in line and the registered member's photo use the burst; everyday saves keep the bar.
+- **Empty and loading** (22 Dec 2026): a page with nothing to show has `EmptyState` (its 3D `art` popping in inside two
+  soft rings); a card or part of a page has `EmptyNote` (a soft panel of the theme's colour, the 3D picture on a tinted
+  disc, the words, an optional action), never a bare grey "No ..." line. While data loads, its shape shimmers
+  (`LoadingSkeleton`, `.rows` for a list, `.section` for tiles and cards under a page's own toolbar; on a deep band,
+  `SkeletonBox(color:)` in a `Shimmer(onDark: true)`), never a bare spinner. A spinner is only a button's or chip's
+  busy sign while it saves or sends.
+- **Dialogs** (`AppDialog`, `widgets/app_dialog.dart`, 22 Dec 2026, the user's call: one premium frame everywhere, the
+  Counter's look): a header with the dialog's icon on a tile of the theme's colour (red for what can't be undone:
+  `danger`, e.g. delete, void, remove), the title, an optional line under it and a round Close; a faint wash of the
+  tile's colour across the header in the light; the content; a tinted footer bar with the actions, the main one last.
+  Built like `AlertDialog` (title, content, actions), as wide as its content or `width`. Every dialog uses it, shown
+  with `showAppDialog` (never a plain `AlertDialog`, `SimpleDialog` or `showDialog`); `confirmAction` and `askText`
+  take an `icon`; the Counter's `PosDialog` and the tables' `showRowDetails` are built on it.
+- **Status colours** (22 Dec 2026): in the light the dark palette's green, amber and red show as the theme's own
+  success, warning and danger, and its blue as the theme's deep colour (`Brand.themed`, `themeTone` in `brand.dart`),
+  so figures, chips (`StatusChip`), badges (`ToneBadge`), tiles, charts and the menu read as one family. Pass colours
+  through `themeTone` before painting them; never paint a `BrandColors` value straight in the light. Payment methods
+  (`methodColor`) are each their own tone of that family. The dark theme keeps its palette.
 - **Tables** (`DataGrid`): the serial column ("Sl. No.", plain numbers in light) only where it's wide; a phone's rows
   start with what they show. Phone numbers are shown in pairs with `formatPhone` ('+975 17 51 17 43'); calls and
   WhatsApp use the stored number. An empty chart says so in words, not an empty grid (7 Dec 2026).

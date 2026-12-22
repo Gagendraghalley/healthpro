@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../widgets/app_dialog.dart';
 import '../widgets/common.dart';
+import '../widgets/feedback.dart';
 import '../widgets/motion.dart';
 import 'brand.dart';
 import 'theme_colors.dart';
@@ -9,7 +11,7 @@ import 'theme_colors.dart';
 /// Pick the app's two colours. Each shows at once, behind the dialog, and
 /// stays on this device.
 Future<void> showThemeColorPicker(BuildContext context) =>
-    showDialog<void>(context: context, builder: (_) => const ThemeColorDialog());
+    showAppDialog<void>(context: context, builder: (_) => const ThemeColorDialog());
 
 /// "App theme" in Account -> Appearance: the two colours they have, and a tap
 /// to change them.
@@ -59,7 +61,8 @@ class ThemeColorDialog extends ConsumerWidget {
     final dark = brightness == Brightness.dark;
     final heading = context.text.titleSmall?.copyWith(fontWeight: FontWeight.w700);
     final note = TextStyle(color: context.brand.muted, fontSize: 13);
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.palette_outlined,
       title: const Text('Pick colour theme'),
       content: SizedBox(
         width: 340,

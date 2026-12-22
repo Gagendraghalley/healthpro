@@ -744,7 +744,7 @@ class _SideNavTileState extends State<SideNavTile> with SingleTickerProviderStat
     final selected = widget.selected;
     final text = selected ? ink.strong : (_hover ? ink.labelHover : ink.label);
     // The brand's orange (a service's colour) shows as the colour they picked.
-    final accent = context.brand.themed(widget.accent);
+    final accent = themeTone(context, widget.accent);
     final iconColor = selected ? accent : text;
     final badgeColor = context.brand.accent;
     final badge = widget.badge;
@@ -1083,7 +1083,7 @@ class _GroupHeadingState extends State<_GroupHeading> {
   Widget build(BuildContext context) {
     final ink = SideInk.of(context);
     final s = widget.section;
-    final color = context.brand.themed(widget.color);
+    final color = themeTone(context, widget.color);
     final here = widget.here;
     final badge = widget.open ? 0 : s.badge;
     const tile = 30.0;

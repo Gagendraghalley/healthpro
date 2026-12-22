@@ -768,7 +768,10 @@ class _GentleFloatState extends State<GentleFloat> with SingleTickerProviderStat
 class Shimmer extends StatefulWidget {
   final Widget child;
 
-  const Shimmer({super.key, required this.child});
+  /// Over a deep band in either theme: the dark theme's softer light.
+  final bool onDark;
+
+  const Shimmer({super.key, required this.child, this.onDark = false});
 
   @override
   State<Shimmer> createState() => _ShimmerState();
@@ -789,7 +792,7 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     if (reduceMotion(context)) return widget.child;
     final sweep = _controller ??= AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final dark = widget.onDark || Theme.of(context).brightness == Brightness.dark;
     final light = Colors.white.withValues(alpha: dark ? 0.10 : 0.65);
     return AnimatedBuilder(
       animation: sweep,
@@ -819,13 +822,14 @@ class _Slide extends GradientTransform {
       Matrix4.translationValues(bounds.width * (t * 2 - 1), 0, 0);
 }
 
-/// A grey rounded shape where something will be.
+/// A grey rounded shape where something will be ([color] instead, on a band).
 class SkeletonBox extends StatelessWidget {
   final double? width;
   final double height;
   final double radius;
+  final Color? color;
 
-  const SkeletonBox({super.key, this.width, required this.height, this.radius = 12});
+  const SkeletonBox({super.key, this.width, required this.height, this.radius = 12, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -833,7 +837,7 @@ class SkeletonBox extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: context.colors.onSurface.withValues(alpha: 0.07),
+        color: color ?? context.colors.onSurface.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(radius),
       ),
     );
@@ -842,16 +846,27 @@ class SkeletonBox extends StatelessWidget {
 
 /// Where a page is loading: the shape of what's coming (a heading, a row of
 /// tiles, cards) shimmering. [LoadingSkeleton.rows] is a few list rows, for a
-/// part of a page. Clipped to a box smaller than itself; safe anywhere (no
+/// part of a page; [LoadingSkeleton.section] the tiles and cards under a
+/// page's own toolbar. Clipped to a box smaller than itself; safe anywhere (no
 /// LayoutBuilder, so inside rows of equal height too).
 class LoadingSkeleton extends StatelessWidget {
   final String semanticsLabel;
   final bool _rows;
+  final bool _section;
 
-  const LoadingSkeleton({super.key, this.semanticsLabel = 'Loading'}) : _rows = false;
+  const LoadingSkeleton({super.key, this.semanticsLabel = 'Loading'})
+      : _rows = false,
+        _section = false;
 
   /// A few rows of a list.
-  const LoadingSkeleton.rows({super.key, this.semanticsLabel = 'Loading'}) : _rows = true;
+  const LoadingSkeleton.rows({super.key, this.semanticsLabel = 'Loading'})
+      : _rows = true,
+        _section = false;
+
+  /// A row of tiles and two cards, with no heading or room for the bar.
+  const LoadingSkeleton.section({super.key, this.semanticsLabel = 'Loading'})
+      : _rows = false,
+        _section = true;
 
   @override
   Widget build(BuildContext context) {
@@ -873,14 +888,18 @@ class LoadingSkeleton extends StatelessWidget {
       final pad = w >= 900 ? 28.0 : 16.0;
       final tiles = w >= 900 ? 4 : 2;
       shape = Padding(
-        padding: EdgeInsets.fromLTRB(pad, MediaQuery.paddingOf(context).top + kToolbarHeight + 24, pad, 24),
+        padding: _section
+            ? const EdgeInsets.symmetric(vertical: 8)
+            : EdgeInsets.fromLTRB(pad, MediaQuery.paddingOf(context).top + kToolbarHeight + 24, pad, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SkeletonBox(width: 240, height: 28),
-            const SizedBox(height: 10),
-            const SkeletonBox(width: 300, height: 14),
-            const SizedBox(height: 26),
+            if (!_section) ...[
+              const SkeletonBox(width: 240, height: 28),
+              const SizedBox(height: 10),
+              const SkeletonBox(width: 300, height: 14),
+              const SizedBox(height: 26),
+            ],
             Row(
               children: [
                 for (var i = 0; i < tiles; i++) ...[

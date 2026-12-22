@@ -189,7 +189,8 @@ class _GoalDialogState extends ConsumerState<_GoalDialog> {
           child: Text(text, style: TextStyle(fontWeight: FontWeight.w600, color: brand.ink)),
         );
 
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.flag_outlined,
       title: Text(widget.goal == null ? 'Set a goal' : 'Goal'),
       content: SizedBox(
         width: 520,

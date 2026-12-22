@@ -6,6 +6,7 @@ import '../theme/brand.dart';
 import '../utils/friendly_error.dart';
 import '../utils/print_stub.dart' if (dart.library.js_interop) '../utils/print_web.dart';
 import '../utils/receipt_print.dart';
+import 'app_dialog.dart';
 import 'feedback.dart';
 import 'print_logo.dart';
 
@@ -79,7 +80,8 @@ class _ReceiptPrinterDialog extends ConsumerWidget {
     PrintLogo.load();
     final brand = context.brand;
     final chosen = ref.watch(receiptPrinterProvider);
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.print_outlined,
       title: const Text('Receipt printer'),
       content: SizedBox(
         width: 440,

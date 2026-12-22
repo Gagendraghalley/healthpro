@@ -4,6 +4,7 @@ import '../sound/tap_sounds.dart';
 import '../sound/ui_sounds.dart';
 import '../theme/brand.dart';
 import '../utils/friendly_error.dart';
+import 'app_dialog.dart';
 import 'motion.dart';
 
 /// Runs [action], then shows [success] (if given) or what went wrong.
@@ -11,9 +12,10 @@ import 'motion.dart';
 Future<bool> runAction(BuildContext context, Future<void> Function() action, {String? success}) async {
   final messenger = ScaffoldMessenger.of(context);
   final danger = context.brand.danger;
+  final done = feedbackDone(context);
   try {
     await action();
-    if (success != null) messenger.showSnackBar(feedbackBar(success));
+    if (success != null) messenger.showSnackBar(feedbackBar(success, color: done));
     return true;
   } catch (e) {
     messenger.showSnackBar(feedbackBar(friendlyError(e), problem: true, color: danger));
@@ -21,11 +23,16 @@ Future<bool> runAction(BuildContext context, Future<void> Function() action, {St
   }
 }
 
+/// A bar's colour when it worked: the Welcome page footer's deepest green in
+/// the light, navy in the dark.
+Color feedbackDone(BuildContext context) => context.brand.pick(LightColors.logoNavyDeep, BrandColors.navy);
+
 /// Tells the person how something went, at the foot of the page: a tick (or
 /// a warning, for a [problem]) that pops in beside [message], with its chime
-/// (UiSound.success or .error) as it arrives. The theme slides it in.
+/// (UiSound.success or .error) as it arrives, on [color] ([feedbackDone] or
+/// the theme's danger, from a context). The theme slides it in.
 SnackBar feedbackBar(String message, {bool problem = false, Color? color}) => SnackBar(
-      backgroundColor: problem ? (color ?? BrandColors.red) : BrandColors.navy,
+      backgroundColor: color ?? (problem ? BrandColors.red : BrandColors.navy),
       content: PlaySound(
         problem ? UiSound.error : UiSound.success,
         child: Row(
@@ -87,9 +94,10 @@ class _DropDialogRoute<T> extends RawDialogRoute<T> {
 
 /// Shows [feedbackBar] on [context]'s page.
 void showFeedback(BuildContext context, String message, {bool problem = false}) =>
-    ScaffoldMessenger.of(context).showSnackBar(feedbackBar(message, problem: problem, color: context.brand.danger));
+    ScaffoldMessenger.of(context).showSnackBar(feedbackBar(message, problem: problem, color: problem ? context.brand.danger : feedbackDone(context)));
 
-/// Asks before doing something; true when they confirm.
+/// Asks before doing something; true when they confirm. A [destructive] one
+/// shows its [icon] (a warning unless given) on red.
 Future<bool> confirmAction(
   BuildContext context, {
   required String title,
@@ -97,10 +105,14 @@ Future<bool> confirmAction(
   String confirmLabel = 'Yes',
   String cancelLabel = 'Cancel',
   bool destructive = false,
+  IconData? icon,
 }) async {
   final result = await showAppDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
+      icon: icon ?? (destructive ? Icons.warning_amber_rounded : Icons.help_outline_rounded),
+      danger: destructive,
+      width: 440,
       title: Text(title),
       content: message == null ? null : Text(message),
       actions: [
@@ -118,11 +130,13 @@ Future<bool> confirmAction(
 
 /// Asks for a line of text (e.g. why a venue is sent back); null if cancelled.
 Future<String?> askText(BuildContext context,
-    {required String title, String? hint, String confirmLabel = 'Send', bool required = false}) {
+    {required String title, String? hint, String confirmLabel = 'Send', bool required = false, IconData? icon}) {
   final controller = TextEditingController();
   return showAppDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppDialog(
+      icon: icon ?? Icons.edit_note_rounded,
+      width: 440,
       title: Text(title),
       content: TextField(
         controller: controller,

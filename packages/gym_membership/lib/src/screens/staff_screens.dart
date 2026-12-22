@@ -211,7 +211,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                   ),
                   const SizedBox(height: 16),
                   if (shown.isEmpty)
-                    const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No packages here.')))
+                    const EmptyNote(icon: Icons.sell_outlined, art: Art3D.tickets, message: 'No packages here.')
                   else
                     FadeSlideIn(
                       delay: const Duration(milliseconds: 120),
@@ -660,13 +660,19 @@ const _monthNames = [
 
 enum _IncomePeriod { daily, monthly, custom }
 
-Color methodColor(PaymentMethod m) => switch (m.value) {
-      'cash' => BrandColors.green,
-      'mbob' => BrandColors.blue,
-      'bank' => BrandColors.navy,
-      'credit' => BrandColors.orange,
-      _ => BrandColors.amber,
-    };
+/// How a payment was made, as a colour: in the light one family with the theme
+/// and each its own (cash green, mBoB the logo's teal, bank the theme's deep
+/// colour, credit amber, other slate); the dark palette's in the dark.
+Color methodColor(BuildContext context, PaymentMethod m) {
+  final brand = context.brand;
+  return switch (m.value) {
+    'cash' => brand.pick(brand.success, BrandColors.green),
+    'mbob' => brand.pick(LightColors.logoTeal, BrandColors.blue),
+    'bank' => brand.pick(context.colors.primary, BrandColors.navy),
+    'credit' => brand.pick(brand.warning, BrandColors.orange),
+    _ => brand.pick(brand.muted, BrandColors.amber),
+  };
+}
 
 /// How a payment was made, in a list: 'Credit · owed' until a credit is paid.
 String paymentMethodText(Payment p) =>
@@ -1036,7 +1042,7 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                                       for (final m in PaymentMethod.values)
                                         if ((summary.byMethod[m] ?? 0) > 0)
                                           ConsoleShareRow(
-                                            color: methodColor(m),
+                                            color: methodColor(context, m),
                                             label: m.label,
                                             value:
                                                 formatNu(summary.byMethod[m]!),
@@ -1056,17 +1062,16 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                       icon: Icons.pie_chart_outline_rounded,
                       title: 'How they paid',
                       child: summary.total == 0
-                          ? Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              child: Text('No recorded payments for this period.',
-                                  style: TextStyle(color: context.brand.muted)),
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: EmptyNote(icon: Icons.payments_outlined, art: Art3D.moneyBag, message: 'No recorded payments for this period.'),
                             )
                           : Column(
                               children: [
                                 for (final m in PaymentMethod.values)
                                   if ((summary.byMethod[m] ?? 0) > 0)
                                     ConsoleShareRow(
-                                      color: methodColor(m),
+                                      color: methodColor(context, m),
                                       label: m.label,
                                       value: formatNu(summary.byMethod[m]!),
                                       share: summary.byMethod[m]! / summary.total,
@@ -1192,7 +1197,7 @@ class _PaymentsTable extends StatelessWidget {
           flex: 4,
           sortBy: (p) => name(p).toLowerCase(),
           cell: (context, p) {
-            final color = methodColor(p.method);
+            final color = methodColor(context, p.method);
             final n = name(p);
             final carry = [
               if (!DataGrid.shows(context, 'receipt') && p.receiptNo != null)
@@ -1256,7 +1261,7 @@ class _PaymentsTable extends StatelessWidget {
           sortBy: (p) => p.method.label,
           cell: (context, p) => StatusChip(
               label: paymentMethodText(p),
-              color: p.isOwed ? brand.danger : methodColor(p.method)),
+              color: p.isOwed ? brand.danger : methodColor(context, p.method)),
         ),
         GridColumn(
           key: 'reference',

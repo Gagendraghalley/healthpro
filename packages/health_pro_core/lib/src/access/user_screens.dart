@@ -11,6 +11,7 @@ import '../utils/formatters.dart';
 import '../utils/validators.dart';
 import '../venues/venue.dart';
 import '../venues/venue_repository.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
@@ -836,7 +837,8 @@ class _VenueRoleDialogState extends ConsumerState<_VenueRoleDialog> {
     final organisationId = venues.where((v) => v.id == _venueId).firstOrNull?.organisationId;
     final roles = ref.watch(venueRoleChoicesProvider(organisationId)).valueOrNull ?? const <AppRole>[];
     final choosable = widget.current != null ? venues : venues.where((v) => !widget.exclude.contains(v.id)).toList();
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.badge_outlined,
       title: Text(widget.current == null ? 'Add to an organisation' : 'Role at ${widget.current!.venueName}'),
       content: SizedBox(
         width: 420,
@@ -931,7 +933,8 @@ class _NewUserDialogState extends ConsumerState<NewUserDialog> {
     final teamRoles = (ref.watch(rolesProvider).valueOrNull ?? const <AppRole>[])
         .where((r) => r.isPlatform && r.isActive && canGiveRole(widget.access, r))
         .toList();
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.person_add_alt_1_outlined,
       title: const Text('New user'),
       content: SizedBox(
         width: 440,

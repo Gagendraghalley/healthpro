@@ -141,9 +141,9 @@ class _OverviewState extends ConsumerState<_Overview> {
       title: 'Latest sales',
       trailing: ConsoleLink(label: 'All sales', onPressed: () => context.go(SalesRoutes.historyFor(_id))),
       child: all.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              child: Text('No sales yet. Sales rung up at the counter show here.', style: TextStyle(color: context.brand.muted)),
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: EmptyNote(icon: Icons.receipt_long_outlined, art: Art3D.receipt, message: 'No sales yet. Sales rung up at the counter show here.'),
             )
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const SaleTableHeader(showDate: true),
@@ -242,9 +242,9 @@ class _Methods extends StatelessWidget {
       icon: Icons.account_balance_wallet_rounded,
       title: 'How people paid',
       child: total == 0
-          ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              child: Text('No payments in this period.', style: TextStyle(color: context.brand.muted)),
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: EmptyNote(icon: Icons.payments_outlined, art: Art3D.creditCard, message: 'No payments in this period.'),
             )
           : Column(children: [
               for (final m in PaymentMethod.values)
@@ -290,9 +290,9 @@ class _OpenShifts extends ConsumerWidget {
       title: 'At the counter now',
       trailing: ConsoleLink(label: 'All cash drawers', onPressed: () => context.go(SalesRoutes.shiftsFor(venueId))),
       child: open.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              child: Text('No cash drawer is open.', style: TextStyle(color: brand.muted)),
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: EmptyNote(icon: Icons.point_of_sale_rounded, art: Art3D.key, message: 'No cash drawer is open.'),
             )
           : Column(children: [
               for (final s in open)

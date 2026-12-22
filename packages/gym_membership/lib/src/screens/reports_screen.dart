@@ -72,7 +72,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             onRetry: () => ref.invalidate(gymCheckInsSinceProvider((venueId: _id, since: from))),
             loading: ListView(
               padding: pagePadding(context),
-              children: [toolbar, const Padding(padding: EdgeInsets.only(top: 48), child: Center(child: CircularProgressIndicator()))],
+              children: [toolbar, const Padding(padding: EdgeInsets.only(top: 16), child: LoadingSkeleton.section())],
             ),
             data: (visits) => _Report(
               access: access,
@@ -320,8 +320,8 @@ class _Report extends ConsumerWidget {
                     title: 'Most regular',
                     child: top.isEmpty
                         ? Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 24),
-                            child: Text('No check-ins in ${range.description}.', style: TextStyle(color: context.brand.muted)),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: EmptyNote(icon: Icons.how_to_reg_outlined, art: Art3D.runner, message: 'No check-ins in ${range.description}.'),
                           )
                         : Column(
                             children: [
@@ -329,10 +329,10 @@ class _Report extends ConsumerWidget {
                                 ListTile(
                                   contentPadding: EdgeInsets.zero,
                                   leading: CircleAvatar(
-                                    backgroundColor: (i == 0 ? BrandColors.amber : themeTone(context, BrandColors.blue)).withValues(alpha: 0.14),
+                                    backgroundColor: themeTone(context, i == 0 ? BrandColors.amber : BrandColors.blue).withValues(alpha: 0.14),
                                     child: Text('${i + 1}',
                                         style: TextStyle(
-                                            fontWeight: FontWeight.w800, color: i == 0 ? BrandColors.amber : themeTone(context, BrandColors.blue))),
+                                            fontWeight: FontWeight.w800, color: themeTone(context, i == 0 ? BrandColors.amber : BrandColors.blue))),
                                   ),
                                   title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                                   trailing: Text('${r.visits} visit${r.visits == 1 ? '' : 's'}',

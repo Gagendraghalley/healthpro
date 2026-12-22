@@ -37,8 +37,8 @@ Future<void> confirmPaymentClaim(
   if (!ok || !context.mounted) return;
   refreshGym(ref, claim.venueId);
   ref.invalidate(gymMemberProvider(claim.gymMemberId));
-  showFeedback(
-      context, 'Confirmed: ${claim.planName} until ${formatDate(end!)}');
+  showSuccessMoment(context,
+      title: 'Payment confirmed', message: '${claim.planName} until ${formatDate(end!)}');
 }
 
 /// Says the payment couldn't be found, with why for the member.

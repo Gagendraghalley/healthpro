@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/brand.dart';
 import '../utils/formatters.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
 import 'payment.dart';
@@ -64,7 +65,8 @@ class _SettleCreditDialogState extends ConsumerState<_SettleCreditDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.price_check_rounded,
       title: const Text('Mark as paid'),
       content: SizedBox(
         width: 420,

@@ -8,6 +8,7 @@ import '../masters/master_tabs.dart';
 import '../org_plans/organisation_plans.dart';
 import '../router/core_routes.dart';
 import '../theme/brand.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_kit.dart';
@@ -366,7 +367,8 @@ class _OrganisationPlanDialogState extends ConsumerState<OrganisationPlanDialog>
   Widget build(BuildContext context) {
     final editing = _plan != null;
     final brand = context.brand;
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.layers_outlined,
       title: Text(editing ? 'Change ${_plan.name}' : 'Add a plan'),
       content: SizedBox(
         width: 520,
@@ -672,7 +674,8 @@ class _OrganisationPlansPageDialogState extends ConsumerState<OrganisationPlansP
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.text_fields_rounded,
       title: const Text("The section's words"),
       content: SizedBox(
         width: 480,

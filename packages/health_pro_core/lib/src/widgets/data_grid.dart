@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../theme/brand.dart';
+import 'app_dialog.dart';
 import 'common.dart';
+import 'feedback.dart';
 import 'motion.dart';
 
 // A data table in the manner of Material UI's data grid: a header row whose
@@ -72,46 +74,21 @@ class GridOpenButton extends StatelessWidget {
 }
 
 /// A row's details when it has no page of its own (a trainer, a request):
-/// what a card used to show, and its buttons, in a dialog over the table.
-Future<void> showRowDetails(BuildContext context, {required String title, required WidgetBuilder builder}) {
-  return showDialog<void>(
+/// what a card used to show, and its buttons, in the app's dialog over the
+/// table, its [icon] in the header.
+Future<void> showRowDetails(BuildContext context,
+    {required String title, required WidgetBuilder builder, IconData icon = Icons.info_outline_rounded}) {
+  return showAppDialog<void>(
     context: context,
-    builder: (context) {
-      final brand = context.brand;
-      return Dialog(
-        insetPadding: const EdgeInsets.all(16),
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 8, 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: brand.ink, fontSize: 17, fontWeight: FontWeight.w800)),
-                    ),
-                    IconButton(
-                      tooltip: 'Close',
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: Icon(Icons.close_rounded, color: brand.muted),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              Flexible(child: SingleChildScrollView(child: builder(context))),
-            ],
-          ),
-        ),
-      );
-    },
+    builder: (context) => AppDialog(
+      icon: icon,
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      width: 640,
+      scrollable: true,
+      contentPadding: const EdgeInsets.only(top: 12, bottom: 8),
+      // The card's own ink, not a message's softer one.
+      content: DefaultTextStyle(style: Theme.of(context).textTheme.bodyMedium!, child: Builder(builder: builder)),
+    ),
   );
 }
 

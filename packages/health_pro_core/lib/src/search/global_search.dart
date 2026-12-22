@@ -573,7 +573,7 @@ class _ResultTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    final color = hit.color ?? brand.accent;
+    final color = hit.color == null ? brand.accent : themeTone(context, hit.color!);
     final titleStyle = TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: brand.ink);
     return MouseRegion(
       onEnter: (_) => onHover(),

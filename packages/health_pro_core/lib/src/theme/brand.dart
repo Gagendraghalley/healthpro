@@ -303,8 +303,17 @@ class Brand extends ThemeExtension<Brand> {
   Color readable(Color color) => isLight ? Color.lerp(color, ink, 0.34)! : color;
 
   /// [color] as it shows: the brand's orange (a service's colour, a default)
-  /// becomes the colour they picked; any other stays itself.
-  Color themed(Color color) => color == BrandColors.orange ? highlight : color;
+  /// becomes the colour they picked; in the light the dark palette's green,
+  /// amber and red become this theme's [success], [warning] and [danger], so
+  /// figures, chips, badges and charts read as one family (the dark theme
+  /// keeps them as they are); any other stays itself.
+  Color themed(Color color) {
+    if (color == BrandColors.orange) return highlight;
+    if (color == BrandColors.green) return pick(success, color);
+    if (color == BrandColors.amber) return pick(warning, color);
+    if (color == BrandColors.red) return pick(danger, color);
+    return color;
+  }
 
   /// [ofOrange], a lighter or deeper orange (a gradient's far end), as the
   /// same step from the colour they picked.
@@ -378,4 +387,14 @@ extension BrandContext on BuildContext {
   Brand get brand => Theme.of(this).extension<Brand>() ?? Brand.light;
   ColorScheme get colors => Theme.of(this).colorScheme;
   TextTheme get text => Theme.of(this).textTheme;
+}
+
+/// [color] as the theme shows it: the brand's orange becomes their main
+/// colour, and the brand's blue the light theme's own deep colour (navy, or
+/// the one picked under Account -> Appearance); green, amber and red the
+/// light theme's own status colours (see [Brand.themed]).
+Color themeTone(BuildContext context, Color color) {
+  final brand = context.brand;
+  if (color == BrandColors.blue) return brand.pick(Theme.of(context).colorScheme.primary, BrandColors.blue);
+  return brand.themed(color);
 }

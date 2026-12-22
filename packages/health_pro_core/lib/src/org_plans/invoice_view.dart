@@ -5,6 +5,7 @@ import '../theme/brand.dart';
 import '../utils/bhutan_time.dart';
 import '../utils/formatters.dart';
 import '../utils/launch.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/feedback.dart';
 import '../widgets/logo.dart';
 import '../widgets/print_logo.dart';
@@ -32,10 +33,11 @@ class InvoiceDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     PrintLogo.load();
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.receipt_long_rounded,
+      title: Text('Invoice ${invoice.number}'),
       contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       content: SizedBox(width: 460, child: SingleChildScrollView(child: InvoicePaper(invoice: invoice, from: from))),
-      actionsOverflowButtonSpacing: 8,
       actions: [
         ...invoiceShareButtons(context, invoice, from, whatsAppTo: whatsAppTo),
         FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),

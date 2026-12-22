@@ -17,7 +17,7 @@ class TrainerAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = BrandColors.blue;
+    final color = themeTone(context, BrandColors.blue);
     final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
     return ClipOval(
       child: SizedBox(
@@ -81,7 +81,7 @@ class WeekSlotsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    if (slots.isEmpty) return Text('No times set yet.', style: TextStyle(color: brand.muted));
+    if (slots.isEmpty) return const EmptyNote(icon: Icons.schedule_rounded, art: Art3D.calendar, message: 'No times set yet.');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

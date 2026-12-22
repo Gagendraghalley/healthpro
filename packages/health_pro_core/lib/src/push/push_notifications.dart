@@ -14,6 +14,7 @@ import '../sound/tap_sounds.dart';
 import '../sound/ui_sounds.dart';
 import '../supabase/supabase_provider.dart';
 import '../theme/brand.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/feedback.dart';
 import '../widgets/motion.dart';
 import 'native_push.dart';
@@ -151,8 +152,8 @@ abstract final class PushNotifications {
     if (!context.mounted) return;
     final yes = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        icon: Icon(Icons.notifications_active_rounded, color: context.brand.accent, size: 36),
+      builder: (context) => AppDialog(
+        icon: Icons.notifications_active_rounded,
         title: const Text('Turn on notifications?'),
         content: const Text(
           'Health Pro tells you about join requests, payments, packages ending, trainers and reviews, '

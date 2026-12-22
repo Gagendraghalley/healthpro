@@ -428,7 +428,8 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
           padding: const EdgeInsets.only(top: 14, bottom: 6),
           child: Text(text, style: TextStyle(fontWeight: FontWeight.w600, color: brand.ink)),
         );
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.account_balance_wallet_outlined,
       title: Text(_editing ? 'Expense' : 'New expense'),
       content: SizedBox(
         width: 520,

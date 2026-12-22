@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../shell/platform_shell.dart';
 import '../shell/service_nav.dart';
 import '../theme/brand.dart';
-import 'dashboard_kit.dart' show themeTone;
 import 'motion.dart';
 
 // The pieces every service's card is made of, on Overview and My services:

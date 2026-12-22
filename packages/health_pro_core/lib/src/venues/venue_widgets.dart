@@ -7,6 +7,7 @@ import '../router/core_routes.dart';
 import '../theme/brand.dart';
 import '../utils/formatters.dart';
 import '../utils/launch.dart';
+import '../widgets/art3d.dart';
 import '../widgets/common.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
@@ -240,10 +241,7 @@ class ReviewsSection extends ConsumerWidget {
         AsyncValueView<List<VenueReview>>(
           value: reviews,
           data: (list) => list.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text('No reviews yet.', style: TextStyle(color: context.brand.muted)),
-                )
+              ? const EmptyNote(icon: Icons.rate_review_outlined, art: Art3D.speechBalloon, message: 'No reviews yet.')
               : Column(
                   children: [
                     for (final r in list.take(10))

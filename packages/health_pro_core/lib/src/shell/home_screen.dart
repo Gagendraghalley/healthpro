@@ -284,6 +284,7 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = themeTone(context, this.color);
     return SectionCard(
       onTap: onTap,
       padding: const EdgeInsets.all(18),
@@ -328,7 +329,7 @@ class DefaultServiceCard extends ConsumerWidget {
     final home = nav?.homeRoute;
     return ServiceCard(
       icon: module.icon,
-      color: context.brand.themed(module.color),
+      color: themeTone(context, module.color),
       name: nav?.name ?? module.name,
       subtitle: nav?.tagline ?? module.description,
       onOpen: home == null ? null : () => context.go(home),

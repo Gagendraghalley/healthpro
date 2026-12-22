@@ -15,6 +15,7 @@ import '../venues/venue.dart';
 import '../venues/venue_repository.dart';
 import '../venues/venue_type.dart';
 import '../venues/venue_widgets.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
@@ -589,7 +590,8 @@ class _OrganisationDialogState extends ConsumerState<_OrganisationDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.business_outlined,
       title: Text(widget.current == null ? 'New organisation' : 'Edit organisation'),
       content: SizedBox(
         width: 440,
@@ -712,7 +714,8 @@ class _ChooseDialogState extends ConsumerState<_ChooseDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.tune_rounded,
       title: Text(widget.title),
       content: SizedBox(
         width: 440,

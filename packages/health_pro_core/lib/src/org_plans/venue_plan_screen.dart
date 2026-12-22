@@ -8,6 +8,7 @@ import '../utils/launch.dart';
 import '../venues/venue.dart';
 import '../venues/venue_repository.dart';
 import '../widgets/app_page.dart';
+import '../widgets/art3d.dart';
 import '../widgets/common.dart';
 import '../widgets/feedback.dart';
 import '../widgets/motion.dart';
@@ -513,12 +514,15 @@ class _ChoosePlanState extends ConsumerState<_ChoosePlan> {
 
   @override
   Widget build(BuildContext context) {
-    final brand = context.brand;
     return AsyncValueView<List<OrganisationPlan>>(
       value: ref.watch(shownOrganisationPlansProvider),
       loading: const LoadingSkeleton.rows(),
       data: (plans) => plans.isEmpty
-          ? Text('No plans are offered right now. The Health Pro team will be in touch.', style: TextStyle(color: brand.muted))
+          ? const EmptyNote(
+              icon: Icons.layers_outlined,
+              art: Art3D.clipboard,
+              message: 'No plans are offered right now. The Health Pro team will be in touch.',
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

@@ -1093,13 +1093,45 @@ class _SalesBand extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = pulse;
     if (p == null) {
+      // While it loads, the shape of what's coming on the band: today's
+      // figure and, when wide, the week's bars, shimmering.
+      final bone = Colors.white.withValues(alpha: 0.12);
       return _Band(
         child: SizedBox(
           height: 120,
           child: Center(
             child: failed
                 ? Text("Couldn't load payments. Pull down to try again.", style: TextStyle(color: _onBandSoft))
-                : const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5, color: _onBand)),
+                : Semantics(
+                    label: 'Loading',
+                    child: Shimmer(
+                      onDark: true,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SkeletonBox(width: 90, height: 11, radius: 6, color: bone),
+                                const SizedBox(height: 10),
+                                SkeletonBox(width: 170, height: 30, radius: 8, color: bone),
+                                const SizedBox(height: 10),
+                                SkeletonBox(width: 120, height: 11, radius: 6, color: bone),
+                              ],
+                            ),
+                          ),
+                          if (wide)
+                            for (final h in const [34.0, 52.0, 28.0, 64.0, 46.0, 72.0, 40.0])
+                              Padding(
+                                padding: const EdgeInsets.only(left: 10),
+                                child: SkeletonBox(width: 16, height: h, radius: 5, color: bone),
+                              ),
+                        ],
+                      ),
+                    ),
+                  ),
           ),
         ),
       );
@@ -1695,9 +1727,9 @@ class _PackagesCard extends StatelessWidget {
       title: 'Packages sold this month',
       trailing: canPlans ? ConsoleLink(label: 'Packages', onPressed: () => context.push(GymRoutes.plansFor(venueId))) : null,
       child: packages.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Text('No package sold yet this month.', style: TextStyle(color: context.brand.muted)),
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: EmptyNote(icon: Icons.sell_outlined, art: Art3D.tickets, message: 'No package sold yet this month.'),
             )
           : Column(
               children: [
@@ -1772,10 +1804,13 @@ class _LatestSales extends StatelessWidget {
       title: 'Latest sales',
       trailing: ConsoleLink(label: 'Payments & income', onPressed: onIncome),
       child: payments.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              child: Text('No sales yet. Payments taken at the desk, paid online or rung up at the counter show here.',
-                  style: TextStyle(color: brand.muted)),
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: EmptyNote(
+                icon: Icons.receipt_long_outlined,
+                art: Art3D.receipt,
+                message: 'No sales yet. Payments taken at the desk, paid online or rung up at the counter show here.',
+              ),
             )
           : Column(
               children: [
@@ -1848,6 +1883,13 @@ class _ActivityCard extends StatelessWidget {
     GymActivityKind.renewed: ('Renewal', Color(0xFF7C4DFF)),
   };
 
+  /// A kind's colour as the theme shows it; in the light a renewal is the
+  /// logo's teal, where the dark palette's purple stood apart from the green.
+  static Color _tone(BuildContext context, GymActivityKind kind) {
+    final color = _kinds[kind]!.$2;
+    return kind == GymActivityKind.renewed ? context.brand.pick(LightColors.logoTeal, color) : themeTone(context, color);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ink = ConsoleInk.of(context);
@@ -1881,7 +1923,7 @@ class _ActivityCard extends StatelessWidget {
                         Container(
                           width: 9,
                           height: 9,
-                          decoration: BoxDecoration(color: themeTone(context, _kinds[a.kind]!.$2), shape: BoxShape.circle),
+                          decoration: BoxDecoration(color: _tone(context, a.kind), shape: BoxShape.circle),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -1896,13 +1938,13 @@ class _ActivityCard extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                           decoration: BoxDecoration(
-                            color: themeTone(context, _kinds[a.kind]!.$2).withValues(alpha: 0.12),
+                            color: _tone(context, a.kind).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
                             _kinds[a.kind]!.$1,
                             style: TextStyle(
-                                fontSize: 11.5, fontWeight: FontWeight.w700, color: context.brand.readable(themeTone(context, _kinds[a.kind]!.$2))),
+                                fontSize: 11.5, fontWeight: FontWeight.w700, color: context.brand.readable(_tone(context, a.kind))),
                           ),
                         ),
                       ],

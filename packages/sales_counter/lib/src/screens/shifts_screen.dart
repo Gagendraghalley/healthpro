@@ -123,9 +123,9 @@ class _Shifts extends ConsumerWidget {
                   PosGroupHeader(title: 'Closed', count: closed.length),
                   PosPanel(
                     child: closed.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 28),
-                            child: Text('No closed cash drawers yet.', textAlign: TextAlign.center, style: TextStyle(color: brand.muted)),
+                        ? const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: EmptyNote(icon: Icons.point_of_sale_rounded, art: Art3D.moneyBag, message: 'No closed cash drawers yet.'),
                           )
                         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                             const _ClosedHeader(),

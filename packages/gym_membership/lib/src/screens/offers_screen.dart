@@ -189,10 +189,7 @@ class _OffersScreenState extends ConsumerState<OffersScreen> {
           ),
         ),
         if (given.isEmpty)
-          SectionCard(
-            padding: const EdgeInsets.all(16),
-            child: Text('No discounts in ${formatMonth(_month)}.', style: TextStyle(color: brand.muted)),
-          )
+          EmptyNote(icon: Icons.local_offer_outlined, art: Art3D.priceTag, message: 'No discounts in ${formatMonth(_month)}.')
         else ...[
           Wrap(
             spacing: 8,
@@ -327,7 +324,8 @@ class _OfferDialogState extends ConsumerState<_OfferDialog> {
   @override
   Widget build(BuildContext context) {
     final percent = _kind == OfferKind.percent;
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.local_offer_outlined,
       title: Text(widget.offer == null ? 'New offer' : widget.offer!.name),
       content: SizedBox(
         width: 440,

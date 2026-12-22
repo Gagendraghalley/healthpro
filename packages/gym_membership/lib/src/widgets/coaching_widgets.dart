@@ -444,7 +444,8 @@ class _MeasurementDialogState extends ConsumerState<_MeasurementDialog> {
     // A new measurement keeps the last height for BMI when it's left blank.
     final others = ref.watch(memberMeasurementsProvider(widget.gymMemberId)).valueOrNull ?? const <BodyMeasurement>[];
     final lastHeight = widget.measurement == null ? others.where((o) => o.heightCm != null).firstOrNull?.heightCm : null;
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.straighten_rounded,
       title: Text(widget.measurement == null ? 'New measurement' : 'Measurement'),
       content: SizedBox(
         width: 520,
@@ -927,7 +928,8 @@ class _PlanDialogState extends ConsumerState<_PlanDialog> {
           ),
         );
 
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.assignment_outlined,
       title: Text(widget.plan == null ? 'New plan' : 'Change the plan'),
       content: SizedBox(
         width: diet ? 700 : 600,
@@ -1057,7 +1059,7 @@ class _PlanDialogState extends ConsumerState<_PlanDialog> {
                   Offstage(offstage: _preview, child: MealsEditor(draft: _meals)),
                   if (_preview)
                     _meals.value.every((m) => m.items.isEmpty)
-                        ? Text('No meals yet.', style: TextStyle(color: brand.muted))
+                        ? const EmptyNote(icon: Icons.restaurant_outlined, art: Art3D.notepad, message: 'No meals yet.')
                         : DietMealsView(
                             meals: [for (final m in _meals.value) if (m.items.isNotEmpty) m],
                             kcalTarget: int.tryParse(_kcal.text.trim()),
@@ -1147,7 +1149,8 @@ class _DraftNoteDialogState extends State<_DraftNoteDialog> {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.auto_awesome_rounded,
       title: const Text('Draft with AI'),
       content: SizedBox(
         width: 460,

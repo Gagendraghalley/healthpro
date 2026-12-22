@@ -70,7 +70,8 @@ class _AddTrainerScreenState extends ConsumerState<AddTrainerScreen> {
     final ok = await showAppDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
+        builder: (context, setState) => AppDialog(
+          icon: Icons.workspace_premium_outlined,
           title: const Text('Add a certificate'),
           content: SizedBox(
             width: 420,

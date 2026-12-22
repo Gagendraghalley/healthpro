@@ -110,9 +110,9 @@ message: 'Add your trainers here with their details and certificates. Trainers c
                     ),
                     const SizedBox(height: 12),
                     if (rows.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Center(child: Text('No trainers here.', style: TextStyle(color: context.brand.muted))),
+                      const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: EmptyNote(icon: Icons.sports_rounded, art: Art3D.liftingWeights, message: 'No trainers here.'),
                       )
                     else
                       _TrainersTable(trainers: rows, venueId: venueId),
@@ -546,7 +546,7 @@ class _TrainerDetails extends ConsumerWidget {
                       const _Label(icon: Icons.history_rounded, text: 'Recent arrivals'),
                       const SizedBox(height: 8),
                       if (recentAttendance.isEmpty)
-                        Text('No attendance here yet.', style: TextStyle(color: brand.muted, fontSize: 13))
+                        const EmptyNote(icon: Icons.history_rounded, art: Art3D.calendar, message: 'No attendance here yet.')
                       else
                         Wrap(
                           spacing: 8,
@@ -596,7 +596,7 @@ class _TrainerDetails extends ConsumerWidget {
                     ),
                     const SizedBox(height: 6),
                     if (inactive)
-                      Text('No active times at this service.', style: TextStyle(color: brand.muted))
+                      const EmptyNote(icon: Icons.event_busy_rounded, art: Art3D.calendar, message: 'No active times at this service.')
                     else
                       WeekSlotsView(slots: trainer.slots),
                   ],
@@ -693,7 +693,7 @@ class _Meta extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: iconColor ?? brand.muted),
+        Icon(icon, size: 16, color: iconColor == null ? brand.muted : themeTone(context, iconColor!)),
         const SizedBox(width: 5),
         Flexible(
           child: Text(text,

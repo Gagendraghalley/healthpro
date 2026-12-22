@@ -2703,7 +2703,7 @@ class TrainerGymsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    if (gyms.isEmpty) return Text('No services yet.', style: TextStyle(color: brand.muted));
+    if (gyms.isEmpty) return const EmptyNote(icon: Icons.storefront_outlined, art: Art3D.officeBuilding, message: 'No services yet.');
     return Column(
       children: [
         for (final (i, g) in gyms.indexed) ...[
@@ -2784,7 +2784,7 @@ class TrainerWeek extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    if (slots.isEmpty) return Text('No times set yet.', style: TextStyle(color: brand.muted));
+    if (slots.isEmpty) return const EmptyNote(icon: Icons.schedule_rounded, art: Art3D.calendar, message: 'No times set yet.');
     final moment = BhutanTime.now();
     final today = moment.weekday;
     final minute = moment.hour * 60 + moment.minute;
@@ -3158,7 +3158,7 @@ class _StatTileState extends State<_StatTile> {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final s = widget.stat;
-    final color = brand.themed(s.color);
+    final color = themeTone(context, s.color);
     final hover = _hover && !reduceMotion(context);
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
@@ -3467,7 +3467,7 @@ class TrainerGymCard extends StatelessWidget {
                   const _Caption('Recent attendance'),
                   const SizedBox(height: 8),
                   if (recent.isEmpty)
-                    Text('No attendance recorded yet.', style: TextStyle(color: brand.muted, fontSize: 13))
+                    const EmptyNote(icon: Icons.history_rounded, art: Art3D.calendar, message: 'No attendance recorded yet.')
                   else
                     Wrap(
                       spacing: 6,

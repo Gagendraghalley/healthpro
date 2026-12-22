@@ -53,8 +53,9 @@ class _DeleteMemberDialogState extends ConsumerState<DeleteMemberDialog> {
     final m = widget.member;
     final until = widget.activeUntil;
     final daysLeft = until == null ? 0 : BhutanTime.daysBetween(BhutanTime.today(), until) + 1;
-    return AlertDialog(
-      icon: Icon(Icons.person_remove_outlined, color: brand.danger),
+    return AppDialog(
+      icon: Icons.person_remove_outlined,
+      danger: true,
       title: Text('Delete ${m.fullName}?'),
       content: SizedBox(
         width: 480,

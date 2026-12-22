@@ -224,10 +224,10 @@ class _Initial extends StatelessWidget {
   Widget build(BuildContext context) {
     return CircleAvatar(
       radius: 20,
-      backgroundColor: BrandColors.blue.withValues(alpha: 0.12),
+      backgroundColor: themeTone(context, BrandColors.blue).withValues(alpha: 0.12),
       child: Text(
         name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
-        style: const TextStyle(color: BrandColors.blue, fontWeight: FontWeight.w800),
+        style: TextStyle(color: themeTone(context, BrandColors.blue), fontWeight: FontWeight.w800),
       ),
     );
   }

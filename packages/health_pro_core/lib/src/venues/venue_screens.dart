@@ -13,6 +13,7 @@ import '../router/core_routes.dart';
 import '../shell/app_shell.dart';
 import '../theme/brand.dart';
 import '../utils/validators.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
@@ -698,9 +699,11 @@ class _PromoVideoEditorState extends ConsumerState<_PromoVideoEditor> {
   }
 
   Future<void> _remove() async {
-    final sure = await showDialog<bool>(
+    final sure = await showAppDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => AppDialog(
+        icon: Icons.videocam_off_outlined,
+        danger: true,
         title: const Text('Remove the video?'),
         content: const Text("It will no longer show on this organisation's page."),
         actions: [

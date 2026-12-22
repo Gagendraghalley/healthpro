@@ -564,8 +564,11 @@ class _MyGymsBody extends StatelessWidget {
             style: TextStyle(color: brand.muted, fontSize: 13, fontWeight: FontWeight.w600),
           ),
           child: thisWeek == 0
-              ? Text('No visits in the last 7 days. Show your QR code at the front desk when you go.',
-                  style: TextStyle(color: brand.muted, height: 1.4))
+              ? const EmptyNote(
+                  icon: Icons.qr_code_2_rounded,
+                  art: Art3D.phoneScan,
+                  message: 'No visits in the last 7 days. Show your QR code at the front desk when you go.',
+                )
               : ConsoleBarChart(
                   points: week,
                   format: (v) => '${v.toInt()}',
@@ -1074,6 +1077,7 @@ class _AttentionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = ConsoleInk.of(context);
+    final color = themeTone(context, this.color);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -1532,7 +1536,8 @@ class JoinGymCard extends ConsumerWidget {
     final send = await showAppDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
+        builder: (context, setState) => AppDialog(
+          icon: Icons.how_to_reg_outlined,
           title: Text('Ask to join ${gym.name}'),
           content: SizedBox(
             width: 420,
@@ -1800,7 +1805,7 @@ class TrainHereCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.sports_rounded, color: BrandColors.blue),
+              Icon(Icons.sports_rounded, color: themeTone(context, BrandColors.blue)),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

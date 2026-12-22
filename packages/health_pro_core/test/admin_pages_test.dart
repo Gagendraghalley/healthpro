@@ -267,7 +267,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Change Swimming Pool'), findsOneWidget);
       for (final text in ['Colour', 'Cover photo', 'Choose photo', 'Show before there are any', 'In use']) {
-        final inDialog = find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
+        final inDialog = find.descendant(of: find.byType(AppDialog), matching: find.text(text));
         await tester.scrollUntilVisible(inDialog, 100, scrollable: find.byType(Scrollable).last);
         expect(inDialog, findsOneWidget, reason: text);
       }

@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../masters/service_catalogue.dart';
 import '../theme/brand.dart';
+import '../widgets/art3d.dart';
+import '../widgets/common.dart';
 import '../widgets/dashboard_kit.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
+import '../widgets/motion.dart';
 import '../widgets/searchable_dropdown.dart';
 import 'venue.dart';
 
@@ -196,9 +199,9 @@ class _Offered extends StatelessWidget {
           Text('${branch.venue.name} offers', style: TextStyle(fontWeight: FontWeight.w800, color: brand.ink)),
           const SizedBox(height: 8),
           if (loading)
-            const LinearProgressIndicator()
+            const LoadingSkeleton.rows()
           else if (groups.isEmpty)
-            Text('No services yet. Choose a group above and tick yours.', style: TextStyle(color: brand.muted))
+            const EmptyNote(icon: Icons.checklist_rounded, art: Art3D.clipboard, message: 'No services yet. Choose a group above and tick yours.')
           else
             for (final (c, list) in groups)
               Padding(

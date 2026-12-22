@@ -15,6 +15,7 @@ import '../utils/bhutan_time.dart';
 import '../utils/formatters.dart';
 import '../utils/launch.dart';
 import '../utils/validators.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_kit.dart';
@@ -679,7 +680,8 @@ class _SetOrganisationPlanDialogState extends ConsumerState<SetOrganisationPlanD
             child: Text(value),
           ),
         );
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.layers_outlined,
       title: Text('Plan for ${_org.organisationName}'),
       content: SizedBox(
         width: 480,
@@ -896,7 +898,8 @@ class _InvoiceDialogState extends ConsumerState<_InvoiceDialog> {
             child: Text(formatDate(value)),
           ),
         );
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.request_quote_outlined,
       title: const Text('New invoice'),
       content: SizedBox(
         width: 540,
@@ -1042,7 +1045,7 @@ class _InvoiceDialogState extends ConsumerState<_InvoiceDialog> {
                 if (settings.howToPay == null)
                   Text(
                     'Tip: add how to pay under Invoice details, so it shows on every invoice.',
-                    style: TextStyle(color: BrandColors.amber, fontSize: 12.5),
+                    style: TextStyle(color: context.brand.readable(themeTone(context, BrandColors.amber)), fontSize: 12.5),
                   ),
               ],
             ),
@@ -1109,7 +1112,9 @@ class _VoidInvoiceDialogState extends ConsumerState<_VoidInvoiceDialog> {
   Widget build(BuildContext context) {
     final i = widget.invoice;
     final brand = context.brand;
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.block_rounded,
+      danger: true,
       title: Text('Void ${i.number}?'),
       content: SizedBox(
         width: 440,
@@ -1209,12 +1214,13 @@ class _BillingSettingsDialogState extends ConsumerState<_BillingSettingsDialog> 
   Widget build(BuildContext context) {
     final settings = ref.watch(billingSettingsProvider);
     if (settings.valueOrNull case final s?) _fill(s);
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.description_outlined,
       title: const Text('Invoice details'),
       content: SizedBox(
         width: 520,
         child: settings.isLoading && !_filled
-            ? const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()))
+            ? const LoadingSkeleton.rows()
             : Form(
                 key: _form,
                 child: SingleChildScrollView(

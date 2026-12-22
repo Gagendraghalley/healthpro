@@ -7,6 +7,7 @@ import '../router/core_routes.dart';
 import '../theme/brand.dart';
 import '../venues/venue.dart';
 import '../venues/venue_repository.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
@@ -96,26 +97,32 @@ class AdminRolesScreen extends ConsumerWidget {
   Future<void> _newRole(BuildContext context) async {
     final scope = await showAppDialog<String>(
       context: context,
-      builder: (context) => SimpleDialog(
+      builder: (context) => AppDialog(
+        icon: Icons.add_moderator_outlined,
+        width: 460,
         title: const Text('A role for'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, RoleScope.platform),
-            child: const ListTile(
-              leading: Icon(Icons.admin_panel_settings_outlined),
-              title: Text('The Health Pro team'),
-              subtitle: Text('Users, roles, master data, organisations, modules'),
+        contentPadding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              onTap: () => Navigator.pop(context, RoleScope.platform),
+              leading: const Icon(Icons.admin_panel_settings_outlined),
+              title: const Text('The Health Pro team'),
+              subtitle: const Text('Users, roles, master data, organisations, modules'),
+              trailing: const Icon(Icons.chevron_right_rounded),
             ),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, RoleScope.venue),
-            child: const ListTile(
-              leading: Icon(Icons.badge_outlined),
-              title: Text('Organisation staff, at every organisation'),
-              subtitle: Text('Members, payments, check-in, plans, income'),
+            ListTile(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              onTap: () => Navigator.pop(context, RoleScope.venue),
+              leading: const Icon(Icons.badge_outlined),
+              title: const Text('Organisation staff, at every organisation'),
+              subtitle: const Text('Members, payments, check-in, plans, income'),
+              trailing: const Icon(Icons.chevron_right_rounded),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     if (scope != null && context.mounted) context.push(CoreRoutes.adminRoleNewFor(scope));

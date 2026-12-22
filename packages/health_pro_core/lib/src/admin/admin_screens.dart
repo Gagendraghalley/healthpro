@@ -16,6 +16,7 @@ import '../utils/formatters.dart';
 import '../venues/venue.dart';
 import '../venues/venue_profile_widgets.dart';
 import '../venues/venue_widgets.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
@@ -313,7 +314,8 @@ class _ReviewVenueDialog extends ConsumerWidget {
       if (done && context.mounted) Navigator.of(context).pop();
     }
 
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.verified_outlined,
       title: Row(
         children: [
           Expanded(child: Text(venue.name)),

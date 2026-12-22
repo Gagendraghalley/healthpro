@@ -7,6 +7,7 @@ import '../access/access.dart';
 import '../access/permission_gate.dart';
 import '../router/core_routes.dart';
 import '../theme/brand.dart';
+import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
@@ -453,7 +454,8 @@ class _LocationEditDialogState extends ConsumerState<LocationEditDialog> {
   Widget build(BuildContext context) {
     final level = widget.level;
     final editing = widget.item != null;
-    return AlertDialog(
+    return AppDialog(
+      icon: Icons.place_outlined,
       title: Text(editing ? 'Change ${level.label.toLowerCase()}' : 'Add a ${level.label.toLowerCase()}'),
       content: SizedBox(
         width: 420,

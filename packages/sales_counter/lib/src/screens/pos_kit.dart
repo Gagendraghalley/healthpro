@@ -104,10 +104,8 @@ class PosPrimaryButton extends StatelessWidget {
 }
 
 /// The till's forms in a dialog (open and close a cash drawer, PINs, the
-/// price list, something else): a header with its icon on the theme's colour
-/// (or [leading] in its place), the title and a line under it and a close
-/// key; the form, scrolling if it must; and a footer bar with the actions, the
-/// main one last, [footerStart] at the left. [busy] holds the close key.
+/// price list, something else): the app's [AppDialog], [width] wide, its icon
+/// the till's unless given, the form scrolling if it must.
 class PosDialog extends StatelessWidget {
   final IconData? icon;
   final Widget? leading;
@@ -133,80 +131,19 @@ class PosDialog extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final brand = context.brand;
-    final ink = ConsoleInk.of(context);
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: width),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 22, 14, 4),
-              child: Row(children: [
-                leading ??
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        gradient: posKeyFill(brand),
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: [
-                          BoxShadow(color: brand.accent.withValues(alpha: 0.3), blurRadius: 14, spreadRadius: -6, offset: const Offset(0, 6)),
-                        ],
-                      ),
-                      child: Icon(icon ?? Icons.point_of_sale_rounded, size: 22, color: Colors.white),
-                    ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 19, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -0.2, color: ink.heading)),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 2),
-                      Text(subtitle!, style: TextStyle(fontSize: 13, height: 1.3, color: brand.muted)),
-                    ],
-                  ]),
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  tooltip: 'Close',
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: busy ? null : () => Navigator.maybePop(context),
-                ),
-              ]),
-            ),
-            Flexible(
-              child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 16, 24, 22), child: child),
-            ),
-            Container(
-              decoration: BoxDecoration(color: ink.tint, border: Border(top: BorderSide(color: brand.glassBorder))),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              // The actions wrap onto a second line rather than overflow a narrow phone.
-              child: Row(children: [
-                if (footerStart != null) footerStart!,
-                Expanded(
-                  child: Wrap(
-                    alignment: WrapAlignment.end,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: actions,
-                  ),
-                ),
-              ]),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppDialog(
+        width: width,
+        icon: icon ?? Icons.point_of_sale_rounded,
+        leading: leading,
+        title: Text(title),
+        subtitle: subtitle,
+        busy: busy,
+        scrollable: true,
+        // The form in the page's own ink, not a message's softer one.
+        content: DefaultTextStyle(style: Theme.of(context).textTheme.bodyMedium!, child: child),
+        actions: actions,
+        footerStart: footerStart,
+      );
 }
 
 /// A small heading over part of a form: 'COUNT THE CASH', 'YOUR PIN'.

@@ -253,7 +253,8 @@ class TrainerHomeScreen extends ConsumerWidget {
     final ok = await showAppDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
+        builder: (context, setState) => AppDialog(
+          icon: Icons.handshake_outlined,
           title: const Text('Train at a service'),
           content: SizedBox(
             width: 440,
@@ -310,7 +311,8 @@ class _Certificates extends ConsumerWidget {
     final ok = await showAppDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
+        builder: (context, setState) => AppDialog(
+          icon: Icons.workspace_premium_outlined,
           title: const Text('Add a certificate'),
           content: SizedBox(
             width: 420,
@@ -450,7 +452,8 @@ Future<List<TrainerSlot>?> pickTrainerSlots(
               : TrainerSlot(weekday: s.weekday, starts: m, ends: s.ends));
         }
 
-        return AlertDialog(
+        return AppDialog(
+          icon: Icons.schedule_rounded,
           title: Text(title),
           content: SizedBox(
             width: 460,
@@ -882,7 +885,8 @@ class TrainerPublicScreen extends ConsumerWidget {
     final ok = await showAppDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
+        builder: (context, setState) => AppDialog(
+          icon: Icons.star_outline_rounded,
           title: Text('Review ${p.name}'),
           content: SizedBox(
             width: 420,
