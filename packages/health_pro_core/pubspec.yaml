@@ -78,3 +78,9 @@ flutter:
       fonts:
         - asset: assets/fonts/SourceSerif4-SemiBold.ttf
           weight: 600
+    # The welcome page's accent words (accentSerifFont): Instrument Serif
+    # Italic, SIL Open Font License (assets/fonts/OFL-InstrumentSerif.txt).
+    - family: InstrumentSerif
+      fonts:
+        - asset: assets/fonts/InstrumentSerif-Italic.ttf
+          style: italic

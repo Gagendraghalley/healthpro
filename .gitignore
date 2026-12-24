@@ -28,3 +28,6 @@ GoogleService-Info.plist
 
 # Database backups (scripts/backup_supabase.sh): real people's data, never commit
 backups/
+
+# Map builders (packages/gym_membership/tool/): downloads kept between runs
+packages/gym_membership/tool/.cache/

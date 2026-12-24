@@ -26,12 +26,13 @@ class _BackToTopButtonState extends State<BackToTopButton> {
 
   @override
   Widget build(BuildContext context) {
-    const navy = LightColors.logoNavy, gold = LightColors.logoGold;
-    // On the page's paper in the light; a step above its night in the dark.
+    // On the page's paper in the light; a step above its night in the dark,
+    // where the green is the app's orange.
     final brand = context.brand;
-    final face = brand.pick(const Color(0xFFFAFCF8), const Color(0xFF13241D));
-    final arrow = brand.pick(navy, const Color(0xFF8BD9A6));
-    final track = brand.pick(const Color(0xFFD5E0CE), const Color(0xFF223A2F));
+    final navy = brand.pick(LightColors.logoNavy, BrandColors.orange), gold = brand.pick(LightColors.logoGold, BrandColors.orange);
+    final face = brand.pick(const Color(0xFFFAFCF8), BrandColors.slateNavy);
+    final arrow = brand.pick(LightColors.logoNavy, BrandColors.orange);
+    final track = brand.pick(const Color(0xFFD5E0CE), const Color(0xFF26314F));
     final quick = Motion.of(context, Motion.card);
     return AnimatedBuilder(
       animation: widget.scroll,
@@ -70,13 +71,13 @@ class _BackToTopButtonState extends State<BackToTopButton> {
                         shape: BoxShape.circle,
                         color: _hover ? navy : face,
                         boxShadow: [
-                          BoxShadow(color: brand.pick(navy.withValues(alpha: _hover ? 0.24 : 0.14), Colors.black.withValues(alpha: 0.45)), blurRadius: 22, offset: const Offset(0, 10)),
+                          BoxShadow(color: brand.pick(LightColors.logoNavy.withValues(alpha: _hover ? 0.24 : 0.14), Colors.black.withValues(alpha: 0.45)), blurRadius: 22, offset: const Offset(0, 10)),
                         ],
                       ),
                       child: CustomPaint(
                         painter: _RingPainter(gone, track: track, fill: gold),
                         child: Center(
-                          child: Icon(Icons.arrow_upward_rounded, size: 22, color: _hover ? Colors.white : arrow),
+                          child: Icon(Icons.arrow_upward_rounded, size: 22, color: _hover ? brand.pick(Colors.white, BrandColors.navy) : arrow),
                         ),
                       ),
                     ),

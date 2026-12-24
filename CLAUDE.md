@@ -79,7 +79,8 @@ packages/gym_membership/lib/src/
                   reports, ask_screen, supplier_screens (shown only, bought in the supplier's own system; the gym's
                   own inventory was removed, its tables kept)
   shell/          gym_navigation (the gym's menu section), current_gym
-  dashboard/ welcome/ (public landing page) widgets/
+  dashboard/ widgets/
+  welcome/        gym_welcome_page (+ parts welcome_map, welcome_places, welcome_polish), bhutan_map_data, town_map
 docs/HEALTH_PRO.md      the whole project in one file (checked against the code); docs/archive/ is old, don't use it
 supabase/migrations/    YYYYMMDDNNNNNN_name.sql, one per change
 supabase/remove_test_services.sql  removes the 39 "(Test)" places of migration 20261128000002 (live for testing), by hand

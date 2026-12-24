@@ -116,13 +116,19 @@ void main() {
         .widget<ColoredBox>(find.descendant(of: find.byType(HealthProSplash), matching: find.byType(ColoredBox)).first)
         .color;
 
-    testWidgets('one splash in every theme: the logo on white, as the launch screens', (tester) async {
-      for (final theme in [AppTheme.light, AppTheme.dark]) {
-        await showSplash(tester, const Size(390, 844), theme: theme);
-        await tester.pump(const Duration(seconds: 1));
-        expect(shownImages(tester), ['assets/images/logo.webp']);
-        expect(background(tester), HealthProSplash.lightBackground);
-      }
+    testWidgets('in the light, the logo on white, as the launch screens', (tester) async {
+      await showSplash(tester, const Size(390, 844), theme: AppTheme.light);
+      await tester.pump(const Duration(seconds: 1));
+      expect(shownImages(tester), ['assets/images/logo.webp']);
+      expect(background(tester), HealthProSplash.lightBackground);
+    });
+
+    testWidgets('in the dark, its logo on the app\'s navy, as web/index.html', (tester) async {
+      await showSplash(tester, const Size(390, 844), theme: AppTheme.dark);
+      await tester.pump(const Duration(seconds: 1));
+      expect(shownImages(tester), ['assets/images/logo_on_dark.webp']);
+      expect(background(tester), HealthProSplash.darkBackground);
+      expect(HealthProSplash.darkBackground, BrandColors.navy);
     });
 
     testWidgets('it says it is loading, the bar under the logo', (tester) async {

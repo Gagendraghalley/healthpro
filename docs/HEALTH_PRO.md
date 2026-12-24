@@ -587,7 +587,9 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   side and four plain points between fine rules; the steps on one white card,
   mint icon discs, green for the lit step; the Recommended plan a deep green card, its button lime into soft gold
   and its badge gold; questions with mint number chips and a plus that turns to a cross; Contact a service pale
-  mint; the footer deepest green (`#013527`) with white headings; the map deep green with sage roads. Original look: all the new logo's
+  mint; the footer deepest green (`#013527`), a touch deeper at its foot, under a lit hairline, a soft glow behind the
+  logo, small spaced headings in pale mint each over a short light rule, links that brighten with a short rule drawing
+  in before them, and "Health Pro" set huge and faint in the serif italic at its foot (pale orange in the dark); the map deep green with sage roads. Original look: all the new logo's
   colours on cream (`LightColors.cream`): navy for the frame, the cross's blue (`logoCrossBlue`) for what can be pressed
   (main buttons run navy into blue, the search arrow, the lit step, the open question), gold for highlights (each
   heading's last words, ticks, rings, the plan picked). Always the light theme. Headings in the app's own sans, extra
@@ -613,8 +615,8 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   with the most places and their counts (a tap picks one; choices, not a guess at where they are). Picking an area,
   a Jump to dzongkhag or finding them (Near me / Use my location) scrolls straight down to that area's map
   (Organisations near you). Then, as wide as the search, a frosted
-  row of real counts, big even-width figures counting up (Verified places only, organisations, dzongkhags, kinds of service; "Across Bhutan" before any
-  place exists; two by two on a phone), each with a tooltip: Organisations opens every place, Dzongkhags the area
+  row of real counts, big even-width figures counting up (Verified places only, organisations, dzongkhags, kinds of service; only counts above 1, and the
+  row only once all three are, so a new site never shows a row of ones; two by two on a phone), each with a tooltip: Organisations opens every place, Dzongkhags the area
   picker, Kinds of service scrolls to the services. And the photo (`assets/welcome/calm.jpg`) in a circle with a
   blue-and-gold ring, a gold orbit with two beads and blue dots (the user's call: no gold waves or grey arcs), on a
   soft blue and gold glow; no second, smaller photo beside it (the user's call). Nothing covers the photo.
@@ -628,17 +630,25 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   chosen area, else in its dzongkhag, else in Bhutan (never "none"; shrinking a little rather than cut off), a long
   name a little smaller rather than broken inside a word; soft shapes stand in until the kinds and the places have both
   loaded; **View all services** opens Find services, which has every kind.
-  **Organisations near you**: the night-time OpenStreetMap card in navy and gold, in a fine gold-to-blue frame, a pin
-  for every verified place in the area; its title the town's name in gold (Bhutan until known) and a pill with the
-  counts ("1 place in Chang Lam · 10 in Thimphu", "41 places across Bhutan"; Explore from a tablet's width; never cut
-  off), "Health Pro across" or "Health Pro in" over the title; under the pill, when the map shows a different number,
-  how many it pins ("18 pinned on this map": a place with no spot has no pin; still no town named before the area is
-  known); on a computer the kinds on the map (the most first, three, then "+N more"), each opening its places in Find
-  services. The keyboard reaches every pin (Enter opens it); a lit pin lifts on a soft gold ring.
-  On a computer it is a low band (360 high): the words at the left, the town and its pins to their right; on a
-  tablet (400) and phone (420) the words sit under the map. It moves on the page's 2 s beat: the view sways, light
-  traffic runs down the main roads, street lights twinkle, the town centre's glow breathes and the frame's gold travels
-  round; the words rise in. Still with Reduce motion.
+  **Organisations near you** (`welcome_map.dart`, 24 Dec 2026, replacing the night-time town map): Bhutan's 20
+  dzongkhags (Natural Earth admin-1, public domain, made into `assets/welcome/bhutan_map.json` by
+  `tool/bhutan_map.py`; about 5 KB) in explicit deep greens for light and dark, never near-black, beside a list of the
+  places (from 1000 wide; under the map below that). Low and wide (about 430 high on a computer). On frosted glass
+  over the map: tabs for All Bhutan and the busiest dzongkhags (4 on a computer, 2 on a phone; the rest under More),
+  and the key (gold pin: joins online; white: call or WhatsApp). The list follows the map: with a dzongkhag chosen (a
+  tab, its bubble, the dzongkhag, or the flight by itself) it shows only that dzongkhag's places, with "All Bhutan" to
+  go back; at Bhutan every place by dzongkhag. When at least half the map is on screen the
+  dzongkhags rise in from the west, then it flies to the visitor's dzongkhag (else the busiest): the width eases on a
+  log scale and the centre follows the width, so the target stays in view; a far jump goes out first, then in. A
+  closeness value (0 Bhutan, 1 the town) fades the names and counts out, the town's streets in (the OpenStreetMap
+  layer of `townRoadsProvider`, inside a soft round mask) and drops the chosen dzongkhag's pins in one by one (only
+  its own; places on one spot stand side by side). Out at Bhutan each dzongkhag with places shows a gold bubble with
+  its count (its name on hover; a tap flies there); one without says "No places in X yet · Run one here?"
+  with Register it. Each pin's card: photo, name, kind, "from Nu. X" (the cheapest package) and how to join. List
+  rows: photo, name, kind and area, the price and how to join at the right; a row and its pin light together under
+  the mouse or the keyboard's focus; Enter opens the place. Picking an area or Jump to flies there.
+  "© OpenStreetMap" (bottom right) links to their copyright page; it fades in and out with the town's streets, and is
+  gone over all of Bhutan (the dzongkhags are Natural Earth's, public domain). With Reduce motion it opens on the town, no flight.
   Then **Why choose us** (sand band, four alike white cards, each with an outlined icon in navy on a white disc ringed in
   gold, the steps' look (`_IconBadge`; no 3D emoji), lit navy into blue under the mouse, and a line on what it means),
   **How it works** (for every kind of service: Sign up, Find a service, Reach your goals;
@@ -666,14 +676,19 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   a question?" card until there are some (with what each place's page has: how to contact it, directions, hours); the
   navy-to-blue "Ready to start your wellness journey?" band, a mountain trail (`journey.jpg`) showing through the navy at
   its right (Join now, white / Register your organisation, a white outline), the navy footer under a fine gold rule (the
-  logo, a line on what Health Pro is; Quick links, Support, Get started) and a back-to-top button.
+  logo, "All your well-being, all in one place." in the serif with its accent words, a line on what Health Pro is;
+  Quick links, Support, Get started) and a back-to-top button.
   Motion: as the page opens the bar slides down, the headline rises line by line, and the photo swells in while its
   orbit, ring and dots draw in (the photo fades in and drifts a little slower than the page). Then, on the page's 2 s beat (resting a moment between beats and while scrolled away),
-  the glow drifts, the touches float round the still photo (it never moves), the beads glide round the orbit, a gold
-  gleam crosses "Stronger body." every 8 s and the search arrow ripples every 4 s. Sections rise into view as their
+  the glow drifts, the touches float round the still photo (it never moves), the beads glide round the orbit and the
+  search arrow ripples every 4 s. Accent words ("Stronger body.", "your needs", "your town's map", "wellness
+  journey?") are set in Instrument Serif Italic (`accentSerifFont`, OFL) in a green-to-bronze gradient (gold to rose in
+  the dark and on the last call) that a light crosses once as they come into view (`_Em`, `welcome_polish.dart`). A
+  faint film grain lies over the whole page (`_Grain`). Behind the last call a tilted wall of the places' photos
+  drifts slowly, faded under the veil (`_PhotoWall`); it stops off screen. Sections rise into view as their
   gold rules draw out, Why choose us and plan cards lift under the mouse.
   - Check: real numbers only (no ratings or member counts); quotes only from real members' reviews the team has shown
-    (never the "(Test)" samples); the map says how many it pins when that isn't its count; at most six kinds of service; a type with no places says Coming soon,
+    (never the "(Test)" samples); the map's counts are every place in the dzongkhag, its pins only those with a spot; at most six kinds of service; a type with no places says Coming soon,
     and no card or pill says "none"; the area carries over to Services; the browser asks for location as the page
     opens, never after a no; nothing moves with Reduce motion; the keyboard reaches everything the mouse does. Only the
     logo and Log in / Sign up in its bar: no section links, theme switch, search or Ask AI.
@@ -702,7 +717,8 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   separate "Email me a code" button).
   Continue with Google when switched on (asks for a phone once, skippable). On a computer it opens as a side panel: a bar with
   the logo and a round Close (Back on later steps), then the form under a plain title (the app's own font, 24) and
-  its line; no icon over the title, none on the Sign in or Sign up buttons.
+  its line; no icon over the title, none on the Sign in or Sign up buttons. The page beside the panel is blurred and
+  dimmed, both coming in with the panel; a tap on it closes the panel.
   Reloaded or opened from a link on a computer, the Welcome page opens under it and the panel slides in over it
   (`AuthSheetPage.under`); on a phone it is the whole page.
   The code (sign-in and the emailed one) goes in six rounded boxes on a card of their own (`CodeBoxes(card: true)`,
@@ -752,9 +768,11 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   sign in on opens in it, and on the device under their account (`app_theme_mode.<user id>`) so it opens without
   waiting; the account's answer wins. The next person to sign in on a device doesn't get it. Light until they
   choose dark. A visitor (signed out) picks too, kept on the device only (`app_theme_mode.visitor`), apart from
-  every account's. Every page follows it, the Welcome page included (its own dark palette, `_C` in
-  `gym_welcome_page.dart`: a deep green night, the bands and main buttons unchanged). The splash is always light
-  (see Logo, splash, loader).
+  every account's. Every page follows it, the Welcome page included (its own palette, `_C` in
+  `gym_welcome_page.dart`; in the dark it wears the app's dark: the navy night, slate cards and orange where the
+  light page has green: buttons with navy words, the chosen chip, ticks, lights, the map's chosen dzongkhag, back to
+  top; How it works and the chosen plan a lighter navy, the footer a deeper one; the user's call, 24 Dec 2026). The
+  splash follows it too (see Logo, splash, loader).
   Check: the button at the side, not in the bar, one icon at a time; press it → the dark sweeps out from it across
   the page, press again → it draws back in; signed out, Welcome → moon → the whole page dark, reload → still
   dark; sign in → the account's own; another account on the device opens light; sign in on another device → dark.
@@ -1407,6 +1425,9 @@ isn't set up yet"). That isn't a bug.
 - Only question text leaves Health Pro; never members' details, medical notes or photos.
 
 ### 11.5 Maps
+- The Welcome page's map of Bhutan: Natural Earth admin-1 regions (public domain), simplified by
+  `packages/gym_membership/tool/bhutan_map.py` into `assets/welcome/bhutan_map.json` (rerun it to change the shapes;
+  it caches the download in `tool/.cache/`, ignored by git). Its streets come from OpenStreetMap (credited on the map).
 - OpenStreetMap free tiles (`MapTiles` in `venue_map.dart`). For heavy traffic move to MapTiler or Stadia. Directions
   open Google Maps. Location permission: `AndroidManifest.xml`, `Info.plist`, browser prompt. `currentLocation()`
   says which problem it hit: blocked (allow it beside the web address / in phone settings), not found (on a Mac,
@@ -1524,19 +1545,22 @@ doesn't change.
   (`tool/brand/health-pro-logo-green.png`: green heart and cross, green "Health", teal "Pro"; `assets/images/`), on
   every screen and the Welcome page, in light and dark. Never redraw it in code (a flat copy was removed). On dark
   (`logo_on_dark`, `mark_on_dark` for the folded menu's heart, `bar_logo_on_dark`) it must read as clearly as in
-  light: the heart's outline and "Health" solid white, "Pro" a lighter teal, the cross as it is with its white shine,
-  and no shadows (they made it muddy on navy). The tool's `whiteGreen` makes them.
+  light: the heart's outline and "Health" pure white, "Pro" a lighter teal, the cross lifted to a bright green
+  (it sank into the navy; the user's call, 24 Dec 2026) with its white shine, firmer edges, and no shadows (they
+  made it muddy on navy). The tool's `whiteGreen` makes them.
   `HealthProBarLogo` is the same logo made at its exact pixels (150 x 48, 1x to 3x). The original logo
   (`tool/brand/health-pro-logo.png`: navy heart, blue cross, gold "Pro") is left only on the app icons, the favicon
-  and Android's notification icon. 3D on paper, no tagline; the tool lifts it off. One splash in every theme (the
-  user's call, 8 Dec 2026): the logo on white with a green running bar, the same on the web's launch screen
-  (`web/splash/logo.webp`), the phones' and `HealthProSplash`. Images are WebP made from
+  and Android's notification icon. 3D on paper, no tagline; the tool lifts it off. The splash follows the theme the
+  app last opened in (the user's call, 24 Dec 2026): the logo on white with a green running bar, or in the dark
+  `logo_on_dark` on the app's navy with an orange bar; the same on the web's launch screen (`web/index.html` reads
+  `flutter.app_theme_mode` before anything shows; `web/splash/logo.webp`, `logo_on_dark.webp`) and
+  `HealthProSplash`. The phones' launch screens stay white (they can't know the app's choice). Images are WebP made from
   `packages/health_pro_core/tool/brand/` by `cd packages/health_pro_core && flutter test tool/brand_images.dart`
   (needs `cwebp`). If the logo changes, update the web, Android and iOS launch screens too, and
   delete replaced files. The same tool makes `web/share.png` (the green logo on the mint-white, 1200 x 630): the picture a shared link
   shows, from the Open Graph tags in `web/index.html`.
 - **Browser bar:** once the app runs, `HealthProApp`'s `color` sets the page's theme-color: cream in the light theme
-  (white during the splash, as the splash is; the dark theme as before).
+  (white during the splash, navy when it opens in the dark; the dark theme as before).
 - **Mockups from the user are style only:** copy the look, keep the existing fields and flow.
 
 ---

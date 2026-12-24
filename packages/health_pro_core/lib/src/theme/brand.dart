@@ -13,6 +13,11 @@ const displayFont = 'packages/health_pro_core/InterDisplay';
 /// design has them: Source Serif 4 Semibold (this package's pubspec).
 const serifFont = 'packages/health_pro_core/SourceSerif4';
 
+/// The welcome page's accent words (a few words of a heading, in italic):
+/// Instrument Serif Italic (this package's pubspec). Set it with
+/// FontStyle.italic, at about 1.12 times the words around it.
+const accentSerifFont = 'packages/health_pro_core/InstrumentSerif';
+
 /// Health Pro's brand colours.
 abstract final class BrandColors {
   static const navy = Color(0xFF0B1530);

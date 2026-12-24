@@ -26,8 +26,8 @@
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" flt-viewport>
   <meta name="description" content="Find gyms, pools, yoga, spas, physio and other health and wellness services near you in Bhutan. Join and check in with your phone.">
-  <!-- White as the splash; once the app runs it sets the bar itself (cream
-       in the light theme: HealthProApp's color). -->
+  <!-- White as the splash (navy in the dark, set below); once the app runs it
+       sets the bar itself (cream in the light theme: HealthProApp's color). -->
   <meta name="theme-color" content="#FFFFFF">
 
   <!-- How a link to the site shows when shared (WhatsApp, Facebook,
@@ -60,12 +60,28 @@
     The splash, shown until Flutter draws its first frame: the same logo,
     size and place as HealthProSplash
     (packages/health_pro_core/lib/src/widgets/splash.dart), so the handover
-    doesn't jump. Change one, change the other. One splash in every theme
-    (the user's call, 8 Dec 2026): the logo on white, as the phones' launch
-    screens.
+    doesn't jump. Change one, change the other. In the theme the app last
+    opened in (the user's call, 24 Dec 2026): the logo on white with a green
+    bar, or in the dark on the app's navy with an orange one. The phones'
+    launch screens stay white.
   -->
+  <script>
+    // The theme the app last opened in (ThemeModeController, kept by
+    // shared_preferences as "flutter.app_theme_mode"), read before anything
+    // shows, so a dark visitor never sees a white flash.
+    (function () {
+      var dark = false;
+      try { dark = JSON.parse(localStorage.getItem('flutter.app_theme_mode')) === 'dark'; } catch (e) {}
+      window.healthProSplashDark = dark;
+      if (!dark) return;
+      document.documentElement.classList.add('dark');
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0B1530');
+    })();
+  </script>
   <style>
     html, body { margin: 0; height: 100%; background: #FFFFFF; }
+    /* The app's dark: BrandColors.navy, its orange (HealthProSplash). */
+    html.dark, html.dark body, html.dark #splash { background: #0B1530; }
     /* The logo's height over its width (HealthProLogo.aspectRatio). */
     #splash {
       --logo: 240px;
@@ -108,6 +124,8 @@
       background: linear-gradient(90deg, rgba(63, 168, 92, 0), #3FA85C 40%, #2F9150);
       animation: splash-run 1.4s cubic-bezier(.645, .045, .355, 1) infinite;
     }
+    html.dark #splash .bar { background: rgba(255, 255, 255, .1); }
+    html.dark #splash .bar::after { background: linear-gradient(90deg, rgba(255, 121, 15, 0), #FF8A2A 40%, #FF790F); }
     @keyframes splash-run {
       from { transform: translateX(-100%); }
       to { transform: translateX(250%); }
@@ -119,9 +137,13 @@
 </head>
 <body>
   <div id="splash" role="progressbar" aria-label="Loading Health Pro">
-    <img src="splash/logo.webp" alt="Health Pro">
+    <img id="splash-logo" alt="Health Pro">
     <div class="bar"></div>
   </div>
+  <script>
+    // Only the theme's own logo is fetched.
+    document.getElementById('splash-logo').src = window.healthProSplashDark ? 'splash/logo_on_dark.webp' : 'splash/logo.webp';
+  </script>
   <script>
     window.addEventListener('flutter-first-frame', function () {
       var splash = document.getElementById('splash');

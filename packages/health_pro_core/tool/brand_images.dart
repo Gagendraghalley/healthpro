@@ -174,18 +174,20 @@ Pixels whiteNavy(Pixels logo) {
 }
 
 /// For dark backgrounds, the green logo, as clear as on the light page (the
-/// user's call, 8 Dec 2026). Each part is found by its colour, then closed,
-/// so its dark creases and its shine (lifted off with the paper, being
-/// lighter than it: holes on dark) count as part of it:
+/// user's calls, 8 and 24 Dec 2026: it read dim and soft on the navy). Each
+/// part is found by its colour, then closed, so its dark creases and its
+/// shine (lifted off with the paper, being lighter than it: holes on dark)
+/// count as part of it:
 /// - the heart's outline and 'Health' (the deep green, hue about 133-147):
-///   white, barely shaded, one clean stroke;
+///   pure white, one clean stroke;
 /// - the bright green cross (hue about 113-127, with its shaded green edges):
-///   as it is;
+///   lifted, its shading pressed together, so it is a clear bright green
+///   rather than sinking into the navy;
 /// - the teal 'Pro': lifted, as its dark side sank into the navy.
 /// Inside each part every pixel is solid, laid over white as the light page
-/// shows it (so the shine is white again); only the outlines keep their soft
-/// edge. Everything outside the parts (the soft shadows: a muddy rim on dark)
-/// goes.
+/// shows it (so the shine is white again); the outlines keep a soft edge, made
+/// firmer (a blurred rim looked out of focus). Everything outside the parts
+/// (the soft shadows: a muddy rim on dark) goes.
 Pixels whiteGreen(Pixels logo) {
   final w = logo.width, h = logo.height;
   final out = Pixels(w, h, Uint8List.fromList(logo.rgba));
@@ -241,19 +243,18 @@ Pixels whiteGreen(Pixels logo) {
     Color? colour;
     var solid = inside[p] == 1;
     if (crossPart[p] == 1) {
-      colour = hsv.toColor(); // the cross as it is
+      colour = liftCross(hsv);
     } else if (tealPart[p] == 1) {
-      // 'Pro' lifted; its creases a deeper teal.
+      // 'Pro' lifted; its creases a lighter teal than they were.
       solid |= teals[p] == 0;
       final c = teal(hsv) ? hsv : HSVColor.fromAHSV(1, 186, 0.7, hsv.value);
-      colour = c.withValue(math.min(1.0, 0.3 + c.value * 0.8)).withSaturation(c.saturation * 0.85).toColor();
+      colour = c.withValue(math.min(1.0, 0.45 + c.value * 0.6)).withSaturation(c.saturation * 0.85).toColor();
     } else if (whites[p] == 1 || heartClosed[p] == 1) {
       solid |= greens[p] == 0;
-      final grey = (236 + 19 * ((hsv.value - 0.1) / 0.3).clamp(0.0, 1.0)).round();
-      colour = Color.fromARGB(255, grey, grey, grey);
+      colour = Colors.white;
     } else if (crossClosed[p] == 1) {
       solid = true;
-      colour = hsv.toColor();
+      colour = liftCross(hsv);
     }
     if (colour == null) {
       out.rgba[i + 3] = 0; // the shadows
@@ -267,10 +268,17 @@ Pixels whiteGreen(Pixels logo) {
     out.rgba[i] = over(colour.r);
     out.rgba[i + 1] = over(colour.g);
     out.rgba[i + 2] = over(colour.b);
-    if (solid) out.rgba[i + 3] = 255;
+    // The outline's soft edge, firmer: the faintest of it goes, the rest
+    // comes up toward solid.
+    out.rgba[i + 3] = solid ? 255 : (((alpha / 255 - 0.05) / 0.8).clamp(0.0, 1.0) * 255).round();
   }
   return out;
 }
+
+/// The cross on dark: its green brighter and its shading pressed together
+/// (the creases were near black on the navy), its hue as it is.
+Color liftCross(HSVColor c) =>
+    c.withValue(math.min(1.0, 0.42 + c.value * 0.62)).withSaturation(math.min(1.0, c.saturation * 0.95)).toColor();
 
 /// Draws [image] into a [width] x [height] picture by [place]; [background]
 /// fills it first.
@@ -697,9 +705,11 @@ void main() {
         await saveWebp('$at/bar_logo_on_dark.webp', await shrink(green.logoOnDark, barW * k, (barH * k).round()));
       }
 
-      // Launch screens, 240 wide: the logo on white, one splash in every
-      // theme (HealthProSplash).
+      // Launch screens, 240 wide: the logo on white. The web's splash follows
+      // the theme the app last opened in (HealthProSplash): its logo for the
+      // dark too, on the app's navy.
       await saveWebp('$app/web/splash/logo.webp', await logoAt(720));
+      await saveWebp('$app/web/splash/logo_on_dark.webp', await logoAt(720, dark: true));
       await save('$ios/LaunchBackground.imageset/LaunchBackground.png',
           await render(4, 512, (c, s) {}, background: HealthProSplash.lightBackground), opaque: true);
       for (final (dpi, scale) in [('mdpi', 1.0), ('hdpi', 1.5), ('xhdpi', 2.0), ('xxhdpi', 3.0), ('xxxhdpi', 4.0)]) {

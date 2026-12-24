@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,7 +9,7 @@ import 'auth_layout.dart';
 
 /// The page of signing in, signing up and the emailed code. Opened over
 /// another page on a computer (Sign in on the Welcome page), it slides in
-/// from the right as a panel with that page dimmed behind it: a tap on the
+/// from the right as a panel with that page blurred and dimmed behind it: a tap on the
 /// shade, Close or Esc goes back to it. On a phone it is the whole page.
 /// Opened on its own on a computer (the page reloaded, a link, or sent to
 /// sign in first), [under] opens first and [location] slides in over it, as
@@ -152,13 +154,13 @@ class AuthSheetRoute<T> extends PageRoute<T> {
       actions: {DismissIntent: CallbackAction<DismissIntent>(onInvoke: (_) => close(context))},
       child: Stack(
         children: [
-          // The page behind, dimmed (once, under the first panel); a tap
+          // The page behind, blurred and dimmed (once, under the first panel); a tap
           // on it closes the panel.
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => close(context),
-              child: _overSheet ? const SizedBox.expand() : FadeTransition(opacity: animation, child: const ColoredBox(color: shade)),
+              child: _overSheet ? const SizedBox.expand() : _Shade(animation: animation),
             ),
           ),
           Align(
@@ -172,4 +174,25 @@ class AuthSheetRoute<T> extends PageRoute<T> {
       ),
     );
   }
+}
+
+/// The page behind the panel: blurred and dimmed, both coming in with the panel.
+class _Shade extends StatelessWidget {
+  final Animation<double> animation;
+
+  const _Shade({required this.animation});
+
+  /// How far the page behind is blurred once the panel is in.
+  static const blur = 10.0;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: animation,
+        builder: (context, _) {
+          final t = animation.value;
+          final shade = ColoredBox(color: AuthSheetRoute.shade.withValues(alpha: AuthSheetRoute.shade.a * t));
+          if (t <= 0) return shade;
+          return BackdropFilter(filter: ImageFilter.blur(sigmaX: blur * t, sigmaY: blur * t), child: shade);
+        },
+      );
 }

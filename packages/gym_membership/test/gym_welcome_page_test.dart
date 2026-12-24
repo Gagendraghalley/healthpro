@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gym_membership/gym_membership.dart';
 import 'package:gym_membership/src/screens/public_screens.dart';
+import 'package:gym_membership/src/welcome/bhutan_map_data.dart';
 import 'package:gym_membership/src/welcome/gym_welcome_page.dart';
 import 'package:gym_membership/src/welcome/town_map.dart';
 import 'package:gym_membership/src/widgets/gym_art.dart';
@@ -53,6 +56,9 @@ List<Override> withPlaces({LatLng? here}) => [
       if (here != null) myLocationProvider.overrideWith((ref) => here),
     ];
 
+/// One of the page's private widgets, by its name ('_PlacesMap', '_LiveStrip').
+Finder named(String name) => find.byWidgetPredicate((w) => w.runtimeType.toString() == name);
+
 void main() {
   Future<void> show(WidgetTester tester, Size size, {bool dark = false, List<Override> overrides = const []}) async {
     tester.view.physicalSize = size;
@@ -65,9 +71,6 @@ void main() {
       ),
     );
   }
-
-  /// A place's pin, by its name (its kind shows under it).
-  Finder pinOf(String name) => find.byTooltip(RegExp('^$name'));
 
   /// [finder] within one of the page's sections, by its widget's name
   /// ('_Services', '_TownBand'): a kind's or dzongkhag's name shows in more
@@ -130,7 +133,11 @@ void main() {
       expect(find.text('Where are you looking?'), findsOneWidget);
       expect(find.text('Where in Thimphu are you looking?'), findsNothing, reason: "the user's call: no fixed place");
       // Every kind of service under it, all told.
-      expect(find.text('Find the services that suit your\u00A0needs'), findsOneWidget);
+      // Its last words as the page's accent: serif italic, a little bigger, held together.
+      expect(find.text('your\u00A0needs'), findsOneWidget);
+      final accent = tester.widget<Text>(find.text('your\u00A0needs')).style!;
+      expect((accent.fontFamily, accent.fontStyle), (accentSerifFont, FontStyle.italic));
+      expect(tester.widget<Text>(find.text(words2)).style!.fontFamily, accentSerifFont, reason: '"Stronger body." too');
       expect(find.text('3 places'), findsOneWidget);
       expect(find.text('1 place'), findsOneWidget);
       expect(find.text('Coming soon'), findsOneWidget);
@@ -161,7 +168,7 @@ void main() {
       // Straight down to the map of the area chosen.
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(tester.getTopLeft(find.byType(TownMap)).dy, inInclusiveRange(0, 900));
+      expect(tester.getTopLeft(named('_PlacesMap')).dy, inInclusiveRange(0, 900));
       semantics.dispose();
     });
 
@@ -274,8 +281,22 @@ void main() {
         moduleVenuesProvider.overrideWith((ref, module) async => const <Venue>[]),
         venueTypesProvider.overrideWith((ref) async => kinds),
       ]);
-      expect(find.bySemanticsLabel('Across Bhutan'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'^\d+ Organisation')), findsNothing);
+      expect(find.bySemanticsLabel('Verified places only'), findsNothing, reason: 'no row of counts at all');
+      semantics.dispose();
+    });
+
+    testWidgets('a row of ones would undersell it: the counts show only once three are more than one', (tester) async {
+      final semantics = tester.ensureSemantics();
+      // Two gyms in Thimphu: two organisations, but one dzongkhag and one kind.
+      await open(tester, const Size(1440, 900), [
+        moduleVenuesProvider.overrideWith((ref, module) async => places.where((v) => v.type == gymVenueType && v.dzongkhag == 'Thimphu').toList()),
+        venueTypesProvider.overrideWith((ref) async => kinds),
+      ]);
+      await tester.pump(const Duration(seconds: 2));
+      for (final label in ['Verified places only', '2 Organisations', '1 Dzongkhag', '1 Kind of service']) {
+        expect(find.bySemanticsLabel(label), findsNothing, reason: label);
+      }
       semantics.dispose();
     });
 
@@ -394,7 +415,7 @@ void main() {
       expect(inSection('_Services', find.text('Other kind 1')), findsOneWidget);
       expect(find.text('Other kind 2'), findsNothing);
       // The cards keep the old photos: the gym's own on Gym, none of the design's cut-outs.
-      expect(find.byWidgetPredicate((w) => w is GymPhoto && w.name == 'gym'), findsOneWidget);
+      expect(inSection('_Services', find.byWidgetPredicate((w) => w is GymPhoto && w.name == 'gym')), findsOneWidget);
       expect(find.byWidgetPredicate((w) => w is GymPhoto && w.name.startsWith('kind_')), findsNothing);
       expect(tester.takeException(), isNull);
     });
@@ -505,7 +526,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(inSection('_Services', find.text('Gym')), findsOneWidget);
-      expect(find.text('3 places'), findsOneWidget);
+      expect(inSection('_Services', find.text('3 places')), findsOneWidget);
       expect(find.bySemanticsLabel('Loading the services'), findsNothing);
       semantics.dispose();
     });
@@ -610,8 +631,11 @@ void main() {
       expect(tester.widget<Text>(find.text('Organisations').first).style!.color, WelcomeColors.navy, reason: 'a count');
       await tester.ensureVisible(find.text('FAQs'));
       await tester.pump(const Duration(seconds: 1));
+      Color footerInk() => DefaultTextStyle.of(tester.element(find.text('FAQs'))).style.color!;
+      expect(footerInk().a, lessThan(1), reason: 'a footer link, pale');
       await focus(find.text('FAQs'));
-      expect(tester.widget<Text>(find.text('FAQs')).style!.decoration, TextDecoration.underline, reason: 'a footer link');
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(footerInk(), Colors.white, reason: 'a footer link, lit');
     });
   });
 
@@ -676,7 +700,8 @@ void main() {
         expect(find.text('Plans for your\u00A0organisation'), findsNothing);
         expect(find.text('Have questions?'), findsOneWidget);
         expect(find.text('Get started in 3 simple\u00A0steps'), findsOneWidget);
-        expect(find.text('Ready to start your wellness\u00A0journey?'), findsOneWidget);
+        // Its last words as the page's accent (serif italic), held together.
+        expect(find.text('wellness\u00A0journey?'), findsOneWidget);
       });
     }
   }
@@ -960,7 +985,7 @@ void main() {
     }
   });
 
-  group("the visitor's town on a map, under the top (the user's call)", () {
+  group("Bhutan's map, flying into the town (Organisations near you)", () {
     test('every town has its roads and rivers from OpenStreetMap, measured from its centre', () {
       for (final town in MapTown.all) {
         final file = File('assets/welcome/town_${town.key}.bin');
@@ -985,12 +1010,64 @@ void main() {
       expect(MapTown.pick(dzongkhag: 'Chhukha').name, 'Phuentsholing');
       expect(MapTown.pick(dzongkhag: 'Chhukha', here: const LatLng(26.925, 89.52)).name, 'Gedu');
       expect(MapTown.pick(dzongkhag: 'Sarpang').name, 'Gelephu');
-      // In Thimphu, having chosen Chhukha: its main town, not the one nearest.
       expect(MapTown.pick(dzongkhag: 'Chhukha', here: const LatLng(27.47, 89.64)).name, 'Phuentsholing');
       expect(MapTown.thimphu.metres(27.4728 + 1 / 110.54, 89.6393).dy, closeTo(-1000, 1));
     });
 
-    Future<GoRouter> open(WidgetTester tester, {LatLng? here, List<Venue> more = const []}) async {
+    test("the 20 dzongkhags from Natural Earth, in the app's spellings, small enough to ship", () {
+      final file = File('assets/welcome/bhutan_map.json');
+      expect(file.lengthSync(), lessThan(30 * 1024));
+      final map = BhutanMapData.parse(file.readAsStringSync());
+      expect(map.regions.keys.toSet(), dzongkhags.toSet());
+      for (final region in map.regions.values) {
+        expect(map.whole.contains(region.label), isTrue, reason: region.name);
+        expect(region.bounds.width, greaterThan(20), reason: region.name);
+      }
+      // Each main town lands in its own dzongkhag (Samdrup Jongkhar's stands
+      // on the border, just outside the outline at this scale).
+      for (final (name, lat, lng) in dzongkhagTowns) {
+        if (name == 'Samdrup Jongkhar') continue;
+        expect(map.regionAt(map.project(lat, lng)), name, reason: '$name ($lat, $lng)');
+      }
+      expect(map.regionAt(map.project(26.95, 91.6)), 'Samdrup Jongkhar');
+      // About 1000 units across, longitude scaled by cos(mid-latitude).
+      expect(map.size.width, inInclusiveRange(1000, 1100));
+      expect(map.cos, closeTo(math.cos(27.45 * math.pi / 180), 0.01));
+    });
+
+    test('its paths: relative moves and lines, closed', () {
+      final square = parseSvgPath('M10 10l10 0 0 10-10 0z');
+      expect(square.getBounds(), const Rect.fromLTWH(10, 10, 10, 10));
+      expect(square.contains(const Offset(15, 15)), isTrue);
+      final small = parseSvgPath('M1.5 .5l-.5.5.5-.5z');
+      expect(small.getBounds().left, closeTo(1, 1e-9));
+      expect(small.getBounds().bottom, closeTo(1, 1e-9));
+    });
+
+    test('flying in, the town never leaves the frame; far apart, it draws back over both', () {
+      const country = Rect.fromLTWH(0, 0, 1048, 786);
+      final town = Rect.fromCenter(center: const Offset(260, 330), width: 24, height: 18);
+      var width = double.infinity;
+      for (var i = 0; i <= 200; i++) {
+        final view = flightAt(country, town, i / 200);
+        expect(view.contains(town.center), isTrue, reason: 'step $i');
+        expect(view.width, lessThanOrEqualTo(width + 1e-9));
+        width = view.width;
+      }
+      final end = flightAt(country, town, 1);
+      expect(end.center.dx, closeTo(town.center.dx, 1e-6));
+      expect(end.width, closeTo(town.width, 1e-6));
+      // Out again: the whole country at the end.
+      expect(flightAt(town, country, 1).width, closeTo(country.width, 1e-6));
+      // Thimphu to Trashigang: back out until both show, then in.
+      final east = Rect.fromCenter(center: const Offset(900, 380), width: 24, height: 18);
+      final over = flightOver(town, east)!;
+      final middle = flightAt(town, east, 0.5, over: over);
+      expect(middle.contains(town.center) && middle.contains(east.center), isTrue);
+      expect(flightOver(town, town.shift(const Offset(5, 0))), isNull, reason: 'close by: straight there');
+    });
+
+    Future<GoRouter> open(WidgetTester tester, {LatLng? here, bool still = false, bool wait = true}) async {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -1000,93 +1077,150 @@ void main() {
       ]);
       addTearDown(router.dispose);
       await tester.pumpWidget(ProviderScope(
-        overrides: [
-          ...withPlaces(here: here),
-          if (more.isNotEmpty) moduleVenuesProvider.overrideWith((ref, module) async => [...places, ...more]),
-        ],
-        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+        overrides: withPlaces(here: here),
+        child: MaterialApp.router(
+          theme: AppTheme.light,
+          routerConfig: router,
+          builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: still), child: child!),
+        ),
       ));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      // The map's shapes and the town's streets come from the package's files.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump(const Duration(seconds: 1));
-      await Scrollable.ensureVisible(tester.element(find.byType(TownMap)), alignment: 0.5);
-      // The map settles and the pins drop in, frame by frame.
-      for (var i = 0; i < 30; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
+      await Scrollable.ensureVisible(tester.element(named('_PlacesMap')), alignment: 0.5);
+      await tester.pump();
+      if (wait) {
+        // In view: the dzongkhags rise, then it flies in by itself and the pins drop in.
+        for (var i = 0; i < 70; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          if (i == 30) await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        }
       }
       return router;
     }
 
-    testWidgets("until it knows where you are: Bhutan's, no town named, over Thimphu's streets; each pin opens its place",
-        (tester) async {
+    Finder pin(String label) => find.bySemanticsLabel(label);
+    Finder inBar(String label) => find.descendant(of: named('_MapBar'), matching: find.bySemanticsLabel(label));
+
+    testWidgets('in view, it flies by itself into the busiest dzongkhag; its pins open their places', (tester) async {
+      final semantics = tester.ensureSemantics();
       await open(tester);
-      // The map's title is the town (no "most flexible fitness membership": the section's heading says it).
-      expect(find.text('Bhutan'), findsOneWidget);
-      expect(find.textContaining('most flexible'), findsNothing);
-      expect(inSection('_TownBand', find.textContaining('Thimphu')), findsNothing);
-      expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
-      expect(find.byTooltip('Find services in Thimphu'), findsOneWidget);
-      // Every place in Thimphu, each with its kind; none from Paro.
-      for (final name in ['Alpha Gym', 'Olakha Fitness', 'Blue Lane Pool']) {
-        expect(pinOf(name), findsOneWidget, reason: name);
+      // The bar: all of Bhutan, then each dzongkhag with places, the most first.
+      expect(inBar('Bhutan'), findsOneWidget);
+      expect(inBar('Thimphu, 3 places'), findsOneWidget);
+      expect(inBar('Paro, 1 place'), findsOneWidget);
+      expect(tester.getTopLeft(inBar('Thimphu, 3 places')).dx, lessThan(tester.getTopLeft(inBar('Paro, 1 place')).dx));
+      // In the town its streets show, with their credit.
+      expect(find.semantics.byLabel('© OpenStreetMap'), findsOne);
+      expect(find.text('© OpenStreetMap').hitTestable(), findsOneWidget);
+      // Zoomed into Thimphu: its three pins, no clusters.
+      for (final name in ['Alpha Gym, Changzamtog', 'Olakha Fitness, Olakha', 'Blue Lane Pool, Changzamtog']) {
+        expect(pin(name), findsOneWidget, reason: name);
       }
-      expect(find.byTooltip('Blue Lane Pool\nSwimming Pool'), findsOneWidget);
-      expect(pinOf('Chhu Gym'), findsNothing);
-      expect(find.textContaining('4 places across Bhutan'), findsOneWidget);
-      // What the map itself shows: Thimphu's three, not Paro's one.
-      expect(find.text('3 pinned on this map'), findsOneWidget);
-      // Its kinds, the most first, beside it.
-      expect(find.bySemanticsLabel('Gym, 2 on the map'), findsOneWidget);
-      expect(find.bySemanticsLabel('Swimming Pool, 1 on the map'), findsOneWidget);
-      await tester.tap(pinOf('Blue Lane Pool'));
+      expect(find.bySemanticsLabel(RegExp(r'Zoom in$')).hitTestable(), findsNothing);
+      await tester.tap(pin('Blue Lane Pool, Changzamtog'));
       for (var i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 400));
       }
       expect(find.text('Place p'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      semantics.dispose();
     });
 
     testWidgets('the keyboard reaches each pin, and Enter opens its place', (tester) async {
+      final semantics = tester.ensureSemantics();
       await open(tester);
-      Focus.of(tester.element(find.descendant(of: pinOf('Alpha Gym'), matching: find.byType(AnimatedScale)).first)).requestFocus();
+      Focus.of(tester.element(find.descendant(of: named('_Pin'), matching: find.byType(GestureDetector)).first)).requestFocus();
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       for (var i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 400));
       }
-      expect(find.text('Place a'), findsOneWidget);
+      expect(find.textContaining('Place '), findsOneWidget);
+      semantics.dispose();
     });
 
-    testWidgets('in Thimphu: Thimphu, its area and the dzongkhag counted', (tester) async {
-      await open(tester, here: const LatLng(27.4655, 89.6420));
-      expect(inSection('_TownBand', find.text('Thimphu')), findsOneWidget);
-      // Changzamtog's two, then Thimphu's three: never cut off, never "none".
-      expect(find.textContaining('2 places in Changzamtog · 3 in Thimphu'), findsOneWidget);
-      expect(find.byTooltip('Find services in Thimphu'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+    testWidgets('a row in the list and its pin light together', (tester) async {
+      await open(tester);
+      final row = find.descendant(of: named('_PlacesList'), matching: find.text('Alpha Gym'));
+      final map = named('_PlacesMap');
+      expect(find.descendant(of: map, matching: find.text('Alpha Gym')), findsNothing);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(row));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      // Its card over its pin, and the pin grown.
+      expect(find.descendant(of: map, matching: find.text('Alpha Gym')), findsOneWidget);
+      final grown = tester.widgetList<AnimatedScale>(find.descendant(of: named('_Pin'), matching: find.byType(AnimatedScale)));
+      expect(grown.where((s) => s.scale > 1).length, 1);
+      // And the other way: a pin under the mouse lights its row.
+      await mouse.moveTo(tester.getCenter(pin('Olakha Fitness, Olakha')) + const Offset(0, -4));
+      await tester.pump(const Duration(milliseconds: 300));
+      final lit = tester.widgetList<AnimatedContainer>(find.descendant(of: named('_PlaceRow'), matching: find.byType(AnimatedContainer)));
+      expect(lit.where((c) => (c.decoration as BoxDecoration).border!.top.color != Colors.transparent).length, 1);
+      await mouse.removePointer();
     });
 
-    testWidgets('in Paro: Paro on the map, and its places pinned', (tester) async {
-      await open(tester,
-          here: const LatLng(27.4300, 89.4150),
-          more: [placeAt('d', 'Paro Wellness', 27.4310, 89.4100, dzongkhag: 'Paro', town: 'Bondey')]);
-      expect(inSection('_TownBand', find.text('Paro')), findsOneWidget);
-      expect(find.byTooltip('Find services in Paro'), findsOneWidget);
-      // Chhu Gym stands by the town's centre, under the large pin: moved just clear of it.
-      expect(pinOf('Paro Wellness'), findsOneWidget);
-      expect(pinOf('Chhu Gym'), findsOneWidget);
-      expect(pinOf('Blue Lane Pool'), findsNothing);
-      // All of Paro's places are in Bondey: no second count before Explore.
-      expect(find.textContaining('2 places in Bondey  ·  Explore'), findsOneWidget);
+    testWidgets('back out to Bhutan: each dzongkhag with places beckons; one without offers to register one there', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester);
+      // The list follows the map: in Thimphu, only Thimphu's places.
+      Finder listed(String name) => find.descendant(of: named('_PlacesList'), matching: find.text(name));
+      expect(listed('Alpha Gym'), findsOneWidget);
+      expect(listed('Chhu Gym'), findsNothing);
+      await tester.tap(inBar('Bhutan'));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(listed('Alpha Gym'), findsOneWidget);
+      expect(listed('Chhu Gym'), findsOneWidget, reason: 'all of Bhutan again');
+      expect(find.bySemanticsLabel('Thimphu, 3 places. Zoom in'), findsOneWidget);
+      expect(find.bySemanticsLabel('Paro, 1 place. Zoom in'), findsOneWidget);
+      expect(pin('Alpha Gym, Changzamtog').hitTestable(), findsNothing, reason: 'no pins from afar');
+      expect(find.semantics.byLabel('© OpenStreetMap'), findsNothing, reason: 'no streets, no credit');
+      expect(find.text('© OpenStreetMap').hitTestable(), findsNothing);
+      // Gasa has none: its note, and the way to register one.
+      await tester.tap(find.descendant(of: named('_PlacesMap'), matching: find.text('Gasa')));
+      await tester.pump();
+      expect(find.text('No places in Gasa yet'), findsOneWidget);
+      expect(find.text('Register it'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pump();
+      expect(find.text('No places in Gasa yet'), findsNothing);
+      // Paro's cluster flies in.
+      await tester.tap(find.bySemanticsLabel('Paro, 1 place. Zoom in'));
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(pin('Chhu Gym, Bondey'), findsOneWidget);
+      expect(listed('Chhu Gym'), findsOneWidget);
+      expect(listed('Alpha Gym'), findsNothing, reason: "only Paro's places");
+      // And back to all of Bhutan from the list.
+      await tester.tap(find.bySemanticsLabel('Show all of Bhutan'));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(listed('Alpha Gym'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      semantics.dispose();
     });
 
-    testWidgets('a place far out of town in the area shown: the map draws back until it is on it', (tester) async {
-      await open(tester,
-          here: const LatLng(27.4300, 89.4150),
-          more: [placeAt('e', 'Drukgyel Retreat', 27.4950, 89.3300, dzongkhag: 'Paro', town: 'Bondey')]);
-      expect(pinOf('Drukgyel Retreat'), findsOneWidget);
-      expect(pinOf('Chhu Gym'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+    testWidgets('where the visitor is, it flies there instead', (tester) async {
+      await open(tester, here: const LatLng(27.4300, 89.4150));
+      await tester.tap(find.descendant(of: named('_Pin'), matching: find.byType(CustomPaint)).hitTestable().first);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      expect(find.text('Place c'), findsOneWidget, reason: "Paro's one place");
+    });
+
+    testWidgets('with Reduce motion it opens on the town at once', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await open(tester, still: true, wait: false);
+      await tester.pump();
+      expect(pin('Alpha Gym, Changzamtog').hitTestable(), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Zoom in$')).hitTestable(), findsNothing);
+      semantics.dispose();
     });
   });
 }

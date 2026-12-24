@@ -22,9 +22,10 @@ Future<void> main() async {
     runApp(StartupProblemApp(problem));
     return;
   }
-  // The splash's logo is read while Supabase starts, so the first frame shows
-  // it and the launch screen hands over without a blink.
-  final splashLogo = HealthProSplash.precacheLogo();
+  // The splash's logo (the dark one's when the app last opened in the dark)
+  // is read while Supabase starts, so the first frame shows it and the launch
+  // screen hands over without a blink.
+  final splashLogo = ThemeModeController.shown().then((mode) => HealthProSplash.precacheLogo(onDark: mode == ThemeMode.dark));
   // Back from Google: noted before Supabase signs them in and clears the address.
   SignInReturn.noteStart();
   await Supabase.initialize(url: Env.supabaseUrl, publishableKey: Env.supabaseAnonKey);
