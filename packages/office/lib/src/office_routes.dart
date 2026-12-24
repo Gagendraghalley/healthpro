@@ -1,0 +1,41 @@
+/// Every page of the Office module. Each is one organisation's, opened from
+/// one of its branches (the venue id); the books are the organisation's.
+abstract final class OfficeRoutes {
+  static const base = '/office';
+
+  /// The first page the person may open.
+  static const home = '/office/:id';
+
+  /// Every bank account and its balance.
+  static const bank = '/office/:id/bank';
+
+  /// One account's book.
+  static const bankBook = '/office/:id/bank/:accountId';
+
+  /// The asset register.
+  static const assets = '/office/:id/assets';
+
+  /// Maintenance, damage and loss over a period.
+  static const assetReports = '/office/:id/assets/reports';
+
+  /// Everyone who works here.
+  static const staff = '/office/:id/staff';
+
+  /// The daily register and the month's grid.
+  static const attendance = '/office/:id/attendance';
+
+  /// A month's payslips.
+  static const payroll = '/office/:id/payroll';
+
+  static String homeFor(String id) => '/office/$id';
+  static String bankFor(String id) => '/office/$id/bank';
+  static String bankBookFor(String id, String accountId) => '/office/$id/bank/$accountId';
+  static String assetsFor(String id, {bool add = false}) => add ? '/office/$id/assets?new=1' : '/office/$id/assets';
+  static String assetReportsFor(String id) => '/office/$id/assets/reports';
+  static String staffFor(String id, {bool add = false}) => add ? '/office/$id/staff?new=1' : '/office/$id/staff';
+  static String attendanceFor(String id) => '/office/$id/attendance';
+  static String payrollFor(String id) => '/office/$id/payroll';
+
+  /// The venue of an Office page's [path], if it is one.
+  static String? venueIdIn(String path) => RegExp(r'^/office/([0-9a-fA-F-]{36})(/|$|\?)').firstMatch(path)?.group(1);
+}

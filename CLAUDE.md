@@ -11,6 +11,9 @@ Dart pub workspace (`flutter pub get` once, at the root):
 - `packages/gym_membership`: the gym module. Imports only `health_pro_core`.
 - `packages/sales_counter`: Sales & counter (`/sales/:id...`). Imports only `health_pro_core`; never the gym module
   (the gym Dashboard reads counter sales from `payments`, `module_key = 'sales_counter'`).
+- `packages/office`: Office (`/office/:id...`): bank book per bank account, assets, staff attendance and payroll, for
+  the whole organisation. Imports only `health_pro_core`. A trigger files mBoB/bank `payments` and `gym_expenses`
+  into a bank account (`bank_account_id`).
 
 ## Keep token use low
 - Don't explore to get oriented. Use the map below, `grep -rn` for the symbol, then Read only those lines (`offset`/`limit`).
@@ -30,7 +33,7 @@ Dart pub workspace (`flutter pub get` once, at the root):
 
 ## Commands (from the repo root)
 - Analyze everything (currently 0 issues): `flutter analyze`
-- Dart tests: `(cd packages/gym_membership && flutter test -r failures-only)`; same for `packages/health_pro_core`, `apps/health_pro_app`
+- Dart tests: `(cd packages/gym_membership && flutter test -r failures-only)`; same for `packages/health_pro_core`, `packages/sales_counter`, `packages/office`, `apps/health_pro_app`
 - Database rules (throwaway local Postgres, applies every migration twice): `scripts/test_database.sh 2>&1 | grep -E 'FAIL|ERROR|PASSED'`
 - Edge Functions: `deno test tests/functions/`
 - Run the website: `./scripts/run_web.sh` (localhost:3000; needs `apps/health_pro_app/env.json`)

@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 22 December 2026
+Last updated: 24 December 2026
 
 ## Contents
 
@@ -47,6 +47,9 @@ places with the same account and the same personal QR code.
 - **Sales & counter (`sales_counter`) comes with every organisation**, whatever its type: a price list of products
   and services, sales at the counter from a cash drawer, voids and sales reports (8.14). It runs beside the gym module,
   never in its place: a venue's home stays the gym Dashboard.
+- **Office (`office`) comes with every organisation** too, for the owner and whoever they give it to: a bank book
+  for each bank account (BoB, BNB, T-Bank...), an asset register with maintenance, damage and loss reports, and staff
+  attendance and payroll (8.15).
 - **Types are data, not code.** The kinds of service come from the `venue_types` master (Admin → Master data → Service types).
   Adding a type needs no app update.
 - **Supabase is the only backend.** Database, security rules, server functions, daily jobs and Edge Functions.
@@ -116,6 +119,10 @@ packages/sales_counter/lib/src/   Sales & counter (imports only health_pro_core)
                   sales_permissions, data/ (sales_models: cart, totals; sales_repository: all Supabase calls),
                   shell/sales_navigation (menu, SalesStaffPage, Overview card), screens/ (counter, sales overview,
                   sales history, cash drawer, price list; pos_kit: the till's look, its keys and display)
+packages/office/lib/src/          Office (imports only health_pro_core): office_module, office_routes,
+                  office_permissions, data/ (office_models, office_repository: all Supabase calls),
+                  shell/office_navigation (menu, OfficePage gate, Overview card), widgets/office_widgets (date and
+                  amount fields, pay lines editor, A4 print page), screens/ (bank, asset, staff (+ attendance), payroll)
 packages/gym_membership/lib/src/  the gym module (imports only health_pro_core)
   gym_routes.dart, gym_module.dart, gym_permissions.dart
   data/           gym_repository (all Supabase calls), gym_models, member_qr, registered_member, joining,
@@ -155,7 +162,7 @@ scripts/          run_web.sh, build_web.sh, deploy_web.sh, deploy_supabase.sh, b
 ### 3.1 The platform owns the frame; a module describes itself
 
 `health_pro_core` owns sign-in, the shell and side menu, roles, venues, theme, widgets and the router. A module
-(`gym_membership`, `sales_counter`) plugs in by implementing `HealthProModule` and being listed in `main.dart`. Modules
+(`gym_membership`, `sales_counter`, `office`) plugs in by implementing `HealthProModule` and being listed in `main.dart`. Modules
 import only `health_pro_core`, never each other.
 
 ### 3.2 Module contract (`HealthProModule`, `module/health_pro_module.dart`)
@@ -267,6 +274,20 @@ Cash drawer ends with the person's own drawer: a green dot and Open, or a grey d
 | Back office | Sales overview, Price list, GST settings | `sales.manage` |
 
 Shortcuts: New sale (`sales.counter`), Add to the price list (`sales.manage`).
+
+**Office's menu section** (`packages/office`, `shell/office_navigation.dart`): only for someone with an Office right
+at some organisation (owners have all four); a switcher for someone at several. It covers the whole organisation (every
+branch). Office opens on Bank book, else Attendance, Payroll, then Asset register.
+
+| Heading | Entry | Needs |
+|---|---|---|
+| (top) | Bank book | `office.bank` |
+| Staff & payroll | Attendance | `office.attendance` |
+| Staff & payroll | Payroll | `office.payroll` |
+| Staff & payroll | Staff list | either right |
+| Assets | Asset register, Asset reports | `office.assets` |
+
+Shortcuts: Mark attendance, Add an employee, Add an asset.
 
 ### 3.4 Data access
 
@@ -403,9 +424,14 @@ Everyone reads rows that are on; `masters.manage` adds, renames and turns rows o
 | Venue (gym) | `gym.activity` | Activity log |
 | Venue (sales) | `sales.counter` | Counter: sell, open and close their own cash drawer; their own sales and cash drawers |
 | Venue (sales) | `sales.manage` | Sales overview, Price list, every sale and cash drawer, void a sale, close a cash drawer left open |
+| Venue (office) | `office.bank` | Bank book: bank accounts, their books, deposits and withdrawals, move a payment to another account |
+| Venue (office) | `office.assets` | Asset register and Asset reports: add assets, record maintenance, damage, loss and disposal |
+| Venue (office) | `office.attendance` | Attendance register, Staff list (no pay) |
+| Venue (office) | `office.payroll` | Payroll, payslips, pay, Staff list with pay; pay goes into Expenses |
 
-Gym keys live in `gym_permissions.dart` (`GymPermission`), sales keys in `sales_permissions.dart` (`SalesPermission`);
-core venue keys in `VenuePermission`.
+Gym keys live in `gym_permissions.dart` (`GymPermission`), sales keys in `sales_permissions.dart` (`SalesPermission`),
+office keys in `office_permissions.dart` (`OfficePermission`); core venue keys in `VenuePermission`. A right given at
+any branch counts for the whole organisation's office.
 
 ### 5.3 Roles that come with Health Pro (defaults; an organisation can change them)
 
@@ -515,6 +541,14 @@ All URLs are under `/#/`.
 | `/sales/:id/shifts` | Cash drawer (route name kept from "shifts") |
 | `/sales/:id/items` (`?new=1` opens the form) | Price list |
 | `/sales/:id/settings` | GST settings (Back office; only the owner changes them) |
+| `/office/:id` | Office: opens the first page the person may use |
+| `/office/:id/bank` | Bank book: every account, its balance, payments not yet in an account |
+| `/office/:id/bank/:accountId` | One account's book (a month or dates; Excel, Print) |
+| `/office/:id/assets` (`?new=1` opens the form) | Asset register |
+| `/office/:id/assets/reports` | Asset reports (a month or a year) |
+| `/office/:id/staff` (`?new=1` opens the form) | Staff list |
+| `/office/:id/attendance` | Attendance register (a day; a month's grid) |
+| `/office/:id/payroll` | Payroll (a month's payslips) |
 
 ---
 
@@ -874,6 +908,9 @@ group to change it). A service that isn't listed is asked of the team, who add i
 Services (Find services) and their My services doesn't show how to join a gym.
 Check: nobody can give a permission they don't have; a gym always keeps an owner; only owners see Plan & billing;
 desk staff can't tick a branch's services.
+**Office** (side menu → Office; 8.15): Bank book, Attendance, Payroll, Staff list, Asset register and Asset reports,
+for the whole organisation. The owner can give any of its four rights to a manager under Roles & permissions.
+Check: the desk sees no Office; a manager with only Attendance sees no pay.
 
 ### 7.8 Health Pro admin (menu → Administration)
 
@@ -1182,6 +1219,49 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
 - Counter sales are not in the gym's Payments & income (it reads `gym_membership` payments); the owner Dashboard
   and Sales overview show them. Check: another organisation sees none of it; the desk can't void or change prices.
 
+### 8.15 Office (`office`, every organisation)
+
+Organisation-wide (every branch). A right at any branch opens it; the owner has all four (5.2).
+
+**Bank book.** The owner adds the organisation's bank accounts: bank (BoB, BNB, T-Bank, DPNB, BDBL, DK Bank or
+another), account name and number (unique in the organisation), branch, the balance on a starting day. One account
+can be marked "receives mBoB" and one "receives transfers".
+- Money lands in an account by itself (a trigger on `payments` and `gym_expenses`): mBoB goes to the mBoB account
+  (else the only BoB account), a bank transfer to the transfers account (else the only account). Cash never does.
+  A credit sale lands when it is paid, by how it was paid. The desk doesn't pick an account.
+- What couldn't be placed waits under "Not in a bank account yet" on the Bank book; the owner files each one, or
+  moves any payment or expense line to another account. Saving an account files what now fits it.
+- The owner adds deposits, withdrawals, bank charges and interest, and transfers between two accounts (one pair of
+  lines, removed together).
+- Each account's book: the balance brought forward, every line with In, Out and the running balance; a month or
+  any dates; Excel and an A4 print. An account with lines can't be removed, only turned off.
+Check: the desk can't read the bank book; a cash payment never lands in a bank; another organisation sees nothing.
+
+**Assets.** Name, category, code, serial number, how many, cost each, bought on, supplier, warranty, next service,
+branch. Condition: In use, Under maintenance, Damaged, Lost, Disposed (final). Recording what happened (maintenance,
+repair, damaged, lost, disposed, back in use) keeps a history; for part of a quantity (2 of 20 lost) the part becomes
+its own asset. Maintenance and repair can go into Expenses (Maintenance); a loss is valued at cost each × how many
+unless typed. Asset reports: a month or a year: serviced and its cost, damaged, lost and its value, written off;
+service due in 2 weeks; what needs attention; Excel and print.
+Check: a disposed asset can't change; maintenance only for one in use or under maintenance.
+
+**Staff, attendance and payroll.** One staff list. Everyone on a branch's team (Team & settings → Staff), owners
+aside, is on Office → Staff list by themselves (`office_employees.user_id`, a trigger on `venue_staff`): from the day
+they were added, their role as position; someone added by hand before with the same phone or email is linked, not
+added twice. Taken off every branch's team, the day they left is set; put back, it is cleared. While on the team they
+can't be removed in Office. Workers without the app are added in Office: name, position, branch, phone, CID
+(11 digits), joined (and left) on. Their pay (basic, allowances, deductions such as TDS and GIS, PF %, bank) is in
+`office_employee_pay`, read only with `office.payroll`.
+- Attendance: a day's register (Present, Absent, Half day, Leave, Off), marked by someone with `office.attendance`;
+  "Mark the others present"; a month's grid. Not before joining or after leaving, nor in a paid month.
+- Payroll for a month ("Work out"): paid days = days employed − absent − ½ × half days (unmarked days and leave
+  are paid); basic and allowances × paid days / days in the month; PF on the earned basic; the deductions as set.
+  Extras (bonus, advance) per payslip. Working out again keeps extras and leaves paid payslips alone.
+- Pay one or several payslips (date, how, account, reference): each goes into Expenses (Salaries), and so into the
+  bank book; Undo payment removes it. Payslips and the month's register print on A4; Excel.
+Check: an attendance-only manager sees no pay; a paid payslip can't change; someone with paid payslips can't be removed;
+the team shows in attendance without being typed again, and no one is on the list twice.
+
 ## 9. Database
 
 PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on for every table.
@@ -1202,6 +1282,7 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Gym: coaching | `gym_body_measurements`, `gym_member_goals`, `gym_member_plans`, `gym_plan_templates`, `gym_coaching_nudges`, `diet_foods` |
 | Gym: audit | `gym_audit_log` |
 | Sales & counter | `sales_items`, `sales_shifts`, `sales`, `sale_lines`, `sales_settings` (GST, one row per organisation) |
+| Office | `office_bank_accounts`, `office_bank_entries` (plus `bank_account_id` on `payments` and `gym_expenses`), `office_assets`, `office_asset_events`, `office_employees`, `office_employee_pay`, `office_attendance`, `office_payslips` |
 | Trainers | `trainer_profiles`, `trainer_certificates`, `gym_trainers`, `trainer_slots`, `trainer_check_ins`, `trainer_links`, `trainer_reviews` |
 | Suppliers | `inventory_suppliers` (plus the kept `gym_inventory_items`, `gym_inventory_moves`) |
 | Private | `private.email_outbox`, `private.settings`, `private.sales_pins` (cash drawer PIN hashes), `private.organisation_plan_reminders` |
@@ -1237,6 +1318,7 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Organisation billing | `register_venue` (`plan_id`), `choose_organisation_plan` (owner, while none), `set_organisation_plan`, `organisation_billing`, `organisation_plan_of_venue`, `create_subscription_invoice`, `send_subscription_invoice`, `void_subscription_invoice`, `save_billing_settings`, `organisation_plan_reminders`; helpers `organisation_paid_until`, `organisation_plan_standing`, `notify_organisation_owners`; a trigger (`subscription_invoices_kept`) refuses other changes and every delete |
 | Push | `push_claim_notification` |
 | Sales & counter | `sales_save_item`, `sales_delete_item`, `sales_open_shift`, `sales_close_shift` (both take the PIN), `sales_record_sale` (member or phone, GST, `expected_total`), `sales_members`, `sales_gst`, `sales_set_gst` (owner), `sales_gst_of`, `sales_void_sale`, `sales_set_pin`, `sales_remove_pin`, `sales_drawer_pins`, `sales_my_pin` |
+| Office | `office_save_bank_account`, `office_delete_bank_account`, `office_bank_balances`, `office_bank_book`, `office_unfiled_bank_lines`, `office_move_bank_line`, `office_save_bank_entry`, `office_delete_bank_entry`, `office_save_asset`, `office_delete_asset`, `office_record_asset_event`, `office_save_employee`, `office_delete_employee`, `office_mark_attendance`, `office_prepare_payroll`, `office_save_payslip`, `office_pay_payslips`, `office_unpay_payslip`, `office_delete_payslip`; triggers `office_tag_bank_account` (files mBoB and bank money into an account) and `office_follow_team` (the team onto the staff list) |
 | Daily | `gym_daily_maintenance`, `gym_birthday_wishes`, `gym_coaching_nudges` |
 
 ### 9.4 Security patterns
@@ -1592,8 +1674,10 @@ All in `supabase/migrations/`, applied in order.
 | 10 Dec | `sales_counter`, `sales_drawer_pins`, `subscription_income` |
 | 11 Dec | `organisation_billing`, `roles_by_permission`, `sales_messages_by_right`, `organisation_members`, `organisation_wording`, `sales_customers`, `sales_member_list` |
 | 13 Dec | `credit_payments`, `service_catalogue` |
+| 22 Dec | `sales_gst` |
+| 24 Dec | `office`, `office_team` |
 
-86 files. The next one takes the next timestamp after `20261213000002`.
+89 files. The next one takes the next timestamp after `20261224000002`.
 
 ---
 

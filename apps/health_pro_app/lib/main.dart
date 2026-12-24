@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gym_membership/gym_membership.dart';
 import 'package:health_pro_core/health_pro_core.dart';
+import 'package:office/office.dart';
 import 'package:sales_counter/sales_counter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -11,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 const modules = <HealthProModule>[
   GymModule(),
   SalesModule(),
+  OfficeModule(),
 ];
 
 Future<void> main() async {

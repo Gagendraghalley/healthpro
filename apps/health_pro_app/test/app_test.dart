@@ -241,7 +241,7 @@ void main() {
         reason: 'home: with the gym module off, nothing offers My services, so My dashboard');
   });
 
-  test('main.dart registers the gym service, then Sales & counter', () {
-    expect(modules.map((m) => m.key), ['gym_membership', 'sales_counter']);
+  test('main.dart registers the gym service, then Sales & counter, then Office', () {
+    expect(modules.map((m) => m.key), ['gym_membership', 'sales_counter', 'office']);
   });
 }

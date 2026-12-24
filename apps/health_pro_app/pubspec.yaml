@@ -20,6 +20,8 @@ dependencies:
     path: ../../packages/gym_membership
   sales_counter:
     path: ../../packages/sales_counter
+  office:
+    path: ../../packages/office
 
 dev_dependencies:
   flutter_test:

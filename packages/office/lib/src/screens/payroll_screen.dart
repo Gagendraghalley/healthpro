@@ -1,0 +1,662 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:health_pro_core/health_pro_core.dart';
+
+import '../data/office_models.dart';
+import '../data/office_repository.dart';
+import '../office_permissions.dart';
+import '../shell/office_navigation.dart';
+import '../widgets/office_widgets.dart';
+
+void _refreshPayroll(WidgetRef ref) {
+  ref.invalidate(payslipsProvider);
+  ref.invalidate(employeePayslipsProvider);
+  // A paid salary is in Expenses and the bank book.
+  ref.invalidate(bankBalancesProvider);
+  ref.invalidate(bankBookProvider);
+}
+
+/// Payroll: a month's payslips, worked out from each person's pay and the
+/// attendance register (absent days and half days unpaid), checked, given a
+/// month's extras, and paid. A paid salary goes into Expenses and the bank
+/// book.
+class PayrollScreen extends StatelessWidget {
+  final String venueId;
+
+  const PayrollScreen({super.key, required this.venueId});
+
+  @override
+  Widget build(BuildContext context) => OfficePage(
+        venueId: venueId,
+        title: 'Payroll',
+        permissions: const [OfficePermission.payroll],
+        builder: (context, scope) => _Payroll(scope: scope),
+      );
+}
+
+class _Payroll extends ConsumerStatefulWidget {
+  final OfficeScope scope;
+
+  const _Payroll({required this.scope});
+
+  @override
+  ConsumerState<_Payroll> createState() => _PayrollState();
+}
+
+class _PayrollState extends ConsumerState<_Payroll> {
+  /// Early in a month, last month's pay is the one to do.
+  late DateTime _month = () {
+    final t = BhutanTime.today();
+    return t.day <= 10 ? DateTime(t.year, t.month - 1) : DateTime(t.year, t.month);
+  }();
+  bool _working = false;
+
+  String get _org => widget.scope.organisationId;
+
+  Future<void> _prepare({required bool again}) async {
+    if (again) {
+      final sure = await confirmAction(
+        context,
+        title: 'Work out ${formatMonth(_month)} again?',
+        message: 'The drafts are worked out afresh from everyone\'s pay and the register. Extra lines and notes stay; paid payslips '
+            'aren\'t touched.',
+        confirmLabel: 'Work it out',
+      );
+      if (!sure || !mounted) return;
+    }
+    setState(() => _working = true);
+    var count = 0;
+    final ok = await runAction(context, () async {
+      count = await ref.read(officeRepositoryProvider).preparePayroll(widget.scope.venueId, _month);
+    });
+    if (!mounted) return;
+    setState(() => _working = false);
+    if (!ok) return;
+    showFeedback(context, count == 0 ? 'No one to pay for ${formatMonth(_month)}' : '$count ${count == 1 ? 'payslip' : 'payslips'} ready');
+    _refreshPayroll(ref);
+  }
+
+  Future<void> _pay(List<Payslip> drafts) async {
+    final paid = await showAppDialog<bool>(context: context, builder: (_) => PayDialog(scope: widget.scope, payslips: drafts));
+    if (paid == true) _refreshPayroll(ref);
+  }
+
+  Future<void> _open(Payslip p) async {
+    final changed = await showAppDialog<bool>(context: context, builder: (_) => PayslipDialog(scope: widget.scope, payslip: p));
+    if (changed == true) _refreshPayroll(ref);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = widget.scope;
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final query = (orgId: _org, month: _month);
+    return AppPage(
+      title: 'Payroll',
+      body: AsyncValueView<List<Payslip>>(
+        value: ref.watch(payslipsProvider(query)),
+        onRetry: () => ref.invalidate(payslipsProvider(query)),
+        data: (slips) {
+          final brand = context.brand;
+          final t = payrollTotals(slips);
+          final drafts = [for (final p in slips) if (!p.paid && p.net > 0) p];
+          final unmarked = slips.where((p) => !p.paid).fold(0, (s, p) => s + p.unmarked);
+          return RefreshIndicator(
+            onRefresh: () => ref.refresh(payslipsProvider(query).future),
+            child: ListView(
+              padding: pagePadding(context, top: 16, bottom: 40),
+              children: [
+                PageActions(
+                  text: "Each month's pay, worked out from the attendance register.",
+                  children: [
+                    if (slips.isNotEmpty) ...[
+                      OutlinedButton.icon(
+                        onPressed: () => printOfficePage(context, () => _registerHtml(slips)),
+                        style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                        icon: const Icon(Icons.print_outlined, size: 18),
+                        label: const Text('Print'),
+                      ),
+                      ExportButton(
+                        compact: !wide,
+                        fileName: '${scope.organisationName} payroll ${formatMonth(_month)}',
+                        load: () async => _sheet(slips),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _working ? null : () => _prepare(again: true),
+                        style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Work out again'),
+                      ),
+                    ],
+                    if (drafts.isNotEmpty)
+                      FilledButton.icon(
+                        onPressed: () => _pay(drafts),
+                        style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                        icon: const Icon(Icons.payments_outlined, size: 18),
+                        label: Text(drafts.length == 1 ? 'Pay 1 payslip' : 'Pay ${drafts.length} payslips'),
+                      ),
+                  ],
+                ),
+                MonthStepper(month: _month, onChanged: (m) => setState(() => _month = m)),
+                const SizedBox(height: 8),
+                if (slips.isEmpty)
+                  EmptyState(
+                    icon: Icons.payments_outlined,
+                    art: Art3D.moneyBag,
+                    title: 'No payslips for ${formatMonth(_month)} yet',
+                    message: 'Work out the month: each person\'s pay for the days they worked, from the attendance register and '
+                        'their pay on the Staff list.',
+                    actionLabel: _working ? null : 'Work out ${formatMonth(_month)}',
+                    onAction: _working ? null : () => _prepare(again: false),
+                  )
+                else ...[
+                  KpiCells(children: [
+                    ConsoleKpi(
+                        icon: Icons.account_balance_wallet_outlined,
+                        color: brand.accent,
+                        value: formatNu(t.gross),
+                        label: 'Gross pay',
+                        note: '${t.count} ${t.count == 1 ? 'person' : 'people'}'),
+                    ConsoleKpi(
+                        icon: Icons.remove_circle_outline_rounded,
+                        color: brand.warning,
+                        value: formatNu(t.deductions),
+                        label: 'Deductions',
+                        note: 'Provident fund, TDS and the rest'),
+                    ConsoleKpi(
+                        icon: Icons.payments_outlined, color: brand.success, value: formatNu(t.net), label: 'Net pay', note: 'To take home'),
+                    ConsoleKpi(
+                        icon: t.paid == t.count ? Icons.check_circle_rounded : Icons.pending_outlined,
+                        color: t.paid == t.count ? brand.success : brand.muted,
+                        value: '${t.paid} of ${t.count}',
+                        label: 'Paid',
+                        note: formatNu(t.netPaid)),
+                  ]),
+                  if (unmarked > 0) ...[
+                    const SizedBox(height: 12),
+                    FormHint('$unmarked ${unmarked == 1 ? 'day is' : 'days are'} not marked in the register, and counted as worked. '
+                        'Mark them under Attendance, then work the month out again.'),
+                  ],
+                  const SizedBox(height: 16),
+                  DataGrid<Payslip>(
+                    noun: 'payslips',
+                    pageSizes: const [25, 50, 100],
+                    rows: slips,
+                    onRowTap: _open,
+                    rowLabel: (p) => p.fullName,
+                    columns: [
+                      GridColumn(
+                        key: 'name',
+                        label: 'Name',
+                        flex: 4,
+                        sortBy: (p) => p.fullName.toLowerCase(),
+                        cell: (_, p) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(p.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Text([p.position ?? 'Staff', if (scope.manyBranches) scope.branchName(p.venueId)].join(' · '),
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: brand.muted)),
+                        ]),
+                      ),
+                      GridColumn(
+                          key: 'days',
+                          label: 'Days paid',
+                          flex: 2,
+                          showFrom: 620,
+                          sortBy: (p) => p.paidDays,
+                          cell: (_, p) => Text('${p.paidDaysText} of ${p.daysInMonth}')),
+                      GridColumn(
+                          key: 'gross',
+                          label: 'Gross',
+                          flex: 2,
+                          alignEnd: true,
+                          showFrom: 760,
+                          sortBy: (p) => p.gross,
+                          cell: (_, p) => Text(formatNu(p.gross))),
+                      GridColumn(
+                          key: 'deductions',
+                          label: 'Deductions',
+                          flex: 2,
+                          alignEnd: true,
+                          showFrom: 860,
+                          sortBy: (p) => p.totalDeductions,
+                          cell: (_, p) => Text(formatNu(p.totalDeductions))),
+                      GridColumn(
+                          key: 'net',
+                          label: 'Net pay',
+                          flex: 2,
+                          alignEnd: true,
+                          sortBy: (p) => p.net,
+                          cell: (_, p) => Text(formatBalance(p.net), style: const TextStyle(fontWeight: FontWeight.w800))),
+                      GridColumn(
+                        key: 'status',
+                        label: 'Status',
+                        flex: 2,
+                        showFrom: 520,
+                        sortBy: (p) => p.status.index,
+                        cell: (_, p) => Align(
+                          alignment: Alignment.centerLeft,
+                          child: p.paid
+                              ? StatusChip(label: 'Paid', color: brand.success, icon: Icons.check_circle_rounded)
+                              : StatusChip(label: 'Draft', color: brand.muted, icon: Icons.edit_note_rounded),
+                        ),
+                      ),
+                      GridColumn.actions(cell: (_, p) => GridOpenButton(onPressed: () => _open(p))),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Spreadsheet _sheet(List<Payslip> slips) => Spreadsheet(
+        sheetName: 'Payroll',
+        headings: const ['Name', 'Position', 'Branch', 'Days in month', 'Days paid', 'Present', 'Absent', 'Half days', 'Leave', 'Off',
+          'Not marked', 'Basic pay', 'Basic earned', 'Allowances', 'Extras paid', 'Gross', 'Deductions', 'Net pay', 'Status', 'Paid on',
+          'Paid by', 'Reference'],
+        rows: [
+          for (final p in slips)
+            [
+              p.fullName, p.position, widget.scope.branchName(p.venueId), p.daysInMonth, p.paidDays, p.present, p.absent, p.halfDays,
+              p.leave, p.off, p.unmarked, p.basicPay, p.earnedBasic, sumOf(p.allowances),
+              sumOf([for (final e in p.extras) if (e.kind == PayLineKind.earning) e]), p.gross, p.totalDeductions, p.net,
+              p.status.label, p.paidOn, p.method?.label, p.reference,
+            ],
+        ],
+      );
+
+  String _registerHtml(List<Payslip> slips) {
+    final t = payrollTotals(slips);
+    return officePrintHtml(
+      organisation: widget.scope.organisationName,
+      title: 'Payroll register',
+      subtitle: formatMonth(_month),
+      details: [
+        ('People', '${t.count}'),
+        ('Paid', '${t.paid} of ${t.count}'),
+        ('Gross pay', formatNu(t.gross)),
+        ('Net pay', formatNu(t.net)),
+      ],
+      tables: [
+        (
+          heading: null,
+          columns: const ['Name', 'Position', 'Days paid', 'Gross', 'Deductions', 'Net pay', 'Status'],
+          numeric: const {2, 3, 4, 5},
+          footer: true,
+          rows: [
+            for (final p in slips)
+              [p.fullName, p.position ?? '', '${p.paidDaysText}/${p.daysInMonth}', formatNu(p.gross), formatNu(p.totalDeductions),
+                formatBalance(p.net), p.paid ? 'Paid ${formatShortDate(p.paidOn!)}' : 'Draft'],
+            ['Total', '', '', formatNu(t.gross), formatNu(t.deductions), formatNu(t.net), ''],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// A payslip's page: the days worked, what is paid and taken off, the net;
+/// on a draft, this month's extra lines and a note; paying it, undoing a
+/// payment, printing it. True once anything changed.
+class PayslipDialog extends ConsumerStatefulWidget {
+  final OfficeScope scope;
+  final Payslip payslip;
+
+  const PayslipDialog({super.key, required this.scope, required this.payslip});
+
+  @override
+  ConsumerState<PayslipDialog> createState() => _PayslipDialogState();
+}
+
+class _PayslipDialogState extends ConsumerState<PayslipDialog> {
+  final _form = GlobalKey<FormState>();
+  late List<PayLine> _extras = widget.payslip.extras;
+  late final _note = TextEditingController(text: widget.payslip.note ?? '');
+  bool _dirty = false;
+  bool _saving = false;
+
+  Payslip get _p => widget.payslip;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  int get _gross => _p.earnedBasic + sumOf(_p.allowances) + sumOf([for (final e in _extras) if (e.kind == PayLineKind.earning) e]);
+  int get _deductions => sumOf(_p.deductions) + sumOf([for (final e in _extras) if (e.kind == PayLineKind.deduction) e]);
+
+  Future<bool> _saveExtras({bool quiet = false}) async {
+    if (!_form.currentState!.validate()) return false;
+    setState(() => _saving = true);
+    final ok = await runAction(context, () => ref.read(officeRepositoryProvider).savePayslip(_p.id, _extras, note: _note.text),
+        success: quiet ? null : 'Saved');
+    if (!mounted) return false;
+    setState(() {
+      _saving = false;
+      if (ok) _dirty = false;
+    });
+    return ok;
+  }
+
+  Future<void> _pay() async {
+    if (_dirty && !await _saveExtras(quiet: true)) return;
+    if (!mounted) return;
+    final net = _gross - _deductions;
+    final paid = await showAppDialog<bool>(
+      context: context,
+      builder: (_) => PayDialog(scope: widget.scope, payslips: [_p], netOverride: net),
+    );
+    if (paid == true && mounted) Navigator.pop(context, true);
+  }
+
+  Future<void> _unpay() async {
+    final sure = await confirmAction(
+      context,
+      title: 'Undo this payment?',
+      message: '${_p.fullName}\'s ${formatMonth(_p.month)} pay is a draft again, and its salary expense is removed (and so from the bank '
+          'book).',
+      confirmLabel: 'Undo payment',
+      destructive: true,
+    );
+    if (!sure || !mounted) return;
+    final ok = await runAction(context, () => ref.read(officeRepositoryProvider).unpayPayslip(_p.id), success: 'Payment undone');
+    if (ok && mounted) Navigator.pop(context, true);
+  }
+
+  Future<void> _delete() async {
+    final sure = await confirmAction(
+      context,
+      title: 'Remove this payslip?',
+      message: 'Working the month out again makes it afresh.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    );
+    if (!sure || !mounted) return;
+    final ok = await runAction(context, () => ref.read(officeRepositoryProvider).deletePayslip(_p.id), success: 'Removed');
+    if (ok && mounted) Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final p = _p;
+    final net = _gross - _deductions;
+    Widget line(String name, int amount, {bool bold = false, Color? color}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Expanded(child: Text(name, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500, color: brand.ink))),
+            Text(formatBalance(amount),
+                style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: color ?? brand.ink, fontFeatures: const [FontFeature.tabularFigures()])),
+          ]),
+        );
+    final days = [
+      if (p.present > 0) 'Present ${p.present}',
+      if (p.absent > 0) 'Absent ${p.absent}',
+      if (p.halfDays > 0) 'Half days ${p.halfDays}',
+      if (p.leave > 0) 'Leave ${p.leave}',
+      if (p.off > 0) 'Off ${p.off}',
+      if (p.unmarked > 0) 'Not marked ${p.unmarked}',
+      if (p.employedDays < p.daysInMonth) 'Here ${p.employedDays} of ${p.daysInMonth} days',
+    ];
+    final earnings = [
+      PayLine(p.paidDays == p.daysInMonth ? 'Basic pay' : 'Basic pay (${p.paidDaysText} of ${p.daysInMonth} days)', p.earnedBasic),
+      ...p.allowances,
+      if (p.paid) ...[for (final e in p.extras) if (e.kind == PayLineKind.earning) e],
+    ];
+    final takenOff = [
+      ...p.deductions,
+      if (p.paid) ...[for (final e in p.extras) if (e.kind == PayLineKind.deduction) e],
+    ];
+    return AppDialog(
+      scrollable: true,
+      leading: PersonAvatar(name: p.fullName, radius: 22),
+      title: Text(p.fullName),
+      subtitle: '${formatMonth(p.month)} · ${[p.position ?? 'Staff', if (widget.scope.manyBranches) widget.scope.branchName(p.venueId)].join(' · ')}',
+      width: 600,
+      busy: _saving,
+      footerStart: p.paid
+          ? TextButton.icon(
+              onPressed: _saving ? null : _unpay,
+              style: TextButton.styleFrom(foregroundColor: brand.danger),
+              icon: const Icon(Icons.undo_rounded, size: 19),
+              label: const Text('Undo payment'),
+            )
+          : TextButton.icon(
+              onPressed: _saving ? null : _delete,
+              style: TextButton.styleFrom(foregroundColor: brand.danger),
+              icon: const Icon(Icons.delete_outline_rounded, size: 19),
+              label: const Text('Remove'),
+            ),
+      content: Form(
+        key: _form,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 6, children: [
+            p.paid
+                ? StatusChip(label: 'Paid ${formatShortDate(p.paidOn!)} · ${p.method?.label ?? ''}', color: brand.success, icon: Icons.check_circle_rounded)
+                : StatusChip(label: 'Draft', color: brand.muted, icon: Icons.edit_note_rounded),
+            Text('${p.paidDaysText} of ${p.daysInMonth} days paid', style: TextStyle(color: brand.muted, fontWeight: FontWeight.w600)),
+          ]),
+          if (days.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(days.join(' · '), style: TextStyle(fontSize: 12.5, color: brand.muted)),
+          ],
+          const SizedBox(height: 14),
+          Text('Paid', style: TextStyle(fontWeight: FontWeight.w800, color: ink.heading)),
+          for (final l in earnings) line(l.name, l.amount),
+          if (takenOff.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text('Taken off', style: TextStyle(fontWeight: FontWeight.w800, color: ink.heading)),
+            for (final l in takenOff) line(l.name, l.amount, color: brand.readable(brand.danger)),
+          ],
+          if (!p.paid) ...[
+            const FieldLabel('This month only'),
+            PayLinesEditor(
+              lines: _extras,
+              withKind: true,
+              suggestions: const ['Bonus', 'Overtime', 'Salary advance'],
+              addLabel: 'Add a line',
+              onChanged: (l) => setState(() {
+                _extras = l;
+                _dirty = true;
+              }),
+            ),
+          ],
+          const Divider(height: 24),
+          line('Gross pay', _gross),
+          line('Deductions', _deductions),
+          line('Net pay', net, bold: true, color: net < 0 ? brand.danger : null),
+          const SizedBox(height: 10),
+          if (p.paid)
+            Text([if (p.reference != null) 'Reference ${p.reference}', if (p.note != null) p.note!].join(' · '),
+                style: TextStyle(color: brand.muted))
+          else
+            TextFormField(
+              controller: _note,
+              maxLength: 300,
+              onChanged: (_) => _dirty = true,
+              decoration: const InputDecoration(labelText: 'Note on the payslip'),
+            ),
+        ]),
+      ),
+      actions: [
+        OutlinedButton.icon(
+          onPressed: () => printOfficePage(context, () => payslipHtml(widget.scope, p)),
+          icon: const Icon(Icons.print_outlined, size: 18),
+          label: const Text('Print'),
+        ),
+        if (!p.paid) ...[
+          TextButton(onPressed: _saving || !_dirty ? null : () async {
+            if (await _saveExtras() && context.mounted) Navigator.pop(context, true);
+          }, child: const Text('Save')),
+          FilledButton.icon(
+            onPressed: _saving || net < 1 ? null : _pay,
+            icon: const Icon(Icons.payments_outlined, size: 18),
+            label: const Text('Pay'),
+          ),
+        ] else
+          FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Close')),
+      ],
+    );
+  }
+}
+
+/// A payslip on an A4 page, to print and hand over.
+String payslipHtml(OfficeScope scope, Payslip p) => officePrintHtml(
+      organisation: scope.organisationName,
+      title: 'Payslip',
+      subtitle: formatMonth(p.month),
+      details: [
+        ('Name', p.fullName),
+        ('Position', p.position ?? 'Staff'),
+        ('Branch', scope.branchName(p.venueId)),
+        ('Days paid', '${p.paidDaysText} of ${p.daysInMonth}'),
+        ('Present', '${p.present}'),
+        ('Absent', '${p.absent}'),
+        ('Half days', '${p.halfDays}'),
+        ('Leave', '${p.leave}'),
+        if (p.paid) ('Paid on', formatDate(p.paidOn!)),
+        if (p.paid) ('Paid by', [p.method?.label ?? '', if (p.reference != null) p.reference!].join(' · ')),
+      ],
+      tables: [
+        (
+          heading: 'Paid',
+          columns: const ['', 'Amount'],
+          numeric: const {1},
+          footer: true,
+          rows: [
+            for (final l in p.earnings) [l.name, formatNu(l.amount)],
+            ['Gross pay', formatNu(p.gross)],
+          ],
+        ),
+        (
+          heading: 'Taken off',
+          columns: const ['', 'Amount'],
+          numeric: const {1},
+          footer: true,
+          rows: [
+            for (final l in p.takenOff) [l.name, formatNu(l.amount)],
+            ['Deductions', formatNu(p.totalDeductions)],
+          ],
+        ),
+        (
+          heading: null,
+          columns: const ['', ''],
+          numeric: const {1},
+          footer: true,
+          rows: [
+            ['Net pay', formatBalance(p.net)],
+          ],
+        ),
+      ],
+      note: p.paid ? p.note : 'Draft: not paid yet.${p.note == null ? '' : ' ${p.note}'}',
+    );
+
+/// Pays [payslips]: the day, how (cash, mBoB, bank transfer), the account
+/// it left for mBoB or bank, the reference. True once paid.
+class PayDialog extends ConsumerStatefulWidget {
+  final OfficeScope scope;
+  final List<Payslip> payslips;
+
+  /// One payslip's net as just changed (before its saved copy reloads).
+  final int? netOverride;
+
+  const PayDialog({super.key, required this.scope, required this.payslips, this.netOverride});
+
+  @override
+  ConsumerState<PayDialog> createState() => _PayDialogState();
+}
+
+class _PayDialogState extends ConsumerState<PayDialog> {
+  DateTime _on = BhutanTime.today();
+  PaymentMethod _method = PaymentMethod.bank;
+  String? _account;
+  final _ref = TextEditingController();
+  bool _saving = false;
+
+  bool get _bankBook => widget.scope.can(OfficePermission.bank);
+
+  @override
+  void dispose() {
+    _ref.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pay() async {
+    setState(() => _saving = true);
+    var count = 0;
+    final ok = await runAction(context, () async {
+      count = await ref.read(officeRepositoryProvider).payPayslips(
+            widget.scope.venueId,
+            [for (final p in widget.payslips) p.id],
+            paidOn: _on,
+            method: _method,
+            reference: _ref.text,
+            bankAccountId: _method == PaymentMethod.mbob || _method == PaymentMethod.bank ? _account : null,
+          );
+    });
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (!ok) return;
+    showFeedback(context, count == 1 ? 'Paid, and in Expenses' : '$count payslips paid, and in Expenses');
+    Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final today = BhutanTime.today();
+    final total = widget.netOverride ?? widget.payslips.fold<int>(0, (s, p) => s + p.net);
+    final byBank = _method == PaymentMethod.mbob || _method == PaymentMethod.bank;
+    final accounts = _bankBook && byBank
+        ? [for (final a in ref.watch(bankBalancesProvider(widget.scope.venueId)).valueOrNull?.open ?? const <BankAccountSummary>[]) a.account]
+        : const <BankAccount>[];
+    return AppDialog(
+      scrollable: true,
+      icon: Icons.payments_outlined,
+      title: Text(widget.payslips.length == 1 ? 'Pay ${widget.payslips.first.fullName}' : 'Pay ${widget.payslips.length} payslips'),
+      subtitle: '${formatNu(total)} for ${formatMonth(widget.payslips.first.month)}. Each goes into Expenses as a salary.',
+      width: 520,
+      busy: _saving,
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        OfficeDateField(
+          label: 'Paid on',
+          value: _on,
+          required: true,
+          firstDate: DateTime(today.year - 1),
+          lastDate: today,
+          onChanged: (d) => setState(() => _on = d ?? _on),
+        ),
+        const FieldLabel('Paid with'),
+        MethodChips(value: _method, onChanged: (m) => setState(() => _method = m)),
+        if (accounts.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String?>(
+            initialValue: _account,
+            decoration: const InputDecoration(labelText: 'From the account'),
+            items: [
+              const DropdownMenuItem<String?>(value: null, child: Text('The one marked for it')),
+              for (final a in accounts) DropdownMenuItem<String?>(value: a.id, child: Text('${a.title} · ${a.accountName}')),
+            ],
+            onChanged: (v) => setState(() => _account = v),
+          ),
+        ],
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _ref,
+          maxLength: 60,
+          decoration: InputDecoration(labelText: byBank ? 'Journal number' : 'Reference', hintText: 'Salary for ${formatMonth(widget.payslips.first.month)}'),
+        ),
+        if (widget.payslips.length > 1)
+          Text([for (final p in widget.payslips) '${p.fullName} ${formatNu(p.net)}'].join(' · '), style: TextStyle(fontSize: 12.5, color: brand.muted)),
+      ]),
+      actions: [
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(onPressed: _saving ? null : _pay, child: Text('Pay ${formatNu(total)}')),
+      ],
+    );
+  }
+}
