@@ -60,6 +60,11 @@ List<Override> withPlaces({LatLng? here}) => [
 Finder named(String name) => find.byWidgetPredicate((w) => w.runtimeType.toString() == name);
 
 void main() {
+  // The bar's logo light never stops, so the page would never settle
+  // (pumpAndSettle): held still here; its own test lets it run.
+  setUp(() => debugLogoBeamStill = true);
+  tearDown(() => debugLogoBeamStill = false);
+
   Future<void> show(WidgetTester tester, Size size, {bool dark = false, List<Override> overrides = const []}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -721,6 +726,15 @@ void main() {
       }
     });
   }
+
+  testWidgets("a light runs round the heart of the bar's logo; the footer's logo stays still", (tester) async {
+    debugLogoBeamStill = false;
+    await show(tester, sizes['computer']!);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(HealthProBarLogo), findsNWidgets(2), reason: "the bar's and the footer's");
+    expect(find.descendant(of: find.byType(LogoBeam), matching: find.byType(HealthProBarLogo)), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(LogoBeam)).dy, lessThan(100), reason: "the bar's");
+  });
 
   testWidgets("the footer's FAQs scrolls up to the questions", (tester) async {
     await show(tester, sizes['computer']!);

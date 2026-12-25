@@ -916,7 +916,11 @@ class _NavBar extends StatelessWidget {
                           curve: Motion.ease,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: layout.medium ? HealthProBarLogo(onDark: _C.night >= 0.5) : const HealthProLogo(height: 34),
+                            // A light running round the heart (LogoBeam); the footer's logo stays still.
+                            child: LogoBeam(
+                              onDark: layout.medium ? _C.night >= 0.5 : null,
+                              child: layout.medium ? HealthProBarLogo(onDark: _C.night >= 0.5) : const HealthProLogo(height: 34),
+                            ),
                           ),
                         ),
                       ),

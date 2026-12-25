@@ -169,7 +169,8 @@
       "Bash(sips -s format png /private/tmp/claude-501/s/320035073590/scratchpad/logo.webp --out /private/tmp/claude-501/s/320035073590/scratchpad/logo.png)",
       "Bash(sips -g pixelWidth -g pixelHeight -g hasAlpha /private/tmp/claude-501/s/320035073590/scratchpad/logo.png)",
       "Bash(python3 -I -m http.server 8765 --bind 127.0.0.1 --directory \"/Users/user/Documents/Personal Project/SportsHub – Innovates/myHealthPro/apps/health_pro_app/web\")",
-      "Bash(python3 -I -m http.server 8766 --bind 127.0.0.1 --directory /private/tmp/claude-501/s/320035073590/scratchpad/webtest)"
+      "Bash(python3 -I -m http.server 8766 --bind 127.0.0.1 --directory /private/tmp/claude-501/s/320035073590/scratchpad/webtest)",
+      "Bash(python3 -I centre.py)"
     ],
     "deny": [
       "Read(**/*.docx)",

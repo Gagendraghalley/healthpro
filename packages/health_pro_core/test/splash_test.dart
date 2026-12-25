@@ -161,21 +161,21 @@ void main() {
     expect(find.text('the page'), findsOneWidget);
   });
 
-  testWidgets('the logo comes alive while it waits (a light round the heart, a shine), still with less motion',
-      (tester) async {
+  testWidgets('the logo comes alive while it waits (a light round the heart), gone with less motion', (tester) async {
     Widget splash({required bool still}) => MaterialApp(
           builder: (context, child) =>
               MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: still), child: child!),
           home: const HealthProSplash(),
         );
-    final shine = find.descendant(of: find.byType(HealthProSplash), matching: find.byType(ShaderMask));
+    final light = find.descendant(of: find.byType(LogoBeam), matching: find.byType(CustomPaint));
     await tester.pumpWidget(splash(still: false));
+    final logo = tester.getSize(find.byType(HealthProLogo));
     await tester.pump(const Duration(milliseconds: 700));
-    expect(shine, findsOneWidget);
-    expect(find.byType(HealthProLogo), findsOneWidget);
+    expect(light, findsOneWidget);
+    expect(tester.getSize(find.byType(LogoBeam)), logo, reason: 'the light keeps the logo its size');
 
     await tester.pumpWidget(splash(still: true));
-    expect(shine, findsNothing);
+    expect(light, findsNothing, reason: 'no frozen light');
     expect(find.byType(HealthProLogo), findsOneWidget);
   });
 

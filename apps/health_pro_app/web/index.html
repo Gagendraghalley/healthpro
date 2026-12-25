@@ -99,6 +99,8 @@
       #splash { --logo: 320px; }
     }
     #splash .logo {
+      /* One of the logo picture's pixels (1169 wide). */
+      --u: calc(var(--logo) / 1169);
       position: relative;
       width: var(--logo);
       height: calc(var(--logo) * var(--tall));
@@ -109,74 +111,70 @@
       height: 100%;
     }
     /*
-      The logo alive while it waits (HealthProSplash's _LivelyLogo, the same
-      round of 2.8s): a light runs round the heart from left to right (the
-      first half), then a shine sweeps across the name (42% to 92%). In the
-      dark, orange. Still for visitors who ask for less motion.
+      The logo alive while it waits (LogoBeam in health_pro_core, the same
+      light from the same moment): one light running clockwise round the
+      heart, a lap every 3s at a steady pace. A white head, a tail fading over
+      a third of the way round, a close glow and a wide one; behind the cross
+      for a quarter of each lap. Green, in the dark orange. Gone (not frozen)
+      for visitors who ask for less motion.
     */
-    #splash .run {
+    #splash {
+      --beam-tail: 150, 232, 172;
+      --beam-close: rgba(232, 255, 238, .95);
+      --beam-wide: rgba(76, 196, 110, .75);
+    }
+    html.dark #splash {
+      --beam-tail: 255, 138, 42;
+      --beam-close: rgba(255, 236, 214, .95);
+      --beam-wide: rgba(255, 138, 42, .75);
+    }
+    /*
+      The glows (outside the mask, or it would cut them off). A square round
+      the heart, centred where the turn's pace along it is most even: (203, 151)
+      in the picture's pixels. The wide glow's blur: 0.8px and 4.7% of the
+      heart's size (320).
+    */
+    .logo-beam {
+      --beam-glow: calc(.8px + 15 * var(--u));
       position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      overflow: visible;
+      left: calc(13 * var(--u));
+      top: calc(-39 * var(--u));
+      width: calc(380 * var(--u));
+      height: calc(380 * var(--u));
       pointer-events: none;
+      filter: drop-shadow(0 0 calc(var(--beam-glow) / 3) var(--beam-close))
+              drop-shadow(0 0 var(--beam-glow) var(--beam-wide));
     }
-    /* The tail: dots each 11.2ms behind the one before (--k), smaller and fainter; then the glow and the head. */
-    #splash .run path {
-      fill: none;
-      stroke: #E6FFEC;
-      stroke-linecap: round;
-      stroke-dasharray: .01 200;
-      stroke-width: calc(34px * (1 - var(--k) / 22));
-      stroke-opacity: calc(.8 * (1 - var(--k) / 17));
-      opacity: 0;
-      animation: heart-run 2.8s cubic-bezier(.37, 0, .63, 1) infinite, heart-show 2.8s linear infinite;
-      animation-delay: calc(var(--k) * 11.2ms);
-    }
-    #splash .run .glow { stroke: #4CC46E; stroke-width: 98px; stroke-opacity: .6; }
-    #splash .run .head { stroke: #FFFFFF; stroke-opacity: 1; }
-    html.dark #splash .run path, html.dark #splash .run .glow { stroke: #FF8A2A; }
-    html.dark #splash .run .head { stroke: #FFF3E6; }
-    @keyframes heart-run {
-      from { stroke-dashoffset: 0; }
-      50%, to { stroke-dashoffset: -100; }
-    }
-    @keyframes heart-show {
-      from { opacity: 0; }
-      6%, 42.5% { opacity: 1; }
-      50%, to { opacity: 0; }
-    }
-    /* The shine: a slanted band, drawn only on the logo (masked by its own picture). */
-    #splash .shine {
+    /*
+      Keeps the light to a band along the heart's tube (34 wide, the band 38):
+      the curve of its middle in the picture's pixels, from its end on the
+      left, over both bumps, down to the point behind the cross (LogoBeam's
+      points). Faded over the last 20 pixels at both ends, where the tube goes
+      behind the cross.
+    */
+    .logo-beam > span {
+      --beam-band: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='13 -39 380 380'%3E%3ClinearGradient id='a' gradientUnits='userSpaceOnUse' x1='68' y1='136' x2='68' y2='156'%3E%3Cstop stop-opacity='0'/%3E%3Cstop offset='1'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' gradientUnits='userSpaceOnUse' x1='207.4' y1='308.1' x2='190' y2='318'%3E%3Cstop stop-opacity='0'/%3E%3Cstop offset='1'/%3E%3C/linearGradient%3E%3Cmask id='m'%3E%3Crect x='13' y='-39' width='380' height='380' fill='%23fff'/%3E%3Crect x='30' y='120' width='80' height='80' fill='url(%23a)'/%3E%3Crect x='165' y='280' width='60' height='65' fill='url(%23b)'/%3E%3C/mask%3E%3Cpath mask='url(%23m)' fill='none' stroke='%23000' stroke-width='38' d='M68 156C67.7 149.7 65.3 129.3 66 118C66.7 106.7 68.7 97 72 88C75.3 79 80.3 70.7 86 64C91.7 57.3 97.8 52 106 48C114.2 44 125.3 40.3 135 40C144.7 39.7 155.2 42.7 164 46C172.8 49.3 181 54.3 188 60C195 65.7 199.3 80.3 206 80C212.7 79.7 219.8 64 228 58C236.2 52 245.5 47 255 44C264.5 41 275.3 39.3 285 40C294.7 40.7 305.2 43 313 48C320.8 53 327 61.3 332 70C337 78.7 340.5 89.7 343 100C345.5 110.3 346.8 121.7 347 132C347.2 142.3 346.2 153 344 162C341.8 171 338.3 178 334 186C329.7 194 324 202.3 318 210C312 217.7 305.3 224.3 298 232C290.7 239.7 282.7 247.8 274 256C265.3 264.2 255.3 273.3 246 281C236.7 288.7 227.3 295.8 218 302C208.7 308.2 194.7 315.3 190 318'/%3E%3C/svg%3E");
       position: absolute;
       inset: 0;
       overflow: hidden;
-      -webkit-mask-size: 100% 100%;
-      mask-size: 100% 100%;
-      -webkit-mask-repeat: no-repeat;
-      mask-repeat: no-repeat;
+      -webkit-mask: var(--beam-band) center / 100% 100% no-repeat;
+      mask: var(--beam-band) center / 100% 100% no-repeat;
     }
-    #splash .shine::before {
+    /*
+      The light: an oversized conic gradient turning behind the mask (inset
+      -22% keeps the turning square over the corners at every angle). From the
+      top: nothing to 62%, the tail to 90%, the white head at 97%, gone 3% ahead.
+    */
+    .logo-beam > span::before {
       content: "";
       position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 0;
-      width: 36%;
-      background: linear-gradient(105deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .55), rgba(255, 255, 255, 0));
-      transform: translateX(-100%);
-      animation: splash-shine 2.8s ease-in-out infinite;
+      inset: -22%;
+      background: conic-gradient(rgba(var(--beam-tail), 0) 0 62%, rgba(var(--beam-tail), .8) 90%, #FFFFFF 97%, rgba(255, 255, 255, 0));
+      animation: logo-beam 3s linear infinite;
     }
-    html.dark #splash .shine::before {
-      background: linear-gradient(105deg, rgba(255, 217, 176, 0), rgba(255, 217, 176, .6), rgba(255, 217, 176, 0));
-    }
-    @keyframes splash-shine {
-      from, 42% { transform: translateX(-100%); }
-      92%, to { transform: translateX(278%); }
-    }
+    @keyframes logo-beam { to { transform: rotate(1turn); } }
     @media (prefers-reduced-motion: reduce) {
-      #splash .run, #splash .shine { display: none; }
+      .logo-beam { display: none; }
     }
     /* 36px under the logo's foot: a streak along a faint track, green (the logo's cross). */
     #splash .bar {
@@ -207,41 +205,21 @@
     }
     /* Flutter's own splash has its bar: hide this one as the page fades. */
     #splash.gone { opacity: 0; pointer-events: none; }
-    #splash.gone .bar, #splash.gone .run, #splash.gone .shine { visibility: hidden; }
+    #splash.gone .bar, #splash.gone .logo-beam { visibility: hidden; }
   </style>
 </head>
 <body>
   <div id="splash" role="progressbar" aria-label="Loading Health Pro">
     <div class="logo">
       <img id="splash-logo" alt="Health Pro">
-      <i class="shine" id="splash-shine"></i>
+      <span class="logo-beam" aria-hidden="true"><span></span></span>
     </div>
     <div class="bar"></div>
   </div>
   <script>
-    (function () {
-      // Only the theme's own logo is fetched; the shine is masked by it.
-      var logo = window.healthProSplashDark ? 'splash/logo_on_dark.webp' : 'splash/logo.webp';
-      document.getElementById('splash-logo').src = logo;
-      var shine = document.getElementById('splash-shine');
-      shine.style.webkitMaskImage = shine.style.maskImage = 'url(' + logo + ')';
-      // The middle of the heart's tube in the logo picture (1169 x 375), from
-      // the left, over both bumps, down to the point behind the cross: the
-      // same curve as HealthProSplash's (_HeartRunPainter._points).
-      var heart = 'M68 156C67.7 149.7 65.3 129.3 66 118C66.7 106.7 68.7 97 72 88C75.3 79 80.3 70.7 86 64C91.7 57.3 97.8 52 106 48' +
-        'C114.2 44 125.3 40.3 135 40C144.7 39.7 155.2 42.7 164 46C172.8 49.3 181 54.3 188 60C195 65.7 199.3 80.3 206 80' +
-        'C212.7 79.7 219.8 64 228 58C236.2 52 245.5 47 255 44C264.5 41 275.3 39.3 285 40C294.7 40.7 305.2 43 313 48' +
-        'C320.8 53 327 61.3 332 70C337 78.7 340.5 89.7 343 100C345.5 110.3 346.8 121.7 347 132C347.2 142.3 346.2 153 344 162' +
-        'C341.8 171 338.3 178 334 186C329.7 194 324 202.3 318 210C312 217.7 305.3 224.3 298 232C290.7 239.7 282.7 247.8 274 256' +
-        'C265.3 264.2 255.3 273.3 246 281C236.7 288.7 227.3 295.8 218 302C208.7 308.2 194.7 315.3 190 318';
-      var dot = function (k, extra) { return '<path pathLength="100" d="' + heart + '" style="--k:' + k + '"' + (extra || '') + '/>'; };
-      var svg = '<svg class="run" viewBox="0 0 1169 375" aria-hidden="true">' +
-        '<filter id="splash-glow" filterUnits="userSpaceOnUse" x="-120" y="-120" width="1409" height="615">' +
-        '<feGaussianBlur stdDeviation="22"/></filter>';
-      for (var k = 16; k >= 1; k--) svg += dot(k);
-      svg += dot(0, ' class="glow" filter="url(#splash-glow)"') + dot(0, ' class="head"') + '</svg>';
-      document.querySelector('#splash .logo').insertAdjacentHTML('beforeend', svg);
-    })();
+    // Only the theme's own logo is fetched.
+    document.getElementById('splash-logo').src =
+      window.healthProSplashDark ? 'splash/logo_on_dark.webp' : 'splash/logo.webp';
   </script>
   <script>
     // How long this splash has run (its bar's animation), in milliseconds:
