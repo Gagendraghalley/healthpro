@@ -50,10 +50,11 @@ class WelcomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(enabledModulesProvider);
     // The splash while the modules load, rather than flashing the plain page
-    // before a module's own.
+    // before a module's own. Only the page builds itself up (PageReveal): the
+    // splash carries on from the web page's own at once, never swept in again.
     return SplashGate(
       ready: enabled.hasValue || !enabled.isLoading,
-      builder: (context) => _page(context, enabled.valueOrNull ?? const <HealthProModule>[]),
+      builder: (context) => PageReveal(child: _page(context, enabled.valueOrNull ?? const <HealthProModule>[])),
     );
   }
 

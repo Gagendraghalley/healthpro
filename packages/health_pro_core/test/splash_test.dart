@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health_pro_core/health_pro_core.dart';
+import 'package:health_pro_core/src/auth/auth_screens.dart' show WelcomeScreen;
 
 /// The image the mark asked for.
 String shownImage(WidgetTester tester) {
@@ -158,6 +159,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HealthProSplash), findsNothing);
     expect(find.text('the page'), findsOneWidget);
+  });
+
+  testWidgets('the logo comes alive while it waits (a light round the heart, a shine), still with less motion',
+      (tester) async {
+    Widget splash({required bool still}) => MaterialApp(
+          builder: (context, child) =>
+              MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: still), child: child!),
+          home: const HealthProSplash(),
+        );
+    final shine = find.descendant(of: find.byType(HealthProSplash), matching: find.byType(ShaderMask));
+    await tester.pumpWidget(splash(still: false));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(shine, findsOneWidget);
+    expect(find.byType(HealthProLogo), findsOneWidget);
+
+    await tester.pumpWidget(splash(still: true));
+    expect(shine, findsNothing);
+    expect(find.byType(HealthProLogo), findsOneWidget);
+  });
+
+  test('every splash runs on one clock, so the next carries on from the last rather than starting again', () async {
+    const cycle = Duration(seconds: 1);
+    final first = HealthProSplash.phaseOf(cycle);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final later = HealthProSplash.phaseOf(cycle);
+    expect((later - first + 1) % 1, closeTo(0.3, 0.1));
+  });
+
+  testWidgets('the Welcome page\'s splash shows at once; only the page builds itself up', (tester) async {
+    final modules = Completer<List<HealthProModule>>();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [enabledModulesProvider.overrideWith((ref) => modules.future)],
+      child: const MaterialApp(home: WelcomeScreen()),
+    ));
+    expect(find.byType(HealthProSplash), findsOneWidget);
+    expect(find.ancestor(of: find.byType(HealthProSplash), matching: find.byType(PageReveal)), findsNothing);
+
+    modules.complete(const []);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(HealthProSplash), findsNothing);
+    expect(find.byType(PageReveal), findsOneWidget);
   });
 
   testWidgets('signed in, the frame shows the splash while the modules load', (tester) async {

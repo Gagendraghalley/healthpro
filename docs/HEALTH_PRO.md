@@ -1557,7 +1557,14 @@ doesn't change.
   app last opened in (the user's call, 24 Dec 2026): the logo on white with a green running bar, or in the dark
   `logo_on_dark` on the app's navy with an orange bar; the same on the web's launch screen (`web/index.html` reads
   `flutter.app_theme_mode` before anything shows; `web/splash/logo.webp`, `logo_on_dark.webp`) and
-  `HealthProSplash`. The phones' launch screens stay white (they can't know the app's choice). Images are WebP made from
+  `HealthProSplash`. The phones' launch screens stay white (they can't know the app's choice). While it waits, the
+  splash's logo comes alive (the user's call, 25 Dec 2026), every 2.8s: a light with a fading tail runs round the heart
+  from left to right, then a shine sweeps across the name (white and green in light, orange in dark; still with less
+  motion). The heart's curve is in both `HealthProSplash` (`_HeartRunPainter`) and `web/index.html`; keep them in
+  step. Every splash runs on one clock (`HealthProSplash.phaseOf`; the web page tells it how long its own has run,
+  `healthProSplashTime`), so the web's handing over to Flutter's carries on rather than starting again, and the
+  Welcome page's splash is never swept in by `PageReveal` (only the page is): on a reload it looked like loading
+  twice. Images are WebP made from
   `packages/health_pro_core/tool/brand/` by `cd packages/health_pro_core && flutter test tool/brand_images.dart`
   (needs `cwebp`). If the logo changes, update the web, Android and iOS launch screens too, and
   delete replaced files. The same tool makes `web/share.png` (the green logo on the mint-white, 1200 x 630): the picture a shared link

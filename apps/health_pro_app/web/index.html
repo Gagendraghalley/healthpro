@@ -98,10 +98,85 @@
     @media (min-width: 600px) and (min-height: 600px) {
       #splash { --logo: 320px; }
     }
-    #splash img {
-      display: block;
+    #splash .logo {
+      position: relative;
       width: var(--logo);
       height: calc(var(--logo) * var(--tall));
+    }
+    #splash img {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    /*
+      The logo alive while it waits (HealthProSplash's _LivelyLogo, the same
+      round of 2.8s): a light runs round the heart from left to right (the
+      first half), then a shine sweeps across the name (42% to 92%). In the
+      dark, orange. Still for visitors who ask for less motion.
+    */
+    #splash .run {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+    /* The tail: dots each 11.2ms behind the one before (--k), smaller and fainter; then the glow and the head. */
+    #splash .run path {
+      fill: none;
+      stroke: #E6FFEC;
+      stroke-linecap: round;
+      stroke-dasharray: .01 200;
+      stroke-width: calc(34px * (1 - var(--k) / 22));
+      stroke-opacity: calc(.8 * (1 - var(--k) / 17));
+      opacity: 0;
+      animation: heart-run 2.8s cubic-bezier(.37, 0, .63, 1) infinite, heart-show 2.8s linear infinite;
+      animation-delay: calc(var(--k) * 11.2ms);
+    }
+    #splash .run .glow { stroke: #4CC46E; stroke-width: 98px; stroke-opacity: .6; }
+    #splash .run .head { stroke: #FFFFFF; stroke-opacity: 1; }
+    html.dark #splash .run path, html.dark #splash .run .glow { stroke: #FF8A2A; }
+    html.dark #splash .run .head { stroke: #FFF3E6; }
+    @keyframes heart-run {
+      from { stroke-dashoffset: 0; }
+      50%, to { stroke-dashoffset: -100; }
+    }
+    @keyframes heart-show {
+      from { opacity: 0; }
+      6%, 42.5% { opacity: 1; }
+      50%, to { opacity: 0; }
+    }
+    /* The shine: a slanted band, drawn only on the logo (masked by its own picture). */
+    #splash .shine {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      -webkit-mask-size: 100% 100%;
+      mask-size: 100% 100%;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+    }
+    #splash .shine::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 36%;
+      background: linear-gradient(105deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .55), rgba(255, 255, 255, 0));
+      transform: translateX(-100%);
+      animation: splash-shine 2.8s ease-in-out infinite;
+    }
+    html.dark #splash .shine::before {
+      background: linear-gradient(105deg, rgba(255, 217, 176, 0), rgba(255, 217, 176, .6), rgba(255, 217, 176, 0));
+    }
+    @keyframes splash-shine {
+      from, 42% { transform: translateX(-100%); }
+      92%, to { transform: translateX(278%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #splash .run, #splash .shine { display: none; }
     }
     /* 36px under the logo's foot: a streak along a faint track, green (the logo's cross). */
     #splash .bar {
@@ -132,19 +207,53 @@
     }
     /* Flutter's own splash has its bar: hide this one as the page fades. */
     #splash.gone { opacity: 0; pointer-events: none; }
-    #splash.gone .bar { visibility: hidden; }
+    #splash.gone .bar, #splash.gone .run, #splash.gone .shine { visibility: hidden; }
   </style>
 </head>
 <body>
   <div id="splash" role="progressbar" aria-label="Loading Health Pro">
-    <img id="splash-logo" alt="Health Pro">
+    <div class="logo">
+      <img id="splash-logo" alt="Health Pro">
+      <i class="shine" id="splash-shine"></i>
+    </div>
     <div class="bar"></div>
   </div>
   <script>
-    // Only the theme's own logo is fetched.
-    document.getElementById('splash-logo').src = window.healthProSplashDark ? 'splash/logo_on_dark.webp' : 'splash/logo.webp';
+    (function () {
+      // Only the theme's own logo is fetched; the shine is masked by it.
+      var logo = window.healthProSplashDark ? 'splash/logo_on_dark.webp' : 'splash/logo.webp';
+      document.getElementById('splash-logo').src = logo;
+      var shine = document.getElementById('splash-shine');
+      shine.style.webkitMaskImage = shine.style.maskImage = 'url(' + logo + ')';
+      // The middle of the heart's tube in the logo picture (1169 x 375), from
+      // the left, over both bumps, down to the point behind the cross: the
+      // same curve as HealthProSplash's (_HeartRunPainter._points).
+      var heart = 'M68 156C67.7 149.7 65.3 129.3 66 118C66.7 106.7 68.7 97 72 88C75.3 79 80.3 70.7 86 64C91.7 57.3 97.8 52 106 48' +
+        'C114.2 44 125.3 40.3 135 40C144.7 39.7 155.2 42.7 164 46C172.8 49.3 181 54.3 188 60C195 65.7 199.3 80.3 206 80' +
+        'C212.7 79.7 219.8 64 228 58C236.2 52 245.5 47 255 44C264.5 41 275.3 39.3 285 40C294.7 40.7 305.2 43 313 48' +
+        'C320.8 53 327 61.3 332 70C337 78.7 340.5 89.7 343 100C345.5 110.3 346.8 121.7 347 132C347.2 142.3 346.2 153 344 162' +
+        'C341.8 171 338.3 178 334 186C329.7 194 324 202.3 318 210C312 217.7 305.3 224.3 298 232C290.7 239.7 282.7 247.8 274 256' +
+        'C265.3 264.2 255.3 273.3 246 281C236.7 288.7 227.3 295.8 218 302C208.7 308.2 194.7 315.3 190 318';
+      var dot = function (k, extra) { return '<path pathLength="100" d="' + heart + '" style="--k:' + k + '"' + (extra || '') + '/>'; };
+      var svg = '<svg class="run" viewBox="0 0 1169 375" aria-hidden="true">' +
+        '<filter id="splash-glow" filterUnits="userSpaceOnUse" x="-120" y="-120" width="1409" height="615">' +
+        '<feGaussianBlur stdDeviation="22"/></filter>';
+      for (var k = 16; k >= 1; k--) svg += dot(k);
+      svg += dot(0, ' class="glow" filter="url(#splash-glow)"') + dot(0, ' class="head"') + '</svg>';
+      document.querySelector('#splash .logo').insertAdjacentHTML('beforeend', svg);
+    })();
   </script>
   <script>
+    // How long this splash has run (its bar's animation), in milliseconds:
+    // Flutter's splash carries on from there (HealthProSplash.phaseOf), so the
+    // handover doesn't look like loading twice.
+    window.healthProSplashTime = function () {
+      var all = document.getAnimations ? document.getAnimations() : [];
+      for (var i = 0; i < all.length; i++) {
+        if (all[i].animationName === 'splash-run') return Number(all[i].currentTime);
+      }
+      return null;
+    };
     window.addEventListener('flutter-first-frame', function () {
       var splash = document.getElementById('splash');
       if (!splash) return;

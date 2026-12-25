@@ -134,8 +134,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: CoreRoutes.root, builder: (_, __) => const NotFoundScreen()),
       // The pages outside the shell build themselves up as they open, as the
-      // shell's do (PageReveal); the sign-in panels slide in on their own.
-      GoRoute(path: CoreRoutes.welcome, builder: (_, __) => const PageReveal(child: WelcomeScreen())),
+      // shell's do (PageReveal); the sign-in panels slide in on their own. The
+      // Welcome page does it itself, once its splash has gone.
+      GoRoute(path: CoreRoutes.welcome, builder: (_, __) => const WelcomeScreen()),
       // A panel over the page they were opened from (AuthSheetPage).
       GoRoute(
         path: CoreRoutes.signIn,
