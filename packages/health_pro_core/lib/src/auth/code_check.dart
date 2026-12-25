@@ -42,7 +42,7 @@ BoxDecoration codeCardDecoration(Brand brand, {double won = 0}) {
 /// elsewhere (back from Google).
 abstract final class CodeCheck {
   /// The code card's padding (CodeBoxes with `card: true`), and this card's.
-  static const padding = EdgeInsets.fromLTRB(18, 14, 18, 16);
+  static const padding = EdgeInsets.fromLTRB(16, 10, 16, 10);
 
   /// The title line over the boxes.
   static const titleHeight = 40.0;

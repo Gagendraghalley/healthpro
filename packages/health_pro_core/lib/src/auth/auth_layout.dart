@@ -34,6 +34,11 @@ class AuthLayout extends StatelessWidget {
   /// a page to go back to, and goes there.
   final VoidCallback? onBack;
 
+  /// A long page (signing up) at its full size, scrolling on a short window.
+  /// Else the page is always whole on the screen and never scrolls: the form
+  /// shrinks a little where the window is too short for it.
+  final bool scrolls;
+
   const AuthLayout({
     super.key,
     required this.side,
@@ -41,6 +46,7 @@ class AuthLayout extends StatelessWidget {
     this.subtitle,
     required this.children,
     this.onBack,
+    this.scrolls = false,
   });
 
   /// The photo behind every sign-in page (assets/PHOTO_CREDITS.md): save
@@ -54,14 +60,16 @@ class AuthLayout extends StatelessWidget {
   static const wideFrom = 900.0;
 
   /// The card's width on a computer.
-  static const cardWidth = 448.0;
+  static const cardWidth = 420.0;
 
   /// The panel's width, opened over a page on a computer.
-  static const sheetWidth = 480.0;
+  static const sheetWidth = 420.0;
 
   @override
   Widget build(BuildContext context) {
-    if (AuthSheetRoute.isSheet(context)) return _sheet(context);
+    // Read above the page's Scaffold, which takes it away from what's under it.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    if (AuthSheetRoute.isSheet(context)) return _sheet(context, keyboard);
     final wide = MediaQuery.sizeOf(context).width >= wideFrom;
     final backButton = onBack != null
         ? _BackButton(tooltip: 'Back to home', onPressed: onBack!)
@@ -73,7 +81,7 @@ class AuthLayout extends StatelessWidget {
       value: context.brand.isLight ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: wide ? _ground(context) : context.colors.surface,
-        body: _AuthInputs(child: wide ? _wide(context, backButton) : _narrow(context, backButton)),
+        body: _AuthInputs(child: _onScreen(keyboard, wide ? _wide(context, backButton) : _narrow(context, backButton))),
       ),
     );
   }
@@ -91,18 +99,18 @@ class AuthLayout extends StatelessWidget {
           offset: 12,
           child: Text(
             title,
-            style: TextStyle(fontFamily: displayFont, fontSize: 24, height: 1.2, letterSpacing: -0.15, fontWeight: FontWeight.w700, color: context.brand.ink),
+            style: TextStyle(fontFamily: displayFont, fontSize: 21, height: 1.2, letterSpacing: -0.15, fontWeight: FontWeight.w700, color: context.brand.ink),
           ),
         ),
         if (subtitle != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           FadeSlideIn(
             delay: const Duration(milliseconds: 180),
             offset: 12,
-            child: Text(subtitle!, style: TextStyle(fontSize: 14, height: 1.4, color: context.brand.muted)),
+            child: Text(subtitle!, style: TextStyle(fontSize: 13.5, height: 1.35, color: context.brand.muted)),
           ),
         ],
-        const SizedBox(height: 26),
+        const SizedBox(height: 18),
         FadeSlideIn(
           delay: const Duration(milliseconds: 240),
           offset: 12,
@@ -110,6 +118,23 @@ class AuthLayout extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// The page at the window's height ([_OneScreen]), unless it [scrolls].
+  Widget _onScreen(double keyboard, Widget page) => scrolls ? page : _OneScreen(keyboard: keyboard, child: page);
+
+  /// [child] filling the room it's given at [padding]: scrolling if the page
+  /// [scrolls], else shrunk to fit it.
+  Widget _fill(EdgeInsets padding, Widget child) =>
+      scrolls ? SingleChildScrollView(padding: padding, child: child) : Padding(padding: padding, child: _ShrinkToFit(child: child));
+
+  /// The card on a computer whole in the window, shrunk to fit where it's
+  /// short; or scrolling, if the page [scrolls].
+  Widget _wideRoom(Widget card) {
+    const padding = EdgeInsets.fromLTRB(16, 20, 48, 20);
+    return scrolls
+        ? Center(child: SingleChildScrollView(padding: padding, child: card))
+        : Padding(padding: padding, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: card)));
   }
 
   Widget _wide(BuildContext context, Widget? backButton) {
@@ -135,53 +160,45 @@ class AuthLayout extends StatelessWidget {
                   child: _Showcase(side: side, backButton: backButton),
                 ),
               ),
-              Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 24, 48, 24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      FadeSlideIn(
-                        delay: const Duration(milliseconds: 80),
-                        child: _CardGlass(
-                          width: cardWidth,
-                          child: Stack(
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Padding(padding: const EdgeInsets.fromLTRB(36, 36, 36, 26), child: _form(context)),
-                                  const _TrustLine(band: true),
-                                ],
-                              ),
-                              // An orange line growing along the card's top.
-                              Positioned(
-                                left: 0,
-                                right: 0,
-                                top: 0,
-                                height: 3,
-                                child: _GrowIn(
-                                  delay: const Duration(milliseconds: 380),
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          context.brand.highlight.withValues(alpha: 0),
-                                          context.brand.highlight,
-                                          context.brand.highlight.withValues(alpha: 0),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
+              // The card whole in the window, shrunk to fit where it's short; or scrolling, for a long page.
+              _wideRoom(
+                FadeSlideIn(
+                  delay: const Duration(milliseconds: 80),
+                  child: _CardGlass(
+                    width: cardWidth,
+                    child: Stack(
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Padding(padding: const EdgeInsets.fromLTRB(30, 28, 30, 20), child: _form(context)),
+                            const _TrustLine(band: true),
+                          ],
+                        ),
+                        // An orange line growing along the card's top.
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: 0,
+                          height: 3,
+                          child: _GrowIn(
+                            delay: const Duration(milliseconds: 380),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    context.brand.highlight.withValues(alpha: 0),
+                                    context.brand.highlight,
+                                    context.brand.highlight.withValues(alpha: 0),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -195,7 +212,7 @@ class AuthLayout extends StatelessWidget {
   /// The panel down the right: a bar along the top with Back (to the step
   /// under it), the logo and Close, then the mark, the title and the form
   /// on the paper, a soft green light at its top in the light.
-  Widget _sheet(BuildContext context) {
+  Widget _sheet(BuildContext context, double keyboard) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final brand = context.brand;
     return Container(
@@ -211,48 +228,53 @@ class AuthLayout extends StatelessWidget {
             if (!dark) const Positioned(right: -170, top: -190, child: WelcomeGlow(color: Color(0x242F9150), size: 460)),
             SafeArea(
               child: _AuthInputs(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      height: 68,
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(color: brand.pick(brand.ink.withValues(alpha: 0.07), Theme.of(context).dividerColor)),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          if (AuthSheetRoute.hasStepBehind(context)) ...[
-                            _SheetBarButton(
-                              tooltip: 'Back',
-                              icon: Icons.arrow_back_rounded,
-                              onPressed: () => Navigator.of(context).maybePop(),
-                            ),
-                            const SizedBox(width: 10),
-                          ] else
-                            const SizedBox(width: 16),
-                          const HealthProLogo(height: 40),
-                          const Spacer(),
-                          _SheetBarButton(
-                            tooltip: 'Close',
-                            icon: Icons.close_rounded,
-                            onPressed: () => AuthSheetRoute.close(context),
+                child: _onScreen(
+                  keyboard,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        height: 56,
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: brand.pick(brand.ink.withValues(alpha: 0.07), Theme.of(context).dividerColor)),
                           ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(32, 32, 32, 32),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [_form(context), const SizedBox(height: 22), const _TrustLine()],
+                        ),
+                        child: Row(
+                          children: [
+                            if (AuthSheetRoute.hasStepBehind(context)) ...[
+                              _SheetBarButton(
+                                tooltip: 'Back',
+                                icon: Icons.arrow_back_rounded,
+                                onPressed: () => Navigator.of(context).maybePop(),
+                              ),
+                              const SizedBox(width: 8),
+                            ] else
+                              const SizedBox(width: 16),
+                            const HealthProLogo(height: 32),
+                            const Spacer(),
+                            _SheetBarButton(
+                              tooltip: 'Close',
+                              icon: Icons.close_rounded,
+                              onPressed: () => AuthSheetRoute.close(context),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                      // The whole form in the panel, shrunk to fit where the window is short (or scrolling).
+                      Expanded(
+                        child: _fill(
+                          const EdgeInsets.fromLTRB(28, 22, 28, 16),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [_form(context), const SizedBox(height: 12), const _TrustLine()],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -267,95 +289,114 @@ class AuthLayout extends StatelessWidget {
     final navy = _ground(context);
     final light = context.brand.isLight;
     final join = side == AuthSide.join;
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    // The photo along the top fading down into the navy, the logo on it and
+    // the headline in what room the form leaves (none on a short screen).
+    final banner = ColoredBox(
+      color: navy,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          // The photo along the top fading down into the navy, the headline
-          // on the navy under it, as on a computer.
-          ColoredBox(
-            color: navy,
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: insets.top + 190,
             child: Stack(
+              fit: StackFit.expand,
               children: [
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  height: insets.top + 190,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      const Hero(tag: _Photo.heroTag, child: ClipRect(child: _Drift(child: _Photo()))),
-                      // The photo is bright: a shade at the top for the buttons, lighter over the
-                      // gear, then deepening into the navy under the headline.
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              navy.withValues(alpha: 0.6),
-                              navy.withValues(alpha: 0.25),
-                              navy.withValues(alpha: 0.5),
-                              navy,
-                            ],
-                            stops: const [0, 0.3, 0.55, 0.9],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  // Room at the foot for the sheet rising over it.
-                  padding: EdgeInsets.fromLTRB(20, insets.top + 8, 12, 54),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          if (backButton != null) ...[backButton, const SizedBox(width: 10)],
-                          // Catching the light once it has arrived.
-                          Expanded(
-                            child: FadeSlideIn(
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: _Sheen(
-                                    delay: const Duration(milliseconds: 700),
-                                    child: HealthProLogo(height: 52, onDark: !light),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      // A short strip of photo: the form comes first, its Sign in in view on a phone.
-                      const SizedBox(height: 34),
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: _Pitch(
-                          eyebrow: 'Services across Bhutan',
-                          lines: join ? ('Join', 'Health Pro.') : ('All your well-being,', 'all in one place.'),
-                          body: join
-                              ? 'One account for members, trainers and organisations.'
-                              : 'One account for members, trainers and organisations.',
-                          size: 32,
-                          compact: true,
-                        ),
-                      ),
-                    ],
+                const Hero(tag: _Photo.heroTag, child: ClipRect(child: _Drift(child: _Photo()))),
+                // The photo is bright: a shade at the top for the buttons, lighter over the
+                // gear, then deepening into the navy under the headline.
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        navy.withValues(alpha: 0.6),
+                        navy.withValues(alpha: 0.25),
+                        navy.withValues(alpha: 0.5),
+                        navy,
+                      ],
+                      stops: const [0, 0.3, 0.55, 0.9],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          // The sheet rises over the foot of the banner, sliding up into
-          // place as the page opens.
-          Transform.translate(
-            offset: const Offset(0, -30),
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, insets.top + 8, 12, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (backButton != null) ...[backButton, const SizedBox(width: 10)],
+                    // Catching the light once it has arrived.
+                    Expanded(
+                      child: FadeSlideIn(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: _Sheen(
+                              delay: const Duration(milliseconds: 700),
+                              child: HealthProLogo(height: 44, onDark: !light),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                // The headline over the form where there's room for it, a touch smaller if need be.
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, room) => room.maxHeight < 120
+                        ? const SizedBox.shrink()
+                        : Align(
+                            alignment: Alignment.bottomLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 12, right: 8),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.bottomLeft,
+                                child: SizedBox(
+                                  width: room.maxWidth - 8,
+                                  child: _Pitch(
+                                    eyebrow: 'Services across Bhutan',
+                                    lines: join ? ('Join', 'Health Pro.') : ('All your well-being,', 'all in one place.'),
+                                    body: 'One account for members, trainers and organisations.',
+                                    size: 28,
+                                    compact: true,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    final form = FadeSlideIn(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [_form(context), const SizedBox(height: 12), const _TrustLine()],
+      ),
+    );
+    // The sheet over the banner's foot (its navy behind the rounded top),
+    // sliding up into place as the page opens: as tall as the form, which
+    // shrinks to fit under [maxHeight].
+    Widget sheet({double? maxHeight}) => ColoredBox(
+          color: navy,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight ?? double.infinity),
             child: FadeSlideIn(
               offset: 40,
               child: DecoratedBox(
@@ -366,27 +407,74 @@ class AuthLayout extends StatelessWidget {
                   boxShadow: light ? WelcomeColors.shadow(alpha: 0.12, blur: 30, dy: -6) : null,
                 ),
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(20, 28, 20, insets.bottom + 16),
-                  child: Center(
+                  padding: EdgeInsets.fromLTRB(20, 22, 20, insets.bottom + 12),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    heightFactor: 1,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 480),
-                      child: FadeSlideIn(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [_form(context), const SizedBox(height: 18), const _TrustLine()],
-                        ),
-                      ),
+                      child: maxHeight == null ? form : _ShrinkToFit(child: form),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ],
+        );
+    // A long page scrolls, the banner its full height over it.
+    if (scrolls) {
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [SizedBox(height: insets.top + 280, child: banner), sheet()],
+        ),
+      );
+    }
+    // The logo's line at the top, under the status bar, is the least the banner keeps.
+    final logoRoom = insets.top + 72;
+    return LayoutBuilder(
+      builder: (context, box) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [Expanded(child: banner), sheet(maxHeight: math.max(0.0, box.maxHeight - logoRoom))],
       ),
     );
   }
+}
+
+/// The page at the window's full height, never scrolling; while a keyboard
+/// covers its foot ([keyboard], its height) it scrolls instead of squeezing,
+/// so the field being typed in can be brought into view.
+class _OneScreen extends StatelessWidget {
+  final double keyboard;
+  final Widget child;
+
+  const _OneScreen({required this.keyboard, required this.child});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        // The same scroller either way, so the fields keep their focus as the keyboard comes and goes.
+        builder: (context, box) => SingleChildScrollView(
+          physics: keyboard > 0 ? const ClampingScrollPhysics() : const NeverScrollableScrollPhysics(),
+          child: SizedBox(height: box.maxHeight + keyboard, child: child),
+        ),
+      );
+}
+
+/// [child] laid out at the width it's given and, where the height is too
+/// little for it, shrunk as a whole until it fits.
+class _ShrinkToFit extends StatelessWidget {
+  final Widget child;
+
+  const _ShrinkToFit({required this.child});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.topCenter,
+          child: SizedBox(width: box.maxWidth, child: child),
+        ),
+      );
 }
 
 /// The card on a computer. In the light, frosted glass over the photo: the
@@ -465,7 +553,7 @@ class _TrustLine extends StatelessWidget {
           onPressed: () => showLegal(context, doc),
           style: TextButton.styleFrom(
             foregroundColor: brand.muted,
-            minimumSize: const Size(0, 34),
+            minimumSize: const Size(0, 30),
             padding: const EdgeInsets.symmetric(horizontal: 6),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             textStyle: words,
@@ -489,7 +577,7 @@ class _TrustLine extends StatelessWidget {
     );
     if (!band) return row;
     return Container(
-      padding: const EdgeInsets.fromLTRB(36, 8, 30, 8),
+      padding: const EdgeInsets.fromLTRB(30, 6, 24, 6),
       decoration: BoxDecoration(
         color: brand.pick(WelcomeColors.pale.withValues(alpha: 0.55), Colors.white.withValues(alpha: 0.025)),
         border: Border(top: BorderSide(color: brand.pick(WelcomeColors.line, Theme.of(context).dividerColor))),
@@ -1116,13 +1204,13 @@ class _SheetBarButton extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      icon: Icon(icon, size: 21),
+      icon: Icon(icon, size: 19),
       style: IconButton.styleFrom(
         foregroundColor: brand.ink,
         backgroundColor: brand.pick(brand.ink.withValues(alpha: 0.045), Colors.transparent),
         side: brand.isLight ? BorderSide(color: brand.ink.withValues(alpha: 0.06)) : null,
-        fixedSize: const Size.square(40),
-        minimumSize: const Size.square(40),
+        fixedSize: const Size.square(36),
+        minimumSize: const Size.square(36),
       ),
     );
   }
@@ -1196,7 +1284,7 @@ class _AuthInputs extends StatelessWidget {
           prefixIconColor: WidgetStateColor.resolveWith(
               (states) => states.contains(WidgetState.focused) && !dark ? brand.accentText : brand.muted),
           suffixIconColor: brand.muted,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           border: outline(edge),
           enabledBorder: outline(edge),
           focusedBorder: outline(brand.accent, width: 1.6, glow: 1),
@@ -1308,7 +1396,7 @@ class AuthPrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = context.brand.accent;
     final light = context.brand.isLight;
-    final radius = BorderRadius.circular(light ? 27 : 14);
+    final radius = BorderRadius.circular(light ? 23 : 12);
     final ready = busy || onPressed != null;
     // Flat while there's nothing to press yet (not while it's working): in
     // the light a soft mint pill with faint green words that fills with the
@@ -1350,9 +1438,9 @@ class AuthPrimaryButton extends StatelessWidget {
                 disabledForegroundColor:
                     light && !ready ? WelcomeColors.blueText.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.85),
                 shadowColor: Colors.transparent,
-                minimumSize: const Size.fromHeight(54),
+                minimumSize: const Size.fromHeight(46),
                 shape: RoundedRectangleBorder(borderRadius: radius),
-                textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 16.5),
+                textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 15.5),
               ),
               // The words give way to a spinner, and back, without a jump.
               child: AnimatedSwitcher(
@@ -1364,8 +1452,8 @@ class AuthPrimaryButton extends StatelessWidget {
                 child: busy
                     ? const SizedBox(
                         key: ValueKey('busy'),
-                        width: 22,
-                        height: 22,
+                        width: 20,
+                        height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                     : Row(
                         key: const ValueKey('ready'),
@@ -1669,7 +1757,7 @@ class CodeBoxesState extends State<CodeBoxes> with TickerProviderStateMixin {
                           // little smaller on a card, under the dial.
                           final gap = box.maxWidth < 300 ? 6.0 : (card ? 8.0 : 10.0);
                           final room = box.maxWidth - (inlineEye ? CodeEye.compactSize + gap : 0);
-                          final size = ((room - gap * (widget.length - 1)) / widget.length).clamp(28.0, card ? 44.0 : 54.0);
+                          final size = ((room - gap * (widget.length - 1)) / widget.length).clamp(28.0, card ? 40.0 : 54.0);
                           // A touch darker than the card in the light, as a field
                           // waiting to be filled, with its edge and soft drop. The
                           // dark theme's card as before.
@@ -1778,7 +1866,7 @@ class CodeBoxesState extends State<CodeBoxes> with TickerProviderStateMixin {
                           return Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 2),
                               AnimatedBuilder(
                                 animation: _shake,
                                 builder: (context, child) {
@@ -1788,13 +1876,14 @@ class CodeBoxesState extends State<CodeBoxes> with TickerProviderStateMixin {
                                 child: CodeDial(
                                   text: text,
                                   length: widget.length,
-                                  size: (box.maxWidth * 0.42).clamp(144.0, 164.0),
+                                  // Smaller on a shorter screen, so the page fits it.
+                                  size: math.min(box.maxWidth * 0.38, MediaQuery.sizeOf(context).height * 0.15).clamp(96.0, 136.0),
                                   hidden: widget.hidden,
                                   focused: _focus.hasFocus,
                                   refused: error != null || widget.refused,
                                 ),
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 12),
                               line,
                             ],
                           );
@@ -1906,7 +1995,7 @@ class AuthSecondaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    final radius = BorderRadius.circular(brand.isLight ? 26 : 14);
+    final radius = BorderRadius.circular(brand.isLight ? 22 : 12);
     return Pressable(
       enabled: onPressed != null,
       // In the light, lifted a touch off the paper.
@@ -1918,16 +2007,16 @@ class AuthSecondaryButton extends StatelessWidget {
         child: OutlinedButton.icon(
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
+            minimumSize: const Size.fromHeight(44),
             backgroundColor: brand.card,
             // Ink in the light: the colour is the main button's.
             foregroundColor: brand.pick(brand.ink, Colors.white),
             side: BorderSide(color: brand.fieldBorder),
             // The Welcome page's pill in the light.
             shape: RoundedRectangleBorder(borderRadius: radius),
-            textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w600, fontSize: 15),
+            textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w600, fontSize: 14.5),
           ),
-          icon: leading ?? Icon(icon, size: 21, color: brand.accent),
+          icon: leading ?? Icon(icon, size: 19, color: brand.accent),
           label: Text(label),
         ),
       ),
@@ -1975,15 +2064,15 @@ class AuthSwitchLink extends StatelessWidget {
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(question, style: TextStyle(color: context.brand.muted, fontSize: 14.5)),
+        Text(question, style: TextStyle(color: context.brand.muted, fontSize: 14)),
         TextButton(
           onPressed: onPressed,
           style: TextButton.styleFrom(
             // On white, the blue that reads as text (the same orange in the dark).
             foregroundColor: context.brand.accentText,
-            minimumSize: const Size(0, 40),
+            minimumSize: const Size(0, 34),
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 14.5),
+            textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 14),
           ),
           child: Text(action),
         ),

@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 24 December 2026
+Last updated: 25 December 2026
 
 ## Contents
 
@@ -743,8 +743,11 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   (`_GlowBorder`; it grows in and fades with the border), Back in a white glass disc. The dark theme is as before,
   but its fields glow orange while typed in.
   Under every sign-in form (a band across the card's foot on a computer): a lock with "Secure sign-in" and Privacy ·
-  Terms, which open over the page (`showLegal`). On a phone the banner is short enough that Sign in shows without
-  scrolling.
+  Terms, which open over the page (`showLegal`). Sign in and the code pages never scroll: compact sizes, the dial
+  smaller on a shorter screen, and the form shrinks a little as a whole where the window is still too short
+  (`_OneScreen`, `_ShrinkToFit`); on a phone the photo banner takes what room the form leaves (its headline only
+  where it fits). While a phone keyboard is up the page scrolls, so the field stays in view. Sign up is long, so it
+  stays at full size and scrolls (`AuthLayout(scrolls: true)`).
 - **Install app**: at the foot of the sign-in card, under the other ways in, as a quiet tile (icon, one line, arrow). Android/Chrome/Edge open the install
   window; iPhone shows Share → Add to Home Screen. Hidden once installed.
 

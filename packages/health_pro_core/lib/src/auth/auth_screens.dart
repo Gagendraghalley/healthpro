@@ -219,7 +219,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _GoogleReturns
                   decoration: const InputDecoration(labelText: 'Email address', prefixIcon: Icon(Icons.mail_outline_rounded)),
                   validator: Validators.email,
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
                 CodeBoxes(
                   key: _boxes,
                   card: true,
@@ -247,22 +247,21 @@ class _SignInScreenState extends ConsumerState<SignInScreen> with _GoogleReturns
             ),
           ),
         ),
-        const SizedBox(height: 14),
-        if (_error != null) ...[AuthError(_error!), const SizedBox(height: 14)],
-        const SizedBox(height: 6),
+        const SizedBox(height: 12),
+        if (_error != null) ...[AuthError(_error!), const SizedBox(height: 10)],
         // No icon: in the light it ends in the Welcome page's arrow.
         AuthPrimaryButton(label: 'Sign in', busy: _busy, onPressed: _codeComplete ? _signIn : null),
         // No "Email me a code instead": Forgot code? emails one too, and its
         // next page can be skipped to go on signing in with emailed codes.
         if (google) ...[
-          const SizedBox(height: 22),
+          const SizedBox(height: 14),
           const AuthDivider(text: 'or continue with'),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
           _GoogleButton(label: 'Continue with Google', onPressed: _busy ? null : _google),
         ],
         // Last of the ways in (until it's installed): signing in comes first.
         const InstallAppButton(),
-        const SizedBox(height: 18),
+        const SizedBox(height: 8),
         AuthSwitchLink(
           question: "Don't have an account?",
           action: 'Sign up',
@@ -366,6 +365,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> with _GoogleReturns
       side: AuthSide.join,
       title: 'Create your account',
       subtitle: 'Get started with Health Pro today',
+      // Long, and open: it scrolls on a short window rather than shrinking.
+      scrolls: true,
       onBack: () => context.go(CoreRoutes.welcome),
       children: [
         _PlanChoice(plan: plan, trainers: trainers, onChanged: _busy ? null : (p) => setState(() => _plan = p)),
@@ -833,7 +834,7 @@ class _VerifyCodeScreenState extends ConsumerState<VerifyCodeScreen> {
           ),
         ),
         if (_error != null) ...[const SizedBox(height: 14), AuthError(_error!)],
-        const SizedBox(height: 22),
+        const SizedBox(height: 14),
         AuthPrimaryButton(
           label: 'Continue',
           icon: Icons.arrow_forward_rounded,
@@ -1059,7 +1060,7 @@ class _SetCodeScreenState extends ConsumerState<SetCodeScreen> {
           ),
         ),
         if (_error != null) ...[const SizedBox(height: 14), AuthError(_error!)],
-        const SizedBox(height: 22),
+        const SizedBox(height: 14),
         AuthPrimaryButton(label: 'Save code', icon: Icons.verified_user_outlined, busy: _busy, onPressed: _save),
         if (!forced) const SizedBox(height: 10),
         if (!forced) Center(
@@ -1138,7 +1139,7 @@ class _AddPhoneScreenState extends ConsumerState<AddPhoneScreen> {
           ),
         ),
         if (_error != null) ...[const SizedBox(height: 14), AuthError(_error!)],
-        const SizedBox(height: 22),
+        const SizedBox(height: 14),
         AuthPrimaryButton(label: 'Save phone', icon: Icons.check_rounded, busy: _busy, onPressed: () => _finish(skip: false)),
         const SizedBox(height: 10),
         Center(

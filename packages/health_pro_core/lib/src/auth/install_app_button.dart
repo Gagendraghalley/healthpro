@@ -51,7 +51,7 @@ class _InstallAppButtonState extends State<InstallAppButton> {
       valueListenable: PwaInstall.changes,
       builder: (context, _, __) {
         if (PwaInstall.isInstalled) return const SizedBox.shrink();
-        return Padding(padding: const EdgeInsets.only(top: 16), child: _InstallTile(onPressed: _install));
+        return Padding(padding: const EdgeInsets.only(top: 10), child: _InstallTile(onPressed: _install));
       },
     );
   }
@@ -80,29 +80,29 @@ class _InstallTile extends StatelessWidget {
           onTap: onPressed,
           borderRadius: radius,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+            padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
             child: Row(
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
                     color: brand.pick(Colors.white, brand.accent.withValues(alpha: 0.12)),
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(Icons.install_mobile_rounded, size: 21, color: brand.accentText),
+                  child: Icon(Icons.install_mobile_rounded, size: 18, color: brand.accentText),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Install app',
-                          style: TextStyle(fontFamily: brandFont, fontSize: 14.5, fontWeight: FontWeight.w700, color: brand.ink)),
-                      const SizedBox(height: 2),
+                          style: TextStyle(fontFamily: brandFont, fontSize: 13.5, fontWeight: FontWeight.w700, color: brand.ink)),
+                      const SizedBox(height: 1),
                       Text(
                         'Put Health Pro on your home screen: it opens full screen, like an app.',
-                        style: TextStyle(fontSize: 12.5, height: 1.35, color: brand.muted),
+                        style: TextStyle(fontSize: 12, height: 1.3, color: brand.muted),
                       ),
                     ],
                   ),
