@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 25 December 2026
+Last updated: 29 December 2026
 
 ## Contents
 
@@ -896,7 +896,8 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 
 Everything the desk does, plus: **Memberships & packages** (make and price packages; members on each, times sold),
 **Offers & discounts**, **Class timetable** (weekly classes and one-date changes), **Payments & income** (12 months, by
-method, every receipt, Excel), **Expenses & profit** (Excel), **Suppliers** (view only), **Service settings**,
+method, every receipt, Excel; with Sales & counter on, counter sales too: Together in one book, or Memberships and
+Counter sales each on its own, the owner's choice kept for the organisation), **Expenses & profit** (Excel), **Suppliers** (view only), **Service settings**,
 **Membership settings** (bank payment QR, reminder days, who answers join requests), **Activity log**, and money
 answers in Ask AI. In **Sales & counter**: the Sales overview (takings by day against the period before, best
 sellers, how people paid, who is at the counter now, latest sales), the Price list, every sale (void with a reason)
@@ -1082,8 +1083,16 @@ All dates are Bhutan dates (Asia/Thimphu), both ends included.
   offer or takes less **with a reason**. Every sale keeps its full price (`gym_subscriptions.list_price`, from
   `gym_package_price`) and the discount; receipts show both; the month's discounts are listed and those without a
   reason flagged.
-- **Expenses & profit** (`venue.income`): rent, salaries, equipment, repairs, utilities, supplies, marketing, other;
-  money in, out and profit by month, last 12 months.
+- **Expenses & profit** (`venue.income`): rent, salaries, equipment, repairs, utilities, supplies, marketing, bank
+  charges, fees & subscriptions, other; money in, out and profit by month, last 12 months. Payments in are the
+  branch's memberships and, when Sales & counter is on, its counter sales (voided ones left out). **Every bit of money out is
+  in it** (20261228000001), not only what is typed: salaries and what payslips withhold (Payroll), bank charges and
+  other money out that was spending (Bank book), assets bought and their maintenance (Assets), and the Health Pro plan
+  (paid to Health Pro, recorded by the team). Each such line says where it came from (`gym_expenses.source`); lines
+  from Payroll, the bank book and Health Pro open read-only and change only there (`gym_save_expense`/
+  `gym_delete_expense` refuse them). Money of the whole organisation (bank book, Health Pro) goes into the **main
+  branch**'s Expenses: the first branch that runs the membership module (`organisation_main_branch`). Check: a
+  locked line can't be changed or removed in Expenses; nothing is counted twice in the bank book.
 
 ### 8.7 Enquiries and trials
 - Walk-ins and calls (`gym_enquiries`, `gym_save_enquiry`, `gym.register`): how they heard, what they want, an
@@ -1237,8 +1246,14 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   if the price list or GST changed meanwhile, the sale is refused with the new total and the ticket is repriced.
   Check: the desk and managers can't change GST; another organisation can't read it; a voided sale leaves its GST
   out of every total.
-- Counter sales are not in the gym's Payments & income (it reads `gym_membership` payments); the owner Dashboard
-  and Sales overview show them. Check: another organisation sees none of it; the desk can't void or change prices.
+- The gym module reads counter sales from the shared `payments` (it never imports this module): the owner Dashboard,
+  Payments in on Expenses & profit and Payments & income count them, beside Sales overview. On Payments & income the
+  owner keeps them **Together** with memberships (one book, the default) or picks **Memberships** or **Counter sales**
+  to see that book alone; the totals, how they paid and the Excel follow the choice. The owner's pick is kept for the
+  whole organisation (`gym_income_settings`, 20261229000001) and the page opens on it for everyone with
+  `venue.income`; a manager may look at another book, for now only. A counter row opens the counter's Receipts; a
+  voided sale is left out (Excel: "Voided"). Check: another organisation sees none of it; the desk can't void or
+  change prices, nor read the book; only the owner changes it.
 
 ### 8.15 Office (`office`, every organisation)
 
@@ -1253,7 +1268,9 @@ can be marked "receives mBoB" and one "receives transfers".
 - What couldn't be placed waits under "Not in a bank account yet" on the Bank book; the owner files each one, or
   moves any payment or expense line to another account. Saving an account files what now fits it.
 - The owner adds deposits, withdrawals, bank charges and interest, and transfers between two accounts (one pair of
-  lines, removed together).
+  lines, removed together). Bank charges go into Expenses (Bank charges) by themselves; **Other money out** goes in
+  when "Add to Expenses" is on, as what it was spent on (off for a loan repaid, the owner's drawings, PF or TDS paid
+  over). The expense follows the entry (changed or removed with it) and shows in the book once, as the entry.
 - Each account's book: the balance brought forward, every line with In, Out and the running balance; a month or
   any dates; Excel and an A4 print. An account with lines can't be removed, only turned off.
 Check: the desk can't read the bank book; a cash payment never lands in a bank; another organisation sees nothing.
@@ -1261,8 +1278,11 @@ Check: the desk can't read the bank book; a cash payment never lands in a bank; 
 **Assets.** Name, category, code, serial number, how many, cost each, bought on, supplier, warranty, next service,
 branch. Condition: In use, Under maintenance, Damaged, Lost, Disposed (final). Recording what happened (maintenance,
 repair, damaged, lost, disposed, back in use) keeps a history; for part of a quantity (2 of 20 lost) the part becomes
-its own asset. Maintenance and repair can go into Expenses (Maintenance); a loss is valued at cost each × how many
-unless typed. Asset reports: a month or a year: serviced and its cost, damaged, lost and its value, written off;
+its own asset. Maintenance and repair can go into Expenses (Maintenance); **what an asset cost** (each × how many) can
+go into Expenses as Equipment, once, at its branch, on the day it was bought (today if not given), paid by the method
+chosen (mBoB or bank: so into the bank book). On for a new asset; for one already in the register only when asked;
+never for part of a set split off. Changed afterwards in Expenses (`office_assets.expense_id`). A loss is valued at cost
+each × how many unless typed. Asset reports: a month or a year: serviced and its cost, damaged, lost and its value, written off;
 service due in 2 weeks; what needs attention; Excel and print.
 Check: a disposed asset can't change; maintenance only for one in use or under maintenance.
 
@@ -1279,7 +1299,9 @@ can't be removed in Office. Workers without the app are added in Office: name, p
   are paid); basic and allowances × paid days / days in the month; PF on the earned basic; the deductions as set.
   Extras (bonus, advance) per payslip. Working out again keeps extras and leaves paid payslips alone.
 - Pay one or several payslips (date, how, account, reference): each goes into Expenses (Salaries), and so into the
-  bank book; Undo payment removes it. Payslips and the month's register print on A4; Excel.
+  bank book; **what it withholds** (its deductions: PF, TDS, GIS...; not an extra taken off such as an advance paid
+  back) goes in as a second Salaries line ("Withheld ... to pay over", paid with Other, in no bank), so Salaries is the
+  full cost. Undo payment removes both. Payslips paid before 28 Dec 2026 got their withheld line then. Payslips and the month's register print on A4; Excel.
 Check: an attendance-only manager sees no pay; a paid payslip can't change; someone with paid payslips can't be removed;
 the team shows in attendance without being typed again, and no one is on the list twice.
 
@@ -1298,12 +1320,12 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Platform | `app_modules`, `app_errors`, `app_reviews`, `organisation_plans`, `organisation_plans_page`, `subscription_payments`, `subscription_invoices`, `billing_settings`, `payments` (each organisation's plan is on `organisations.plan_*`) |
 | AI | `ai_questions`, `ai_public_questions`, `ai_plan_drafts` |
 | Gym: members | `gym_members`, `gym_plans`, `gym_subscriptions`, `gym_membership_pauses`, `gym_check_ins`, `gym_settings`, `gym_member_messages`, `gym_reminders_sent`, `gym_birthday_wishes_sent` |
-| Gym: requests and money | `gym_join_requests`, `gym_payment_claims`, `gym_offers`, `gym_expenses`, `gym_enquiries` |
+| Gym: requests and money | `gym_join_requests`, `gym_payment_claims`, `gym_offers`, `gym_expenses`, `gym_enquiries`, `gym_income_settings` (the payments book, one row per organisation) |
 | Gym: classes | `gym_classes`, `gym_class_bookings`, `gym_class_days` |
 | Gym: coaching | `gym_body_measurements`, `gym_member_goals`, `gym_member_plans`, `gym_plan_templates`, `gym_coaching_nudges`, `diet_foods` |
 | Gym: audit | `gym_audit_log` |
 | Sales & counter | `sales_items`, `sales_shifts`, `sales`, `sale_lines`, `sales_settings` (GST, one row per organisation) |
-| Office | `office_bank_accounts`, `office_bank_entries` (plus `bank_account_id` on `payments` and `gym_expenses`), `office_assets`, `office_asset_events`, `office_employees`, `office_employee_pay`, `office_attendance`, `office_payslips` |
+| Office | `office_bank_accounts`, `office_bank_entries` (plus `bank_account_id` on `payments` and `gym_expenses`; `source`/`source_id` on `gym_expenses` say which payslip, asset, entry or Health Pro payment a line came from), `office_assets` (`expense_id`: its purchase), `office_asset_events`, `office_employees`, `office_employee_pay`, `office_attendance`, `office_payslips` |
 | Trainers | `trainer_profiles`, `trainer_certificates`, `gym_trainers`, `trainer_slots`, `trainer_check_ins`, `trainer_links`, `trainer_reviews` |
 | Suppliers | `inventory_suppliers` (plus the kept `gym_inventory_items`, `gym_inventory_moves`) |
 | Private | `private.email_outbox`, `private.settings`, `private.sales_pins` (cash drawer PIN hashes), `private.organisation_plan_reminders` |
@@ -1325,7 +1347,7 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Joining | `gym_request_to_join`, `gym_decline_join_request`, `my_gyms`, `my_person` |
 | Payments | `gym_claim_payment`, `gym_confirm_payment_claim`, `gym_reject_payment_claim`, `gym_payment_receipt`, `settle_credit` (gym and counter) |
 | Services offered | `save_service_category`, `save_service_offering`, `delete_service_category`, `delete_service_offering`, `set_venue_services` (`venue.edit`), `service_providers` (`masters.manage`) |
-| Settings and money | `gym_save_settings`, `gym_save_offer`, `gym_save_expense`, `gym_price_ranges` |
+| Settings and money | `gym_save_settings`, `gym_save_offer`, `gym_save_expense`, `gym_price_ranges`, `gym_income_book` (`venue.income`), `gym_set_income_book` (owner) |
 | Enquiries and messages | `gym_save_enquiry`, `gym_note_message` |
 | Classes | `gym_save_class`, `gym_book_class`, `gym_cancel_class_booking`, `gym_class_on` |
 | Trainers | `gym_decide_trainer`, `trainer_timings`, `gym_trainers_overview`, `trainer_my_members` |
@@ -1339,7 +1361,7 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Organisation billing | `register_venue` (`plan_id`), `choose_organisation_plan` (owner, while none), `set_organisation_plan`, `organisation_billing`, `organisation_plan_of_venue`, `create_subscription_invoice`, `send_subscription_invoice`, `void_subscription_invoice`, `save_billing_settings`, `organisation_plan_reminders`; helpers `organisation_paid_until`, `organisation_plan_standing`, `notify_organisation_owners`; a trigger (`subscription_invoices_kept`) refuses other changes and every delete |
 | Push | `push_claim_notification` |
 | Sales & counter | `sales_save_item`, `sales_delete_item`, `sales_open_shift`, `sales_close_shift` (both take the PIN), `sales_record_sale` (member or phone, GST, `expected_total`), `sales_members`, `sales_gst`, `sales_set_gst` (owner), `sales_gst_of`, `sales_void_sale`, `sales_set_pin`, `sales_remove_pin`, `sales_drawer_pins`, `sales_my_pin` |
-| Office | `office_save_bank_account`, `office_delete_bank_account`, `office_bank_balances`, `office_bank_book`, `office_unfiled_bank_lines`, `office_move_bank_line`, `office_save_bank_entry`, `office_delete_bank_entry`, `office_save_asset`, `office_delete_asset`, `office_record_asset_event`, `office_save_employee`, `office_delete_employee`, `office_mark_attendance`, `office_prepare_payroll`, `office_save_payslip`, `office_pay_payslips`, `office_unpay_payslip`, `office_delete_payslip`; triggers `office_tag_bank_account` (files mBoB and bank money into an account) and `office_follow_team` (the team onto the staff list) |
+| Office | `office_save_bank_account`, `office_delete_bank_account`, `office_bank_balances`, `office_bank_book`, `office_unfiled_bank_lines`, `office_move_bank_line`, `office_save_bank_entry`, `office_delete_bank_entry`, `office_save_asset`, `office_delete_asset`, `office_record_asset_event`, `office_save_employee`, `office_delete_employee`, `office_mark_attendance`, `office_prepare_payroll`, `office_save_payslip`, `office_pay_payslips`, `office_unpay_payslip`, `office_delete_payslip`; triggers `office_tag_bank_account` (files mBoB and bank money into an account), `office_follow_team` (the team onto the staff list), `office_asset_events_expense` (marks maintenance lines) and `subscription_payments_expense` (the Health Pro plan into Expenses; voided, out) |
 | Daily | `gym_daily_maintenance`, `gym_birthday_wishes`, `gym_coaching_nudges` |
 
 ### 9.4 Security patterns
@@ -1714,8 +1736,10 @@ All in `supabase/migrations/`, applied in order.
 | 13 Dec | `credit_payments`, `service_catalogue` |
 | 22 Dec | `sales_gst` |
 | 24 Dec | `office`, `office_team` |
+| 28 Dec | `expenses_every_money_out` |
+| 29 Dec | `income_book` |
 
-89 files. The next one takes the next timestamp after `20261224000002`.
+91 files. The next one takes the next timestamp after `20261229000001`.
 
 ---
 

@@ -137,6 +137,19 @@ void main() {
       expect(_line('e', BankLineSource.entry, 'Deposit').canMove, isFalse);
     });
 
+    test('an entry in Expenses says what it was spent on', () {
+      BankLine entry(String kind, String? spentOn) => BankLine.fromJson({
+            'id': 'x', 'source': 'entry', 'kind': kind, 'on_day': '2026-12-20', 'details': 'X', 'money_in': 0, 'money_out': 100,
+            'expense_category': spentOn,
+          });
+      expect(entry('charges', 'bank_charges').expenseKind, ExpenseKind.bankCharges);
+      expect(entry('money_out', 'rent').expenseKind, ExpenseKind.rent);
+      expect(entry('money_out', null).expenseKind, isNull, reason: 'a loan repaid isn\'t spending');
+      expect([for (final k in ExpenseKind.values) k.value], [
+        'rent', 'salaries', 'equipment', 'maintenance', 'utilities', 'supplies', 'marketing', 'bank_charges', 'fees', 'other',
+      ], reason: 'the kinds gym_expenses takes');
+    });
+
     test('the balances add up the open accounts only', () {
       final b = BankBalances.fromJson({
         'accounts': [
@@ -166,6 +179,13 @@ void main() {
       expect(dumbbells.serviceDue(DateTime(2026, 12, 20)), isTrue);
       expect(dumbbells.serviceDue(DateTime(2026, 12, 1)), isFalse);
       expect(dumbbells.value, 30000);
+    });
+
+    test('what it cost goes into Expenses once, and not for part of a set split off', () {
+      const assetJson = {'id': 'a2', 'venue_id': _venueId, 'name': 'Bench', 'category': 'equipment', 'quantity': 2, 'unit_cost': 9000};
+      expect(dumbbells.canAddToExpenses, isTrue);
+      expect(Asset.fromJson({...assetJson, 'expense_id': 'x1'}).canAddToExpenses, isFalse);
+      expect(Asset.fromJson({...assetJson, 'split_from': 'a0'}).canAddToExpenses, isFalse);
     });
 
     test('a period adds up maintenance, damage, loss and write-offs', () {

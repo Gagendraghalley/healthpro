@@ -16,12 +16,15 @@ IconData _iconOf(ExpenseCategory c) => switch (c) {
       ExpenseCategory.utilities => Icons.bolt_outlined,
       ExpenseCategory.supplies => Icons.inventory_2_outlined,
       ExpenseCategory.marketing => Icons.campaign_outlined,
+      ExpenseCategory.bankCharges => Icons.account_balance_outlined,
+      ExpenseCategory.fees => Icons.card_membership_outlined,
       ExpenseCategory.other => Icons.receipt_long_outlined,
     };
 
-/// Expenses and profit, for those who see income: a month's payments in,
-/// expenses out and what's left; the last 12 months side by side; what the
-/// money went on; and the month's expenses, to add, change or remove.
+/// Expenses and profit, for those who see income: a month's payments in
+/// (memberships and the counter), expenses out and what's left; the last 12
+/// months side by side; what the money went on; and the month's expenses, to
+/// add, change or remove.
 class ExpensesScreen extends ConsumerStatefulWidget {
   final String venueId;
 
@@ -40,9 +43,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     return DateTime(t.year, t.month);
   }();
 
-  ({String venueId, String moduleKey, DateTime from, DateTime to}) _paymentsQuery(DateTime today) => (
+  ({String venueId, String moduleKey, DateTime from, DateTime to}) _paymentsQuery(DateTime today, [String moduleKey = gymModuleKey]) => (
         venueId: widget.venueId,
-        moduleKey: gymModuleKey,
+        moduleKey: moduleKey,
         from: bhutanMidnightUtc(DateTime(today.year, today.month - 11, 1)),
         to: bhutanMidnightUtc(DateTime(today.year, today.month, today.day + 1)),
       );
@@ -66,6 +69,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       builder: (context, access) {
         final today = BhutanTime.today();
         final query = _paymentsQuery(today);
+        final counterQuery = _paymentsQuery(today, counterModuleKey);
+        // Counter sales are payments in too, when Sales & counter is on.
+        final counterOn = (ref.watch(enabledModulesProvider).valueOrNull ?? const <HealthProModule>[])
+            .any((m) => m.key == counterModuleKey);
         return OpenFromLink<GymExpense>(
           id: widget.openId,
           items: ref.watch(gymExpensesProvider(id)).valueOrNull,
@@ -83,7 +90,13 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               data: (expenses) => AsyncValueView<List<Payment>>(
                 value: ref.watch(venuePaymentsProvider(query)),
                 onRetry: () => ref.invalidate(venuePaymentsProvider(query)),
-                data: (payments) => _content(context, access, expenses, payments, today, wide),
+                data: (payments) => !counterOn
+                    ? _content(context, access, expenses, payments, today, wide)
+                    : AsyncValueView<List<Payment>>(
+                        value: ref.watch(venuePaymentsProvider(counterQuery)),
+                        onRetry: () => ref.invalidate(venuePaymentsProvider(counterQuery)),
+                        data: (sales) => _content(context, access, expenses, [...payments, ...sales], today, wide),
+                      ),
               ),
             ),
           ),
@@ -124,12 +137,14 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       onRefresh: () async {
         ref.invalidate(gymExpensesProvider(widget.venueId));
         ref.invalidate(venuePaymentsProvider(_paymentsQuery(today)));
+        ref.invalidate(venuePaymentsProvider(_paymentsQuery(today, counterModuleKey)));
       },
       child: ListView(
         padding: pagePadding(context, bottom: 40),
         children: [
           PageActions(
-            text: 'What the service spends, and what\'s left of the payments each month.',
+            text: 'What the service spends, and what\'s left of the payments each month. Salaries paid in Payroll, '
+                'bank charges, assets bought and the Health Pro plan come in by themselves.',
             children: [
               ExportButton(
                 compact: !wide,
@@ -317,7 +332,13 @@ class _ExpenseRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final e = expense;
-    final sub = [formatDate(e.spentOn), if (e.paidTo != null) e.paidTo!, e.method.label, if (e.note != null) e.note!].join(' · ');
+    final sub = [
+      formatDate(e.spentOn),
+      if (e.source != null) e.source!.label,
+      if (e.paidTo != null) e.paidTo!,
+      e.method.label,
+      if (e.note != null) e.note!,
+    ].join(' · ');
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -420,8 +441,47 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
     if (ok && mounted) Navigator.pop(context, true);
   }
 
+  /// A line kept in step where it came from: shown, not changed.
+  Widget _kept(BuildContext context, GymExpense e) {
+    final brand = context.brand;
+    Widget line(String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 96, child: Text(label, style: TextStyle(color: brand.muted))),
+            Expanded(child: Text(value, style: TextStyle(fontWeight: FontWeight.w600, color: brand.ink))),
+          ]),
+        );
+    return AppDialog(
+      icon: _iconOf(e.category),
+      title: Text(e.category.label),
+      subtitle: e.source!.label,
+      content: SizedBox(
+        width: 480,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: brand.highlight.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.lock_outline_rounded, size: 18, color: brand.readable(brand.highlight)),
+              const SizedBox(width: 10),
+              Expanded(child: Text(e.source!.keptBy!, style: TextStyle(color: brand.ink, fontSize: 13))),
+            ]),
+          ),
+          const SizedBox(height: 10),
+          line('Day', formatDate(e.spentOn)),
+          line('Amount', formatNu(e.amount)),
+          line('Paid with', e.method.label),
+          if (e.paidTo != null) line('Paid to', e.paidTo!),
+          if (e.note != null) line('Note', e.note!),
+        ]),
+      ),
+      actions: [FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Close'))],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.expense?.locked ?? false) return _kept(context, widget.expense!);
     final today = BhutanTime.today();
     final brand = context.brand;
     Widget label(String text) => Padding(

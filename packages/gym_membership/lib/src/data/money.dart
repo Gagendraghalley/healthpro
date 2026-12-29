@@ -3,6 +3,7 @@ import 'package:health_pro_core/health_pro_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'gym_models.dart';
+import 'gym_repository.dart';
 
 // ─── Offers and discounts (20261118000010_gym_discounts.sql) ───────────────
 
@@ -102,6 +103,8 @@ enum ExpenseCategory {
   utilities('utilities', 'Electricity, water & internet'),
   supplies('supplies', 'Supplies'),
   marketing('marketing', 'Marketing'),
+  bankCharges('bank_charges', 'Bank charges'),
+  fees('fees', 'Fees & subscriptions'),
   other('other', 'Other');
 
   const ExpenseCategory(this.value, this.label);
@@ -109,6 +112,27 @@ enum ExpenseCategory {
   final String label;
 
   static ExpenseCategory from(String? value) => values.firstWhere((c) => c.value == value, orElse: () => other);
+}
+
+/// Where an expense came from when it wasn't typed in Expenses
+/// (gym_expenses.source, 20261228000001).
+enum ExpenseSource {
+  payroll('payroll', 'From Payroll', 'This salary was paid in Office → Payroll: undo the payment there to change it.'),
+  maintenance('maintenance', 'From Assets', null),
+  asset('asset', 'From Assets', null),
+  bank('bank', 'From the bank book', 'This came from the bank book: change or remove the entry there.'),
+  healthPro('health_pro', 'Health Pro plan',
+      'This is what was paid to Health Pro for the plan: it goes only if Health Pro voids the payment.');
+
+  const ExpenseSource(this.value, this.label, this.keptBy);
+  final String value;
+  final String label;
+
+  /// Why it can't be changed here (it is kept in step where it came from);
+  /// null when it can.
+  final String? keptBy;
+
+  static ExpenseSource? from(String? value) => values.where((s) => s.value == value).firstOrNull;
 }
 
 /// What the gym spent: on what, when, how much, how and to whom.
@@ -122,6 +146,9 @@ class GymExpense {
   final String? paidTo;
   final String? note;
 
+  /// Null: typed in Expenses.
+  final ExpenseSource? source;
+
   const GymExpense({
     required this.id,
     required this.venueId,
@@ -131,7 +158,11 @@ class GymExpense {
     this.method = PaymentMethod.cash,
     this.paidTo,
     this.note,
+    this.source,
   });
+
+  /// Changed only where it came from (Payroll, the bank book, Health Pro).
+  bool get locked => source?.keptBy != null;
 
   ExpenseDetails get details =>
       ExpenseDetails(spentOn: spentOn, category: category, amount: amount, method: method, paidTo: paidTo, note: note);
@@ -145,6 +176,7 @@ class GymExpense {
         method: PaymentMethod.from(json['method'] as String? ?? 'cash'),
         paidTo: json['paid_to'] as String?,
         note: json['note'] as String?,
+        source: ExpenseSource.from(json['source'] as String?),
       );
 }
 
@@ -229,11 +261,31 @@ List<(ExpenseCategory, int)> spentByCategory(Iterable<GymExpense> expenses, Date
 /// they are.
 Spreadsheet expensesSheet(Iterable<GymExpense> expenses) => Spreadsheet(
       sheetName: 'Expenses',
-      headings: const ['Date', 'For', 'Amount (Nu.)', 'Paid with', 'Paid to', 'Note'],
+      headings: const ['Date', 'For', 'Amount (Nu.)', 'Paid with', 'Paid to', 'Note', 'From'],
       rows: [
-        for (final e in expenses) [e.spentOn, e.category.label, e.amount, e.method.label, e.paidTo, e.note],
+        for (final e in expenses) [e.spentOn, e.category.label, e.amount, e.method.label, e.paidTo, e.note, e.source?.label ?? 'Typed in'],
       ],
     );
+
+// ─── The payments book ──────────────────────────────────────────────────────
+
+/// How the organisation keeps Payments & income when Sales & counter is on:
+/// memberships and counter sales in one book, or each on its own
+/// (gym_income_settings.book, 20261229000001; the owner chooses).
+enum IncomeBook {
+  together('together', 'Together', [gymModuleKey, counterModuleKey]),
+  memberships('memberships', 'Memberships', [gymModuleKey]),
+  counter('counter', 'Counter sales', [counterModuleKey]);
+
+  const IncomeBook(this.value, this.label, this.modules);
+  final String value;
+  final String label;
+
+  /// The payments' module_key in it.
+  final List<String> modules;
+
+  static IncomeBook from(String? value) => values.firstWhere((b) => b.value == value, orElse: () => together);
+}
 
 // ─── Reading and saving ─────────────────────────────────────────────────────
 
@@ -244,17 +296,31 @@ final gymOffersProvider = FutureProvider.family<List<GymOffer>, String>(
   (ref, venueId) => ref.watch(gymMoneyRepositoryProvider).offers(venueId),
 );
 
-/// A gym's expenses over the last 12 months, latest first.
-final gymExpensesProvider = FutureProvider.family<List<GymExpense>, String>(
+/// A gym's expenses over the last 12 months, latest first. Read afresh each
+/// time it is shown: Office adds lines too (payroll, bank book, assets).
+final gymExpensesProvider = FutureProvider.autoDispose.family<List<GymExpense>, String>(
   (ref, venueId) {
     final today = BhutanTime.today();
     return ref.watch(gymMoneyRepositoryProvider).expenses(venueId, since: DateTime(today.year, today.month - 11, 1));
   },
 );
 
+/// The payments book a branch's organisation keeps (Together until the owner
+/// chooses).
+final gymIncomeBookProvider = FutureProvider.family<IncomeBook, String>(
+  (ref, venueId) => ref.watch(gymMoneyRepositoryProvider).incomeBook(venueId),
+);
+
 class GymMoneyRepository {
   GymMoneyRepository(this._client);
   final SupabaseClient _client;
+
+  Future<IncomeBook> incomeBook(String venueId) async =>
+      IncomeBook.from(await _client.rpc('gym_income_book', params: {'venue_id': venueId}) as String?);
+
+  /// The owner keeps [book] for the whole organisation.
+  Future<void> setIncomeBook(String venueId, IncomeBook book) =>
+      _client.rpc('gym_set_income_book', params: {'venue_id': venueId, 'book': book.value});
 
   /// The organisation's offers, made at any of its branches.
   Future<List<GymOffer>> offers(String venueId) async {

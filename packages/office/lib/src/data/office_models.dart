@@ -215,6 +215,26 @@ enum BankEntryKind {
   static BankEntryKind? from(String? value) => values.where((k) => k.value == value).firstOrNull;
 }
 
+/// What money out was spent on, as Expenses names it (gym_expenses.category).
+enum ExpenseKind {
+  rent('rent', 'Rent'),
+  salaries('salaries', 'Salaries'),
+  equipment('equipment', 'Equipment'),
+  maintenance('maintenance', 'Repairs & maintenance'),
+  utilities('utilities', 'Electricity, water & internet'),
+  supplies('supplies', 'Supplies'),
+  marketing('marketing', 'Marketing'),
+  bankCharges('bank_charges', 'Bank charges'),
+  fees('fees', 'Fees & subscriptions'),
+  other('other', 'Other');
+
+  const ExpenseKind(this.value, this.label);
+  final String value;
+  final String label;
+
+  static ExpenseKind? from(String? value) => values.where((k) => k.value == value).firstOrNull;
+}
+
 /// One line of a bank book: a payment in, an expense out, or an entry.
 class BankLine {
   final String id;
@@ -241,6 +261,10 @@ class BankLine {
   /// How it was paid ('mbob', 'bank'), for a line in no account yet.
   final String? method;
 
+  /// An entry that is in Expenses (bank charges, other money out that was
+  /// spending): what it was spent on.
+  final ExpenseKind? expenseKind;
+
   const BankLine({
     required this.id,
     required this.source,
@@ -255,6 +279,7 @@ class BankLine {
     this.moneyOut = 0,
     this.transferId,
     this.method,
+    this.expenseKind,
   });
 
   factory BankLine.fromJson(Map<String, dynamic> json) => BankLine(
@@ -271,6 +296,7 @@ class BankLine {
         moneyOut: _int(json['money_out']),
         transferId: json['transfer_id'] as String?,
         method: json['method'] as String?,
+        expenseKind: ExpenseKind.from(json['expense_category'] as String?),
       );
 
   int get net => moneyIn - moneyOut;
@@ -396,6 +422,9 @@ class Asset {
   final String? note;
   final String? splitFrom;
 
+  /// Its purchase in Expenses (Equipment), once added there.
+  final String? expenseId;
+
   const Asset({
     required this.id,
     required this.venueId,
@@ -412,6 +441,7 @@ class Asset {
     this.nextServiceOn,
     this.note,
     this.splitFrom,
+    this.expenseId,
   });
 
   factory Asset.fromJson(Map<String, dynamic> json) => Asset(
@@ -430,10 +460,15 @@ class Asset {
         nextServiceOn: _day(json['next_service_on']),
         note: _text(json['note']),
         splitFrom: json['split_from'] as String?,
+        expenseId: json['expense_id'] as String?,
       );
 
   /// What it cost: each times how many.
   int get value => unitCost * quantity;
+
+  /// What it cost can still go into Expenses: not there yet, and not part of
+  /// a set split off (its cost went in with the set).
+  bool get canAddToExpenses => expenseId == null && splitFrom == null;
 
   /// Its service is due within two weeks of [today], or overdue.
   bool serviceDue(DateTime today) =>

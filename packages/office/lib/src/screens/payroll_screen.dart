@@ -19,7 +19,7 @@ void _refreshPayroll(WidgetRef ref) {
 /// Payroll: a month's payslips, worked out from each person's pay and the
 /// attendance register (absent days and half days unpaid), checked, given a
 /// month's extras, and paid. A paid salary goes into Expenses and the bank
-/// book.
+/// book; what it withholds (PF, TDS, GIS...) into Expenses too.
 class PayrollScreen extends StatelessWidget {
   final String venueId;
 
@@ -618,7 +618,8 @@ class _PayDialogState extends ConsumerState<PayDialog> {
       scrollable: true,
       icon: Icons.payments_outlined,
       title: Text(widget.payslips.length == 1 ? 'Pay ${widget.payslips.first.fullName}' : 'Pay ${widget.payslips.length} payslips'),
-      subtitle: '${formatNu(total)} for ${formatMonth(widget.payslips.first.month)}. Each goes into Expenses as a salary.',
+      subtitle: '${formatNu(total)} for ${formatMonth(widget.payslips.first.month)}. Each goes into Expenses as a salary, '
+          'and what it withholds (PF, TDS, GIS...) as a second line, to pay over.',
       width: 520,
       busy: _saving,
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

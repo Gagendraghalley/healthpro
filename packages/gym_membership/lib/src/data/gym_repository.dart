@@ -20,6 +20,10 @@ const gymVenueType = 'gym';
 /// app_modules.key and payments.module_key.
 const gymModuleKey = 'gym_membership';
 
+/// The Sales & counter module's key (its payments' module_key). Modules never
+/// import each other: its sales are read from the shared payments.
+const counterModuleKey = 'sales_counter';
+
 /// Whether this module runs [venue]: a gym, or any other organisation type
 /// it runs (a pool, a wellness centre...), with the same packages, members,
 /// check-in and classes.
@@ -1113,9 +1117,10 @@ class GymRepository {
   }
 
   /// A gym's payments from [from] up to (not including) [to], with the
-  /// package each paid for.
+  /// package each paid for: memberships, or those of [modules] (the counter's
+  /// too, say).
   Future<List<ExportedPayment>> paymentsExport(
-          String venueId, DateTime from, DateTime to) =>
+          String venueId, DateTime from, DateTime to, {List<String> modules = const [gymModuleKey]}) =>
       _everyRow(
           (start, end) => _client
               .from('payments')
@@ -1123,7 +1128,7 @@ class GymRepository {
                   'package:gym_subscriptions!gym_subscriptions_payment_id_fkey(plan_name, start_date, end_date, '
                   'registered:gym_members!gym_subscriptions_gym_member_id_fkey(code))')
               .eq('venue_id', venueId)
-              .eq('module_key', gymModuleKey)
+              .inFilter('module_key', modules)
               .gte('created_at', from.toUtc().toIso8601String())
               .lt('created_at', to.toUtc().toIso8601String())
               .order('created_at')

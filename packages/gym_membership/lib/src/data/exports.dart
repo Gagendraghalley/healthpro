@@ -1,6 +1,7 @@
 import 'package:health_pro_core/health_pro_core.dart';
 
 import 'gym_models.dart';
+import 'gym_repository.dart';
 import 'receipts.dart';
 import 'registered_member.dart';
 
@@ -121,6 +122,7 @@ Spreadsheet membersSheet(MembersExport data, DateTime today) {
 }
 
 /// The payments, oldest first: receipt, when, who, what for, how much, how.
+/// A counter sale's package is "Counter sale"; one voided is "Voided".
 Spreadsheet paymentsSheet(List<ExportedPayment> payments) => Spreadsheet(
       sheetName: 'Payments',
       headings: const [
@@ -129,19 +131,22 @@ Spreadsheet paymentsSheet(List<ExportedPayment> payments) => Spreadsheet(
       ],
       rows: [
         for (final e in payments)
-          <Object?>[
-            e.payment.receiptNo == null ? null : receiptNumber(e.payment.receiptNo!),
-            _bhutan(e.payment.createdAt),
-            (e.payment.payerName ?? '').trim().isEmpty ? 'Member' : e.payment.payerName!.trim(),
-            e.memberCode,
-            e.planName,
-            e.startDate == null ? null : _day(e.startDate!),
-            e.endDate == null ? null : _day(e.endDate!),
-            e.payment.amount,
-            e.payment.method.label,
-            e.payment.reference,
-            e.payment.isCompleted ? 'Received' : 'Refunded',
-          ],
+          () {
+            final counter = e.payment.moduleKey == counterModuleKey;
+            return <Object?>[
+              e.payment.receiptNo == null ? null : receiptNumber(e.payment.receiptNo!),
+              _bhutan(e.payment.createdAt),
+              (e.payment.payerName ?? '').trim().isEmpty ? (counter ? 'Walk-in' : 'Member') : e.payment.payerName!.trim(),
+              e.memberCode,
+              e.planName ?? (counter ? 'Counter sale' : null),
+              e.startDate == null ? null : _day(e.startDate!),
+              e.endDate == null ? null : _day(e.endDate!),
+              e.payment.amount,
+              e.payment.method.label,
+              e.payment.reference,
+              e.payment.isCompleted ? 'Received' : (counter ? 'Voided' : 'Refunded'),
+            ];
+          }(),
       ],
     );
 

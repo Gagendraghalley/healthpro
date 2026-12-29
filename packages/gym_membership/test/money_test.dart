@@ -266,6 +266,22 @@ void main() {
       expect(spent, [(ExpenseCategory.rent, 6000), (ExpenseCategory.supplies, 500)]);
     });
 
+    test('lines from Office and Health Pro say where they came from; some are changed only there', () {
+      GymExpense from(String? source, String category) => GymExpense.fromJson({
+            'id': 'e1', 'venue_id': 'g1', 'spent_on': '2026-12-20', 'category': category, 'amount': 120, 'method': 'bank',
+            'source': source,
+          });
+      final charge = from('bank', 'bank_charges');
+      expect((charge.category, charge.source, charge.locked), (ExpenseCategory.bankCharges, ExpenseSource.bank, true));
+      expect(from('health_pro', 'fees').category, ExpenseCategory.fees);
+      expect(from('payroll', 'salaries').locked, isTrue);
+      expect([from('asset', 'equipment').locked, from('maintenance', 'maintenance').locked, from(null, 'rent').locked],
+          [false, false, false], reason: 'an asset\'s cost and anything typed can be changed in Expenses');
+      final sheet = expensesSheet([charge, from(null, 'rent')]);
+      expect(sheet.headings.last, 'From');
+      expect([for (final r in sheet.rows) r.last], ['From the bank book', 'Typed in']);
+    });
+
     test('an expense sent to the database, tidied', () {
       final json = ExpenseDetails(spentOn: DateTime(2026, 11, 8), category: ExpenseCategory.utilities, amount: 1200, paidTo: '  ').toJson();
       expect(json, {'spent_on': '2026-11-08', 'category': 'utilities', 'amount': 1200, 'method': 'cash', 'paid_to': null, 'note': null});
@@ -293,5 +309,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text("Your role here doesn't include this"), findsOneWidget);
     });
+  });
+
+  test('the payments book: together until chosen, each book its own payments', () {
+    expect(IncomeBook.from(null), IncomeBook.together);
+    expect(IncomeBook.from('something else'), IncomeBook.together);
+    expect(IncomeBook.from('counter'), IncomeBook.counter);
+    expect(IncomeBook.together.modules, [gymModuleKey, counterModuleKey]);
+    expect(IncomeBook.memberships.modules, [gymModuleKey]);
+    expect(IncomeBook.counter.modules, [counterModuleKey]);
+    expect(IncomeBook.values.map((b) => b.value), ['together', 'memberships', 'counter'],
+        reason: 'the values gym_set_income_book takes');
   });
 }

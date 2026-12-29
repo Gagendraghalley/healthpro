@@ -477,10 +477,17 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
   late DateTime? _bought = _old?.boughtOn;
   late DateTime? _warranty = _old?.warrantyUntil;
   late DateTime? _service = _old?.nextServiceOn;
+
+  /// What it cost goes into Expenses: on for a new one; for one already in
+  /// the register, only when asked (it may have been typed into Expenses).
+  late bool _expense = _old == null;
+  PaymentMethod _method = PaymentMethod.cash;
   bool _saving = false;
   bool _pickCategory = false;
 
   bool get _editing => _old != null;
+  bool get _canAddToExpenses => _old?.canAddToExpenses ?? true;
+  int get _total => amountOf(_quantity) * amountOf(_cost);
 
   @override
   void dispose() {
@@ -495,27 +502,32 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
     if (_category == null) setState(() => _pickCategory = true);
     if (!valid || _category == null) return;
     setState(() => _saving = true);
+    final intoExpenses = _canAddToExpenses && _expense && _total > 0;
     final ok = await runAction(
       context,
       () => ref.read(officeRepositoryProvider).saveAsset(
             widget.scope.venueId,
-            Asset.details(
-              branchId: _branch,
-              name: _name.text,
-              category: _category!,
-              assetCode: _code.text,
-              serialNo: _serial.text,
-              quantity: amountOf(_quantity),
-              unitCost: amountOf(_cost),
-              boughtOn: _bought,
-              supplier: _supplier.text,
-              warrantyUntil: _warranty,
-              nextServiceOn: _service,
-              note: _note.text,
-            ),
+            {
+              ...Asset.details(
+                branchId: _branch,
+                name: _name.text,
+                category: _category!,
+                assetCode: _code.text,
+                serialNo: _serial.text,
+                quantity: amountOf(_quantity),
+                unitCost: amountOf(_cost),
+                boughtOn: _bought,
+                supplier: _supplier.text,
+                warrantyUntil: _warranty,
+                nextServiceOn: _service,
+                note: _note.text,
+              ),
+              if (intoExpenses) 'record_expense': true,
+              if (intoExpenses) 'method': _method.value,
+            },
             assetId: _old?.id,
           ),
-      success: _editing ? 'Saved' : 'Added to the register',
+      success: intoExpenses ? (_editing ? 'Saved, and in Expenses' : 'Added to the register and Expenses') : (_editing ? 'Saved' : 'Added to the register'),
     );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -578,13 +590,35 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
               child: TextFormField(
                 controller: _quantity,
                 keyboardType: TextInputType.number,
+                onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(labelText: 'How many *'),
                 validator: (v) => Validators.wholeNumber(v, min: 1, max: 100000, what: 'How many'),
               ),
             ),
             const SizedBox(width: 12),
-            Expanded(flex: 3, child: AmountField(controller: _cost, label: 'Cost of one', required: false)),
+            Expanded(
+              flex: 3,
+              child: AmountField(controller: _cost, label: 'Cost of one', required: false, onChanged: (_) => setState(() {})),
+            ),
           ]),
+          if (_old?.expenseId != null)
+            const FormHint('What it cost is in Expenses (Equipment). Change it there.')
+          else if (_canAddToExpenses && _total > 0) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _expense,
+              onChanged: (v) => setState(() => _expense = v),
+              title: Text('Add ${formatNu(_total)} to Expenses', style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(_expense
+                  ? 'As equipment at its branch, on the day it was bought (today if not given)'
+                  : 'Off when it was bought long ago, or is in Expenses already'),
+            ),
+            if (_expense) ...[
+              const FieldLabel('Paid with'),
+              MethodChips(value: _method, onChanged: (m) => setState(() => _method = m)),
+              const SizedBox(height: 10),
+            ],
+          ],
           const SizedBox(height: 4),
           Row(children: [
             Expanded(child: TextFormField(controller: _code, maxLength: 40, decoration: const InputDecoration(labelText: 'Tag'))),

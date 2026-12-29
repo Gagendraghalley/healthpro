@@ -210,6 +210,26 @@ void main() {
       expect(row.sublist(8), ['mBoB', '123456789', 'Received']);
     });
 
+    test('payments: a counter sale says so; a walk-in, a voided one', () {
+      ExportedPayment sale(String status, {String? payer}) => ExportedPayment.fromJson({
+            'id': 'pay2',
+            'venue_id': 'g1',
+            'module_key': counterModuleKey,
+            'amount': 120,
+            'method': 'cash',
+            'status': status,
+            'receipt_no': 13,
+            'payer_name': payer,
+            'created_at': '2026-11-18T04:30:00Z',
+            'package': <Object>[],
+          });
+      final rows = paymentsSheet([sale('completed'), sale('refunded', payer: 'Dorji')]).rows;
+      expect(rows[0].sublist(2, 7), ['Walk-in', null, 'Counter sale', null, null]);
+      expect(rows[0].last, 'Received');
+      expect(rows[1][2], 'Dorji');
+      expect(rows[1].last, 'Voided', reason: 'a voided sale\'s payment is marked refunded');
+    });
+
     test('visits: when and who, a registered member or an account', () {
       final rows = visitsSheet([
         ExportedVisit.fromJson({

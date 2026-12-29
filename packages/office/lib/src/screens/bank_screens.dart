@@ -848,11 +848,17 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
   late final _ref = TextEditingController(text: _old?.ref ?? '');
   late final _text = TextEditingController(text: _old == null || _old.details == _old.entryKind?.label ? '' : _old.details);
   late String? _to = widget.others.length == 1 ? widget.others.first.id : null;
+
+  /// Other money out that was spending goes into Expenses, as [_spentOn].
+  late bool _spending = _old == null || _old.expenseKind != null;
+  late ExpenseKind? _spentOn = _old?.expenseKind;
   bool _saving = false;
   bool _pickKind = false;
+  bool _pickSpentOn = false;
 
   bool get _editing => _old != null;
   bool get _transfer => _old?.transferId != null;
+  bool get _intoExpenses => _kind == BankEntryKind.moneyOut && _spending;
 
   @override
   void dispose() {
@@ -865,7 +871,8 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
   Future<void> _save() async {
     final valid = _form.currentState!.validate();
     if (_kind == null) setState(() => _pickKind = true);
-    if (!valid || _kind == null) return;
+    if (_intoExpenses && _spentOn == null) setState(() => _pickSpentOn = true);
+    if (!valid || _kind == null || (_intoExpenses && _spentOn == null)) return;
     setState(() => _saving = true);
     final ok = await runAction(
       context,
@@ -878,10 +885,11 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
           'reference': _ref.text.trim(),
           'description': _text.text.trim(),
           if (_kind == BankEntryKind.transferOut && !_transfer) 'to_account_id': _to,
+          if (_intoExpenses) 'expense_category': _spentOn!.value,
         },
         entryId: _old?.id,
       ),
-      success: _editing ? 'Saved' : 'Added to the book',
+      success: _editing ? 'Saved' : (_kind == BankEntryKind.charges || _intoExpenses ? 'Added to the book and Expenses' : 'Added to the book'),
     );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -982,6 +990,41 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
             maxLength: 200,
             decoration: InputDecoration(labelText: 'Particulars', hintText: _kind?.label ?? 'Cash from the counter, SMS charges...'),
           ),
+          if (_kind == BankEntryKind.charges)
+            const FormHint('Bank charges go into Expenses by themselves, at the main branch.'),
+          if (_kind == BankEntryKind.moneyOut) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _spending,
+              onChanged: (v) => setState(() {
+                _spending = v;
+                _pickSpentOn = false;
+              }),
+              title: const Text('Add to Expenses', style: TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(_spending
+                  ? 'Spending, at the main branch'
+                  : 'Not spending: a loan repaid, the owner\'s drawings, PF or TDS paid over (already in Expenses from Payroll)'),
+            ),
+            if (_spending) ...[
+              const FieldLabel('Spent on *'),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final k in ExpenseKind.values)
+                  ChoiceChip(
+                    label: Text(k.label),
+                    selected: _spentOn == k,
+                    onSelected: (_) => setState(() {
+                      _spentOn = k;
+                      _pickSpentOn = false;
+                    }),
+                  ),
+              ]),
+              if (_pickSpentOn)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('Choose what it was spent on', style: TextStyle(color: brand.danger, fontSize: 12)),
+                ),
+            ],
+          ],
         ]),
       ),
       actions: [

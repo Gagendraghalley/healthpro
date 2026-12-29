@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
 import '../data/exports.dart';
 import '../data/gym_models.dart';
 import '../data/gym_repository.dart';
+import '../data/money.dart';
 import '../data/receipts.dart';
 import '../data/registered_member.dart';
 import '../gym_permissions.dart';
@@ -702,7 +704,8 @@ class _OwedNote extends StatelessWidget {
 
 /// Money received (owners and managers): the last twelve months as bars
 /// (tap one to open it), the month's total against the one before, how
-/// members paid, and every payment, found by name or reference.
+/// members paid, and every payment, found by name or reference. With Sales &
+/// counter on, counter sales are in it too: together, or each book on its own.
 class IncomeScreen extends ConsumerStatefulWidget {
   final String venueId;
 
@@ -722,10 +725,39 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
   String _search = '';
   PaymentMethod? _method;
 
+  /// The book picked here; null follows the organisation's (the owner's choice).
+  IncomeBook? _book;
+
+  /// Shows [book]; the owner's pick is kept for the whole organisation, anyone
+  /// else's is for now.
+  Future<void> _pickBook(VenueAccess access, IncomeBook book, IncomeBook? saved) async {
+    setState(() {
+      _book = book;
+      _method = null;
+    });
+    if (access.role != VenueRole.owner || book == saved) return;
+    final ok = await runAction(context, () => ref.read(gymMoneyRepositoryProvider).setIncomeBook(widget.venueId, book),
+        success: '${book.label}: kept for the whole organisation.');
+    if (ok) ref.invalidate(gymIncomeBookProvider(widget.venueId));
+  }
+
+  /// Both books' payments as one, latest first: waits for both, fails if either does.
+  static AsyncValue<List<Payment>> _both(AsyncValue<List<Payment>> a, AsyncValue<List<Payment>>? b) {
+    if (b == null || a.hasError) return a;
+    if (b.hasError) return b;
+    if (!a.hasValue || !b.hasValue) return const AsyncLoading();
+    return AsyncData([...a.value!, ...b.value!]..sort((x, y) => y.createdAt.compareTo(x.createdAt)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final today = BhutanTime.today();
     final thisMonth = DateTime(today.year, today.month);
+    final counterOn = (ref.watch(enabledModulesProvider).valueOrNull ?? const <HealthProModule>[])
+        .any((m) => m.key == counterModuleKey);
+    // The organisation's book (Together while it loads, or if it can't be read).
+    final saved = counterOn ? ref.watch(gymIncomeBookProvider(widget.venueId)).valueOrNull : null;
+    final book = counterOn ? _book ?? saved ?? IncomeBook.together : IncomeBook.memberships;
     final months = [
       for (var i = 11; i >= 0; i--)
         DateTime(thisMonth.year, thisMonth.month - i)
@@ -750,6 +782,12 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
       from: bhutanMidnightUtc(start),
       to: bhutanMidnightUtc(endExclusive),
     );
+    final counterQuery = (venueId: query.venueId, moduleKey: counterModuleKey, from: query.from, to: query.to);
+    void reload() {
+      ref.invalidate(venuePaymentsProvider(query));
+      if (counterOn) ref.invalidate(venuePaymentsProvider(counterQuery));
+    }
+
     return GymStaffPage(
       venueId: widget.venueId,
       title: 'Payments & income',
@@ -757,10 +795,11 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
       builder: (context, access) => AppPage(
         title: 'Payments & income',
         body: AsyncValueView<List<Payment>>(
-          value: ref.watch(venuePaymentsProvider(query)),
-          onRetry: () => ref.invalidate(venuePaymentsProvider(query)),
+          value: _both(ref.watch(venuePaymentsProvider(query)),
+              counterOn ? ref.watch(venuePaymentsProvider(counterQuery)) : null),
+          onRetry: reload,
           data: (all) {
-            final paid = all.where((p) => p.isCompleted).toList();
+            final paid = all.where((p) => p.isCompleted && book.modules.contains(p.moduleKey)).toList();
             DateTime monthOf(Payment p) {
               final d = BhutanTime.toBhutan(p.createdAt);
               return DateTime(d.year, d.month);
@@ -797,12 +836,41 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                   (p.reference ?? '').toLowerCase().contains(q);
             }).toList();
             return RefreshIndicator(
-              onRefresh: () async =>
-                  ref.invalidate(venuePaymentsProvider(query)),
+              onRefresh: () async => reload(),
               child: ListView(
                 padding: pagePadding(context, bottom: 40),
                 children: [
-                  const PageActions(text: 'Every payment received: by day, by month or between dates.', children: []),
+                  PageActions(
+                      text: counterOn
+                          ? 'Every payment received, memberships and counter sales: together in one book, or each on '
+                              'its own; by day, by month or between dates.'
+                          : 'Every payment received: by day, by month or between dates.',
+                      children: const []),
+                  if (counterOn) ...[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        for (final b in IncomeBook.values)
+                          ChoiceChip(
+                              label: Text(b.label),
+                              selected: book == b,
+                              onSelected: (_) => _pickBook(access, b, saved)),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      access.role == VenueRole.owner
+                          ? 'Kept for the whole organisation: the page opens on it for everyone.'
+                          : saved != null && book != saved
+                              ? 'The owner keeps ${saved.label}: this choice is for now only.'
+                              : 'The owner chooses the book this page opens on.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: context.brand.muted, fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -878,8 +946,8 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                     alignment: Alignment.centerLeft,
                     child: ExportButton(
                       label: 'Export ${_periodLabel()}',
-                      fileName:
-                          '${access.venue.name} payments ${_periodLabel()}',
+                      fileName: '${access.venue.name} '
+                          '${book == IncomeBook.counter ? 'counter sales' : 'payments'} ${_periodLabel()}',
                       load: () async {
                         // The month on screen, or the day or dates chosen.
                         final from = _period == _IncomePeriod.monthly
@@ -891,7 +959,7 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                         return paymentsSheet(await ref
                             .read(gymRepositoryProvider)
                             .paymentsExport(widget.venueId,
-                                bhutanMidnightUtc(from), bhutanMidnightUtc(to)));
+                                bhutanMidnightUtc(from), bhutanMidnightUtc(to), modules: book.modules));
                       },
                     ),
                   ),
@@ -1124,7 +1192,7 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                       ),
                     )
                   else
-                    _PaymentsTable(payments: shown),
+                    _PaymentsTable(payments: shown, venueId: widget.venueId),
                 ],
               ),
             );
@@ -1175,21 +1243,25 @@ class _Change extends StatelessWidget {
 
 /// The month's payments as a table: who paid, how, the journal number,
 /// when, and how much (the column to sort by size). On a phone the payer's
-/// cell carries how and when.
+/// cell carries how and when. A counter sale says so and opens the counter's
+/// receipts (its receipt is the counter's, not a membership's).
 class _PaymentsTable extends StatelessWidget {
   final List<Payment> payments;
+  final String venueId;
 
-  const _PaymentsTable({required this.payments});
+  const _PaymentsTable({required this.payments, required this.venueId});
 
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
+    bool counter(Payment p) => p.moduleKey == counterModuleKey;
     String name(Payment p) => (p.payerName ?? '').trim();
+    String who(Payment p) => name(p).isNotEmpty ? name(p) : (counter(p) ? 'Walk-in' : 'Member');
     return DataGrid<Payment>(
       rows: payments,
       noun: 'payments',
-      rowLabel: (p) => 'Receipt for ${name(p).isEmpty ? 'Member' : name(p)}',
-      onRowTap: (p) => showReceipt(context, p.id),
+      rowLabel: (p) => counter(p) ? 'Counter sale to ${who(p)}' : 'Receipt for ${who(p)}',
+      onRowTap: (p) => counter(p) ? context.push('/sales/$venueId/history') : showReceipt(context, p.id),
       columns: [
         GridColumn(
           key: 'payer',
@@ -1200,6 +1272,7 @@ class _PaymentsTable extends StatelessWidget {
             final color = methodColor(context, p.method);
             final n = name(p);
             final carry = [
+              if (counter(p)) 'Counter sale',
               if (!DataGrid.shows(context, 'receipt') && p.receiptNo != null)
                 'No. ${receiptNumber(p.receiptNo!)}',
               if (!DataGrid.shows(context, 'method')) paymentMethodText(p),
@@ -1222,7 +1295,7 @@ class _PaymentsTable extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(n.isEmpty ? 'Member' : n,
+                      Text(who(p),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
