@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 29 December 2026
+Last updated: 30 December 2026
 
 ## Contents
 
@@ -853,7 +853,9 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   no package; "You're all caught up" when none; a new service's checklist instead); a deep band with the money for
   those with `venue.income` (sales today "vs yesterday", the last 7 days, this month "vs last month" (same days), a
   week of bars with their amounts, this month by source: memberships and the counter, and by payment method), then
-  four tiles (Active members, Check-ins today, Joined this month, Ending this week); or for the desk the day at the
+  four tiles (Active members, Check-ins today, Joined this month, Ending this week), each opening its details
+  (where members stand and every active one; 7 days of check-ins, today by hour, most visits; 6 months of joins and
+  who joined; ending day by day and who to remind, with WhatsApp); or for the desk the day at the
   door (check-ins today, active, ending this week, new this month); **Members**: lists Expiring soon (30 days), Expired, New this month, All, found by name, phone or member code, each
   row to the member's page (renew there) with a WhatsApp renewal reminder; Membership health (paid up, ending this
   week, ended, no package); packages sold this month (takings only with `venue.income`); check-ins over the week;
@@ -889,7 +891,10 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   make inactive.
 - **Service QR code**: print it; scanning opens the place's page to Ask to join.
 - **Reports & analytics**: new members, visits by day and hour, renewal rate, package mix, most regular members, a
-  summary; Export to Excel.
+  summary; Export to Excel. Each card at the top opens its details for the period: New members (week by week, the
+  packages they took first, everyone who joined), Check-ins (busiest days and hours, how often members came, the most
+  regular, the latest), Renewal rate (package by package, who renewed and who didn't), Revenue (what it paid for, how
+  it was paid, who paid most, every payment; Open Income) or, for those who don't see income, Ending this week.
 - **Ask AI**: charts, lists or a link to the page; no money answers for the desk; 25 questions a day.
 
 ### 7.6 Manager
@@ -897,10 +902,17 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 Everything the desk does, plus: **Memberships & packages** (make and price packages; members on each, times sold),
 **Offers & discounts**, **Class timetable** (weekly classes and one-date changes), **Payments & income** (12 months, by
 method, every receipt, Excel; with Sales & counter on, counter sales too: Together in one book, or Memberships and
-Counter sales each on its own, the owner's choice kept for the organisation), **Expenses & profit** (Excel), **Suppliers** (view only), **Service settings**,
+Counter sales each on its own, the owner's choice kept for the organisation; each card opens its details: Received
+(over the period, where from, what it paid for, how, who paid most, every payment), Payments (by size, day of the
+week, the largest, credit still owed), by month Month before (side by side, by the same day, Show that month) and
+This year so far (each month opens it), by day or dates Bank transfer and Cash received (each one, Show only);
+a payment opens its receipt), **Expenses & profit** (Excel), **Suppliers** (view only), **Service settings**,
 **Membership settings** (bank payment QR, reminder days, who answers join requests), **Activity log**, and money
 answers in Ask AI. In **Sales & counter**: the Sales overview (takings by day against the period before, best
-sellers, how people paid, who is at the counter now, latest sales), the Price list, every sale (void with a reason)
+sellers, how people paid, who is at the counter now, latest sales; each of its four cards opens its details: Takings
+(how it adds up, day by day, how paid, who sold), Sales (by weekday and hour, every sale up to 200), Average sale
+(sale sizes, by method and seller, the largest), Discounts given (who gave them, every discounted sale)), the Price
+list, every sale (void with a reason)
 and every cash drawer (close one left open; short and over totals).
 
 **Staff** (add staff, make their account) needs `venue.staff` and **Roles & permissions** needs `venue.roles`. The
@@ -1084,7 +1096,9 @@ All dates are Bhutan dates (Asia/Thimphu), both ends included.
   `gym_package_price`) and the discount; receipts show both; the month's discounts are listed and those without a
   reason flagged.
 - **Expenses & profit** (`venue.income`): rent, salaries, equipment, repairs, utilities, supplies, marketing, bank
-  charges, fees & subscriptions, other; money in, out and profit by month, last 12 months. Payments in are the
+  charges, fees & subscriptions, other; money in, out and profit by month, last 12 months. Each of the three cards
+  opens its details: Payments in (where from, how paid, every payment), Expenses (by category, how paid, every
+  expense, which opens to change it), Profit (how it adds up, the 12 months as bars, best month). Payments in are the
   branch's memberships and, when Sales & counter is on, its counter sales (voided ones left out). **Every bit of money out is
   in it** (20261228000001), not only what is typed: salaries and what payslips withhold (Payroll), bank charges and
   other money out that was spending (Bank book), assets bought and their maintenance (Assets), and the Health Pro plan
@@ -1273,6 +1287,9 @@ can be marked "receives mBoB" and one "receives transfers".
   over). The expense follows the entry (changed or removed with it) and shows in the book once, as the entry.
 - Each account's book: the balance brought forward, every line with In, Out and the running balance; a month or
   any dates; Excel and an A4 print. An account with lines can't be removed, only turned off.
+- Each card opens its details. Bank book: In the bank (each account, its share), Money in and Money out this month
+  (by account, what it was, every line). An account's book: Brought forward and Balance (the sum, day-by-day balance,
+  lowest and highest), Money in and Money out (what it was, by branch, day by day, every line). A line opens as on the page.
 Check: the desk can't read the bank book; a cash payment never lands in a bank; another organisation sees nothing.
 
 **Assets.** Name, category, code, serial number, how many, cost each, bought on, supplier, warranty, next service,
@@ -1284,6 +1301,9 @@ chosen (mBoB or bank: so into the bank book). On for a new asset; for one alread
 never for part of a set split off. Changed afterwards in Expenses (`office_assets.expense_id`). A loss is valued at cost
 each × how many unless typed. Asset reports: a month or a year: serviced and its cost, damaged, lost and its value, written off;
 service due in 2 weeks; what needs attention; Excel and print.
+- Each card opens its details: Items held, What they cost (by category, branch, condition), Need attention, Service
+  due (every asset, which opens as on the page); on Asset reports, Maintenance & repairs, Damaged, Lost and Written
+  off (what happened, to what, its cost or value), with a button to show those in the report's list.
 Check: a disposed asset can't change; maintenance only for one in use or under maintenance.
 
 **Staff, attendance and payroll.** One staff list. Everyone on a branch's team (Team & settings → Staff), owners
@@ -1302,6 +1322,9 @@ can't be removed in Office. Workers without the app are added in Office: name, p
   bank book; **what it withholds** (its deductions: PF, TDS, GIS...; not an extra taken off such as an advance paid
   back) goes in as a second Salaries line ("Withheld ... to pay over", paid with Other, in no bank), so Salaries is the
   full cost. Undo payment removes both. Payslips paid before 28 Dec 2026 got their withheld line then. Payslips and the month's register print on A4; Excel.
+- Each card opens its details. Staff list: Working here (by branch, position, how long), Pay a month (how basic,
+  allowances, PF and deductions add up to take-home; each person), Have left (how long they stayed). Payroll: Gross pay,
+  Deductions (by name), Net pay (how it was paid) and Paid (still to pay, with Pay); a person or payslip opens as on the page.
 Check: an attendance-only manager sees no pay; a paid payslip can't change; someone with paid payslips can't be removed;
 the team shows in attendance without being typed again, and no one is on the list twice.
 

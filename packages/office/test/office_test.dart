@@ -398,6 +398,41 @@ void main() {
       }
     }
 
+    for (final (name, size) in [('computer', const Size(1440, 1000)), ('phone', const Size(390, 2000))]) {
+      testWidgets("each card opens all that's behind it ($name)", (tester) async {
+        for (final (page, cards) in <(Widget, List<String>)>[
+          (const BankScreen(venueId: _venueId), ['IN THE BANK', 'MONEY IN', 'MONEY OUT']),
+          (const BankBookScreen(venueId: _venueId, accountId: 'bob'), ['BROUGHT FORWARD', 'MONEY IN', 'MONEY OUT', 'BALANCE']),
+          (const AssetsScreen(venueId: _venueId), ['ITEMS HELD', 'WHAT THEY COST', 'NEED ATTENTION', 'SERVICE DUE']),
+          (const AssetReportsScreen(venueId: _venueId), ['MAINTENANCE & REPAIRS', 'DAMAGED', 'LOST', 'WRITTEN OFF']),
+          (const StaffScreen(venueId: _venueId), ['WORKING HERE', 'PAY A MONTH', 'HAVE LEFT']),
+          (const PayrollScreen(venueId: _venueId), ['GROSS PAY', 'DEDUCTIONS', 'NET PAY', 'PAID']),
+        ]) {
+          await show(tester, page, size);
+          for (final card in cards) {
+            await tester.tap(find.text(card));
+            await tester.pumpAndSettle();
+            expect(find.byType(DetailsDialog), findsOneWidget, reason: card);
+            expect(tester.takeException(), isNull, reason: card);
+            await tester.tap(find.byTooltip('Close'));
+            await tester.pumpAndSettle();
+            expect(find.byType(DetailsDialog), findsNothing, reason: card);
+          }
+        }
+      });
+    }
+
+    testWidgets('the details of the month show each payslip, and a tap opens it', (tester) async {
+      await show(tester, const PayrollScreen(venueId: _venueId), const Size(1440, 1000));
+      await tester.tap(find.text('GROSS PAY'));
+      await tester.pumpAndSettle();
+      expect(find.text('HOW IT ADDS UP'), findsOneWidget);
+      await tester.tap(find.descendant(of: find.byType(DetailsDialog), matching: find.text('Tashi Dema')));
+      await tester.pumpAndSettle();
+      expect(find.byType(DetailsDialog), findsNothing);
+      expect(find.text('Basic pay (29.5 of 31 days)'), findsOneWidget); // the payslip
+    });
+
     testWidgets('marking the register saves only what changed', (tester) async {
       final repo = _FakeRepo();
       await show(tester, const AttendanceScreen(venueId: _venueId), const Size(1440, 1000), repo: repo);

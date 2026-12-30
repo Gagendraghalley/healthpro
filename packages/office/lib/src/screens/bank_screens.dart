@@ -10,6 +10,8 @@ import '../office_routes.dart';
 import '../shell/office_navigation.dart';
 import '../widgets/office_widgets.dart';
 
+part 'bank_details.dart';
+
 void _refreshBank(WidgetRef ref, String venueId) {
   ref.invalidate(bankBalancesProvider(venueId));
   ref.invalidate(bankBookProvider);
@@ -59,6 +61,9 @@ class _Bank extends ConsumerWidget {
           final open = balances.open;
           final monthIn = open.fold(0, (s, a) => s + a.monthIn);
           final monthOut = open.fold(0, (s, a) => s + a.monthOut);
+          // Each card is the summary; a tap shows all that's behind it.
+          void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+          void openBook(BankAccount a) => context.go(OfficeRoutes.bankBookFor(id, a.id));
           return RefreshIndicator(
             onRefresh: () => ref.refresh(bankBalancesProvider(id).future),
             child: ListView(
@@ -99,6 +104,7 @@ class _Bank extends ConsumerWidget {
                       format: (v) => formatBalance(v.round()),
                       label: 'In the bank',
                       note: '${open.length} open ${open.length == 1 ? 'account' : 'accounts'}',
+                      onTap: () => details(_InTheBankDetails(balances: balances, onOpen: openBook)),
                     ),
                     ConsoleKpi(
                       icon: Icons.south_west_rounded,
@@ -108,6 +114,7 @@ class _Bank extends ConsumerWidget {
                       format: (v) => formatNu(v.round()),
                       label: 'Money in',
                       note: formatMonth(BhutanTime.today()),
+                      onTap: () => details(_BankMonthDetails(incoming: true, balances: balances, onOpen: openBook)),
                     ),
                     ConsoleKpi(
                       icon: Icons.north_east_rounded,
@@ -117,6 +124,7 @@ class _Bank extends ConsumerWidget {
                       format: (v) => formatNu(v.round()),
                       label: 'Money out',
                       note: formatMonth(BhutanTime.today()),
+                      onTap: () => details(_BankMonthDetails(incoming: false, balances: balances, onOpen: openBook)),
                     ),
                   ]),
                   const SizedBox(height: 22),
@@ -586,6 +594,8 @@ class _BankBookScreenState extends State<BankBookScreen> {
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final query = (accountId: account.id, from: _from, to: _to);
     final period = _isMonth ? formatMonth(_from) : '${formatDate(_from)} to ${formatDate(_to)}';
+    // Each card is the summary; a tap shows all that's behind it.
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
 
     Future<void> entry([BankLine? line]) async {
       final saved = await showAppDialog<bool>(
@@ -676,16 +686,26 @@ class _BankBookScreenState extends State<BankBookScreen> {
                 KpiCells(children: [
                   ConsoleKpi(
                       icon: Icons.history_rounded, color: brand.muted, value: formatBalance(book.opening), label: 'Brought forward',
-                      note: 'At the start of ${formatDate(_from.isBefore(account.openingOn) ? account.openingOn : _from)}'),
+                      note: 'At the start of ${formatDate(_from.isBefore(account.openingOn) ? account.openingOn : _from)}',
+                      onTap: () => details(_BookBalanceDetails(
+                          title: 'Brought forward', icon: Icons.history_rounded, color: brand.muted, account: account, book: book,
+                          from: _from, to: _to, period: period))),
                   ConsoleKpi(
                       icon: Icons.south_west_rounded, color: brand.success, value: formatNu(book.moneyIn), label: 'Money in',
-                      note: '${rows.where((r) => r.line.moneyIn > 0).length} lines'),
+                      note: '${rows.where((r) => r.line.moneyIn > 0).length} lines',
+                      onTap: () => details(_BookFlowDetails(
+                          incoming: true, account: account, book: book, from: _from, to: _to, period: period, scope: scope, onOpen: open_))),
                   ConsoleKpi(
                       icon: Icons.north_east_rounded, color: brand.danger, value: formatNu(book.moneyOut), label: 'Money out',
-                      note: '${rows.where((r) => r.line.moneyOut > 0).length} lines'),
+                      note: '${rows.where((r) => r.line.moneyOut > 0).length} lines',
+                      onTap: () => details(_BookFlowDetails(
+                          incoming: false, account: account, book: book, from: _from, to: _to, period: period, scope: scope, onOpen: open_))),
                   ConsoleKpi(
                       icon: Icons.account_balance_outlined, color: brand.accent, value: formatBalance(book.closing), label: 'Balance',
-                      note: 'At the end of ${formatDate(_to)}'),
+                      note: 'At the end of ${formatDate(_to)}',
+                      onTap: () => details(_BookBalanceDetails(
+                          title: 'Balance', icon: Icons.account_balance_outlined, color: brand.accent, account: account, book: book,
+                          from: _from, to: _to, period: period))),
                 ]),
                 const SizedBox(height: 20),
                 if (rows.isEmpty)

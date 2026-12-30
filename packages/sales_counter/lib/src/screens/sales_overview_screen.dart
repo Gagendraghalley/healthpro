@@ -10,6 +10,8 @@ import '../sales_routes.dart';
 import '../shell/sales_navigation.dart';
 import 'sales_widgets.dart';
 
+part 'sales_overview_details.dart';
+
 /// For the owner and managers: takings over a period, the number of sales
 /// and the average, best sellers, how people paid, cash drawers open now, and the
 /// latest sales. Every number from the organisation's own sales.
@@ -77,6 +79,11 @@ class _OverviewState extends ConsumerState<_Overview> {
     final shifts = ref.watch(salesShiftsProvider(_id)).valueOrNull ?? const <SalesShift>[];
     final open = shifts.where((s) => s.isOpen).toList();
 
+    // Each card is the summary; a tap shows all that's behind it. A sale in
+    // the details opens as on the page, once the details have closed.
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+    void openSale(Sale s) => showSale(context, ref, s, canVoid: true);
+
     // The figures as the till's tiles: each its colour down the edge.
     final kpis = [
       PosStat(
@@ -89,6 +96,8 @@ class _OverviewState extends ConsumerState<_Overview> {
         trailing: change == null || _period == SalesPeriod.quarter
             ? null
             : ConsoleTrend.percent(change, tooltip: 'Against the $days days before'),
+        onTap: () => details(
+            _TakingsDetails(period: _period, today: today, sales: period, summary: summary, change: change, days: days)),
       ),
       PosStat(
         icon: Icons.receipt_long_rounded,
@@ -96,6 +105,8 @@ class _OverviewState extends ConsumerState<_Overview> {
         count: summary.count,
         label: 'Sales',
         note: summary.voided == 0 ? 'None voided' : '${summary.voided} voided',
+        onTap: () => details(_SalesCountDetails(
+            period: _period, today: today, sales: period, summary: summary, venueId: _id, onOpen: openSale)),
       ),
       PosStat(
         icon: Icons.shopping_basket_rounded,
@@ -104,6 +115,7 @@ class _OverviewState extends ConsumerState<_Overview> {
         format: (v) => formatNu(v.round()),
         label: 'Average sale',
         note: summary.count == 0 ? 'No sales yet' : 'Per receipt',
+        onTap: () => details(_AverageDetails(period: _period, today: today, sales: period, summary: summary, onOpen: openSale)),
       ),
       PosStat(
         icon: Icons.local_offer_rounded,
@@ -112,6 +124,7 @@ class _OverviewState extends ConsumerState<_Overview> {
         format: (v) => formatNu(v.round()),
         label: 'Discounts given',
         note: summary.total == 0 ? '–' : '${summary.discountShare}% off the list',
+        onTap: () => details(_DiscountDetails(period: _period, today: today, sales: period, summary: summary, onOpen: openSale)),
       ),
     ];
 

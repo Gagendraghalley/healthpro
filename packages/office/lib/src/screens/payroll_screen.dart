@@ -8,6 +8,8 @@ import '../office_permissions.dart';
 import '../shell/office_navigation.dart';
 import '../widgets/office_widgets.dart';
 
+part 'payroll_details.dart';
+
 void _refreshPayroll(WidgetRef ref) {
   ref.invalidate(payslipsProvider);
   ref.invalidate(employeePayslipsProvider);
@@ -101,6 +103,8 @@ class _PayrollState extends ConsumerState<_Payroll> {
           final t = payrollTotals(slips);
           final drafts = [for (final p in slips) if (!p.paid && p.net > 0) p];
           final unmarked = slips.where((p) => !p.paid).fold(0, (s, p) => s + p.unmarked);
+          // Each card is the month's summary; a tap shows all that's behind it.
+          void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
           return RefreshIndicator(
             onRefresh: () => ref.refresh(payslipsProvider(query).future),
             child: ListView(
@@ -156,21 +160,29 @@ class _PayrollState extends ConsumerState<_Payroll> {
                         color: brand.accent,
                         value: formatNu(t.gross),
                         label: 'Gross pay',
-                        note: '${t.count} ${t.count == 1 ? 'person' : 'people'}'),
+                        note: '${t.count} ${t.count == 1 ? 'person' : 'people'}',
+                        onTap: () => details(_GrossDetails(slips: slips, month: _month, scope: scope, onOpen: _open))),
                     ConsoleKpi(
                         icon: Icons.remove_circle_outline_rounded,
                         color: brand.warning,
                         value: formatNu(t.deductions),
                         label: 'Deductions',
-                        note: 'Provident fund, TDS and the rest'),
+                        note: 'Provident fund, TDS and the rest',
+                        onTap: () => details(_DeductionsDetails(slips: slips, month: _month, scope: scope, onOpen: _open))),
                     ConsoleKpi(
-                        icon: Icons.payments_outlined, color: brand.success, value: formatNu(t.net), label: 'Net pay', note: 'To take home'),
+                        icon: Icons.payments_outlined,
+                        color: brand.success,
+                        value: formatNu(t.net),
+                        label: 'Net pay',
+                        note: 'To take home',
+                        onTap: () => details(_NetDetails(slips: slips, month: _month, scope: scope, onOpen: _open))),
                     ConsoleKpi(
                         icon: t.paid == t.count ? Icons.check_circle_rounded : Icons.pending_outlined,
                         color: t.paid == t.count ? brand.success : brand.muted,
                         value: '${t.paid} of ${t.count}',
                         label: 'Paid',
-                        note: formatNu(t.netPaid)),
+                        note: formatNu(t.netPaid),
+                        onTap: () => details(_PaidDetails(slips: slips, month: _month, scope: scope, onOpen: _open, onPay: _pay))),
                   ]),
                   if (unmarked > 0) ...[
                     const SizedBox(height: 12),

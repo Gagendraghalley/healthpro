@@ -10,6 +10,8 @@ import '../office_routes.dart';
 import '../shell/office_navigation.dart';
 import '../widgets/office_widgets.dart';
 
+part 'asset_details.dart';
+
 IconData _iconOf(AssetCategory c) => switch (c) {
       AssetCategory.equipment => Icons.fitness_center_rounded,
       AssetCategory.machine => Icons.precision_manufacturing_outlined,
@@ -119,6 +121,8 @@ class _AssetsState extends ConsumerState<_Assets> {
                 a,
           ];
           int count(bool Function(Asset) test) => assets.where(test).length;
+          // Each card is the summary; a tap shows all that's behind it.
+          void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
           return RefreshIndicator(
             onRefresh: () async => _refreshAssets(ref, _org),
             child: ListView(
@@ -164,6 +168,7 @@ class _AssetsState extends ConsumerState<_Assets> {
                       value: '${held.fold(0, (s, a) => s + a.quantity)}',
                       label: 'Items held',
                       note: '${held.length} ${held.length == 1 ? 'line' : 'lines'} in the register',
+                      onTap: () => details(_HeldDetails(assets: assets, scope: scope, onOpen: _open)),
                     ),
                     ConsoleKpi(
                       icon: Icons.savings_outlined,
@@ -171,6 +176,7 @@ class _AssetsState extends ConsumerState<_Assets> {
                       value: formatNu(held.fold(0, (s, a) => s + a.value)),
                       label: 'What they cost',
                       note: 'Everything still held',
+                      onTap: () => details(_CostDetails(assets: assets, scope: scope, onOpen: _open)),
                     ),
                     ConsoleKpi(
                       icon: Icons.build_outlined,
@@ -178,7 +184,8 @@ class _AssetsState extends ConsumerState<_Assets> {
                       value: '${attention.length}',
                       label: 'Need attention',
                       note: 'Damaged or with the repairer',
-                      onTap: () => setState(() => _show = _Show.attention),
+                      onTap: () => details(_AttentionDetails(
+                          assets: assets, scope: scope, onOpen: _open, onShowList: () => setState(() => _show = _Show.attention))),
                     ),
                     ConsoleKpi(
                       icon: Icons.event_repeat_outlined,
@@ -186,7 +193,7 @@ class _AssetsState extends ConsumerState<_Assets> {
                       value: '$due',
                       label: 'Service due',
                       note: 'In the next 2 weeks, or overdue',
-                      onTap: () => context.go(OfficeRoutes.assetReportsFor(scope.venueId)),
+                      onTap: () => details(_ServiceDueDetails(assets: assets, today: today, scope: scope, onOpen: _open)),
                     ),
                   ]),
                   const SizedBox(height: 20),
@@ -904,6 +911,25 @@ class _ReportsState extends ConsumerState<_Reports> {
                 if (a.status == AssetStatus.underMaintenance || a.status == AssetStatus.damaged) a,
             ];
             String nameOf(AssetEvent e) => byId[e.assetId]?.name ?? 'An asset';
+            // Each card is the summary; a tap shows all that's behind it, and
+            // can show its records in the list as the card used to.
+            void details(AssetEventKind kind, String title, IconData icon, Color color) => showAppDialog<void>(
+                  context: context,
+                  builder: (_) => _EventsDetails(
+                    kind: kind,
+                    title: title,
+                    icon: icon,
+                    color: color,
+                    events: events,
+                    from: _from,
+                    to: _to,
+                    period: _period,
+                    byId: byId,
+                    scope: scope,
+                    onOpen: (id) => showAppDialog<void>(context: context, builder: (_) => AssetDialog(scope: scope, assetId: id)),
+                    onFilter: () => setState(() => _kind = kind),
+                  ),
+                );
             return RefreshIndicator(
               onRefresh: () async => _refreshAssets(ref, org),
               child: ListView(
@@ -964,7 +990,7 @@ class _ReportsState extends ConsumerState<_Reports> {
                       value: formatNu(totals.serviceCost),
                       label: 'Maintenance & repairs',
                       note: '${totals.serviced} done in $_period',
-                      onTap: () => setState(() => _kind = AssetEventKind.maintenance),
+                      onTap: () => details(AssetEventKind.maintenance, 'Maintenance & repairs', Icons.build_outlined, brand.accent),
                     ),
                     ConsoleKpi(
                       icon: Icons.report_problem_outlined,
@@ -972,7 +998,7 @@ class _ReportsState extends ConsumerState<_Reports> {
                       value: formatNu(totals.damageValue),
                       label: 'Damaged',
                       note: '${totals.damaged} ${totals.damaged == 1 ? 'item' : 'items'}',
-                      onTap: () => setState(() => _kind = AssetEventKind.damaged),
+                      onTap: () => details(AssetEventKind.damaged, 'Damaged', Icons.report_problem_outlined, brand.warning),
                     ),
                     ConsoleKpi(
                       icon: Icons.help_outline_rounded,
@@ -980,7 +1006,7 @@ class _ReportsState extends ConsumerState<_Reports> {
                       value: formatNu(totals.lostValue),
                       label: 'Lost',
                       note: '${totals.lost} ${totals.lost == 1 ? 'item' : 'items'}',
-                      onTap: () => setState(() => _kind = AssetEventKind.lost),
+                      onTap: () => details(AssetEventKind.lost, 'Lost', Icons.help_outline_rounded, brand.danger),
                     ),
                     ConsoleKpi(
                       icon: Icons.delete_outline_rounded,
@@ -988,7 +1014,7 @@ class _ReportsState extends ConsumerState<_Reports> {
                       value: '${totals.writtenOff}',
                       label: 'Written off',
                       note: totals.recovered == 0 ? 'Nothing recovered' : '${formatNu(totals.recovered)} recovered',
-                      onTap: () => setState(() => _kind = AssetEventKind.disposed),
+                      onTap: () => details(AssetEventKind.disposed, 'Written off', Icons.delete_outline_rounded, brand.muted),
                     ),
                   ]),
                   const SizedBox(height: 20),

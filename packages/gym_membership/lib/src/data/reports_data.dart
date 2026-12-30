@@ -101,21 +101,29 @@ List<({String label, num value})> joinedOverTime(Iterable<GymMember> members, Re
 /// Of the members whose package ended in [from]..[today], how many have
 /// another one after it: renewed, out of those it could be.
 ({int renewed, int ended}) renewals(Iterable<GymSubscription> subs, DateTime from, DateTime today) {
+  final cases = renewalCases(subs, from, today);
+  return (renewed: cases.where((c) => c.next != null).length, ended: cases.length);
+}
+
+/// Each member whose package ended in [from]..[today] ([renewals] counts
+/// them), the latest to end first: the first of theirs that ended there, and
+/// the package after it, null when they didn't renew.
+List<({GymSubscription ended, GymSubscription? next})> renewalCases(Iterable<GymSubscription> subs, DateTime from, DateTime today) {
   final paid = subs.where((s) => s.endDate != null && (s.status == SubscriptionStatus.active || s.status == SubscriptionStatus.expired));
   final byMember = <String, List<GymSubscription>>{};
   for (final s in paid) {
     byMember.putIfAbsent(s.memberId, () => []).add(s);
   }
-  var ended = 0;
-  var renewed = 0;
+  final cases = <({GymSubscription ended, GymSubscription? next})>[];
   for (final list in byMember.values) {
     final endedHere = list.where((s) => !s.endDate!.isBefore(from) && !s.endDate!.isAfter(today)).toList();
     if (endedHere.isEmpty) continue;
-    ended++;
-    final first = endedHere.map((s) => s.endDate!).reduce((a, b) => a.isBefore(b) ? a : b);
-    if (list.any((s) => !s.startDate!.isBefore(first) && s.endDate!.isAfter(first))) renewed++;
+    final first = endedHere.reduce((a, b) => b.endDate!.isBefore(a.endDate!) ? b : a);
+    final after = list.where((s) => !s.startDate!.isBefore(first.endDate!) && s.endDate!.isAfter(first.endDate!)).toList()
+      ..sort((a, b) => a.startDate!.compareTo(b.startDate!));
+    cases.add((ended: first, next: after.firstOrNull));
   }
-  return (renewed: renewed, ended: ended);
+  return cases..sort((a, b) => b.ended.endDate!.compareTo(a.ended.endDate!));
 }
 
 /// Members on each package today, the most first.

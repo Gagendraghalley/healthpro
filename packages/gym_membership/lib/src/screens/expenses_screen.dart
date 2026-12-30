@@ -8,6 +8,8 @@ import '../data/money.dart';
 import '../widgets/gym_widgets.dart';
 import '../widgets/package_fields.dart';
 
+part 'expenses_details.dart';
+
 IconData _iconOf(ExpenseCategory c) => switch (c) {
       ExpenseCategory.rent => Icons.home_work_outlined,
       ExpenseCategory.salaries => Icons.badge_outlined,
@@ -115,6 +117,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     final spent = spentByCategory(expenses, _month);
     final list = expenses.where((e) => e.spentOn.year == _month.year && e.spentOn.month == _month.month).toList();
     final profitColor = month.profit < 0 ? brand.danger : brand.success;
+    // Each card is the summary; a tap shows all that's behind it.
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
 
     final picker = Row(
       mainAxisSize: MainAxisSize.min,
@@ -174,6 +178,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 format: (v) => formatNu(v.round()),
                 label: 'Payments in',
                 note: formatMonth(_month),
+                onTap: () => details(_PaymentsDetails(month: month, payments: paymentsIn(payments, _month))),
               ),
               ConsoleKpi(
                 icon: Icons.receipt_long_outlined,
@@ -183,6 +188,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 format: (v) => formatNu(v.round()),
                 label: 'Expenses',
                 note: '${list.length} ${list.length == 1 ? 'expense' : 'expenses'}',
+                onTap: () => details(_ExpensesDetails(month: month, expenses: list, onOpen: _edit)),
               ),
               ConsoleKpi(
                 icon: month.profit < 0 ? Icons.trending_down_rounded : Icons.trending_up_rounded,
@@ -190,6 +196,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 value: month.profit < 0 ? '- ${formatNu(-month.profit)}' : formatNu(month.profit),
                 label: month.profit < 0 ? 'Loss' : 'Profit',
                 note: month.income == 0 ? 'No payments yet' : '${(month.profit * 100 / month.income).round()}% of payments',
+                onTap: () => details(_ProfitDetails(
+                  month: month,
+                  months: months,
+                  payments: paymentsIn(payments, _month),
+                  spent: spent,
+                )),
               ),
             ],
           ),

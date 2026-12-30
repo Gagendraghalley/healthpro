@@ -248,6 +248,12 @@ List<MonthMoney> moneyByMonth(Iterable<Payment> payments, Iterable<GymExpense> e
   ];
 }
 
+/// The payments behind [month]'s Payments in (as [moneyByMonth] counts them:
+/// refunds left out), the latest first.
+List<Payment> paymentsIn(Iterable<Payment> payments, DateTime month) =>
+    [for (final p in payments) if (p.status != 'refunded' && _monthOf(p.createdAt) == month) p]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
 /// [expenses] in [month], by category, the largest first.
 List<(ExpenseCategory, int)> spentByCategory(Iterable<GymExpense> expenses, DateTime month) {
   final totals = <ExpenseCategory, int>{};

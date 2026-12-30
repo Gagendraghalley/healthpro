@@ -13,6 +13,8 @@ import '../gym_permissions.dart';
 import '../gym_routes.dart';
 import '../widgets/gym_widgets.dart';
 
+part 'reports_details.dart';
+
 /// Reports & analytics: how the gym is doing over 30 days, 90 days or a
 /// year, from its own records. New members, visits by day and hour,
 /// renewals, the package mix, revenue (for those who see income), the most
@@ -128,6 +130,8 @@ class _Report extends ConsumerWidget {
     final revenue = payments?.where((p) => p.isCompleted).fold(0, (s, p) => s + p.amount);
     final ending = endingWithin(subs, today, 7).length;
     final notes = insights(byWeekday: byWeekday, byHour: byHour, renewal: renewal, endingSoon: ending);
+    // Each card is the period's summary; a tap shows all that's behind it.
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
     return RefreshIndicator(
       onRefresh: () async {
         refreshGym(ref, id);
@@ -157,6 +161,8 @@ class _Report extends ConsumerWidget {
                     count: joined,
                     label: 'New members',
                     note: '${members.length} registered in all',
+                    onTap: () => details(
+                        _NewMembersDetails(members: members, subs: subs, range: range, from: from, today: today, venueId: id)),
                   ),
                   ConsoleKpi(
                     icon: Icons.login_rounded,
@@ -165,6 +171,8 @@ class _Report extends ConsumerWidget {
                     count: visits.length,
                     label: 'Check-ins',
                     note: '$visitors members · ${(visits.length / range.days).toStringAsFixed(1)} a day',
+                    onTap: () => details(_CheckInsDetails(
+                        visits: visits, range: range, from: from, today: today, venueId: id, canCheckIn: access.can(GymPermission.checkIn))),
                   ),
                   ConsoleKpi(
                     icon: Icons.autorenew_rounded,
@@ -174,6 +182,7 @@ class _Report extends ConsumerWidget {
                     format: (v) => '${v.round()}%',
                     label: 'Renewal rate',
                     note: renewal.ended == 0 ? 'No package ended yet' : '${renewal.renewed} of ${renewal.ended} renewed',
+                    onTap: () => details(_RenewalsDetails(subs: subs, range: range, from: from, today: today, venueId: id)),
                   ),
                   if (seesIncome)
                     ConsoleKpi(
@@ -184,7 +193,12 @@ class _Report extends ConsumerWidget {
                       format: (v) => formatNu(v.round()),
                       label: 'Revenue',
                       note: 'Payments received',
-                      onTap: () => context.go(GymRoutes.incomeFor(id)),
+                      // Opens once the payments are in.
+                      onTap: switch (payments) {
+                        final list? => () =>
+                            details(_RevenueDetails(payments: list, subs: subs, range: range, from: from, today: today, venueId: id)),
+                        null => null,
+                      },
                     )
                   else
                     ConsoleKpi(
@@ -194,7 +208,7 @@ class _Report extends ConsumerWidget {
                       count: ending,
                       label: 'Ending this week',
                       note: 'Packages to renew',
-                      onTap: () => context.go(GymRoutes.membersFor(id)),
+                      onTap: () => details(_EndingDetails(subs: subs, today: today, venueId: id)),
                     ),
                 ]),
               ),

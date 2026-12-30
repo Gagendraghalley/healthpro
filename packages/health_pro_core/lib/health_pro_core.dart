@@ -82,6 +82,7 @@ export 'src/widgets/art3d.dart';
 export 'src/widgets/common.dart';
 export 'src/widgets/dashboard_kit.dart';
 export 'src/widgets/data_grid.dart';
+export 'src/widgets/details_dialog.dart';
 export 'src/widgets/export_button.dart';
 export 'src/widgets/feedback.dart';
 export 'src/widgets/form_fields.dart';

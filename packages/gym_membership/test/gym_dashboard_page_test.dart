@@ -238,6 +238,27 @@ void main() {
     expect(find.text('of 4 registered'), findsOneWidget);
   });
 
+  testWidgets('each card at the top opens all that is behind it', (tester) async {
+    await showDashboard(tester, tall);
+    Future<void> open(String card, List<String> parts) async {
+      await tester.ensureVisible(find.text(card).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(card).first);
+      await tester.pumpAndSettle();
+      for (final part in parts) {
+        expect(find.text(part), findsOneWidget, reason: '$card shows $part');
+      }
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+    }
+
+    await open('ACTIVE MEMBERS', ['WHERE THE MEMBERS STAND', 'THE PACKAGES THEY ARE ON', 'EVERY ACTIVE MEMBER']);
+    await open('CHECK-INS TODAY', ['MOST VISITS THIS WEEK']);
+    await open('JOINED THIS MONTH', ['THE LAST 6 MONTHS']);
+    await open('ENDING THIS WEEK', ['DAY BY DAY', 'WHO TO REMIND']);
+  });
+
   testWidgets('a new gym: getting it ready, step by step, from its own records', (tester) async {
     await showDashboard(tester, computer, newGym: true);
     expect(find.text('Get your service ready'), findsOneWidget);

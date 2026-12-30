@@ -14,6 +14,8 @@ import '../widgets/follow_up_widgets.dart';
 import '../widgets/gym_type.dart';
 import '../widgets/gym_widgets.dart';
 
+part 'dashboard_details.dart';
+
 /// The Sales & counter module (its own package, 20261210000001_sales_counter.sql):
 /// its key (its payments' module_key), the right to sell at its counter, and
 /// the counter's page. Modules never import each other: this one reads the
@@ -274,6 +276,9 @@ class _ConsoleState extends ConsumerState<_Console> {
     // The members at a glance, under the money (the desk's band has them).
     final joined = lists[DeskList.joined]!.length;
     final week = visits.fold<int>(0, (s, p) => s + p.amount);
+    // Each card is the summary; a tap shows all that's behind it.
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+    final remind = access.can(GymPermission.members);
     final kpis = !income
         ? null
         : ConsoleCells(
@@ -287,7 +292,8 @@ class _ConsoleState extends ConsumerState<_Console> {
                 count: health.active,
                 label: 'Active members',
                 note: 'of ${health.total} registered',
-                onTap: () => setState(() => _list = DeskList.all),
+                onTap: () => details(
+                    _ActiveDetails(health: health, members: lists[DeskList.all]!, today: today, venueId: _id, gymName: venue.name)),
               ),
               ConsoleKpi(
                 icon: Icons.qr_code_scanner_rounded,
@@ -297,7 +303,14 @@ class _ConsoleState extends ConsumerState<_Console> {
                 label: 'Check-ins today',
                 note: '$week in the last 7 days',
                 trailing: week == 0 ? null : ConsoleSparkline(values: [for (final p in visits) p.amount], color: BrandColors.blue),
-                onTap: access.can(GymPermission.checkIn) ? () => context.push(GymRoutes.checkInFor(_id)) : null,
+                onTap: () => details(_CheckInsDetails(
+                  checkIns: checkIns,
+                  days: visits,
+                  todayCount: dash.checkInsToday,
+                  today: today,
+                  venueId: _id,
+                  canCheckIn: access.can(GymPermission.checkIn),
+                )),
               ),
               ConsoleKpi(
                 icon: Icons.person_add_alt_1_rounded,
@@ -306,7 +319,13 @@ class _ConsoleState extends ConsumerState<_Console> {
                 count: joined,
                 label: 'Joined this month',
                 note: 'new members since ${formatShortDate(DateTime(today.year, today.month))}',
-                onTap: () => setState(() => _list = DeskList.joined),
+                onTap: () => details(_JoinedDetails(
+                  members: lists[DeskList.all]!,
+                  joined: lists[DeskList.joined]!,
+                  today: today,
+                  venueId: _id,
+                  gymName: venue.name,
+                )),
               ),
               ConsoleKpi(
                 icon: Icons.alarm_rounded,
@@ -315,7 +334,14 @@ class _ConsoleState extends ConsumerState<_Console> {
                 count: health.endingThisWeek,
                 label: 'Ending this week',
                 note: health.endingThisWeek == 0 ? 'Nothing ending soon' : 'Remind them to renew',
-                onTap: () => setState(() => _list = DeskList.expiring),
+                onTap: () => details(_EndingDetails(
+                  expiring: lists[DeskList.expiring]!,
+                  expired: lists[DeskList.expired]!,
+                  today: today,
+                  venueId: _id,
+                  gymName: venue.name,
+                  remind: remind,
+                )),
               ),
             ],
           );
@@ -1548,8 +1574,18 @@ class _DeskRow extends StatelessWidget {
   final String gymName;
   final bool remind;
 
-  const _DeskRow(
-      {required this.member, required this.list, required this.today, required this.venueId, required this.gymName, required this.remind});
+  /// In a card's details: the dialog closes as the member's page opens.
+  final bool inDialog;
+
+  const _DeskRow({
+    required this.member,
+    required this.list,
+    required this.today,
+    required this.venueId,
+    required this.gymName,
+    required this.remind,
+    this.inDialog = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1598,7 +1634,11 @@ class _DeskRow extends StatelessWidget {
           )
         : null;
     return InkWell(
-      onTap: () => context.push(GymRoutes.memberFor(venueId, m.id)),
+      onTap: () {
+        final router = GoRouter.of(context);
+        if (inDialog) Navigator.pop(context);
+        router.push(GymRoutes.memberFor(venueId, m.id));
+      },
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),

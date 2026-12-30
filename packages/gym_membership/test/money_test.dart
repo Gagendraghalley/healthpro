@@ -266,6 +266,16 @@ void main() {
       expect(spent, [(ExpenseCategory.rent, 6000), (ExpenseCategory.supplies, 500)]);
     });
 
+    test('the payments behind a month\'s Payments in: no refunds, the latest first', () {
+      final found = paymentsIn([
+        payment(5000, DateTime(2026, 11, 2)),
+        payment(3000, DateTime(2026, 11, 9)),
+        payment(900, DateTime(2026, 11, 3), status: 'refunded'),
+        payment(2000, DateTime(2026, 10, 5)),
+      ], DateTime(2026, 11));
+      expect([for (final p in found) p.amount], [3000, 5000]);
+    });
+
     test('lines from Office and Health Pro say where they came from; some are changed only there', () {
       GymExpense from(String? source, String category) => GymExpense.fromJson({
             'id': 'e1', 'venue_id': 'g1', 'spent_on': '2026-12-20', 'category': category, 'amount': 120, 'method': 'bank',
@@ -299,6 +309,29 @@ void main() {
       expect(find.text('Rent'), findsWidgets);
       expect(find.text('Last 12 months'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('each card opens all that\'s behind it', (tester) async {
+      await show(tester, const ExpensesScreen(venueId: 'g1'), with_: [
+        ...overrides(),
+        gymExpensesProvider.overrideWith((ref, id) async => [expense('r', ExpenseCategory.rent, 6000, day(0))]),
+        venuePaymentsProvider.overrideWith((ref, q) async => [payment(8000, day(0))]),
+      ]);
+      await tester.pumpAndSettle();
+      Future<void> open(String card, List<String> parts) async {
+        await tester.tap(find.text(card));
+        await tester.pumpAndSettle();
+        for (final part in parts) {
+          expect(find.text(part), findsOneWidget, reason: '$card shows $part');
+        }
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+      }
+
+      await open('PAYMENTS IN', ['WHERE IT CAME FROM', 'HOW IT WAS PAID', 'EVERY PAYMENT']);
+      await open('EXPENSES', ['WHAT IT WENT ON', 'EVERY EXPENSE']);
+      await open('PROFIT', ['HOW IT ADDS UP', 'THE LAST 12 MONTHS']);
     });
 
     testWidgets('the front desk, who doesn\'t see income, can\'t open it', (tester) async {

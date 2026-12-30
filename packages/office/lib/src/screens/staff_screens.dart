@@ -8,6 +8,8 @@ import '../office_permissions.dart';
 import '../shell/office_navigation.dart';
 import '../widgets/office_widgets.dart';
 
+part 'staff_details.dart';
+
 const _allowanceNames = ['House rent', 'Transport', 'Phone', 'Overtime'];
 const _deductionNames = ['TDS', 'Health contribution', 'GIS', 'Salary advance', 'Loan'];
 
@@ -92,6 +94,8 @@ class _StaffState extends ConsumerState<_Staff> {
           final current = all.where((e) => e.current(today)).toList();
           final rows = _current ? current : all.where((e) => !e.current(today)).toList();
           final monthly = pay == null ? null : current.fold(0, (s, e) => s + (pay[e.id]?.monthly ?? 0));
+          // Each card is the summary; a tap shows all that's behind it.
+          void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
           return RefreshIndicator(
             onRefresh: () async => _refreshStaff(ref, _org),
             child: ListView(
@@ -151,20 +155,23 @@ class _StaffState extends ConsumerState<_Staff> {
                         color: brand.accent,
                         value: '${current.length}',
                         label: 'Working here',
-                        note: scope.manyBranches ? 'At ${scope.branches.length} branches' : scope.organisationName),
+                        note: scope.manyBranches ? 'At ${scope.branches.length} branches' : scope.organisationName,
+                        onTap: () => details(_WorkingDetails(all: all, today: today, scope: scope, onOpen: _edit))),
                     if (monthly != null)
                       ConsoleKpi(
                           icon: Icons.payments_outlined,
                           color: brand.success,
                           value: formatNu(monthly),
                           label: 'Pay a month',
-                          note: 'Basic and allowances, before deductions'),
+                          note: 'Basic and allowances, before deductions',
+                          onTap: () => details(_MonthlyPayDetails(all: all, pay: pay!, today: today, scope: scope, onOpen: _edit))),
                     ConsoleKpi(
                         icon: Icons.logout_rounded,
                         color: brand.muted,
                         value: '${all.length - current.length}',
                         label: 'Have left',
-                        note: 'Kept for their payslips'),
+                        note: 'Kept for their payslips',
+                        onTap: () => details(_LeftDetails(all: all, today: today, scope: scope, onOpen: _edit))),
                   ]),
                   const SizedBox(height: 20),
                   ViewTabs<bool>(

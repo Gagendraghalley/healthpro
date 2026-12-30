@@ -1492,6 +1492,7 @@ class LiveDot extends StatelessWidget {
 
 /// A figure on a plain card: a small icon and the label, the value big
 /// (counting up to [count] when given, written by [format]), and a note.
+/// With [onTap] it lifts on hover and opens what's behind it.
 class PosStat extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -1500,6 +1501,7 @@ class PosStat extends StatelessWidget {
   final String Function(num value)? format;
   final String note;
   final Widget? trailing;
+  final VoidCallback? onTap;
 
   const PosStat({
     super.key,
@@ -1510,6 +1512,7 @@ class PosStat extends StatelessWidget {
     this.count,
     this.format,
     this.trailing,
+    this.onTap,
   });
 
   @override
@@ -1519,14 +1522,15 @@ class PosStat extends StatelessWidget {
     final style = TextStyle(
         fontFamily: displayFont,
         fontSize: 27, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.25, color: ink.heading, fontFeatures: const [FontFeature.tabularFigures()]);
-    return Container(
+    final radius = BorderRadius.circular(16);
+    final decoration = BoxDecoration(
+      color: ink.card,
+      borderRadius: radius,
+      border: Border.all(color: brand.glassBorder),
+      boxShadow: brand.isLight ? brand.cardShadow : null,
+    );
+    final body = Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-      decoration: BoxDecoration(
-        color: ink.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: brand.glassBorder),
-        boxShadow: brand.isLight ? brand.cardShadow : null,
-      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           Container(
@@ -1552,6 +1556,15 @@ class PosStat extends StatelessWidget {
         const SizedBox(height: 2),
         Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: brand.muted)),
       ]),
+    );
+    if (onTap == null) return DecoratedBox(decoration: decoration, child: body);
+    // Painted on the ink, so the press shows on the card.
+    return HoverLift(
+      radius: 16,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(decoration: decoration, child: InkWell(onTap: onTap, borderRadius: radius, child: body)),
+      ),
     );
   }
 }

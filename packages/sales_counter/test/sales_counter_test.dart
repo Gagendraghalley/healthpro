@@ -6,7 +6,7 @@ import 'package:sales_counter/sales_counter.dart';
 import 'package:sales_counter/src/screens/counter_screen.dart';
 import 'package:sales_counter/src/screens/gst_settings_screen.dart';
 import 'package:sales_counter/src/screens/items_screen.dart';
-import 'package:sales_counter/src/screens/sales_widgets.dart' show SaleReceipt;
+import 'package:sales_counter/src/screens/sales_widgets.dart' show PosStat, SaleReceipt;
 import 'package:sales_counter/src/screens/sales_overview_screen.dart';
 import 'package:sales_counter/src/screens/shifts_screen.dart';
 import 'package:sales_counter/src/shell/sales_navigation.dart';
@@ -463,6 +463,29 @@ void main() {
         });
       }
     }
+
+    testWidgets('each card of the sales overview opens all that is behind it', (tester) async {
+      await show(tester, const SalesOverviewScreen(venueId: _venueId), const Size(390, 844));
+      Future<void> open(String card, List<String> parts) async {
+        final tile = find.descendant(of: find.byType(PosStat), matching: find.text(card));
+        // Mid-screen: at the very top it would sit under the frosted top bar.
+        await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        for (final part in parts) {
+          expect(find.text(part), findsOneWidget, reason: '$card shows $part');
+        }
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+      }
+
+      await open('Takings', ['HOW IT ADDS UP', 'HOW PEOPLE PAID', 'WHO SOLD']);
+      await open('Sales', ['BY TIME OF DAY', 'EVERY SALE']);
+      await open('Average sale', ['SALE SIZES', 'THE LARGEST SALES']);
+      await open('Discounts given', ['No discounts in this period.']);
+    });
 
     testWidgets('paying by QR: the bill and the amount shown to the customer, the bank account, the journal number', (tester) async {
       final repo = _FakeRepo();

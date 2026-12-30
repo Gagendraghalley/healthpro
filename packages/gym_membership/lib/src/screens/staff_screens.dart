@@ -14,6 +14,8 @@ import '../gym_permissions.dart';
 import '../widgets/gym_widgets.dart';
 import '../widgets/receipt_view.dart';
 
+part 'income_details.dart';
+
 // ─── Memberships & packages ───────────────────────────────────────────────
 
 enum _Show {
@@ -835,6 +837,33 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
               return (p.payerName ?? '').toLowerCase().contains(q) ||
                   (p.reference ?? '').toLowerCase().contains(q);
             }).toList();
+            // Each card is the period's summary; a tap shows all that's behind it.
+            final periodLabel = _periodLabel();
+            final from = _period == _IncomePeriod.monthly ? _month : start;
+            final lastDay = _period == _IncomePeriod.monthly
+                ? DateTime(_month.year, _month.month + 1, 0)
+                : DateTime(endExclusive.year, endExclusive.month, endExclusive.day - 1);
+            final to = lastDay.isAfter(today) ? today : lastDay;
+            void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+            void openPayment(Payment p) {
+              if (p.moduleKey == counterModuleKey) {
+                context.push('/sales/${widget.venueId}/history');
+              } else {
+                showReceipt(context, p.id);
+              }
+            }
+
+            void showMonth(DateTime m) => setState(() => _month = m);
+            Widget byMethod(PaymentMethod m) => _MethodDetails(
+                  method: m,
+                  payments: inPeriod,
+                  period: periodLabel,
+                  kind: _period,
+                  from: from,
+                  to: to,
+                  onOpen: openPayment,
+                  onFilter: () => setState(() => _method = m),
+                );
             return RefreshIndicator(
               onRefresh: () async => reload(),
               child: ListView(
@@ -1003,6 +1032,16 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                           label: 'Received',
                           note: _periodLabel(),
                           trailing: change == null ? null : _Change(change),
+                          onTap: () => details(_ReceivedDetails(
+                            payments: inPeriod,
+                            period: periodLabel,
+                            kind: _period,
+                            from: from,
+                            to: to,
+                            venueId: widget.venueId,
+                            change: _period == _IncomePeriod.monthly ? change : null,
+                            onOpen: openPayment,
+                          )),
                         ),
                         ConsoleKpi(
                           icon: Icons.receipt_long_rounded,
@@ -1013,6 +1052,8 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                           note: summary.count == 0
                               ? 'None yet'
                               : 'Average ${formatNu((summary.total / summary.count).round())}',
+                          onTap: () => details(_PaymentsCountDetails(
+                              payments: inPeriod, period: periodLabel, kind: _period, from: from, to: to, onOpen: openPayment)),
                         ),
                         ConsoleKpi(
                           icon: _period == _IncomePeriod.monthly
@@ -1036,6 +1077,17 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                               : _period == _IncomePeriod.monthly
                                   ? 'Monthly comparison'
                                   : 'Recorded in this period',
+                          onTap: () => details(_period == _IncomePeriod.monthly
+                              ? _MonthBeforeDetails(
+                                  month: _month,
+                                  before: index > 0 ? months[index - 1] : null,
+                                  paid: paid,
+                                  months: months,
+                                  totals: totals,
+                                  today: today,
+                                  onShowMonth: showMonth,
+                                )
+                              : byMethod(PaymentMethod.bank)),
                         ),
                         ConsoleKpi(
                           icon: _period == _IncomePeriod.monthly
@@ -1055,6 +1107,9 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                           note: _period == _IncomePeriod.monthly
                               ? '${thisMonth.year}'
                               : 'Recorded in this period',
+                          onTap: () => details(_period == _IncomePeriod.monthly
+                              ? _YearDetails(paid: paid, months: months, totals: totals, month: _month, today: today, onShowMonth: showMonth)
+                              : byMethod(PaymentMethod.cash)),
                         ),
                       ]),
                     ),

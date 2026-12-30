@@ -74,10 +74,11 @@ const fitness = ServiceCategory(id: 'fit', name: 'Fitness & Gyms', offerings: [
 
 /// [userId]: who is signed in (the remembered gym is forgotten on sign-out).
 /// [venues]: the places they run (by default [gym], with [role]).
-List<Override> overrides({String role = VenueRole.owner, String? userId = 'u1', List<MyVenue>? venues}) => [
+/// [rights]: what someone who isn't the owner was given.
+List<Override> overrides({String role = VenueRole.owner, String? userId = 'u1', List<MyVenue>? venues, Set<String> rights = const {}}) => [
       currentUserIdProvider.overrideWithValue(userId),
-      venueAccessProvider.overrideWith((ref, id) async => VenueAccess(gym, role)),
-      myVenuesProvider.overrideWith((ref) async => venues ?? [MyVenue(gym, role)]),
+      venueAccessProvider.overrideWith((ref, id) async => VenueAccess(gym, role, permissions: rights)),
+      myVenuesProvider.overrideWith((ref) async => venues ?? [MyVenue(gym, role, permissions: rights)]),
       serviceCatalogueProvider.overrideWith((ref) async => const [fitness]),
       venueServicesProvider.overrideWith((ref, id) async => {'strength'}),
       gymPlansProvider.overrideWith((ref, q) async => q.all ? plans : plans.where((p) => p.isActive).toList()),
@@ -143,6 +144,9 @@ void main() {
       final r = renewals(subs, day(-30), day(0));
       expect(r.ended, 2, reason: 'b and c');
       expect(r.renewed, 1, reason: 'b renewed; c did not');
+      // The same members, named: the latest to end first.
+      final cases = renewalCases(subs, day(-30), day(0));
+      expect([for (final c in cases) (c.ended.memberId, c.next?.id)], [('b', 'b-Gym--10'), ('c', null)]);
     });
 
     test('package mix today, and the most regular members', () {
@@ -185,6 +189,82 @@ void main() {
         expect(find.text('NEW MEMBERS'), findsOneWidget);
       });
     }
+  }
+
+  for (final (name, size) in [('computer', const Size(1440, 1000)), ('phone', const Size(390, 844))]) {
+    testWidgets("each Reports card opens all that's behind it ($name)", (tester) async {
+      Future<void> open(String card, List<String> shows) async {
+        // Centred, clear of the frosted top bar.
+        final tile = find.text(card);
+        await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsOneWidget, reason: card);
+        for (final text in shows) {
+          expect(find.descendant(of: find.byType(DetailsDialog), matching: find.text(text)), findsWidgets, reason: '$card: $text');
+        }
+        expect(tester.takeException(), isNull, reason: card);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsNothing, reason: card);
+      }
+
+      await show(tester, const ReportsScreen(venueId: 'g1'), size: size);
+      await tester.pumpAndSettle();
+      await open('NEW MEMBERS', ['WEEK BY WEEK']);
+      await open('CHECK-INS', ['BUSIEST DAYS', 'Member a', '3 visits']);
+      // In the last 30 days only b's package ended (c's a day before), and b renewed.
+      await open('RENEWAL RATE', ['PACKAGE BY PACKAGE', 'RENEWED', 'Gym → Gym']);
+      await open('REVENUE', ['HOW IT WAS PAID', 'WHO PAID MOST', 'Cash  ·  3 payments']);
+      // The desk sees what is ending in place of revenue.
+      await show(tester, const ReportsScreen(venueId: 'g1'), size: size, with_: overrides(role: VenueRole.staff, rights: {GymPermission.members}));
+      await tester.pumpAndSettle();
+      await open('ENDING THIS WEEK', ['DAY BY DAY']);
+    });
+
+    testWidgets("each Income card opens all that's behind it ($name)", (tester) async {
+      Future<void> open(String card, List<String> shows, {bool close = true}) async {
+        // Centred, clear of the frosted top bar.
+        final tile = find.text(card);
+        await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsOneWidget, reason: card);
+        for (final text in shows) {
+          expect(find.descendant(of: find.byType(DetailsDialog), matching: find.text(text)), findsWidgets, reason: '$card: $text');
+        }
+        expect(tester.takeException(), isNull, reason: card);
+        if (!close) return;
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsNothing, reason: card);
+      }
+
+      final today = day(0);
+      final before = DateTime(today.year, today.month - 1);
+      await show(tester, const IncomeScreen(venueId: 'g1'), size: size);
+      await tester.pumpAndSettle();
+      await open('RECEIVED', ['DAY BY DAY', 'HOW IT WAS PAID', 'EVERY PAYMENT']);
+      await open('PAYMENTS', ['BY SIZE', 'THE LARGEST']);
+      await open('THIS YEAR SO FAR', ['MONTH BY MONTH', 'EACH MONTH']);
+      await open('MONTH BEFORE', ['THE LAST 12 MONTHS'], close: false);
+      // Its button shows the month before on the page.
+      await tester.tap(find.text('Show ${formatMonth(before)}'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DetailsDialog), findsNothing);
+      expect(find.text(formatMonth(before)), findsWidgets);
+      // A day: bank transfers and cash in place of the months (the chips are at the top).
+      await tester.scrollUntilVisible(find.text('Daily'), -200, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await Scrollable.ensureVisible(tester.element(find.text('Daily')), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Daily'));
+      await tester.pumpAndSettle();
+      await open('BANK TRANSFER', []);
+      await open('CASH RECEIVED', ['HOUR BY HOUR', 'EACH ONE']);
+    });
   }
 
   testWidgets('Packages: how each is doing, from the memberships', (tester) async {
