@@ -10,7 +10,9 @@ import 'member_photo.dart';
 /// The top of a member's page: their photo in a ring of their standing's
 /// colour, their name, [chips] and [actions], a ring of the days their
 /// package has left, and three figures from their record (visits in the last
-/// 30 days, the last visit, paid until), on a soft wash of that colour.
+/// 30 days, the last visit, paid until), on a soft wash of that colour. A
+/// figure with its callback ([onVisits], [onLastVisit], [onPaidUntil]) opens
+/// what's behind it.
 class MemberHero extends StatelessWidget {
   final GymMember member;
   final MemberStanding standing;
@@ -25,6 +27,9 @@ class MemberHero extends StatelessWidget {
   final DateTime today;
   final List<Widget> chips;
   final Widget actions;
+  final VoidCallback? onVisits;
+  final VoidCallback? onLastVisit;
+  final VoidCallback? onPaidUntil;
 
   const MemberHero({
     super.key,
@@ -37,6 +42,9 @@ class MemberHero extends StatelessWidget {
     required this.today,
     required this.chips,
     required this.actions,
+    this.onVisits,
+    this.onLastVisit,
+    this.onPaidUntil,
   });
 
   /// The standing's colour, as its chip has it.
@@ -132,13 +140,14 @@ class MemberHero extends StatelessWidget {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(child: _Fact(icon: Icons.login_rounded, label: 'Visits, 30 days', value: '$recent')),
-                            Expanded(child: _Fact(icon: Icons.schedule_rounded, label: 'Last visit', value: lastText)),
+                            Expanded(child: _Fact(icon: Icons.login_rounded, label: 'Visits, 30 days', value: '$recent', onTap: onVisits)),
+                            Expanded(child: _Fact(icon: Icons.schedule_rounded, label: 'Last visit', value: lastText, onTap: onLastVisit)),
                             Expanded(
                               child: _Fact(
                                 icon: Icons.event_available_rounded,
                                 label: 'Paid until',
                                 value: until == null ? '—' : formatDate(until!),
+                                onTap: onPaidUntil,
                               ),
                             ),
                           ],
@@ -302,20 +311,22 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => old.share != share || old.tone != tone || old.track != track;
 }
 
-/// One figure under the header: a small icon and label over the value.
+/// One figure under the header: a small icon and label over the value; with
+/// [onTap], a chevron says it opens.
 class _Fact extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
+  final VoidCallback? onTap;
 
-  const _Fact({required this.icon, required this.label, required this.value});
+  const _Fact({required this.icon, required this.label, required this.value, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
+    final body = Padding(
+      padding: EdgeInsets.fromLTRB(onTap == null ? 0 : 6, onTap == null ? 0 : 4, 8, onTap == null ? 0 : 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -327,6 +338,7 @@ class _Fact extends StatelessWidget {
                 child: Text(label,
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: brand.muted)),
               ),
+              if (onTap != null) Icon(Icons.chevron_right_rounded, size: 15, color: brand.muted),
             ],
           ),
           const SizedBox(height: 4),
@@ -343,6 +355,15 @@ class _Fact extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    if (onTap == null) return body;
+    // The ink reaches a little past the text, which keeps its place.
+    return Transform.translate(
+      offset: const Offset(-6, 0),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(10), child: body),
       ),
     );
   }

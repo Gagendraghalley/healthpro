@@ -19,6 +19,8 @@ import '../widgets/class_widgets.dart';
 import '../widgets/coaching_widgets.dart';
 import '../widgets/trainer_widgets.dart';
 
+part 'my_gyms_details.dart';
+
 /// My services, in a member's menu: every service they've joined (a gym, a
 /// pool, a cycling club...) as a card at the top, with what kind it is and
 /// how their package stands; the one chosen in full under them. Its photos,
@@ -500,6 +502,8 @@ class _MyGymsBody extends StatelessWidget {
     final left = next == null ? 0 : _daysLeft(next.endDate!, today);
     final length = next == null ? 0 : _daysLeft(next.endDate!, next.startDate!);
 
+    // Each number is a summary; a tap shows all that's behind it.
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
     final kpis = [
       ConsoleKpi(
         icon: Icons.fitness_center_rounded,
@@ -508,6 +512,7 @@ class _MyGymsBody extends StatelessWidget {
         count: mine.gyms.length,
         label: 'My services',
         note: waiting == 0 ? "Services you've joined" : '$waiting ${waiting == 1 ? 'request' : 'requests'} waiting',
+        onTap: () => details(_MyServicesDetails(mine: mine, today: today)),
       ),
       ConsoleKpi(
         icon: Icons.verified_rounded,
@@ -516,6 +521,7 @@ class _MyGymsBody extends StatelessWidget {
         count: active.length,
         label: 'Active packages',
         note: next == null ? 'None running now' : 'Next ends ${formatDate(next.endDate!)}',
+        onTap: () => details(_ActivePackagesDetails(active: active, all: mine.gyms, today: today)),
       ),
       ConsoleKpi(
         icon: Icons.hourglass_bottom_rounded,
@@ -526,6 +532,7 @@ class _MyGymsBody extends StatelessWidget {
         note: next == null ? 'No active package' : next.venueName,
         // What's left of the package that ends first.
         trailing: length <= 0 ? null : _Ring(share: (left / length).clamp(0.0, 1.0), color: brand.warning),
+        onTap: () => details(_DaysLeftDetails(next: next, active: active, today: today)),
       ),
       ConsoleKpi(
         icon: Icons.login_rounded,
@@ -539,6 +546,7 @@ class _MyGymsBody extends StatelessWidget {
             : _Reveal(
                 child: ConsoleSparkline(values: [for (final d in week) d.value], color: brand.accent, width: 66, height: 32),
               ),
+        onTap: () => details(_MyVisitsDetails(mine: mine, today: today)),
       ),
     ];
     final attention = _attention(context);

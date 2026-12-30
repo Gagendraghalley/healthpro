@@ -411,3 +411,7 @@ class _BookFlowDetails extends StatelessWidget {
     );
   }
 }
+
+/// For the Overview's In the bank: the same details as the bank book's card.
+Widget officeInTheBankDetails({required BankBalances balances, required void Function(BankAccount) onOpen}) =>
+    _InTheBankDetails(balances: balances, onOpen: onOpen);

@@ -214,8 +214,17 @@ class _SalesCountDetails extends StatelessWidget {
   final String venueId;
   final void Function(Sale) onOpen;
 
+  /// Its All sales button (not on All sales itself).
+  final bool toAllSales;
+
   const _SalesCountDetails(
-      {required this.period, required this.today, required this.sales, required this.summary, required this.venueId, required this.onOpen});
+      {required this.period,
+      required this.today,
+      required this.sales,
+      required this.summary,
+      required this.venueId,
+      required this.onOpen,
+      this.toAllSales = true});
 
   @override
   Widget build(BuildContext context) {
@@ -235,7 +244,7 @@ class _SalesCountDetails extends StatelessWidget {
       color: BrandColors.blue,
       title: 'Sales',
       subtitle: _periodText(period, today),
-      actions: [_GoButton('All sales', SalesRoutes.historyFor(venueId))],
+      actions: [if (toAllSales) _GoButton('All sales', SalesRoutes.historyFor(venueId))],
       children: [
         DetailFacts([
           ('${summary.count}', summary.count == 1 ? 'Sale' : 'Sales'),
@@ -502,3 +511,85 @@ class _DiscountLine extends StatelessWidget {
     );
   }
 }
+
+/// Voided sales: how many and what they came to, why, who sold them, and each
+/// one; left out of every total.
+class _VoidedDetails extends StatelessWidget {
+  final SalesPeriod period;
+  final DateTime today;
+
+  /// The period's sales, voided ones too.
+  final List<Sale> sales;
+  final void Function(Sale) onOpen;
+
+  const _VoidedDetails({required this.period, required this.today, required this.sales, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final red = themeTone(context, BrandColors.red);
+    final voided = [...sales.where((s) => s.isVoided)]..sort((a, b) => (b.voidedAt ?? b.createdAt).compareTo(a.voidedAt ?? a.createdAt));
+    final amount = voided.fold(0, (n, s) => n + s.total);
+    final reasons = _totalsBy(voided, (s) => (s.voidReason ?? '').trim().isEmpty ? 'No reason given' : s.voidReason!.trim(), (s) => 1);
+    final sellers = _totalsBy(voided, _seller, (s) => 1);
+    return DetailsDialog(
+      icon: Icons.block_rounded,
+      color: BrandColors.red,
+      title: 'Voided',
+      subtitle: _periodText(period, today),
+      children: [
+        DetailFacts([
+          ('${voided.length}', voided.length == 1 ? 'Sale voided' : 'Sales voided'),
+          (formatNu(amount), 'They came to'),
+          (sales.isEmpty ? '–' : '${(DetailShare.of(voided.length, sales.length) * 100).round()}%', 'Of every receipt'),
+        ]),
+        if (voided.isEmpty)
+          const DetailEmpty('No sale was voided in this period.')
+        else ...[
+          DetailNote(icon: Icons.info_outline_rounded, text: 'Voided sales are left out of every total.', color: context.brand.muted),
+          const DetailHeading('Why', trailing: 'Times'),
+          for (final (reason, n, _) in reasons)
+            DetailShare(icon: Icons.notes_rounded, label: reason, value: '$n', share: DetailShare.of(n, voided.length), color: red),
+          if (sellers.length > 1) ...[
+            const DetailHeading('Who sold them'),
+            for (final (who, n, _) in sellers)
+              DetailShare(icon: Icons.person_outline_rounded, label: who, value: '$n', share: DetailShare.of(n, voided.length), color: red),
+          ],
+          DetailHeading('Each one', trailing: voided.length > _listed ? 'The latest $_listed' : 'Latest first'),
+          _saleRows(context, voided.take(_listed), onOpen),
+        ],
+      ],
+    );
+  }
+}
+
+// For Receipts (and the Overview page's service card): their numbers open the
+// same details as Sales overview's.
+
+/// What was taken in [sales] (their search and period).
+Widget receiptsTakingsDetails({required SalesPeriod period, required DateTime today, required List<Sale> sales}) => _TakingsDetails(
+    period: period,
+    today: today,
+    sales: sales,
+    summary: summarizeSales(sales),
+    change: null,
+    days: BhutanTime.daysBetween(period.from(today), today) + 1);
+
+/// How many sales, when and who sold them; [toAllSales] adds the way to
+/// Receipts.
+Widget receiptsSalesDetails(
+        {required SalesPeriod period,
+        required DateTime today,
+        required List<Sale> sales,
+        required String venueId,
+        required void Function(Sale) onOpen,
+        bool toAllSales = false}) =>
+    _SalesCountDetails(
+        period: period, today: today, sales: sales, summary: summarizeSales(sales), venueId: venueId, onOpen: onOpen, toAllSales: toAllSales);
+
+/// The discounts given.
+Widget receiptsDiscountDetails({required SalesPeriod period, required DateTime today, required List<Sale> sales, required void Function(Sale) onOpen}) =>
+    _DiscountDetails(period: period, today: today, sales: sales, summary: summarizeSales(sales), onOpen: onOpen);
+
+/// The sales voided.
+Widget receiptsVoidedDetails({required SalesPeriod period, required DateTime today, required List<Sale> sales, required void Function(Sale) onOpen}) =>
+    _VoidedDetails(period: period, today: today, sales: sales, onOpen: onOpen);

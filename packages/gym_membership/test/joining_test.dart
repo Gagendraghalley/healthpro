@@ -243,6 +243,26 @@ void main() {
       expect(find.text('Take back'), findsOneWidget, reason: 'their request elsewhere, waiting');
       expect(find.widgetWithText(ConsoleLink, 'Services'), findsNothing, reason: 'an owner: no link to Find services');
       expect(tester.takeException(), isNull);
+      // Each number opens all that's behind it.
+      for (final (i, shows) in [
+        ['JOINED', 'Peak Fitness', 'ASKED TO JOIN'],
+        ["WHAT'S LEFT OF EACH", 'EACH ONE'],
+        ['THIS PACKAGE', 'Left'],
+        ['DAY BY DAY', 'EVERY VISIT'],
+      ].indexed) {
+        final tile = find.byType(ConsoleKpi).at(i);
+        await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsOneWidget, reason: '$i');
+        for (final text in shows) {
+          expect(find.descendant(of: find.byType(DetailsDialog), matching: find.text(text)), findsWidgets, reason: '$i: $text');
+        }
+        expect(tester.takeException(), isNull, reason: '$i');
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+      }
     }
   });
 

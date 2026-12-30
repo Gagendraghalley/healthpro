@@ -7,6 +7,8 @@ import '../data/sales_models.dart';
 import '../data/sales_repository.dart';
 import '../sales_permissions.dart';
 import '../sales_routes.dart';
+import '../screens/sales_overview_screen.dart' show receiptsSalesDetails, receiptsTakingsDetails;
+import '../screens/sales_widgets.dart' show showSale;
 
 /// The organisations the signed-in person sells or manages sales at: any
 /// type (a gym, a pool, a wellness centre...), as their role there allows.
@@ -194,6 +196,8 @@ class SalesOverviewCard extends ConsumerWidget {
     final sales = ref.watch(salesProvider((venueId: id, from: today, to: today))).valueOrNull;
     final summary = sales == null ? null : summarizeSales(sales);
     final shift = a.can(SalesPermission.counter) ? ref.watch(myOpenShiftProvider(id)).valueOrNull : null;
+    // Each number is today's summary; a tap opens Sales overview's details.
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
     return ServiceCard(
       icon: icon,
       color: color,
@@ -220,8 +224,25 @@ class SalesOverviewCard extends ConsumerWidget {
       child: summary == null
           ? const Shimmer(child: SkeletonBox(height: 64, radius: 14))
           : ServiceStats(stats: [
-              ServiceStat(label: 'Sales today', value: summary.count, color: BrandColors.blue),
-              ServiceStat(label: 'Taken today', value: summary.total, format: (n) => formatNu(n.round()), color: BrandColors.green),
+              ServiceStat(
+                label: 'Sales today',
+                value: summary.count,
+                color: BrandColors.blue,
+                onTap: () => details(receiptsSalesDetails(
+                    period: SalesPeriod.today,
+                    today: today,
+                    sales: sales!,
+                    venueId: id,
+                    toAllSales: true,
+                    onOpen: (s) => showSale(context, ref, s, canVoid: a.can(SalesPermission.manage)))),
+              ),
+              ServiceStat(
+                label: 'Taken today',
+                value: summary.total,
+                format: (n) => formatNu(n.round()),
+                color: BrandColors.green,
+                onTap: () => details(receiptsTakingsDetails(period: SalesPeriod.today, today: today, sales: sales!)),
+              ),
             ]),
     );
   }

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_membership/gym_membership.dart';
 import 'package:gym_membership/src/dashboard/gym_dashboard_page.dart';
 import 'package:gym_membership/src/data/follow_ups.dart';
+import 'package:gym_membership/src/shell/gym_navigation.dart' show GymOverviewCard;
 import 'package:health_pro_core/health_pro_core.dart';
 
 /// Sales & counter, turned on (its own package; only its key matters here).
@@ -153,6 +154,7 @@ void main() {
   const phone = Size(390, 844);
   // Tall enough that the cards far down the page are built.
   const tall = Size(1440, 2600);
+  overviewCardTests();
 
   for (final (name, size) in [('computer', computer), ('tablet', tablet), ('phone', phone)]) {
     for (final dark in [false, true]) {
@@ -259,6 +261,54 @@ void main() {
     await open('ENDING THIS WEEK', ['DAY BY DAY', 'WHO TO REMIND']);
   });
 
+  /// Taps [figure] (the first) on the band and checks its details hold [parts].
+  Future<void> openOnBand(WidgetTester tester, String figure, String title, List<String> parts) async {
+    final tap = find.text(figure).first;
+    // On a phone the shortcuts and what needs attention come first.
+    if (find.text(figure).evaluate().isEmpty) {
+      await tester.scrollUntilVisible(find.text(figure), 300, scrollable: find.byType(Scrollable).first);
+    }
+    // In the middle, clear of the top bar.
+    await Scrollable.ensureVisible(tester.element(tap), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(tap);
+    await tester.pumpAndSettle();
+    final dialog = find.byType(DetailsDialog);
+    expect(dialog, findsOneWidget, reason: figure);
+    expect(find.descendant(of: dialog, matching: find.text(title)), findsWidgets, reason: '$figure opens $title');
+    for (final part in parts) {
+      expect(find.descendant(of: dialog, matching: find.textContaining(part)), findsWidgets, reason: '$figure shows $part');
+    }
+    expect(tester.takeException(), isNull, reason: figure);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+  }
+
+  for (final (name, size) in [('computer', tall), ('phone', phone)]) {
+    testWidgets("each figure on the sales band opens all that's behind it ($name)", (tester) async {
+      await showDashboard(tester, size);
+      // Today 1,500 in memberships and 250 at the counter; yesterday 3,000.
+      await openOnBand(tester, 'SALES TODAY', 'Sales today',
+          ['Nu. 1,750', 'Nu. 3,000', 'Down 42% on yesterday.', 'BY SOURCE', 'HOW PEOPLE PAID', 'EVERY PAYMENT', 'Walk-in', 'Receipt 10']);
+      // The 7 days: 19,750, about 2,821 a day.
+      await openOnBand(tester, 'Last 7 days', 'The last 7 days', ['Nu. 19,750', 'Nu. 2,821', 'A day, on average', 'Tshering Wangchuk']);
+      await openOnBand(tester, 'THE LAST 7 DAYS', 'The last 7 days', ['Nu. 19,750']);
+      await openOnBand(tester, 'This month', 'This month', ['DAY BY DAY', 'Same days last month', 'Counter sales']);
+      await openOnBand(tester, 'THIS MONTH BY SOURCE', 'This month', ['HOW PEOPLE PAID']);
+      // The way to every payment stays a link of its own.
+      expect(find.text('Payments & income'), findsWidgets);
+    });
+
+    testWidgets("each figure on the desk's band opens the same details as the owner's cards ($name)", (tester) async {
+      await showDashboard(tester, size, role: VenueRole.staff);
+      await openOnBand(tester, 'TODAY AT THE DOOR', 'Check-ins', ['MOST VISITS THIS WEEK']);
+      await openOnBand(tester, 'CHECK-INS, THE LAST 7 DAYS', 'Check-ins', ['WHEN THEY CAME TODAY']);
+      await openOnBand(tester, 'Active members', 'Active members', ['WHERE THE MEMBERS STAND']);
+      await openOnBand(tester, 'Ending this week', 'Ending this week', ['WHO TO REMIND']);
+      await openOnBand(tester, 'New this month', 'Joined this month', ['THE LAST 6 MONTHS']);
+    });
+  }
+
   testWidgets('a new gym: getting it ready, step by step, from its own records', (tester) async {
     await showDashboard(tester, computer, newGym: true);
     expect(find.text('Get your service ready'), findsOneWidget);
@@ -295,4 +345,50 @@ void main() {
     expect(compactNu(1500), '1.5k');
     expect(compactNu(16000), '16k');
   });
+}
+
+/// The Overview's gym card: each number opens the Dashboard's (or Income's)
+/// details, read as they open.
+void overviewCardTests() {
+  for (final (name, size) in [('computer', const Size(1440, 1000)), ('phone', const Size(390, 844))]) {
+    testWidgets("the Overview's gym card: each number opens all that's behind it ($name)", (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        key: UniqueKey(),
+        overrides: sampleGym(role: VenueRole.owner),
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const Scaffold(
+            body: SingleChildScrollView(
+              padding: EdgeInsets.all(16),
+              child: GymOverviewCard(name: 'Gym membership', icon: Icons.fitness_center_rounded, color: BrandColors.blue),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      for (final (number, title, shows) in [
+        ('Active members', 'Active members', ['Tshering Wangchuk']),
+        ('Check-ins today', 'Check-ins', ['Tshering Wangchuk']),
+        ('Ending this week', 'Ending this week', ['Pema Dema']),
+        ('Income this month', 'Received', ['Tshering Wangchuk']),
+      ]) {
+        final stat = find.widgetWithText(ServiceStat, number);
+        await Scrollable.ensureVisible(tester.element(stat), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tester.tap(stat);
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsOneWidget, reason: number);
+        expect(find.descendant(of: find.byType(DetailsDialog), matching: find.text(title)), findsWidgets, reason: number);
+        for (final text in shows) {
+          expect(find.descendant(of: find.byType(DetailsDialog), matching: find.textContaining(text)), findsWidgets, reason: '$number: $text');
+        }
+        expect(tester.takeException(), isNull, reason: number);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+      }
+    });
+  }
 }

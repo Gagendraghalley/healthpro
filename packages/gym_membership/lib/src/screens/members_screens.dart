@@ -27,6 +27,8 @@ import '../widgets/trainer_widgets.dart';
 import 'activity_screen.dart';
 import 'payment_screens.dart';
 
+part 'member_page_details.dart';
+
 /// [member]'s memberships at the gym, newest first.
 List<GymSubscription> membershipsOf(Iterable<GymSubscription> all, String gymMemberId) =>
     all.where((s) => s.gymMemberId == gymMemberId).toList()..sort((a, b) => b.requestedAt.compareTo(a.requestedAt));
@@ -1512,6 +1514,8 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
 
     final daysLeft = until == null ? null : BhutanTime.daysBetween(today, until) + 1;
     final runningStart = runningOn(subs, today)?.startDate;
+    // Each figure under the header is a summary; a tap shows all that's behind it.
+    void open(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
     final header = MemberHero(
       member: m,
       standing: standing,
@@ -1520,6 +1524,27 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
       until: until,
       visits: visits,
       today: today,
+      onVisits: () => open(_MemberVisitsDetails(member: m, visits: visits, today: today)),
+      onLastVisit: () => open(_LastVisitDetails(
+            member: m,
+            visits: visits,
+            today: today,
+            active: standing == MemberStanding.active,
+            venueId: _venueId,
+            canCheckIn: a.can(GymPermission.checkIn),
+          )),
+      onPaidUntil: () => open(_PaidUntilDetails(
+            member: m,
+            subs: subs,
+            pauses: pauses,
+            pause: pause,
+            today: today,
+            until: until,
+            daysLeft: daysLeft,
+            standing: standing,
+            onReceipt: (id) => showReceipt(context, id),
+            onRenew: a.can(GymPermission.payments) ? () => _renew(context) : null,
+          )),
       chips: [
         StatusChip(label: 'Member code ${m.code}', color: context.colors.tertiary),
         StandingChip(standing: standing, daysLeft: daysLeft, pausedUntil: pause?.endDate),

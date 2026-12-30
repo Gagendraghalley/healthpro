@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
+import '../dashboard/gym_dashboard_page.dart' show GymOverviewDetails, GymOverviewFigure;
 import '../data/follow_ups.dart';
 import '../data/gym_repository.dart';
 import '../data/online_payments.dart';
 import '../data/trainers.dart';
 import '../gym_permissions.dart';
 import '../gym_routes.dart';
+import '../screens/staff_screens.dart' show GymIncomeThisMonthDetails;
+import '../widgets/receipt_view.dart' show showReceipt;
 import 'current_gym.dart';
 
 /// The gym being worked at, from a page's [path]: a gym page
@@ -228,6 +231,16 @@ class GymOverviewCard extends ConsumerWidget {
     final a = gym.access;
     final dash = ref.watch(gymDashboardProvider(id)).valueOrNull;
     final more = gyms.length - 1;
+    // Each number is a summary; a tap opens the Dashboard's (or Income's) details.
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+    void figure(GymOverviewFigure f) => details(GymOverviewDetails(
+          venueId: id,
+          gymName: gym.venue.name,
+          figure: f,
+          checkInsToday: dash?.checkInsToday ?? 0,
+          canCheckIn: a.can(GymPermission.checkIn),
+          remind: a.can(GymPermission.members),
+        ));
     return ServiceCard(
       icon: icon,
       color: color,
@@ -268,15 +281,22 @@ class GymOverviewCard extends ConsumerWidget {
               ]),
             )
           : ServiceStats(stats: [
-              ServiceStat(label: 'Active members', value: dash.active, color: BrandColors.blue),
-              ServiceStat(label: 'Check-ins today', value: dash.checkInsToday, color: BrandColors.green),
-              ServiceStat(label: 'Ending this week', value: dash.expiringSoon, color: BrandColors.amber),
+              ServiceStat(
+                  label: 'Active members', value: dash.active, color: BrandColors.blue, onTap: () => figure(GymOverviewFigure.active)),
+              ServiceStat(
+                  label: 'Check-ins today',
+                  value: dash.checkInsToday,
+                  color: BrandColors.green,
+                  onTap: () => figure(GymOverviewFigure.checkIns)),
+              ServiceStat(
+                  label: 'Ending this week', value: dash.expiringSoon, color: BrandColors.amber, onTap: () => figure(GymOverviewFigure.ending)),
               if (dash.incomeThisMonth != null)
                 ServiceStat(
                   label: 'Income this month',
                   value: dash.incomeThisMonth!,
                   format: (v) => formatNu(v.round()),
                   color: BrandColors.orange,
+                  onTap: () => details(GymIncomeThisMonthDetails(venueId: id, onOpen: (p) => showReceipt(context, p.id))),
                 ),
             ]),
     );

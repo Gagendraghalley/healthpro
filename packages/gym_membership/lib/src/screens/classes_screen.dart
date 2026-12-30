@@ -11,6 +11,8 @@ import '../gym_routes.dart';
 import '../widgets/class_widgets.dart';
 import '../widgets/gym_widgets.dart';
 
+part 'classes_details.dart';
+
 /// Group classes, for the desk: who's booked into each class on a day (the
 /// last two weeks and the next two), members of the gym and non-members on Health Pro, booking
 /// members in and taking anyone out; how many have registered to date; and
@@ -210,7 +212,9 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
                               ),
                             ],
                           ],
-                        _View.registered => [_RegisteredToDate(venueId: id, canRegister: canRegister)],
+                        _View.registered => [
+                            _RegisteredToDate(venueId: id, canRegister: canRegister, canOpenMember: access.can(GymPermission.members)),
+                          ],
                         _View.timetable => [
                             _TimetableTable(classes: classes, onEdit: canEdit ? _edit : null),
                             if (!canEdit)
@@ -411,7 +415,10 @@ class _RegisteredToDate extends ConsumerStatefulWidget {
   final String venueId;
   final bool canRegister;
 
-  const _RegisteredToDate({required this.venueId, this.canRegister = false});
+  /// A member's row in the details opens their page (Members).
+  final bool canOpenMember;
+
+  const _RegisteredToDate({required this.venueId, this.canRegister = false, this.canOpenMember = false});
 
   @override
   ConsumerState<_RegisteredToDate> createState() => _RegisteredToDateState();
@@ -472,14 +479,33 @@ class _RegisteredToDateState extends ConsumerState<_RegisteredToDate> {
             filter('Non-members', false, r.nonMembers),
           ],
         );
+        // Each number is the summary to date; a tap shows all that's behind it.
+        void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+        final openMember = widget.canOpenMember;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ServiceStats(stats: [
-              ServiceStat(label: 'Places booked', value: r.bookings, color: BrandColors.blue),
-              ServiceStat(label: 'People', value: r.people, color: BrandColors.navy),
-              ServiceStat(label: 'Members', value: r.members, color: BrandColors.green),
-              ServiceStat(label: 'Non-members', value: r.nonMembers, color: brand.highlight),
+              ServiceStat(
+                  label: 'Places booked',
+                  value: r.bookings,
+                  color: BrandColors.blue,
+                  onTap: () => details(_PlacesBookedDetails(r: r, venueId: venueId, openMember: openMember))),
+              ServiceStat(
+                  label: 'People',
+                  value: r.people,
+                  color: BrandColors.navy,
+                  onTap: () => details(_PeopleDetails(r: r, venueId: venueId, openMember: openMember))),
+              ServiceStat(
+                  label: 'Members',
+                  value: r.members,
+                  color: BrandColors.green,
+                  onTap: () => details(_ClassMembersDetails(r: r, venueId: venueId, openMember: openMember))),
+              ServiceStat(
+                  label: 'Non-members',
+                  value: r.nonMembers,
+                  color: brand.highlight,
+                  onTap: () => details(_NonMembersDetails(r: r, venueId: venueId, canRegister: widget.canRegister))),
             ]),
             Padding(
               padding: const EdgeInsets.only(top: 10, left: 2),

@@ -13,6 +13,7 @@ import '../shell/gym_navigation.dart' show answersJoinRequests;
 import '../widgets/follow_up_widgets.dart';
 import '../widgets/gym_type.dart';
 import '../widgets/gym_widgets.dart';
+import '../widgets/receipt_view.dart' show showReceipt;
 
 part 'dashboard_details.dart';
 
@@ -249,12 +250,43 @@ class _ConsoleState extends ConsumerState<_Console> {
         ? null
         : _TodoCard(todos: todos, columns: width >= 1100 ? 3 : (phone ? 1 : 2));
 
+    // Each card and each figure on the band is the summary; a tap shows all
+    // that's behind it.
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+    final remind = access.can(GymPermission.members);
+    void openActive() =>
+        details(_ActiveDetails(health: health, members: lists[DeskList.all]!, today: today, venueId: _id, gymName: venue.name));
+    void openCheckIns() => details(_CheckInsDetails(
+          checkIns: checkIns,
+          days: visits,
+          todayCount: dash.checkInsToday,
+          today: today,
+          venueId: _id,
+          canCheckIn: access.can(GymPermission.checkIn),
+        ));
+    void openJoined() => details(
+        _JoinedDetails(members: lists[DeskList.all]!, joined: lists[DeskList.joined]!, today: today, venueId: _id, gymName: venue.name));
+    void openEnding() => details(_EndingDetails(
+          expiring: lists[DeskList.expiring]!,
+          expired: lists[DeskList.expired]!,
+          today: today,
+          venueId: _id,
+          gymName: venue.name,
+          remind: remind,
+        ));
+
     // The band: money for those who see income, the door for the desk.
-    final pulse = memberships?.valueOrNull == null
+    final sold = memberships?.valueOrNull == null
+        ? null
+        : [
+            ...memberships!.valueOrNull!.where((p) => p.moduleKey == gymModuleKey),
+            ...(counter ?? const <Payment>[]).where((p) => p.moduleKey == _counterModuleKey),
+          ];
+    final pulse = sold == null
         ? null
         : salesPulse(
-            memberships: memberships!.valueOrNull!.where((p) => p.moduleKey == gymModuleKey),
-            counter: (counter ?? const <Payment>[]).where((p) => p.moduleKey == _counterModuleKey),
+            memberships: sold.where((p) => p.moduleKey == gymModuleKey),
+            counter: sold.where((p) => p.moduleKey == _counterModuleKey),
             today: today,
           );
     final Widget band = income
@@ -264,6 +296,8 @@ class _ConsoleState extends ConsumerState<_Console> {
             counterOn: counterOn,
             wide: width >= 900,
             onIncome: () => context.push(GymRoutes.incomeFor(_id)),
+            onSpan: (span) => details(
+                _SalesDetails(span: span, pulse: pulse!, payments: sold!, counterOn: counterOn, today: today, venueId: _id)),
           )
         : _DoorBand(
             checkInsToday: dash.checkInsToday,
@@ -271,14 +305,15 @@ class _ConsoleState extends ConsumerState<_Console> {
             joined: lists[DeskList.joined]!.length,
             days: visits,
             wide: width >= 900,
+            onCheckIns: openCheckIns,
+            onActive: openActive,
+            onEnding: openEnding,
+            onJoined: openJoined,
           );
 
     // The members at a glance, under the money (the desk's band has them).
     final joined = lists[DeskList.joined]!.length;
     final week = visits.fold<int>(0, (s, p) => s + p.amount);
-    // Each card is the summary; a tap shows all that's behind it.
-    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
-    final remind = access.can(GymPermission.members);
     final kpis = !income
         ? null
         : ConsoleCells(
@@ -292,8 +327,7 @@ class _ConsoleState extends ConsumerState<_Console> {
                 count: health.active,
                 label: 'Active members',
                 note: 'of ${health.total} registered',
-                onTap: () => details(
-                    _ActiveDetails(health: health, members: lists[DeskList.all]!, today: today, venueId: _id, gymName: venue.name)),
+                onTap: openActive,
               ),
               ConsoleKpi(
                 icon: Icons.qr_code_scanner_rounded,
@@ -303,14 +337,7 @@ class _ConsoleState extends ConsumerState<_Console> {
                 label: 'Check-ins today',
                 note: '$week in the last 7 days',
                 trailing: week == 0 ? null : ConsoleSparkline(values: [for (final p in visits) p.amount], color: BrandColors.blue),
-                onTap: () => details(_CheckInsDetails(
-                  checkIns: checkIns,
-                  days: visits,
-                  todayCount: dash.checkInsToday,
-                  today: today,
-                  venueId: _id,
-                  canCheckIn: access.can(GymPermission.checkIn),
-                )),
+                onTap: openCheckIns,
               ),
               ConsoleKpi(
                 icon: Icons.person_add_alt_1_rounded,
@@ -319,13 +346,7 @@ class _ConsoleState extends ConsumerState<_Console> {
                 count: joined,
                 label: 'Joined this month',
                 note: 'new members since ${formatShortDate(DateTime(today.year, today.month))}',
-                onTap: () => details(_JoinedDetails(
-                  members: lists[DeskList.all]!,
-                  joined: lists[DeskList.joined]!,
-                  today: today,
-                  venueId: _id,
-                  gymName: venue.name,
-                )),
+                onTap: openJoined,
               ),
               ConsoleKpi(
                 icon: Icons.alarm_rounded,
@@ -334,14 +355,7 @@ class _ConsoleState extends ConsumerState<_Console> {
                 count: health.endingThisWeek,
                 label: 'Ending this week',
                 note: health.endingThisWeek == 0 ? 'Nothing ending soon' : 'Remind them to renew',
-                onTap: () => details(_EndingDetails(
-                  expiring: lists[DeskList.expiring]!,
-                  expired: lists[DeskList.expired]!,
-                  today: today,
-                  venueId: _id,
-                  gymName: venue.name,
-                  remind: remind,
-                )),
+                onTap: openEnding,
               ),
             ],
           );
@@ -926,9 +940,39 @@ class _Band extends StatelessWidget {
           children: [
             Positioned(right: -70, top: -90, child: _Glow(size: 260, color: Colors.white.withValues(alpha: 0.06))),
             Positioned(left: -50, bottom: -110, child: _Glow(size: 220, color: brand.accent.withValues(alpha: 0.16))),
-            Padding(padding: const EdgeInsets.all(24), child: child),
+            Padding(padding: const EdgeInsets.all(24 - _bandTapPad), child: child),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Around each figure on the band: what its tap target adds.
+const _bandTapPad = 6.0;
+
+/// A figure on the band that opens what's behind it, lit softly on hover.
+/// Its padding ([_bandTapPad]) is taken off the band's and the gaps.
+class _BandTap extends StatelessWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+
+  const _BandTap({required this.onTap, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final inner = Padding(padding: const EdgeInsets.all(_bandTapPad), child: child);
+    if (onTap == null) return inner;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        hoverColor: Colors.white.withValues(alpha: 0.07),
+        highlightColor: Colors.white.withValues(alpha: 0.06),
+        splashColor: Colors.white.withValues(alpha: 0.12),
+        focusColor: Colors.white.withValues(alpha: 0.1),
+        child: inner,
       ),
     );
   }
@@ -1105,15 +1149,24 @@ class _BandBars extends StatelessWidget {
 
 /// What came in: today big (against yesterday), the last 7 days and the month
 /// (against the same days of last month), a week of bars, this month by
-/// source (memberships, the counter) and how people paid.
+/// source (memberships, the counter) and how people paid. Each opens what's
+/// behind it ([onSpan]).
 class _SalesBand extends StatelessWidget {
   final SalesPulse? pulse;
   final bool failed;
   final bool counterOn;
   final bool wide;
   final VoidCallback onIncome;
+  final ValueChanged<_SalesSpan> onSpan;
 
-  const _SalesBand({required this.pulse, required this.failed, required this.counterOn, required this.wide, required this.onIncome});
+  const _SalesBand({
+    required this.pulse,
+    required this.failed,
+    required this.counterOn,
+    required this.wide,
+    required this.onIncome,
+    required this.onSpan,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1123,8 +1176,9 @@ class _SalesBand extends StatelessWidget {
       // figure and, when wide, the week's bars, shimmering.
       final bone = Colors.white.withValues(alpha: 0.12);
       return _Band(
-        child: SizedBox(
-          height: 120,
+        child: Container(
+          height: 120 + _bandTapPad * 2,
+          padding: const EdgeInsets.all(_bandTapPad),
           child: Center(
             child: failed
                 ? Text("Couldn't load payments. Pull down to try again.", style: TextStyle(color: _onBandSoft))
@@ -1163,80 +1217,97 @@ class _SalesBand extends StatelessWidget {
       );
     }
     String nu(num v) => formatNu(v.round());
+    const gap = 28 - _bandTapPad * 2;
     final today = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _BandLabel('Sales today'),
-        const SizedBox(height: 6),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 6,
-          children: [
-            AnimatedCount(
-              value: p.today,
-              format: nu,
-              duration: Motion.of(context, Motion.count),
-              style: TextStyle(fontSize: wide ? 40 : 34, fontWeight: FontWeight.w800, color: _onBand, height: 1.05),
-            ),
-            if (p.dayChange != null)
-              _BandTrend(p.dayChange!, against: 'vs yesterday', tooltip: 'Against yesterday, ${nu(p.yesterday)}'),
-          ],
+        _BandTap(
+          onTap: () => onSpan(_SalesSpan.today),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _BandLabel('Sales today'),
+              const SizedBox(height: 6),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  AnimatedCount(
+                    value: p.today,
+                    format: nu,
+                    duration: Motion.of(context, Motion.count),
+                    style: TextStyle(fontSize: wide ? 40 : 34, fontWeight: FontWeight.w800, color: _onBand, height: 1.05),
+                  ),
+                  if (p.dayChange != null)
+                    _BandTrend(p.dayChange!, against: 'vs yesterday', tooltip: 'Against yesterday, ${nu(p.yesterday)}'),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                p.countToday == 0
+                    ? 'Nothing paid yet today'
+                    : '${p.countToday} payment${p.countToday == 1 ? '' : 's'} today · memberships${counterOn ? ' and the counter' : ''}',
+                style: TextStyle(fontSize: 13, color: _onBandSoft),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          p.countToday == 0
-              ? 'Nothing paid yet today'
-              : '${p.countToday} payment${p.countToday == 1 ? '' : 's'} today · memberships${counterOn ? ' and the counter' : ''}',
-          style: TextStyle(fontSize: 13, color: _onBandSoft),
-        ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 18 - _bandTapPad * 2),
         Wrap(
-          spacing: 28,
-          runSpacing: 14,
+          spacing: gap,
+          runSpacing: 14 - _bandTapPad * 2,
           children: [
-            _BandStat(label: 'Last 7 days', value: p.week, format: nu),
-            _BandStat(
-              label: 'This month',
-              value: p.month,
-              format: nu,
-              trend: p.monthChange == null
-                  ? null
-                  : _BandTrend(p.monthChange!, against: 'vs last month', tooltip: 'Against the same days last month'),
+            _BandTap(onTap: () => onSpan(_SalesSpan.week), child: _BandStat(label: 'Last 7 days', value: p.week, format: nu)),
+            _BandTap(
+              onTap: () => onSpan(_SalesSpan.month),
+              child: _BandStat(
+                label: 'This month',
+                value: p.month,
+                format: nu,
+                trend: p.monthChange == null
+                    ? null
+                    : _BandTrend(p.monthChange!, against: 'vs last month', tooltip: 'Against the same days last month'),
+              ),
             ),
           ],
         ),
       ],
     );
-    final bars = _BandBars(title: 'The last 7 days', points: p.days, format: formatNu, short: compactNu);
-    final split = _BandSplit(pulse: p, counterOn: counterOn, onIncome: onIncome);
+    final bars = _BandTap(
+      onTap: () => onSpan(_SalesSpan.week),
+      child: _BandBars(title: 'The last 7 days', points: p.days, format: formatNu, short: compactNu),
+    );
+    final split = _BandSplit(pulse: p, counterOn: counterOn, onIncome: onIncome, onMonth: () => onSpan(_SalesSpan.month));
     return _Band(
       child: wide
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(flex: 5, child: today),
-                const SizedBox(width: 28),
+                const SizedBox(width: gap),
                 Expanded(flex: 4, child: bars),
-                const SizedBox(width: 28),
+                const SizedBox(width: gap),
                 Expanded(flex: 4, child: split),
               ],
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [today, const SizedBox(height: 22), bars, const SizedBox(height: 22), split],
+              children: [today, const SizedBox(height: 22 - _bandTapPad * 2), bars, const SizedBox(height: 22 - _bandTapPad * 2), split],
             ),
     );
   }
 }
 
-/// This month by source and by how people paid, and the way to every payment.
+/// This month by source and by how people paid (a tap: the month's details,
+/// [onMonth]), and the way to every payment.
 class _BandSplit extends StatelessWidget {
   final SalesPulse pulse;
   final bool counterOn;
   final VoidCallback onIncome;
+  final VoidCallback onMonth;
 
-  const _BandSplit({required this.pulse, required this.counterOn, required this.onIncome});
+  const _BandSplit({required this.pulse, required this.counterOn, required this.onIncome, required this.onMonth});
 
   @override
   Widget build(BuildContext context) {
@@ -1271,35 +1342,46 @@ class _BandSplit extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _BandLabel('This month by source'),
-        source('Memberships', pulse.membershipsMonth),
-        if (counterOn) source('Counter sales', pulse.counterMonth),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final m in PaymentMethod.values)
-              if ((pulse.monthByMethod[m] ?? 0) > 0)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text('${m.label} · ${formatNu(pulse.monthByMethod[m]!)}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _onBand)),
-                ),
-          ],
+        _BandTap(
+          onTap: onMonth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _BandLabel('This month by source'),
+              source('Memberships', pulse.membershipsMonth),
+              if (counterOn) source('Counter sales', pulse.counterMonth),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final m in PaymentMethod.values)
+                    if ((pulse.monthByMethod[m] ?? 0) > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text('${m.label} · ${formatNu(pulse.monthByMethod[m]!)}',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _onBand)),
+                      ),
+                ],
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: onIncome,
-            style: TextButton.styleFrom(foregroundColor: _onBand, padding: EdgeInsets.zero),
-            icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-            label: const Text('Payments & income'),
+        const SizedBox(height: 8 - _bandTapPad),
+        Padding(
+          padding: const EdgeInsets.only(left: _bandTapPad),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: onIncome,
+              style: TextButton.styleFrom(foregroundColor: _onBand, padding: EdgeInsets.zero),
+              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+              label: const Text('Payments & income'),
+            ),
           ),
         ),
       ],
@@ -1308,51 +1390,83 @@ class _BandSplit extends StatelessWidget {
 }
 
 /// For the front desk (no income): the day at the door, members active, ending
-/// this week and new this month, and a week of check-ins.
+/// this week and new this month, and a week of check-ins; each opens the same
+/// details as its card does for the owner.
 class _DoorBand extends StatelessWidget {
   final int checkInsToday;
   final MemberHealth health;
   final int joined;
   final List<RevenuePoint> days;
   final bool wide;
+  final VoidCallback onCheckIns;
+  final VoidCallback onActive;
+  final VoidCallback onEnding;
+  final VoidCallback onJoined;
 
-  const _DoorBand({required this.checkInsToday, required this.health, required this.joined, required this.days, required this.wide});
+  const _DoorBand({
+    required this.checkInsToday,
+    required this.health,
+    required this.joined,
+    required this.days,
+    required this.wide,
+    required this.onCheckIns,
+    required this.onActive,
+    required this.onEnding,
+    required this.onJoined,
+  });
 
   @override
   Widget build(BuildContext context) {
+    const gap = 28 - _bandTapPad * 2;
     final today = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _BandLabel('Today at the door'),
-        const SizedBox(height: 6),
-        AnimatedCount(
-          value: checkInsToday,
-          format: AnimatedCount.whole,
-          duration: Motion.of(context, Motion.count),
-          style: TextStyle(fontSize: wide ? 40 : 34, fontWeight: FontWeight.w800, color: _onBand, height: 1.05),
+        _BandTap(
+          onTap: onCheckIns,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _BandLabel('Today at the door'),
+              const SizedBox(height: 6),
+              AnimatedCount(
+                value: checkInsToday,
+                format: AnimatedCount.whole,
+                duration: Motion.of(context, Motion.count),
+                style: TextStyle(fontSize: wide ? 40 : 34, fontWeight: FontWeight.w800, color: _onBand, height: 1.05),
+              ),
+              Text(checkInsToday == 1 ? 'check-in since midnight' : 'check-ins since midnight',
+                  style: TextStyle(fontSize: 13, color: _onBandSoft)),
+            ],
+          ),
         ),
-        Text(checkInsToday == 1 ? 'check-in since midnight' : 'check-ins since midnight',
-            style: TextStyle(fontSize: 13, color: _onBandSoft)),
-        const SizedBox(height: 18),
+        const SizedBox(height: 18 - _bandTapPad * 2),
         Wrap(
-          spacing: 28,
-          runSpacing: 14,
+          spacing: gap,
+          runSpacing: 14 - _bandTapPad * 2,
           children: [
-            _BandStat(label: 'Active members', value: health.active, format: AnimatedCount.whole),
-            _BandStat(label: 'Ending this week', value: health.endingThisWeek, format: AnimatedCount.whole),
-            _BandStat(label: 'New this month', value: joined, format: AnimatedCount.whole),
+            _BandTap(onTap: onActive, child: _BandStat(label: 'Active members', value: health.active, format: AnimatedCount.whole)),
+            _BandTap(
+                onTap: onEnding,
+                child: _BandStat(label: 'Ending this week', value: health.endingThisWeek, format: AnimatedCount.whole)),
+            _BandTap(onTap: onJoined, child: _BandStat(label: 'New this month', value: joined, format: AnimatedCount.whole)),
           ],
         ),
       ],
     );
-    final bars = _BandBars(title: 'Check-ins, the last 7 days', points: days, format: (v) => '$v', short: (v) => '$v');
+    final bars = _BandTap(
+      onTap: onCheckIns,
+      child: _BandBars(title: 'Check-ins, the last 7 days', points: days, format: (v) => '$v', short: (v) => '$v'),
+    );
     return _Band(
       child: wide
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [Expanded(flex: 5, child: today), const SizedBox(width: 28), Expanded(flex: 4, child: bars)],
+              children: [Expanded(flex: 5, child: today), const SizedBox(width: gap), Expanded(flex: 4, child: bars)],
             )
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [today, const SizedBox(height: 22), bars]),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [today, const SizedBox(height: 22 - _bandTapPad * 2), bars],
+            ),
     );
   }
 }

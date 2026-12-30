@@ -3091,7 +3091,7 @@ class _HeroPillButtonState extends State<HeroPillButton> {
 }
 
 /// A number at a glance: what it is, its colour and icon, and a word on it.
-typedef GymStat = ({IconData icon, Color color, int value, String label, String note});
+typedef GymStat = ({IconData icon, Color color, int value, String label, String note, VoidCallback? onTap});
 
 /// Numbers at a glance, each on its own tile with a coloured icon and a
 /// soft light of its colour, counting up as they arrive one after another;
@@ -3160,9 +3160,13 @@ class _StatTileState extends State<_StatTile> {
     final s = widget.stat;
     final color = themeTone(context, s.color);
     final hover = _hover && !reduceMotion(context);
+    // With onTap the tile opens what's behind its number.
+    Widget tappable(Widget child) =>
+        s.onTap == null ? child : Material(type: MaterialType.transparency, child: InkWell(onTap: s.onTap, child: child));
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
+      cursor: s.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
       child: AnimatedContainer(
         duration: Motion.hover,
         curve: Motion.ease,
@@ -3174,7 +3178,7 @@ class _StatTileState extends State<_StatTile> {
           border: Border.all(color: hover ? color.withValues(alpha: 0.35) : brand.glassBorder),
           boxShadow: hover ? _shadow(brand, light: 0.12, dark: 0.4, blur: 32, dy: 14) : _shadow(brand, light: 0.06, blur: 24, dy: 10),
         ),
-        child: Stack(
+        child: tappable(Stack(
           children: [
             Positioned(
               right: -40,
@@ -3242,7 +3246,7 @@ class _StatTileState extends State<_StatTile> {
               ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }

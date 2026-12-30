@@ -572,3 +572,47 @@ class _MethodDetails extends StatelessWidget {
     );
   }
 }
+
+/// The Overview's Income this month: the membership payments of this month
+/// (as the figure counts them), in Income's Received details, read as they
+/// open; [onOpen] shows a payment's receipt once they've closed.
+class GymIncomeThisMonthDetails extends ConsumerWidget {
+  final String venueId;
+  final void Function(Payment) onOpen;
+
+  const GymIncomeThisMonthDetails({super.key, required this.venueId, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = BhutanTime.today();
+    final month = DateTime(today.year, today.month);
+    final payments = ref
+        .watch(venuePaymentsProvider((
+          venueId: venueId,
+          moduleKey: gymModuleKey,
+          from: bhutanMidnightUtc(month),
+          to: bhutanMidnightUtc(DateTime(month.year, month.month + 1)),
+        )))
+        .valueOrNull;
+    if (payments == null) {
+      return DetailsDialog(
+        icon: Icons.account_balance_wallet_rounded,
+        color: BrandColors.orange,
+        title: 'Received',
+        subtitle: formatMonth(month),
+        children: const [Padding(padding: EdgeInsets.only(top: 8), child: LoadingSkeleton.rows())],
+      );
+    }
+    final paid = [...payments.where((p) => p.isCompleted)]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return _ReceivedDetails(
+      payments: paid,
+      period: formatMonth(month),
+      kind: _IncomePeriod.monthly,
+      from: month,
+      to: today,
+      venueId: venueId,
+      change: null,
+      onOpen: onOpen,
+    );
+  }
+}

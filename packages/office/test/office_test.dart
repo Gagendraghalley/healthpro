@@ -341,6 +341,33 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets("the Overview's Office card: each number opens the page's details", (tester) async {
+      await show(
+          tester,
+          const Scaffold(
+            body: SingleChildScrollView(
+              padding: EdgeInsets.all(16),
+              child: OfficeOverviewCard(name: 'Office', description: 'The office', icon: Icons.business_center_outlined, color: BrandColors.blue),
+            ),
+          ),
+          const Size(1440, 1000));
+      expect(tester.takeException(), isNull, reason: 'the card');
+      for (final (number, title, shows) in [
+        ('In the bank', 'In the bank', ['Bank of Bhutan']),
+        ('Staff', 'Working here', ['Kinley Wangmo']),
+      ]) {
+        await tester.tap(find.widgetWithText(ServiceStat, number));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsOneWidget, reason: number);
+        for (final text in [title, ...shows]) {
+          expect(find.descendant(of: find.byType(DetailsDialog), matching: find.textContaining(text)), findsWidgets, reason: '$number: $text');
+        }
+        expect(tester.takeException(), isNull, reason: number);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+      }
+    });
+
     for (final (name, size) in [('computer', const Size(1440, 1000)), ('phone', const Size(390, 2000))]) {
       // A tall phone: every row is built, so its rows can be read and tapped.
       for (final dark in [false, true]) {

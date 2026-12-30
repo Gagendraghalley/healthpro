@@ -616,8 +616,11 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   a Jump to dzongkhag or finding them (Near me / Use my location) scrolls straight down to that area's map
   (Organisations near you). Then, as wide as the search, a frosted
   row of real counts, big even-width figures counting up (Verified places only, organisations, dzongkhags, kinds of service; only counts above 1, and the
-  row only once all three are, so a new site never shows a row of ones; two by two on a phone), each with a tooltip: Organisations opens every place, Dzongkhags the area
-  picker, Kinds of service scrolls to the services. And the photo (`assets/welcome/calm.jpg`) in a circle with a
+  row only once all three are, so a new site never shows a row of ones; two by two on a phone), each with a tooltip,
+  each opening its details (`welcome_stats.dart`, only what the page shows anyway): Verified (how a place comes to be
+  here, the newest), Organisations (by kind, every one A to Z, each to its page; button: every place), Dzongkhags
+  (places and areas in each, a tap to its map; button: the area picker), Kinds of service (each and where, a tap to
+  Find services for it; button: scroll to the services). And the photo (`assets/welcome/calm.jpg`) in a circle with a
   blue-and-gold ring, a gold orbit with two beads and blue dots (the user's call: no gold waves or grey arcs), on a
   soft blue and gold glow; no second, smaller photo beside it (the user's call). Nothing covers the photo.
   **Explore our services**: six leaning photo cards (kinds with places first, then Coming soon ones, each in the team's
@@ -816,6 +819,9 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   picks up that membership once the email is confirmed.
 - **My services** (`/gyms/my`): a card for every place joined (type icon and colour, package standing); tap one for
   the full place beside your membership (package, days left, member code, trainer). Paused: "Paused until …".
+  On My dashboard the four numbers open their details: My services (each place and where it stands, requests to join,
+  declined ones), Active packages (what's left of each), Days left (the package that ends first, what you paid for it;
+  Renew), Visits in 7 days (day by day, by place, every visit). A place's row opens it.
 - **Pay online**: package and months → scan the gym's bank QR → pay → enter the journal number (JRN). The gym confirms
   (package starts) or marks Not found. Check: one payment waits at a time; a JRN is refused a second time at a gym.
 - **Receipts**: last 10, to print or share.
@@ -840,6 +846,9 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   "Not available", never the other gym's name.
 - **Attendance**: the desk scans your QR or taps Mark arrived; one record per gym per day ("Already marked today").
   You see all gyms; each gym sees only its own.
+- **My training**: the four numbers open their details: Active services (where you train, your times and members
+  there; waiting and not active), Attendance days (the last 30 days, how often you came for each weekly time, every
+  arrival), Current members (each one, since when, by place), Pending requests (waiting, and not verified with the note).
 - **My members**: each member you train (package, latest weight, plans); record measurements, set goals, give workout
   or diet plans (shared food list), start from or save gym templates, **Draft with AI** (10 a day). Told about new
   members, trainer changes, and a member's weight not moving toward the goal for 3 weeks.
@@ -852,11 +861,14 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
   page (being verified, packages ending in 3 days, requests to join, payments to confirm, enquiries due, members with
   no package; "You're all caught up" when none; a new service's checklist instead); a deep band with the money for
   those with `venue.income` (sales today "vs yesterday", the last 7 days, this month "vs last month" (same days), a
-  week of bars with their amounts, this month by source: memberships and the counter, and by payment method), then
+  week of bars with their amounts, this month by source: memberships and the counter, and by payment method; each
+  figure opens its span, today, the 7 days or the month: the total against before, the days as bars, by source, how
+  people paid and every payment, a membership one opening its receipt), then
   four tiles (Active members, Check-ins today, Joined this month, Ending this week), each opening its details
   (where members stand and every active one; 7 days of check-ins, today by hour, most visits; 6 months of joins and
   who joined; ending day by day and who to remind, with WhatsApp); or for the desk the day at the
-  door (check-ins today, active, ending this week, new this month); **Members**: lists Expiring soon (30 days), Expired, New this month, All, found by name, phone or member code, each
+  door (check-ins today, active, ending this week, new this month; each opens the same details as those tiles);
+  **Members**: lists Expiring soon (30 days), Expired, New this month, All, found by name, phone or member code, each
   row to the member's page (renew there) with a WhatsApp renewal reminder; Membership health (paid up, ending this
   week, ended, no package); packages sold this month (takings only with `venue.income`); check-ins over the week;
   birthdays in the next 7 days (WhatsApp wish on the day); Latest sales (memberships and the counter, refunds struck
@@ -869,8 +881,10 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 - **Check-in**: camera, USB scanner or the 6-character member code. Checked in (a `SuccessBurst` on its line): photo,
   days left, medical notes. Not
   checked in: the reason and a Renew button. Paused members refused. Not a member here yet: **Add to this gym**. A
-  verified trainer's QR records **Trainer arrived**. Check: an ended package is refused; one ending today is let in;
-  a waiting online payment shows here.
+  verified trainer's QR records **Trainer arrived**. The two numbers open their details: Check-ins today (hour by hour,
+  anyone scanned more than once, every check-in) and Members today (whose package ends within 7 days, to remind while
+  they're here; the packages they're on; everyone, each opening their page). Check: an ended package is refused; one
+  ending today is let in; a waiting online payment shows here.
 - **Register member**: name, phone, email, dzongkhag/gewog/village, occupation, emergency contact, blood group, date
   of birth, date of joining, medical issues; photo (webcam/camera, Retake, Upload); package, months (1–24), amount
   paid, offer or lower price with a reason. Expiry computed. After saving (the tick bursts in on their photo): QR card
@@ -881,14 +895,23 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 - **A member's page** (its top `MemberHero`, 22 Dec 2026): their photo in a ring of their standing's colour, name, member
   code and standing chips, Call / WhatsApp / Edit details / Delete member, a ring of the days their package has left
   (its share of the paid stretch; or paused, starts soon, ended, no package), and visits in the last 30 days, the last
-  visit and paid until, on a faint wash of that colour. Then: edit, New card, receipts, history, progress and plans, assign trainer, birthday wish, Renew,
+  visit and paid until, on a faint wash of that colour. Each of the three figures opens its details: Visits (the last
+  12 weeks, the days and times they come, every visit), Last visit (how long ago, the usual and longest gaps, the
+  latest days; Open Check-in), Paid until (what they paid and the discounts, every package with its receipt, pauses;
+  Renew or Sell a package). Then: edit, New card, receipts, history, progress and plans, assign trainer, birthday wish, Renew,
   Pause / Resume / Take back, Delete member. Each paid package: its receipt, and **Send invoice on WhatsApp** in one
   tap (the package invoice, paid, as a message to the member's phone).
 - **Requests**: Join requests (Add = filled form, saving approves; Decline with a note), Payments to confirm (Confirm or
   Not found; a confirmed one says so in the middle of the screen, `showSuccessMoment`), Enquiries & trials.
 - **Classes**: who's booked each day; book members in, take them out (not after the class), register a newcomer.
+  Registered: the four numbers open their details: Places booked (by class, by weekday, members' and non-members',
+  who books the most), People (members or not, new ones month by month, everyone), Members (the classes they book,
+  each opening their page for who has Members) and Non-members (the classes they book, each opening Register for who
+  registers). Check: a member's row opens their page; a non-member's opens Register with their name and phone.
 - **Trainers**: verify or don't (with a note); times here, days here in the last 30, recent arrivals, Mark arrived,
-  make inactive.
+  make inactive. A trainer's three numbers open their details: Days attended (the last 30 days, each weekly time and how
+  often they came for it, every arrival), Members (their members here now, read from `trainer_links`; each opens the
+  member's page for who has Members), Today (arrived or not, their times today, this week day by day).
 - **Service QR code**: print it; scanning opens the place's page to Ask to join.
 - **Reports & analytics**: new members, visits by day and hour, renewal rate, package mix, most regular members, a
   summary; Export to Excel. Each card at the top opens its details for the period: New members (week by week, the
@@ -899,7 +922,11 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 
 ### 7.6 Manager
 
-Everything the desk does, plus: **Memberships & packages** (make and price packages; members on each, times sold),
+Everything the desk does, plus: **Memberships & packages** (make and price packages; members on each, times sold;
+each card opens its details: On sale (on sale and hidden, each opening to edit), Members on a package (by package,
+whose ends this week, everyone covered today), Best seller (every package by times sold, its year month by month, its
+latest sales; Edit), Package sales (month by month, by package, discounts given, the latest sales); a member opens their
+page for who has Members),
 **Offers & discounts**, **Class timetable** (weekly classes and one-date changes), **Payments & income** (12 months, by
 method, every receipt, Excel; with Sales & counter on, counter sales too: Together in one book, or Memberships and
 Counter sales each on its own, the owner's choice kept for the organisation; each card opens its details: Received
@@ -948,7 +975,9 @@ Check: the desk sees no Office; a manager with only Attendance sees no pay.
 
 ### 7.8 Health Pro admin (menu → Administration)
 
-Admin home, Overview and Modules (each module and its numbers); **Users** (new user, team roles, turn off);
+Admin home, Overview and Modules (each module and its numbers; each number on a service card opens the same details
+as its page: the gym's Active members, Check-ins and Ending this week as on its Dashboard and Received this month as on
+Income; Office's In the bank and Working here; Sales' Sales and Takings for today); **Users** (new user, team roles, turn off);
 **Roles & permissions** (Health Pro-wide and "Whose roles"); **Organisations to verify**; **Master data**, a tab each for
 **Places** (dzongkhags, gewogs, villages), **Service types**, **Services offered**, **Organisations** (service type
 required; move venues) and **Organisation plans**, each tab shown only with its permission; **Services on/off**; **App errors** (page, count, last seen);
@@ -977,11 +1006,17 @@ database): a wrong one is voided with a reason and stays in the list, struck thr
 period (Month, Year, 12M, All) and an organisation to show alone; totals (received, Innovates 80%, developer 20%,
 organisations paid); income by month (12 months); the split; by organisation (payments, shares, paid until, and now:
 Paid up, Ends soon (14 days), Lapsed, Paid once, Not paid yet; tap one to show only it); by month; every payment (tap
-for its details and Void). Export to Excel gives every payment in the period, voided ones marked.
+for its details and Void). Export to Excel gives every payment in the period, voided ones marked. Each total opens
+its details: Received (month by month, how it was paid, for which plan, every payment), Innovates' and the developer's
+share (month by month, from which organisation, each payment's share), Organisations paid (how they stand today; each
+one shows only it on the page) or, with one shown, Paid until (its payments and the periods they cover).
 **Plans & invoices** (`/admin/billing`, `revenue.view`; changes `revenue.record`): every organisation with its plan
 (a plan, or a deal of its own; price, Free, or to agree; since; free until), until when it's paid (the latest end of
 what it paid for, voided payments aside, or its free time) and where it stands; Needs attention (ending within 14
-days, lapsed, not paid yet, or owing), All, On a plan, No plan; totals; every invoice. An organisation: Set/Change plan
+days, lapsed, not paid yet, or owing), All, On a plan, No plan; totals; every invoice. Each total opens its details: On a plan (by
+plan, how they stand, each one), Ending soon (the soonest first), Lapsed or not paid (each, with what's owed), Open
+invoices (who owes it, overdue first); an organisation's row opens it, an invoice's the invoice, and the filter the
+card used to set is the details' footer button. An organisation: Set/Change plan
 (or take it off its plan), New invoice, its invoices. **Invoices** are numbered INV-0001, 2, 3... without gaps; a new
 one fills in the plan, price, the next stretch from where it's paid until, the day it's due (Invoice details' days to
 pay), and who it's for (its first owner, their email, its first place's phone); one invoice per stretch. Send (or
@@ -1208,7 +1243,10 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   grey chip; the overview's bars are all one green. Receipts lists the sales by day (the day's sales
   and takings), as a table at a computer (receipt no., time, items, sold by, paid with, total). The Price list lists
   each category's items with their initials and prices. Cash drawer: open ones with a green light and their figures,
-  closed ones as a table (opened, closed, expected, counted, matches/short/over).
+  closed ones as a table (opened, closed, expected, counted, matches/short/over). The tiles open their details: on
+  Receipts (for the period and search) Sales, Taken and Discounts as on the overview, and Voided (why, who sold them,
+  each one); on Cash drawer Open now (each drawer, what it started with), Closed (week by week, who ran them, each
+  count), Short and Over (by person, the largest first).
 - **QR to pay**: the organisation's bank-issued QR image and account from Membership settings (`gym_settings`, read
   only; image in the public `gym-payment-qr` bucket) with the amount, for the customer to type into the bank app. The
   ticket's QR button shows the customer their bill and that QR. Without a QR set, it says where to add one.

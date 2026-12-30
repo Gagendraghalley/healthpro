@@ -18,6 +18,8 @@ import '../widgets/member_photo.dart';
 import 'payment_screens.dart';
 import '../widgets/trainer_widgets.dart';
 
+part 'check_in_details.dart';
+
 /// The front desk: scan a member's QR card (or type their member code). It
 /// works only when their package at this gym covers today; otherwise it says
 /// why, and opens their page to renew.
@@ -221,7 +223,11 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
             children: [
               Icon(Icons.keyboard_alt_outlined, color: context.brand.muted, size: 20),
               const SizedBox(width: 8),
-              Text('No card? Enter their member code or phone', style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+              // Wraps on a narrow phone rather than running past its edge.
+              Flexible(
+                child: Text('No card? Enter their member code or phone',
+                    style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -303,6 +309,8 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
               : const _Waiting(key: ValueKey('waiting')),
     );
     final visitors = list.map((c) => c.memberId).toSet().length;
+    // Each number is today's summary; a tap shows all that's behind it.
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
     final todayList = AsyncValueView<List<GymCheckIn>>(
       value: today,
       loading: const LoadingSkeleton.rows(),
@@ -356,9 +364,23 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
             const SizedBox(height: 16),
             Row(
               children: [
-                Expanded(child: _Stat(label: 'Check-ins today', value: list.length, color: BrandColors.green)),
+                Expanded(
+                  child: _Stat(
+                    label: 'Check-ins today',
+                    value: list.length,
+                    color: BrandColors.green,
+                    onTap: () => details(_CheckInsTodayDetails(checkIns: list, today: BhutanTime.today(), venueId: widget.venueId)),
+                  ),
+                ),
                 const SizedBox(width: 12),
-                Expanded(child: _Stat(label: 'Members today', value: visitors, color: BrandColors.blue)),
+                Expanded(
+                  child: _Stat(
+                    label: 'Members today',
+                    value: visitors,
+                    color: BrandColors.blue,
+                    onTap: () => details(_MembersTodayDetails(checkIns: list, today: BhutanTime.today(), venueId: widget.venueId)),
+                  ),
+                ),
               ],
             ),
             const SectionTitle('Today'),
@@ -370,16 +392,17 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
   }
 }
 
-/// A number for today, counting up.
+/// A number for today, counting up; a tap opens what's behind it.
 class _Stat extends StatelessWidget {
   final String label;
   final int value;
   final Color color;
+  final VoidCallback onTap;
 
-  const _Stat({required this.label, required this.value, required this.color});
+  const _Stat({required this.label, required this.value, required this.color, required this.onTap});
 
   @override
-  Widget build(BuildContext context) => ServiceStat(label: label, value: value, color: color);
+  Widget build(BuildContext context) => ServiceStat(label: label, value: value, color: color, onTap: onTap);
 }
 
 /// Before anyone is scanned: what to do.

@@ -11,10 +11,12 @@ import '../data/money.dart';
 import '../data/receipts.dart';
 import '../data/registered_member.dart';
 import '../gym_permissions.dart';
+import '../gym_routes.dart';
 import '../widgets/gym_widgets.dart';
 import '../widgets/receipt_view.dart';
 
 part 'income_details.dart';
+part 'plans_details.dart';
 
 // ─── Memberships & packages ───────────────────────────────────────────────
 
@@ -133,6 +135,9 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                   _Show.onSale => p.isActive,
                   _Show.hidden => !p.isActive,
                 });
+            // Each number is a summary; a tap shows all that's behind it.
+            void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+            final openMember = access.can(GymPermission.members);
             return RefreshIndicator(
               onRefresh: () async {
                 ref.invalidate(gymPlansProvider(query));
@@ -165,6 +170,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                           count: onSale.length,
                           label: 'On sale',
                           note: plans.length == onSale.length ? 'Every package' : '${plans.length - onSale.length} hidden',
+                          onTap: () => details(_OnSaleDetails(plans: plans, stats: stats, onEdit: _edit)),
                         ),
                         ConsoleKpi(
                           icon: Icons.groups_rounded,
@@ -173,6 +179,8 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                           count: activeTotal,
                           label: 'Members on a package',
                           note: 'Covered today',
+                          onTap: () => details(
+                              _OnPackageDetails(plans: plans, stats: stats, subs: subs, today: today, venueId: _id, openMember: openMember)),
                         ),
                         ConsoleKpi(
                           icon: Icons.workspace_premium_rounded,
@@ -180,6 +188,15 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                           value: best?.name ?? '—',
                           label: 'Best seller',
                           note: best == null ? 'Nothing sold yet' : '${stats[best.id]!.sold} sold',
+                          onTap: () => details(_BestSellerDetails(
+                              plans: plans,
+                              stats: stats,
+                              subs: subs,
+                              best: best,
+                              today: today,
+                              venueId: _id,
+                              openMember: openMember,
+                              onEdit: _edit)),
                         ),
                         ConsoleKpi(
                           icon: Icons.payments_rounded,
@@ -189,6 +206,8 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                           format: (v) => formatNu(v.round()),
                           label: 'Package sales',
                           note: 'Everything sold, at the price paid',
+                          onTap: () => details(
+                              _PackageSalesDetails(plans: plans, stats: stats, subs: subs, today: today, venueId: _id, openMember: openMember)),
                         ),
                       ]),
                     ),

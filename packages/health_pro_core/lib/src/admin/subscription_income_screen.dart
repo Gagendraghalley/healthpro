@@ -18,11 +18,14 @@ import '../widgets/art3d.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_kit.dart';
 import '../widgets/data_grid.dart';
+import '../widgets/details_dialog.dart';
 import '../widgets/export_button.dart';
 import '../widgets/feedback.dart';
 import '../widgets/motion.dart';
 import '../widgets/page_actions.dart';
 import '../widgets/searchable_dropdown.dart';
+
+part 'subscription_income_details.dart';
 
 /// Admin -> Subscription income ('revenue.view'): what organisations paid
 /// Health Pro for their plans, and how it is split, 80% Innovates and 20%
@@ -111,6 +114,10 @@ class _AdminSubscriptionIncomeScreenState extends ConsumerState<AdminSubscriptio
     String Function(num) countTo(int chetrum) => (v) => (v * 100).round() == chetrum ? money(chetrum) : formatNu(v.round());
     final ofThem = totals.amount == 0 ? null : (int share) => ' · ${(100 * share / totals.amount).toStringAsFixed(0)}%';
 
+    // Each number is a summary of the range; a tap shows all that's behind it.
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+    void openPayment(SubscriptionPayment p) => showSubscriptionPayment(context, p, canVoid: canRecord);
+    final range = chosen == null ? _range.title : '${chosen.name} · ${_range.title}';
     final kpis = [
       ConsoleKpi(
         icon: Icons.payments_rounded,
@@ -121,6 +128,7 @@ class _AdminSubscriptionIncomeScreenState extends ConsumerState<AdminSubscriptio
         label: 'Received',
         note: '${totals.count} ${totals.count == 1 ? 'payment' : 'payments'} ${_range.description}'
             '${totals.voided == 0 ? '' : ' (${totals.voided} voided)'}',
+        onTap: () => details(_ReceivedDetails(inRange: inRange, scoped: scoped, range: range, today: today, onOpen: openPayment)),
       ),
       ConsoleKpi(
         icon: Icons.business_rounded,
@@ -130,6 +138,8 @@ class _AdminSubscriptionIncomeScreenState extends ConsumerState<AdminSubscriptio
         format: countTo(totals.innovates),
         label: '${SubscriptionSplit.innovates} · ${SubscriptionSplit.innovatesPercent}%',
         note: "Innovates' share${ofThem?.call(totals.innovates) ?? ''}",
+        onTap: () => details(
+            _ShareDetails(innovates: true, inRange: inRange, scoped: scoped, range: range, today: today, onOpen: openPayment)),
       ),
       ConsoleKpi(
         icon: Icons.code_rounded,
@@ -139,6 +149,8 @@ class _AdminSubscriptionIncomeScreenState extends ConsumerState<AdminSubscriptio
         format: countTo(totals.developer),
         label: '${SubscriptionSplit.developer} · ${SubscriptionSplit.developerPercent}%',
         note: "The developer's share${ofThem?.call(totals.developer) ?? ''}",
+        onTap: () => details(
+            _ShareDetails(innovates: false, inRange: inRange, scoped: scoped, range: range, today: today, onOpen: openPayment)),
       ),
       if (chosen == null)
         ConsoleKpi(
@@ -148,6 +160,8 @@ class _AdminSubscriptionIncomeScreenState extends ConsumerState<AdminSubscriptio
           count: totals.organisations,
           label: 'Organisations paid',
           note: '$paidUp paid up today',
+          onTap: () => details(_OrganisationsPaidDetails(
+              organisations: byOrganisation, range: range, onShow: (o) => setState(() => _org = o.key))),
         )
       else
         ConsoleKpi(
@@ -156,6 +170,7 @@ class _AdminSubscriptionIncomeScreenState extends ConsumerState<AdminSubscriptio
           value: chosen.paidUntil == null ? '—' : formatDate(chosen.paidUntil!),
           label: 'Paid until',
           note: chosen.standing.label,
+          onTap: () => details(_PaidUntilDetails(organisation: chosen, payments: scoped, onOpen: openPayment)),
         ),
     ];
 

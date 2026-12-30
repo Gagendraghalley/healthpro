@@ -409,3 +409,253 @@ class _EndingDetails extends StatelessWidget {
     );
   }
 }
+
+// ─── The sales band ─────────────────────────────────────────────────────────
+
+/// A span on the sales band: today, the last 7 days, this month.
+enum _SalesSpan { today, week, month }
+
+/// What came in over a [span] of the sales band, memberships and the counter
+/// together: the total against before, the days as bars, by source and by how
+/// people paid, and every payment, latest first (a membership one opens its
+/// receipt). Completed payments count, as on the band; others are listed with
+/// what became of them.
+class _SalesDetails extends StatelessWidget {
+  final _SalesSpan span;
+  final SalesPulse pulse;
+
+  /// Memberships and the counter, from the 1st of last month to today.
+  final List<Payment> payments;
+  final bool counterOn;
+  final DateTime today;
+  final String venueId;
+
+  const _SalesDetails({
+    required this.span,
+    required this.pulse,
+    required this.payments,
+    required this.counterOn,
+    required this.today,
+    required this.venueId,
+  });
+
+  static DateTime _dayOf(Payment p) => BhutanTime.dateOnly(BhutanTime.toBhutan(p.createdAt));
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final green = themeTone(context, BrandColors.green);
+    final from = switch (span) {
+      _SalesSpan.today => today,
+      _SalesSpan.week => DateTime(today.year, today.month, today.day - 6),
+      _SalesSpan.month => DateTime(today.year, today.month),
+    };
+    final shown = [
+      for (final p in payments)
+        if (!_dayOf(p).isBefore(from) && !_dayOf(p).isAfter(today)) p,
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final paid = [for (final p in shown) if (p.isCompleted) p];
+    final total = paid.fold(0, (sum, p) => sum + p.amount);
+    final counter = paid.where((p) => p.moduleKey == _counterModuleKey).fold(0, (sum, p) => sum + p.amount);
+    final left = shown.length - paid.length;
+    final days = span == _SalesSpan.month
+        ? [
+            for (var d = from; !d.isAfter(today); d = DateTime(d.year, d.month, d.day + 1))
+              (date: d, amount: paid.where((p) => _dayOf(p) == d).fold(0, (sum, p) => sum + p.amount)),
+          ]
+        : [for (final p in pulse.days) (date: p.start, amount: p.amount)];
+    final (title, change, before, beforeLabel, against) = switch (span) {
+      _SalesSpan.today => ('Sales today', pulse.dayChange, pulse.yesterday, 'Yesterday', 'yesterday'),
+      _SalesSpan.week => ('The last 7 days', null, null, null, null),
+      _SalesSpan.month => ('This month', pulse.monthChange, pulse.lastMonthToDate, 'Same days last month', 'the same days last month'),
+    };
+    final pct = change == null ? null : (change * 100).round();
+    final where = counterOn || counter > 0 ? 'memberships and the counter' : 'memberships';
+    return DetailsDialog(
+      icon: Icons.payments_rounded,
+      color: BrandColors.green,
+      title: title,
+      subtitle: span == _SalesSpan.today
+          ? '${formatDate(today)} · $where'
+          : '${formatShortDate(from)} to ${formatShortDate(today)} · $where',
+      actions: [_OpenButton('Open Payments & income', GymRoutes.incomeFor(venueId))],
+      children: [
+        DetailFacts([
+          (formatNu(total), 'Taken'),
+          ('${paid.length}', paid.length == 1 ? 'Payment' : 'Payments'),
+          if (before != null)
+            (formatNu(before), beforeLabel!)
+          else
+            (formatNu((total / days.length).round()), 'A day, on average'),
+        ]),
+        if (pct != null)
+          DetailNote(
+            icon: pct == 0 ? Icons.trending_flat_rounded : (pct > 0 ? Icons.trending_up_rounded : Icons.trending_down_rounded),
+            text: pct == 0 ? 'Level with $against.' : '${pct > 0 ? 'Up' : 'Down'} ${pct.abs()}% on $against.',
+            color: pct == 0 ? brand.muted : (pct > 0 ? brand.success : brand.danger),
+          ),
+        if (left > 0)
+          DetailNote(
+            icon: Icons.info_outline_rounded,
+            text: '${detailCount(left, 'payment')} refunded or not completed: listed below, not counted.',
+            color: brand.muted,
+          ),
+        DetailHeading(span == _SalesSpan.month ? 'Day by day' : 'The last 7 days'),
+        DetailBars(
+          bars: [
+            for (final (i, d) in days.indexed)
+              (
+                label: span == _SalesSpan.month
+                    ? ((d.date.day - 1) % 7 == 0 || i == days.length - 1 ? '${d.date.day}' : '')
+                    : (i == days.length - 1 ? 'Today' : _shortDays[d.date.weekday - 1]),
+                tip: '${formatShortDate(d.date)}: ${formatNu(d.amount)}',
+                value: d.amount,
+              ),
+          ],
+          selected: days.length - 1,
+          color: green,
+          valueLabel: span == _SalesSpan.month ? null : compactNu,
+          empty: 'Nothing was paid in these days.',
+        ),
+        if (total > 0) ...[
+          if (counterOn || counter > 0) ...[
+            const DetailHeading('By source'),
+            DetailShare(
+              icon: Icons.card_membership_outlined,
+              label: 'Memberships',
+              value: formatNu(total - counter),
+              share: DetailShare.of(total - counter, total),
+              color: green,
+            ),
+            DetailShare(
+              icon: Icons.point_of_sale_rounded,
+              label: 'Counter sales',
+              value: formatNu(counter),
+              share: DetailShare.of(counter, total),
+              color: green,
+            ),
+          ],
+          const DetailHeading('How people paid'),
+          for (final (method, amount, n) in detailTotals(paid, (p) => p.method.label, (p) => p.amount))
+            DetailShare(
+              icon: Icons.account_balance_wallet_outlined,
+              label: method,
+              note: detailCount(n, 'payment'),
+              value: formatNu(amount),
+              share: DetailShare.of(amount, total),
+              color: green,
+            ),
+        ],
+        if (shown.isEmpty)
+          DetailEmpty(span == _SalesSpan.today ? 'Nothing paid yet today.' : 'Nothing was paid in these days.')
+        else ...[
+          const DetailHeading('Every payment', trailing: 'Latest first'),
+          DetailRows([for (final p in shown) _saleRow(context, p)]),
+        ],
+      ],
+    );
+  }
+
+  /// Who paid, when, for what and how; a membership payment opens its receipt
+  /// (the counter's are on its own pages).
+  Widget _saleRow(BuildContext context, Payment p) {
+    final brand = context.brand;
+    final counterSale = p.moduleKey == _counterModuleKey;
+    final day = _dayOf(p);
+    final name = (p.payerName ?? '').trim();
+    return DetailRow(
+      leading: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(color: brand.surfaceAlt, borderRadius: BorderRadius.circular(10)),
+        child: Icon(counterSale ? Icons.point_of_sale_rounded : Icons.card_membership_outlined, size: 18, color: brand.muted),
+      ),
+      title: name.isEmpty ? 'Walk-in' : name,
+      subtitle: [
+        day == today ? formatTime(p.createdAt) : '${formatShortDate(day)}, ${formatTime(p.createdAt)}',
+        counterSale ? 'Counter' : 'Membership',
+        if (p.receiptNo != null) 'Receipt ${p.receiptNo}',
+        p.method.label,
+      ].join(' · '),
+      value: formatNu(p.amount),
+      valueNote: p.isCompleted
+          ? (p.isOwed ? 'Owed' : null)
+          : '${p.status.substring(0, 1).toUpperCase()}${p.status.substring(1)}, not counted',
+      valueColor: p.isCompleted ? null : brand.muted,
+      onTap: counterSale ? null : () => showReceipt(context, p.id),
+    );
+  }
+}
+
+/// A number on the Overview's service card that opens the Dashboard's details.
+enum GymOverviewFigure { active, checkIns, ending }
+
+/// The Overview's figures open the same details as the Dashboard's cards,
+/// read as they open.
+class GymOverviewDetails extends ConsumerWidget {
+  final String venueId;
+  final String gymName;
+  final GymOverviewFigure figure;
+
+  /// Today's check-ins, as the card counts them.
+  final int checkInsToday;
+  final bool canCheckIn;
+
+  /// They may remind members (Members).
+  final bool remind;
+
+  const GymOverviewDetails({
+    super.key,
+    required this.venueId,
+    required this.gymName,
+    required this.figure,
+    required this.checkInsToday,
+    required this.canCheckIn,
+    required this.remind,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = BhutanTime.today();
+    final subs = ref.watch(gymSubscriptionsProvider(venueId)).valueOrNull;
+    final registered = ref.watch(gymMembersProvider(venueId)).valueOrNull;
+    final checkIns = ref.watch(gymRecentCheckInsProvider(venueId)).valueOrNull;
+    final ready = figure == GymOverviewFigure.checkIns ? checkIns != null : subs != null && registered != null;
+    if (!ready) {
+      final (icon, color, title) = switch (figure) {
+        GymOverviewFigure.active => (Icons.groups_rounded, BrandColors.green, 'Active members'),
+        GymOverviewFigure.checkIns => (Icons.qr_code_scanner_rounded, BrandColors.blue, 'Check-ins'),
+        GymOverviewFigure.ending => (Icons.alarm_rounded, BrandColors.amber, 'Ending soon'),
+      };
+      return DetailsDialog(
+        icon: icon,
+        color: color,
+        title: title,
+        subtitle: gymName,
+        children: const [Padding(padding: EdgeInsets.only(top: 8), child: LoadingSkeleton.rows())],
+      );
+    }
+    final members = deskMembers(registered ?? const [], subs ?? const [], today);
+    final lists = deskLists(members, today);
+    return switch (figure) {
+      GymOverviewFigure.active => _ActiveDetails(
+          health: memberHealth(members, today), members: lists[DeskList.all]!, today: today, venueId: venueId, gymName: gymName),
+      GymOverviewFigure.checkIns => _CheckInsDetails(
+          checkIns: checkIns!,
+          days: visitSeries(checkIns, today, RevenueRange.week),
+          todayCount: checkInsToday,
+          today: today,
+          venueId: venueId,
+          canCheckIn: canCheckIn,
+        ),
+      GymOverviewFigure.ending => _EndingDetails(
+          expiring: lists[DeskList.expiring]!,
+          expired: lists[DeskList.expired]!,
+          today: today,
+          venueId: venueId,
+          gymName: gymName,
+          remind: remind,
+        ),
+    };
+  }
+}

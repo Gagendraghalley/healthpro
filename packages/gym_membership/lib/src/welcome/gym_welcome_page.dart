@@ -21,6 +21,7 @@ import 'welcome_flair.dart';
 part 'welcome_map.dart';
 part 'welcome_places.dart';
 part 'welcome_polish.dart';
+part 'welcome_stats.dart';
 
 /// The landing page for visitors, in the user's design (docs/reference/
 /// system_design.png), in all the logo's colours: its navy for the frame, its
@@ -1519,34 +1520,50 @@ class _HeroWordsState extends ConsumerState<_HeroWords> {
 
     // What Health Pro has: real counts only, and only those that say
     // something: each more than one, the row shown only once three are (a
-    // row of ones would undersell it). Each one leads somewhere: every place,
-    // the areas, the services.
+    // row of ones would undersell it). Each is the summary: a tap opens all
+    // that's behind it, and from there on to every place, the areas, the
+    // services (welcome_stats.dart).
     final dzongkhags = {for (final v in venues) v.dzongkhag}.length;
     final kinds = {for (final v in venues) v.type}.length;
+    final places = ref.watch(_placesProvider);
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
     final counts = <Widget>[
       if (venues.length > 1)
-        _Stat(icon: Icons.groups_rounded, count: venues.length, bottom: 'Organisations', tip: 'See every one', onTap: everyPlace),
+        _Stat(
+          icon: Icons.groups_rounded,
+          count: venues.length,
+          bottom: 'Organisations',
+          tip: 'See them all',
+          onTap: () => details(_OrganisationsDetails(places: places, onEvery: everyPlace)),
+        ),
       if (dzongkhags > 1)
         _Stat(
           icon: Icons.place_rounded,
           count: dzongkhags,
           bottom: 'Dzongkhags',
           blue: true,
-          tip: 'Choose a dzongkhag or area',
-          onTap: _areas.open,
+          tip: 'Where the places are',
+          onTap: () => details(_DzongkhagsDetails(places: places, onArea: _choose, onAreas: _areas.open)),
         ),
       if (kinds > 1)
-        _Stat(icon: Icons.spa_rounded, count: kinds, bottom: 'Kinds of service', tip: 'Explore the services', onTap: widget.onExplore),
+        _Stat(
+          icon: Icons.spa_rounded,
+          count: kinds,
+          bottom: 'Kinds of service',
+          tip: 'What you can find',
+          onTap: () => details(_KindsDetails(places: places, onExplore: widget.onExplore)),
+        ),
     ];
     final stats = counts.length < 3
         ? const <Widget>[]
         : <Widget>[
-            const _Stat(
+            _Stat(
               icon: Icons.verified_user_rounded,
               top: 'Verified',
               bottom: 'places only',
               blue: true,
               tip: 'Every place is checked by the Health Pro team before it shows',
+              onTap: () => details(_VerifiedDetails(places: places, onEvery: everyPlace)),
             ),
             ...counts,
           ];

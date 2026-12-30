@@ -136,6 +136,36 @@ void main() {
     }
   });
 
+  testWidgets("Trainers: a trainer's three numbers open all that's behind them", (tester) async {
+    await show(tester, const GymTrainersScreen(venueId: 'g1'), size: const Size(390, 844), with_: [
+      ...overrides(),
+      gymTrainersProvider.overrideWith((ref, id) async => [gymTrainer()]),
+      gymTrainerMembersProvider.overrideWith((ref, q) async => [
+            (gymMemberId: 'm1', name: 'Meto Lhamo', code: 'ABC234', since: DateTime.utc(2026, 11, 1)),
+          ]),
+    ]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    Future<void> open(String number, List<String> shows) async {
+      await tester.ensureVisible(inDialog(find.text(number)).first);
+      await tester.tap(inDialog(find.text(number)).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(DetailsDialog), findsOneWidget, reason: number);
+      for (final text in shows) {
+        expect(find.descendant(of: find.byType(DetailsDialog), matching: find.text(text)), findsWidgets, reason: '$number: $text');
+      }
+      expect(tester.takeException(), isNull, reason: number);
+      await tester.tap(find.byTooltip('Close').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(DetailsDialog), findsNothing, reason: number);
+    }
+
+    await open('Days attended', ['THE LAST 30 DAYS', 'THEIR WEEKLY TIMES', 'Mon 11 am–12 pm', 'EVERY ARRIVAL']);
+    await open('Members', ['EVERY MEMBER', 'Meto Lhamo', 'ABC234']);
+    await open('Today', ['THIS WEEK', 'Their times today']);
+  });
+
   testWidgets('...one the gym added: so marked, with how to reach them, their times to change and arrival to mark',
       (tester) async {
     await show(tester, const GymTrainersScreen(venueId: 'g1'), size: const Size(1440, 1000), with_: [
@@ -256,6 +286,25 @@ void main() {
       expect(find.text('Meto Lhamo'), findsOneWidget);
       expect(tester.takeException(), isNull);
     }
+    // Each number opens all that's behind it.
+    Future<void> open(String number, List<String> shows) async {
+      await Scrollable.ensureVisible(tester.element(find.text(number)), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(number));
+      await tester.pumpAndSettle();
+      expect(find.byType(DetailsDialog), findsOneWidget, reason: number);
+      for (final text in shows) {
+        expect(inDialog(find.text(text)), findsWidgets, reason: '$number: $text');
+      }
+      expect(tester.takeException(), isNull, reason: number);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+    }
+
+    await open('Active services', ['WHERE YOU TRAIN', 'Zeta Gym', 'WAITING FOR THEM TO CHECK', 'Eta Gym']);
+    await open('Attendance days', ['THE LAST 30 DAYS', 'EVERY ARRIVAL']);
+    await open('Current members', ['EVERY MEMBER', 'Meto Lhamo']);
+    await open('Pending requests', ['WAITING', 'Eta Gym']);
   });
 
   testWidgets("not a trainer yet: they apply from a gym's page", (tester) async {

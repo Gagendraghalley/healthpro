@@ -7,6 +7,8 @@ import '../data/office_models.dart';
 import '../data/office_repository.dart';
 import '../office_permissions.dart';
 import '../office_routes.dart';
+import '../screens/bank_screens.dart' show officeInTheBankDetails;
+import '../screens/staff_screens.dart' show officeStaffDetails;
 
 /// Someone has an Office right here.
 bool hasOfficeRight(VenueAccess access) => OfficePermission.all.any(access.can);
@@ -152,6 +154,21 @@ class OfficeScope {
   bool get manyBranches => branches.length > 1;
 }
 
+/// The Office scope of [mine], among all the places the person works [all].
+OfficeScope officeScopeFor(MyVenue mine, List<MyVenue> all) {
+  final org = mine.venue.organisationId ?? mine.venue.id;
+  return OfficeScope(
+    access: mine.access,
+    organisationId: org,
+    organisationName: officeName(mine),
+    branches: [
+      mine.venue,
+      for (final v in all)
+        if (v.venue.id != mine.venue.id && (v.venue.organisationId ?? v.venue.id) == org) v.venue,
+    ],
+  );
+}
+
 /// An Office page only those with one of [permissions] (any Office right
 /// when empty) may open.
 class OfficePage extends ConsumerWidget {
@@ -182,19 +199,12 @@ class OfficePage extends ConsumerWidget {
             ),
           );
         }
-        final org = mine!.venue.organisationId ?? mine.venue.id;
-        final branches = [
-          mine.venue,
-          for (final v in all)
-            if (v.venue.id != mine.venue.id && (v.venue.organisationId ?? v.venue.id) == org) v.venue,
-        ];
         if (ref.read(rememberedOfficeVenueProvider) != venueId) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted) ref.read(rememberedOfficeVenueProvider.notifier).state = venueId;
           });
         }
-        return builder(
-            context, OfficeScope(access: access, organisationId: org, organisationName: officeName(mine), branches: branches));
+        return builder(context, officeScopeFor(mine!, all));
       },
     );
   }
@@ -252,6 +262,8 @@ class OfficeOverviewCard extends ConsumerWidget {
         ? ref.watch(employeesProvider(org)).valueOrNull
         : null;
     final today = BhutanTime.today();
+    // Each number is a summary; a tap opens the Office page's details.
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
     return ServiceCard(
       icon: icon,
       color: color,
@@ -267,8 +279,22 @@ class OfficeOverviewCard extends ConsumerWidget {
         ),
       ],
       child: ServiceStats(stats: [
-        if (bank != null) ServiceStat(label: 'In the bank', value: bank.total, format: (n) => formatBalance(n.round()), color: BrandColors.blue),
-        if (staff != null) ServiceStat(label: 'Staff', value: staff.where((e) => e.current(today)).length, color: BrandColors.green),
+        if (bank != null)
+          ServiceStat(
+            label: 'In the bank',
+            value: bank.total,
+            format: (n) => formatBalance(n.round()),
+            color: BrandColors.blue,
+            onTap: () => details(officeInTheBankDetails(balances: bank, onOpen: (a) => context.go(OfficeRoutes.bankBookFor(id, a.id)))),
+          ),
+        if (staff != null)
+          ServiceStat(
+            label: 'Staff',
+            value: staff.where((e) => e.current(today)).length,
+            color: BrandColors.green,
+            onTap: () => details(officeStaffDetails(
+                all: staff, today: today, scope: officeScopeFor(v, all), onOpen: (_) => context.go(OfficeRoutes.staffFor(id)))),
+          ),
       ]),
     );
   }

@@ -74,8 +74,11 @@ const fitness = ServiceCategory(id: 'fit', name: 'Fitness & Gyms', offerings: [
 
 /// [userId]: who is signed in (the remembered gym is forgotten on sign-out).
 /// [venues]: the places they run (by default [gym], with [role]).
-/// [rights]: what someone who isn't the owner was given.
-List<Override> overrides({String role = VenueRole.owner, String? userId = 'u1', List<MyVenue>? venues, Set<String> rights = const {}}) => [
+/// [rights]: what someone who isn't the owner was given. [todays]: today's
+/// check-ins, newest first (else those of [visits] from today).
+List<Override> overrides(
+        {String role = VenueRole.owner, String? userId = 'u1', List<MyVenue>? venues, Set<String> rights = const {}, List<GymCheckIn>? todays}) =>
+    [
       currentUserIdProvider.overrideWithValue(userId),
       venueAccessProvider.overrideWith((ref, id) async => VenueAccess(gym, role, permissions: rights)),
       myVenuesProvider.overrideWith((ref) async => venues ?? [MyVenue(gym, role, permissions: rights)]),
@@ -85,7 +88,7 @@ List<Override> overrides({String role = VenueRole.owner, String? userId = 'u1', 
       gymSubscriptionsProvider.overrideWith((ref, id) async => subs),
       gymMembersProvider.overrideWith((ref, id) async => const <GymMember>[]),
       gymCheckInsSinceProvider.overrideWith((ref, q) async => visits),
-      gymCheckInsTodayProvider.overrideWith((ref, id) async => visits.where((v) => v.id.contains('-0-')).toList()),
+      gymCheckInsTodayProvider.overrideWith((ref, id) async => todays ?? visits.where((v) => v.id.contains('-0-')).toList()),
       venuePaymentsProvider.overrideWith((ref, q) async => [
             for (var i = 0; i < 6; i++)
               Payment.fromJson({
@@ -265,6 +268,31 @@ void main() {
       await open('BANK TRANSFER', []);
       await open('CASH RECEIVED', ['HOUR BY HOUR', 'EACH ONE']);
     });
+
+    testWidgets("each Packages card opens all that's behind it ($name)", (tester) async {
+      await show(tester, const PlansScreen(venueId: 'g1'), size: size);
+      await tester.pumpAndSettle();
+      Future<void> open(String card, List<String> shows) async {
+        final tile = find.text(card).first;
+        await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsOneWidget, reason: card);
+        for (final text in shows) {
+          expect(find.descendant(of: find.byType(DetailsDialog), matching: find.text(text)), findsWidgets, reason: '$card: $text');
+        }
+        expect(tester.takeException(), isNull, reason: card);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsNothing, reason: card);
+      }
+
+      await open('ON SALE', ['HIDDEN', 'Old plan']);
+      await open('MEMBERS ON A PACKAGE', ['BY PACKAGE', 'EVERYONE COVERED TODAY']);
+      await open('BEST SELLER', ['EVERY PACKAGE, BY TIMES SOLD', 'ITS LATEST SALES']);
+      await open('PACKAGE SALES', ['MONTH BY MONTH', 'BY PACKAGE', 'THE LATEST SALES']);
+    });
   }
 
   testWidgets('Packages: how each is doing, from the memberships', (tester) async {
@@ -362,4 +390,33 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('Ready to scan'), findsOneWidget);
   });
+
+  for (final (name, size) in [('computer', const Size(1440, 1000)), ('phone', const Size(390, 844))]) {
+    testWidgets("Check-in: each number opens all that's behind it ($name)", (tester) async {
+      // a twice (a second scan?) and b once, newest first.
+      await show(tester, const CheckInScreen(venueId: 'g1'), size: size, with_: overrides(todays: [visit('a', 0, 18), visit('b', 0, 9), visit('a', 0, 7)]));
+      // The scan line sweeps for ever: pump, don't settle.
+      await tester.pump(const Duration(milliseconds: 500));
+      Future<void> open(String number, List<String> shows) async {
+        await Scrollable.ensureVisible(tester.element(find.text(number)), alignment: 0.5);
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text(number));
+        await tester.pump(const Duration(milliseconds: 600));
+        // Members today reads the packages as it opens.
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(DetailsDialog), findsOneWidget, reason: number);
+        for (final text in shows) {
+          expect(find.descendant(of: find.byType(DetailsDialog), matching: find.text(text)), findsWidgets, reason: '$number: $text');
+        }
+        expect(tester.takeException(), isNull, reason: number);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(find.byType(DetailsDialog), findsNothing, reason: number);
+      }
+
+      await open('Check-ins today', ['HOUR BY HOUR', 'CHECKED IN MORE THAN ONCE', '2 times', 'EVERY CHECK-IN TODAY']);
+      await open('Members today', ['THE PACKAGES THEY ARE ON', 'EVERYONE HERE TODAY', 'Member a']);
+    });
+  }
 }

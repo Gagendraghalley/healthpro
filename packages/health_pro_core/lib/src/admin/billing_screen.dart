@@ -20,11 +20,14 @@ import '../widgets/app_page.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_kit.dart';
 import '../widgets/data_grid.dart';
+import '../widgets/details_dialog.dart';
 import '../widgets/feedback.dart';
 import '../widgets/motion.dart';
 import '../widgets/page_actions.dart';
 import '../widgets/searchable_dropdown.dart';
 import 'subscription_income_screen.dart' show RecordSubscriptionPaymentDialog;
+
+part 'billing_details.dart';
 
 /// Admin -> Plans & invoices ('revenue.view'): the plan each organisation is
 /// on and where it stands (paid up, ending within 14 days, lapsed, not paid
@@ -120,6 +123,11 @@ class _AdminBillingScreenState extends ConsumerState<AdminBillingScreen> {
         ? invoices
         : [for (final i in invoices) if ('${i.number} ${i.organisationName}'.toLowerCase().contains(words)) i];
 
+    // Each number is a summary; a tap shows all that's behind it. The filter
+    // a card used to set is its details' footer button.
+    void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+    void openOrg(OrganisationBilling o) => _openOrganisation(context, o, canEdit);
+    void attention() => setState(() => _show = _Show.attention);
     final kpis = [
       ConsoleKpi(
         icon: Icons.workspace_premium_rounded,
@@ -128,7 +136,7 @@ class _AdminBillingScreenState extends ConsumerState<AdminBillingScreen> {
         count: onPlan.length,
         label: 'On a plan',
         note: '${orgs.length - onPlan.length} without one',
-        onTap: () => setState(() => _show = _Show.onPlan),
+        onTap: () => details(_OnPlanDetails(orgs: orgs, onOpen: openOrg, onShow: () => setState(() => _show = _Show.onPlan))),
       ),
       ConsoleKpi(
         icon: Icons.hourglass_bottom_rounded,
@@ -137,7 +145,7 @@ class _AdminBillingScreenState extends ConsumerState<AdminBillingScreen> {
         count: endsSoon,
         label: 'Ending soon',
         note: 'Within 14 days',
-        onTap: () => setState(() => _show = _Show.attention),
+        onTap: () => details(_EndingSoonDetails(orgs: orgs, onOpen: openOrg, onShow: attention)),
       ),
       ConsoleKpi(
         icon: Icons.error_outline_rounded,
@@ -146,7 +154,7 @@ class _AdminBillingScreenState extends ConsumerState<AdminBillingScreen> {
         count: lapsed + notPaid,
         label: 'Lapsed or not paid',
         note: '$lapsed lapsed, $notPaid not paid yet',
-        onTap: () => setState(() => _show = _Show.attention),
+        onTap: () => details(_LapsedDetails(orgs: orgs, onOpen: openOrg, onShow: attention)),
       ),
       ConsoleKpi(
         icon: Icons.receipt_long_rounded,
@@ -154,6 +162,7 @@ class _AdminBillingScreenState extends ConsumerState<AdminBillingScreen> {
         value: formatChetrum(owed),
         label: 'Open invoices',
         note: '${open.length} open${overdue == 0 ? '' : ', $overdue overdue'}',
+        onTap: () => details(_OpenInvoicesDetails(invoices: invoices, onOpen: (i) => showInvoice(context, i, canEdit: canEdit))),
       ),
     ];
 

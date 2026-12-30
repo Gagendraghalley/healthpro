@@ -100,23 +100,24 @@ class ServiceCard extends StatelessWidget {
   }
 }
 
-/// A number on a service's card: it counts up, its [label] under it.
+/// A number on a service's card: it counts up, its [label] under it. With
+/// [onTap] it lifts under the pointer and opens what's behind it.
 class ServiceStat extends StatelessWidget {
   final String label;
   final num value;
   final String Function(num)? format;
   final Color? color;
+  final VoidCallback? onTap;
 
-  const ServiceStat({super.key, required this.label, required this.value, this.format, this.color});
+  const ServiceStat({super.key, required this.label, required this.value, this.format, this.color, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     // A service's colour as the theme shows it (the old blue is the light theme's own green).
     final tint = color == null ? context.colors.tertiary : themeTone(context, color!);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: tint.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
-      child: Column(
+    const padding = EdgeInsets.symmetric(horizontal: 14, vertical: 12);
+    final decoration = BoxDecoration(color: tint.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14));
+    final body = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           FittedBox(
@@ -138,6 +139,20 @@ class ServiceStat extends StatelessWidget {
           const SizedBox(height: 2),
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: context.brand.muted, fontSize: 12.5)),
         ],
+      );
+    if (onTap == null) return Container(padding: padding, decoration: decoration, child: body);
+    return HoverLift(
+      radius: 14,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: decoration,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(padding: padding, child: body),
+          ),
+        ),
       ),
     );
   }

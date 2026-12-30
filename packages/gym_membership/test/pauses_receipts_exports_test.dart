@@ -283,4 +283,66 @@ void main() {
     expect(find.byTooltip('Receipt'), findsOneWidget);
     expect(find.text('Delete member'), findsOneWidget, reason: 'the owner can take them off the register');
   });
+
+  for (final (name, size) in [('computer', const Size(1440, 1200)), ('phone', const Size(390, 844))]) {
+    testWidgets("each figure under a member's header opens all that's behind it ($name)", (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final gym = Venue.fromJson({
+        'id': 'g1',
+        'type': gymVenueType,
+        'name': 'Peak Fitness',
+        'dzongkhag': 'Thimphu',
+        'verification_status': 'verified',
+        'created_at': '2026-11-01T00:00:00Z',
+      });
+      GymCheckIn visit(int daysAgo, int hour) => GymCheckIn(
+            id: 'v$daysAgo',
+            venueId: 'g1',
+            memberId: 'm1',
+            gymMemberId: 'm1',
+            memberName: 'Karma Wangmo',
+            checkedInAt: bhutanMidnightUtc(day(-daysAgo)).add(Duration(hours: hour)),
+          );
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          currentUserIdProvider.overrideWithValue('u1'),
+          venueAccessProvider.overrideWith((ref, id) async => VenueAccess(gym, VenueRole.owner)),
+          gymMemberProvider.overrideWith((ref, id) async => member),
+          gymSubscriptionsProvider.overrideWith((ref, id) async => [
+                sub('s1', -40, 19, paymentId: 'pay1'),
+                sub('s0', -70, -41, status: SubscriptionStatus.expired, paymentId: 'pay0'),
+              ]),
+          // Newest first, as the page reads them.
+          gymMemberCheckInsProvider.overrideWith((ref, id) async => [visit(0, 18), visit(2, 7), visit(9, 18), visit(40, 12)]),
+          gymMemberPausesProvider.overrideWith((ref, id) async => const <GymPause>[]),
+          gymMemberClaimsProvider.overrideWith((ref, id) async => const []),
+          gymVerifiedTrainersProvider.overrideWith((ref, id) async => const []),
+          memberTrainerProvider.overrideWith((ref, id) async => null),
+          unreadCountProvider.overrideWithValue(0),
+        ],
+        child: MaterialApp(theme: AppTheme.light, home: const GymMemberScreen(venueId: 'g1', memberId: 'm1')),
+      ));
+      await tester.pumpAndSettle();
+
+      Future<void> open(String figure, List<String> shows) async {
+        await tester.tap(find.text(figure));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsOneWidget, reason: figure);
+        for (final text in shows) {
+          expect(find.descendant(of: find.byType(DetailsDialog), matching: find.text(text)), findsWidgets, reason: '$figure: $text');
+        }
+        expect(tester.takeException(), isNull, reason: figure);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsNothing, reason: figure);
+      }
+
+      await open('Visits, 30 days', ['THE LAST 12 WEEKS', 'EVERY VISIT', '3']);
+      await open('Last visit', ['Today', 'THE LATEST DAYS THEY CAME', '2 days after']);
+      // Two packages bought, at Nu. 1,500 each; Renew from here too.
+      await open('Paid until', ['WHAT THEY HAVE PAID', 'EVERY PACKAGE', 'Nu. 3,000', 'Renew']);
+    });
+  }
 }

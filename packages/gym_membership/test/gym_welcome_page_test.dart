@@ -469,15 +469,50 @@ void main() {
         expect(find.text('Olakha'), findsOneWidget);
       });
 
-      testWidgets('the counts lead on: Dzongkhags opens the areas, Organisations every place', (tester) async {
+      /// Taps [count] under the search and checks its details hold [parts].
+      Future<void> openCount(WidgetTester tester, String count, String title, List<String> parts) async {
+        await tester.tap(find.text(count).first);
+        await settle(tester);
+        final dialog = find.byType(DetailsDialog);
+        expect(dialog, findsOneWidget, reason: count);
+        expect(find.descendant(of: dialog, matching: find.text(title)), findsWidgets, reason: '$count opens $title');
+        for (final part in parts) {
+          expect(find.descendant(of: dialog, matching: find.textContaining(part)), findsWidgets, reason: '$count shows $part');
+        }
+        expect(tester.takeException(), isNull, reason: count);
+      }
+
+      testWidgets("each count opens all that's behind it: Verified, then Organisations on to every place", (tester) async {
         await openRouted(tester);
         await tester.pump(const Duration(seconds: 2)); // counted up
-        await tester.tap(find.text('Dzongkhags'));
-        await tester.pump();
-        expect(find.text('All of Thimphu'), findsOneWidget);
-        await tester.tap(find.text('Organisations').first);
+        await openCount(tester, 'places only', 'Verified places only',
+            ['HOW A PLACE COMES TO BE HERE', 'only its own staff can see it', 'THE NEWEST ON HEALTH PRO', 'Alpha Gym']);
+        await tester.tap(find.byTooltip('Close'));
+        await settle(tester);
+        await openCount(tester, 'Organisations', 'Organisations',
+            ['BY KIND OF SERVICE', 'Swimming Pool', '3 places', 'EVERY ORGANISATION', 'Chhu Gym', 'Gym · Bondey, Paro']);
+        await tester.tap(find.text('See every one'));
         await settle(tester);
         expect(find.text('Places: all'), findsOneWidget);
+      });
+
+      testWidgets('Dzongkhags: the places in each and their areas, and on to the areas', (tester) async {
+        await openRouted(tester);
+        await tester.pump(const Duration(seconds: 2)); // counted up
+        await openCount(tester, 'Dzongkhags', 'Dzongkhags', ['PLACES IN EACH DZONGKHAG', 'Thimphu', 'Changzamtog, Olakha', 'Bondey']);
+        await tester.tap(find.text('Choose a dzongkhag or area'));
+        await settle(tester);
+        expect(find.byType(DetailsDialog), findsNothing);
+        expect(find.text('All of Thimphu'), findsOneWidget);
+      });
+
+      testWidgets('Kinds of service: each kind and where it is, a tap finding that kind', (tester) async {
+        await openRouted(tester);
+        await tester.pump(const Duration(seconds: 2)); // counted up
+        await openCount(tester, 'Kinds of service', 'Kinds of service', ['EACH KIND', 'Gym', 'In Thimphu, Paro', 'Swimming Pool']);
+        await tester.tap(find.descendant(of: find.byType(DetailsDialog), matching: find.text('Swimming Pool')));
+        await settle(tester);
+        expect(find.text('Places: swimming'), findsOneWidget);
       });
     });
 

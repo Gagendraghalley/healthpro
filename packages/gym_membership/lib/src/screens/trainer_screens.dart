@@ -9,9 +9,142 @@ import '../data/gym_repository.dart';
 import '../data/trainers.dart';
 import '../gym_routes.dart';
 import '../widgets/gym_public_widgets.dart';
+import '../widgets/trainer_details.dart';
 import '../widgets/trainer_widgets.dart';
 
 // ─── The trainer's own ──────────────────────────────────────────────────────
+
+/// A service as a row in the trainer's details: its name, where, and [subtitle].
+DetailRow _serviceRow(BuildContext context, MyTrainerGym g, {String? subtitle, String? value, String? valueNote, Color? valueColor}) => DetailRow(
+      leading: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(color: context.brand.surfaceAlt, borderRadius: BorderRadius.circular(10)),
+        child: Icon(Icons.storefront_outlined, size: 18, color: context.brand.muted),
+      ),
+      title: g.venueName,
+      subtitle: [if (g.place.trim().isNotEmpty) g.place.trim(), if (subtitle != null) subtitle].join(' · '),
+      value: value,
+      valueNote: valueNote,
+      valueColor: valueColor,
+    );
+
+/// Where the trainer trains: the services that verified them (their times
+/// and members there), and the rest by where they stand.
+class _MyServicesDetails extends StatelessWidget {
+  final List<MyTrainerGym> gyms;
+
+  const _MyServicesDetails({required this.gyms});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final active = gyms.where((g) => g.status == TrainerStatus.verified).toList();
+    final waiting = gyms.where((g) => g.status == TrainerStatus.pending).toList();
+    final rest = gyms.where((g) => g.status != TrainerStatus.verified && g.status != TrainerStatus.pending).toList();
+    final members = active.fold(0, (sum, g) => sum + g.members.length);
+    return DetailsDialog(
+      icon: Icons.fitness_center_rounded,
+      color: BrandColors.orange,
+      title: 'Active services',
+      subtitle: 'Where you train, and where you asked to',
+      children: [
+        DetailFacts([
+          ('${active.length}', active.length == 1 ? 'Verified service' : 'Verified services'),
+          ('${waiting.length}', 'Waiting'),
+          ('${rest.length}', 'Not active'),
+        ]),
+        if (active.isEmpty)
+          const DetailEmpty('No service has verified you yet.')
+        else ...[
+          const DetailHeading('Where you train', trailing: 'Your times · members'),
+          DetailRows([
+            for (final g in active)
+              _serviceRow(context, g,
+                  subtitle: g.slots.isEmpty ? 'No times set' : slotsText(g.slots),
+                  value: detailCount(g.members.length, 'member'),
+                  valueNote: '${trainerAttendanceDaysLast30(g.attendance, BhutanTime.today())} days in 30'),
+          ]),
+          if (members > 0 && active.length > 1) ...[
+            const DetailHeading('Your members, by service'),
+            for (final g in active.where((g) => g.members.isNotEmpty))
+              DetailShare(
+                icon: Icons.groups_rounded,
+                label: g.venueName,
+                value: '${g.members.length}',
+                share: DetailShare.of(g.members.length, members),
+                color: themeTone(context, BrandColors.green),
+              ),
+          ],
+        ],
+        if (waiting.isNotEmpty) ...[
+          const DetailHeading('Waiting for them to check'),
+          DetailRows([for (final g in waiting) _serviceRow(context, g, value: g.status.label, valueColor: brand.readable(brand.warning))]),
+        ],
+        if (rest.isNotEmpty) ...[
+          const DetailHeading('Not active'),
+          DetailRows([
+            for (final g in rest)
+              _serviceRow(context, g,
+                  subtitle: g.decisionNote == null ? null : '"${g.decisionNote}"', value: g.status.label, valueColor: brand.muted),
+          ]),
+        ],
+      ],
+    );
+  }
+}
+
+/// The trainer's requests to train: those waiting, with what the services
+/// check, and those not verified with what they said.
+class _MyRequestsDetails extends StatelessWidget {
+  final List<MyTrainerGym> gyms;
+
+  /// How many certificates are on their profile.
+  final int certificates;
+
+  const _MyRequestsDetails({required this.gyms, required this.certificates});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final waiting = gyms.where((g) => g.status == TrainerStatus.pending).toList();
+    final refused = gyms.where((g) => g.status == TrainerStatus.rejected).toList();
+    return DetailsDialog(
+      icon: Icons.workspace_premium_rounded,
+      color: BrandColors.amber,
+      title: 'Pending requests',
+      subtitle: 'Services checking your certificates',
+      children: [
+        DetailFacts([
+          ('${waiting.length}', waiting.length == 1 ? 'Request waiting' : 'Requests waiting'),
+          ('${refused.length}', 'Not verified'),
+          ('$certificates', certificates == 1 ? 'Certificate added' : 'Certificates added'),
+        ]),
+        if (certificates == 0 && waiting.isNotEmpty)
+          DetailNote(
+            icon: Icons.info_outline_rounded,
+            text: 'Add your certificates to your profile: services check them before they verify you.',
+            color: brand.readable(brand.warning),
+          ),
+        if (waiting.isEmpty && refused.isEmpty)
+          const DetailEmpty('All caught up: no request is waiting.')
+        else ...[
+          if (waiting.isNotEmpty) ...[
+            const DetailHeading('Waiting', trailing: 'The service checks, then verifies you'),
+            DetailRows([for (final g in waiting) _serviceRow(context, g, value: g.status.label, valueColor: brand.readable(brand.warning))]),
+          ],
+          if (refused.isNotEmpty) ...[
+            const DetailHeading('Not verified', trailing: 'What they said'),
+            DetailRows([
+              for (final g in refused)
+                _serviceRow(context, g, subtitle: g.decisionNote == null ? 'No note' : '"${g.decisionNote}"', value: g.status.label, valueColor: brand.muted),
+            ]),
+          ],
+        ],
+      ],
+    );
+  }
+}
 
 /// A trainer's own page: their profile and certificates, each gym they
 /// train at (or asked to: whether it verified them), their times there,
@@ -98,6 +231,8 @@ class TrainerHomeScreen extends ConsumerWidget {
                     ],
                   ),
                 );
+          // Each number is a summary; a tap shows all that's behind it.
+          void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
           final stats = GymStatTiles(
             stats: [
               (
@@ -110,6 +245,7 @@ class TrainerHomeScreen extends ConsumerWidget {
                   1 => '1 request waiting',
                   _ => '$pending requests waiting',
                 },
+                onTap: () => details(_MyServicesDetails(gyms: mine.gyms)),
               ),
               (
                 icon: Icons.event_available_rounded,
@@ -117,14 +253,35 @@ class TrainerHomeScreen extends ConsumerWidget {
                 value: attendanceDays,
                 label: 'Attendance days',
                 note: 'Across active gyms · last 30 days',
+                onTap: () => details(TrainerDaysDetails(
+                      subtitle: active.length == 1 ? '${active.first.venueName} · the last 30 days' : 'Every service you train at · the last 30 days',
+                      work: [
+                        for (final g in active) (place: active.length > 1 ? g.venueName : null, attendance: g.attendance, slots: g.slots),
+                      ],
+                    )),
               ),
-              (icon: Icons.groups_rounded, color: BrandColors.green, value: members, label: 'Current members', note: 'Across active gyms'),
+              (
+                icon: Icons.groups_rounded,
+                color: BrandColors.green,
+                value: members,
+                label: 'Current members',
+                note: 'Across active gyms',
+                onTap: () => details(TrainerMembersDetails(
+                      subtitle: active.length == 1 ? '${active.first.venueName} · your members now' : 'Your members now, at every service',
+                      members: [
+                        for (final g in active)
+                          for (final m in g.members)
+                            (name: m.name, code: null, place: active.length > 1 ? g.venueName : null, since: m.since, onTap: null),
+                      ],
+                    )),
+              ),
               (
                 icon: Icons.workspace_premium_rounded,
                 color: BrandColors.amber,
                 value: pending,
                 label: 'Pending requests',
                 note: pending == 0 ? 'All caught up' : 'Waiting for gym review',
+                onTap: () => details(_MyRequestsDetails(gyms: mine.gyms, certificates: mine.certificates.length)),
               ),
             ],
           );

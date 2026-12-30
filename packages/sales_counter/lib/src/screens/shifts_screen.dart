@@ -9,6 +9,8 @@ import '../shell/sales_navigation.dart';
 import 'pos_kit.dart';
 import 'sales_widgets.dart';
 
+part 'shifts_details.dart';
+
 /// Cash drawers of the last 90 days (at the counter, only the person's own),
 /// as a POS reports them: open, closed, short and over in tiles; the open
 /// ones lit, to close with the cash counted; the closed ones as a table with
@@ -61,6 +63,8 @@ class _Shifts extends ConsumerWidget {
             final over = closed.where((s) => (s.difference ?? 0) > 0).toList();
             final brand = context.brand;
             final me = ref.watch(currentUserIdProvider);
+            // Each number is a summary; a tap shows all that's behind it.
+            void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
             return LayoutBuilder(
               builder: (context, c) => ListView(
                 padding: pagePadding(context, top: 16, bottom: 40),
@@ -97,19 +101,28 @@ class _Shifts extends ConsumerWidget {
                         label: 'Open now',
                         value: '${open.length}',
                         note: open.isEmpty ? 'None open' : 'At the counter',
+                        onTap: () => details(_OpenNowDetails(open: open)),
                       ),
-                      PosStat(icon: Icons.lock_outline_rounded, label: 'Closed', value: '${closed.length}', note: 'The last 90 days'),
+                      PosStat(
+                        icon: Icons.lock_outline_rounded,
+                        label: 'Closed',
+                        value: '${closed.length}',
+                        note: 'The last 90 days',
+                        onTap: () => details(_ClosedDetails(closed: closed)),
+                      ),
                       PosStat(
                         icon: Icons.error_outline_rounded,
                         label: 'Short',
                         value: formatNu(short.fold<int>(0, (n, s) => n - s.difference!)),
                         note: short.isEmpty ? 'Every count matched or over' : '${short.length} cash ${short.length == 1 ? 'drawer' : 'drawers'}',
+                        onTap: () => details(_DifferenceDetails(drawers: short, short: true)),
                       ),
                       PosStat(
                         icon: Icons.add_circle_outline_rounded,
                         label: 'Over',
                         value: formatNu(over.fold<int>(0, (n, s) => n + s.difference!)),
                         note: over.isEmpty ? 'None over' : '${over.length} cash ${over.length == 1 ? 'drawer' : 'drawers'}',
+                        onTap: () => details(_DifferenceDetails(drawers: over, short: false)),
                       ),
                     ],
                   ),

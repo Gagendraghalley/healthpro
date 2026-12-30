@@ -229,6 +229,13 @@ final gymVerifiedTrainersProvider =
   (ref, venueId) => ref.watch(gymRepositoryProvider).verifiedTrainers(venueId),
 );
 
+/// The members a trainer has now at a gym (trainer_links), the newest first:
+/// the staff's Trainers details.
+final gymTrainerMembersProvider = FutureProvider.autoDispose
+    .family<List<({String gymMemberId, String name, String? code, DateTime since})>, ({String venueId, String trainerId})>(
+  (ref, q) => ref.watch(gymRepositoryProvider).trainerMembers(q.venueId, q.trainerId),
+);
+
 /// The trainer [gymMemberId] has now, by account id; null: none.
 final memberTrainerProvider =
     FutureProvider.autoDispose.family<String?, String>(
@@ -782,6 +789,26 @@ class GymRepository {
         .isFilter('ended_at', null)
         .maybeSingle();
     return row?['trainer_id'] as String?;
+  }
+
+  /// [trainerId]'s members at [venueId] now, the newest first.
+  Future<List<({String gymMemberId, String name, String? code, DateTime since})>> trainerMembers(String venueId, String trainerId) async {
+    final rows = await _client
+        .from('trainer_links')
+        .select('gym_member_id, started_at, gym_members(full_name, code)')
+        .eq('venue_id', venueId)
+        .eq('trainer_id', trainerId)
+        .isFilter('ended_at', null)
+        .order('started_at', ascending: false);
+    return [
+      for (final r in rows)
+        (
+          gymMemberId: r['gym_member_id'] as String,
+          name: ((r['gym_members'] as Map?)?['full_name'] as String?)?.trim() ?? 'Member',
+          code: (r['gym_members'] as Map?)?['code'] as String?,
+          since: DateTime.parse(r['started_at'] as String),
+        ),
+    ];
   }
 
   /// [gymMemberId]'s trainer becomes [trainerId] (null: none).

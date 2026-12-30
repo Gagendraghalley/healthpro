@@ -207,3 +207,8 @@ class _LeftDetails extends StatelessWidget {
     );
   }
 }
+
+/// For the Overview's Staff: the same details as the staff list's Working here.
+Widget officeStaffDetails(
+        {required List<Employee> all, required DateTime today, required OfficeScope scope, required void Function(Employee) onOpen}) =>
+    _WorkingDetails(all: all, today: today, scope: scope, onOpen: onOpen);

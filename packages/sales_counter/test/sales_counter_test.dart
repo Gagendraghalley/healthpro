@@ -7,6 +7,7 @@ import 'package:sales_counter/src/screens/counter_screen.dart';
 import 'package:sales_counter/src/screens/gst_settings_screen.dart';
 import 'package:sales_counter/src/screens/items_screen.dart';
 import 'package:sales_counter/src/screens/sales_widgets.dart' show PosStat, SaleReceipt;
+import 'package:sales_counter/src/screens/sales_history_screen.dart';
 import 'package:sales_counter/src/screens/sales_overview_screen.dart';
 import 'package:sales_counter/src/screens/shifts_screen.dart';
 import 'package:sales_counter/src/shell/sales_navigation.dart';
@@ -691,6 +692,64 @@ void main() {
       await tester.tap(find.text('Save PIN'));
       await tester.pumpAndSettle();
       expect(find.textContaining('harder to guess'), findsOneWidget);
+    });
+
+    testWidgets("Receipts and Cash drawers: each number opens all that's behind it", (tester) async {
+      Future<void> open(int tile, List<String> shows) async {
+        final card = find.byType(PosStat).at(tile);
+        await Scrollable.ensureVisible(tester.element(card), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsOneWidget, reason: '$tile');
+        for (final text in shows) {
+          expect(find.descendant(of: find.byType(DetailsDialog), matching: find.text(text)), findsWidgets, reason: '$tile: $text');
+        }
+        expect(tester.takeException(), isNull, reason: '$tile');
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsNothing, reason: '$tile');
+      }
+
+      for (final size in [const Size(1440, 1000), const Size(390, 844)]) {
+        await show(tester, const SalesHistoryScreen(venueId: _venueId), size);
+        await open(0, ['Sales']);
+        expect(find.text('All sales'), findsNothing, reason: 'already on All sales');
+        await open(1, ['Takings']);
+        await open(2, ['Discounts given']);
+        await open(3, ['Voided']);
+        await show(tester, const ShiftsScreen(venueId: _venueId), size);
+        await open(0, ['Open now']);
+        await open(1, ['Closed']);
+        await open(2, ['Short']);
+        await open(3, ['Over']);
+      }
+    });
+
+    testWidgets("the Overview's Sales card: each number opens Sales overview's details for today", (tester) async {
+      await show(
+          tester,
+          const Scaffold(
+            body: SingleChildScrollView(
+              padding: EdgeInsets.all(16),
+              child: SalesOverviewCard(name: 'Sales & counter', description: 'The counter', icon: Icons.point_of_sale_rounded, color: BrandColors.blue),
+            ),
+          ),
+          const Size(1440, 1000));
+      for (final (number, title) in [('Sales today', 'Sales'), ('Taken today', 'Takings')]) {
+        await tester.tap(find.widgetWithText(ServiceStat, number));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsOneWidget, reason: number);
+        expect(find.descendant(of: find.byType(DetailsDialog), matching: find.text(title)), findsWidgets, reason: number);
+        expect(find.descendant(of: find.byType(DetailsDialog), matching: find.textContaining('Today')), findsWidgets, reason: number);
+        expect(tester.takeException(), isNull, reason: number);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+      }
+      // Sales leads to every receipt.
+      await tester.tap(find.widgetWithText(ServiceStat, 'Sales today'));
+      await tester.pumpAndSettle();
+      expect(find.text('All sales'), findsOneWidget);
     });
 
     testWidgets('the front desk sells, but sees no overview', (tester) async {

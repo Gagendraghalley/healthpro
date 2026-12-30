@@ -289,6 +289,41 @@ void main() {
       expect(find.text('Invoice details'), findsOneWidget);
     });
 
+    testWidgets("each number opens all that's behind it; the old filter is its footer button", (tester) async {
+      await show(tester, const AdminBillingScreen(), overrides(billing()));
+      Future<void> open(int tile, List<String> shows) async {
+        final card = find.byType(ConsoleKpi).at(tile);
+        await Scrollable.ensureVisible(tester.element(card), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsOneWidget, reason: '$tile');
+        for (final text in shows) {
+          expect(find.descendant(of: find.byType(DetailsDialog), matching: find.textContaining(text)), findsWidgets, reason: '$tile: $text');
+        }
+        expect(tester.takeException(), isNull, reason: '$tile');
+      }
+
+      Future<void> close() async {
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+      }
+
+      await open(1, ['Peak Fitness', 'days left']);
+      await close();
+      await open(2, ['Every plan is paid up']);
+      await close();
+      await open(3, ['INV-0007', 'Peak Fitness']);
+      await close();
+      // On a plan: its footer shows them in the list, as the card used to.
+      await open(0, ['BY PLAN', 'Blue Lagoon Pool']);
+      await tester.tap(find.text('Show them in the list'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DetailsDialog), findsNothing);
+      expect(find.text('Blue Lagoon Pool'), findsOneWidget, reason: 'paid up, on a plan: now listed');
+      expect(find.text('Zen Yoga'), findsNothing, reason: 'no plan');
+    });
+
     testWidgets('an invoice: download it, or send it to the owners', (tester) async {
       final b = billing();
       await show(tester, const AdminBillingScreen(), overrides(b));

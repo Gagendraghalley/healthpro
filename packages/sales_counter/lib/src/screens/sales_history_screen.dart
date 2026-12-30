@@ -6,6 +6,7 @@ import '../data/sales_models.dart';
 import '../data/sales_repository.dart';
 import '../sales_permissions.dart';
 import '../shell/sales_navigation.dart';
+import 'sales_overview_screen.dart' show receiptsDiscountDetails, receiptsSalesDetails, receiptsTakingsDetails, receiptsVoidedDetails;
 import 'sales_widgets.dart';
 
 /// Every sale of the last 90 days (at the counter, only the person's own):
@@ -79,7 +80,12 @@ class _HistoryState extends ConsumerState<_History> {
               for (final s in inPeriod)
                 if (_matches(s) && (_show == _Show.all || (_show == _Show.voided) == s.isVoided)) s,
             ];
-            final summary = summarizeSales(inPeriod.where(_matches));
+            final matching = inPeriod.where(_matches).toList();
+            final summary = summarizeSales(matching);
+            // Each number is a summary of the period (and search); a tap shows
+            // all that's behind it. A sale there opens as on the page.
+            void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+            void openSale(Sale s) => showSale(context, ref, s, canVoid: manage);
             final brand = context.brand;
             // The receipts by day, the latest first.
             final days = <DateTime, List<Sale>>{};
@@ -113,24 +119,29 @@ class _HistoryState extends ConsumerState<_History> {
                         label: 'Sales',
                         value: '${summary.count}',
                         note: summary.count == 0 ? 'None yet' : 'Paid receipts',
+                        onTap: () => details(
+                            receiptsSalesDetails(period: _period, today: today, sales: matching, venueId: _id, onOpen: openSale)),
                       ),
                       PosStat(
                         icon: Icons.payments_rounded,
                         label: 'Taken',
                         value: formatNu(summary.total),
                         note: summary.gst > 0 ? 'Incl. ${formatNu(summary.gst)} GST' : 'After discounts',
+                        onTap: () => details(receiptsTakingsDetails(period: _period, today: today, sales: matching)),
                       ),
                       PosStat(
                         icon: Icons.local_offer_rounded,
                         label: 'Discounts',
                         value: formatNu(summary.discounts),
                         note: 'Off the list prices',
+                        onTap: () => details(receiptsDiscountDetails(period: _period, today: today, sales: matching, onOpen: openSale)),
                       ),
                       PosStat(
                         icon: Icons.block_rounded,
                         label: 'Voided',
                         value: '${summary.voided}',
                         note: summary.voided == 0 ? 'None' : 'Left out of the totals',
+                        onTap: () => details(receiptsVoidedDetails(period: _period, today: today, sales: matching, onOpen: openSale)),
                       ),
                     ],
                   ),

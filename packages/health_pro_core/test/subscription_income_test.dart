@@ -271,6 +271,36 @@ void main() {
       });
     }
 
+    testWidgets("each number opens all that's behind it; an organisation's, its Paid until", (tester) async {
+      await show(tester, phone, adminWith(_Income(list)));
+      Future<void> open(int tile, List<String> shows) async {
+        final card = find.byType(ConsoleKpi).at(tile);
+        await Scrollable.ensureVisible(tester.element(card), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsOneWidget, reason: '$tile');
+        for (final text in shows) {
+          expect(find.descendant(of: find.byType(DetailsDialog), matching: find.textContaining(text)), findsWidgets, reason: '$tile: $text');
+        }
+        expect(tester.takeException(), isNull, reason: '$tile');
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+      }
+
+      await open(0, ['MONTH BY MONTH', 'HOW IT WAS PAID', 'EVERY PAYMENT', 'HP-0002']);
+      await open(1, ["Innovates's share", 'FROM WHICH ORGANISATION', 'Nu. 1,200.80']);
+      await open(2, ["Developer's share", 'EACH PAYMENT']);
+      await open(3, ['HOW THEY STAND TODAY', 'Blue Lagoon Pool']);
+      // An organisation's row shows its income on the page: then Paid until.
+      await tester.tap(find.byType(ConsoleKpi).at(3));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byType(DetailsDialog), matching: find.text('Peak Fitness')));
+      await tester.pumpAndSettle();
+      expect(find.byType(DetailsDialog), findsNothing);
+      await open(3, ['Paid until', 'Peak Fitness', 'HP-0003']);
+    });
+
     testWidgets('a viewer sees it all but records nothing', (tester) async {
       await show(tester, laptop, adminWith(_Income(list), superAdmin: false, permissions: {PlatformPermission.revenue}));
       expect(find.text('Nu. 3,001'), findsWidgets);

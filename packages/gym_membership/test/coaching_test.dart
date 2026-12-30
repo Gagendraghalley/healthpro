@@ -623,6 +623,24 @@ void main() {
       expect(find.text('By class'), findsOneWidget);
       expect(find.text('People (2)'), findsOneWidget);
       expect(find.text('Register'), findsOneWidget, reason: 'the non-member, for whoever registers members');
+      // Each number opens all that's behind it.
+      Future<void> open(String number, List<String> shows) async {
+        await tester.tap(find.widgetWithText(ServiceStat, number));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsOneWidget, reason: number);
+        for (final text in shows) {
+          expect(inDialog(find.text(text)), findsWidgets, reason: '$number: $text');
+        }
+        expect(tester.takeException(), isNull, reason: number);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        expect(find.byType(DetailsDialog), findsNothing, reason: number);
+      }
+
+      await open('Places booked', ['BY CLASS', 'BY DAY OF THE WEEK', 'BOOKED BY', 'BOOK THE MOST', 'Mindu Dema', '11 places']);
+      await open('People', ['MEMBERS AND NON-MEMBERS', 'NEW PEOPLE, MONTH BY MONTH', 'EVERYONE', 'Xo Out', 'Mindu Dema']);
+      await open('Members', ['THE CLASSES THEY BOOK', 'EVERY MEMBER', 'Mindu Dema', 'ABC234 · Yoga · ${formatShortDate(day(0))}']);
+      await open('Non-members', ['EVERY NON-MEMBER', 'Xo Out', 'xo@x.bt · Yoga · ${formatShortDate(day(0))}', '3 places']);
       await tester.tap(find.text('Non-members (1)'));
       await tester.pumpAndSettle();
       expect(find.text('Mindu Dema'), findsNothing, reason: 'non-members only');

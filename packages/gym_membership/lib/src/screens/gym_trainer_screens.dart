@@ -9,6 +9,7 @@ import '../data/trainers.dart';
 import '../gym_permissions.dart';
 import '../gym_routes.dart';
 import '../widgets/gym_widgets.dart';
+import '../widgets/trainer_details.dart';
 import '../widgets/trainer_widgets.dart';
 import 'trainer_screens.dart' show pickTrainerSlots;
 
@@ -520,22 +521,30 @@ class _TrainerDetails extends ConsumerWidget {
                         child: IntrinsicHeight(
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
+                            // Each number is a summary; a tap shows all that's behind it.
                             children: [
                               Expanded(
                                 child: _Stat(
                                     value: '${trainerAttendanceDaysLast30(trainer.attendance, today)}',
                                     suffix: ' / 30',
-                                    label: 'Days attended'),
+                                    label: 'Days attended',
+                                    onTap: () => _details(context, TrainerDaysDetails(
+                                        subtitle: '${p.name} · the last 30 days here',
+                                        work: [(place: null, attendance: trainer.attendance, slots: trainer.slots)]))),
                               ),
                               VerticalDivider(width: 1, thickness: 1, color: brand.fieldBorder),
                               Expanded(
-                                  child: _Stat(value: '${trainer.members}', label: trainer.members == 1 ? 'Member' : 'Members')),
+                                  child: _Stat(
+                                      value: '${trainer.members}',
+                                      label: trainer.members == 1 ? 'Member' : 'Members',
+                                      onTap: () => _details(context, _TrainerMembers(trainer: trainer, venueId: venueId)))),
                               VerticalDivider(width: 1, thickness: 1, color: brand.fieldBorder),
                               Expanded(
                                 child: _Stat(
                                   value: arrivedToday ? 'Arrived' : 'Not yet',
                                   label: 'Today',
                                   color: arrivedToday ? brand.readable(brand.success) : brand.muted,
+                                  onTap: () => _details(context, _TrainerTodayDetails(trainer: trainer)),
                                 ),
                               ),
                             ],
@@ -726,20 +735,125 @@ class _Label extends StatelessWidget {
   }
 }
 
-/// One cell of the stats strip: the figure, and what it counts.
-class _Stat extends StatelessWidget {
-  final String value;
-  final String label;
-  final Color? color;
+void _details(BuildContext context, Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
 
-  /// After [value], smaller: what it's out of.
-  final String? suffix;
+/// A trainer's members here, read as the details open; each opens the
+/// member's page for who sees members.
+class _TrainerMembers extends ConsumerWidget {
+  final GymTrainer trainer;
+  final String venueId;
 
-  const _Stat({required this.value, required this.label, this.color, this.suffix});
+  const _TrainerMembers({required this.trainer, required this.venueId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = trainer.profile;
+    final open = ref.watch(venueAccessProvider(venueId)).valueOrNull?.can(GymPermission.members) ?? false;
+    final members = ref.watch(gymTrainerMembersProvider((venueId: venueId, trainerId: p.userId))).valueOrNull;
+    return TrainerMembersDetails(
+      subtitle: '${p.name} · members here now',
+      members: members == null
+          ? null
+          : [
+              for (final m in members)
+                (
+                  name: m.name,
+                  code: m.code,
+                  place: null,
+                  since: m.since,
+                  onTap: open
+                      ? () {
+                          final router = GoRouter.of(context);
+                          // The details, then the trainer's sheet under them.
+                          Navigator.pop(context);
+                          Navigator.pop(context);
+                          router.go(GymRoutes.memberFor(venueId, m.gymMemberId));
+                        }
+                      : null,
+                ),
+            ],
+    );
+  }
+}
+
+/// A trainer's day here: arrived or not, their times today, and their week so
+/// far, day by day.
+class _TrainerTodayDetails extends StatelessWidget {
+  final GymTrainer trainer;
+
+  const _TrainerTodayDetails({required this.trainer});
 
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
+    final today = BhutanTime.today();
+    final arrivals = uniqueTrainerAttendanceEntries(trainer.attendance);
+    DateTime? on(DateTime d) =>
+        arrivals.where((at) => DateUtils.isSameDay(BhutanTime.toBhutan(at), d)).firstOrNull;
+    List<TrainerSlot> slotsOn(int weekday) => [...trainer.slots.where((s) => s.here && s.weekday == weekday)]..sort((a, b) => a.starts.compareTo(b.starts));
+    final week = [for (var d = DateTime(today.year, today.month, today.day - today.weekday + 1); !d.isAfter(today); d = DateTime(d.year, d.month, d.day + 1)) d];
+    final arrived = on(today);
+    final todays = slotsOn(today.weekday);
+    final success = brand.readable(brand.success);
+    return DetailsDialog(
+      icon: arrived == null ? Icons.schedule_rounded : Icons.login_rounded,
+      color: arrived == null ? BrandColors.amber : BrandColors.green,
+      title: 'Today',
+      subtitle: '${trainer.profile.name} · ${formatDate(today)}',
+      children: [
+        DetailFacts([
+          (arrived == null ? 'Not yet' : formatTime(arrived), arrived == null ? 'Not arrived' : 'Arrived'),
+          (todays.isEmpty ? 'None' : todays.map((s) => s.time).join(', '), 'Their times today'),
+          ('${week.where((d) => on(d) != null).length} of ${week.length}', 'Days this week'),
+        ]),
+        if (arrived == null)
+          DetailNote(
+            icon: Icons.qr_code_scanner_rounded,
+            text: 'Scan their QR code at Check-in when they arrive, or use Mark arrived.',
+            color: brand.muted,
+          ),
+        const DetailHeading('This week', trailing: 'Monday to today'),
+        DetailRows([
+          for (final d in week.reversed)
+            () {
+              final at = on(d);
+              final times = slotsOn(d.weekday);
+              return DetailRow(
+                title: d == today ? 'Today' : '${weekdayName(d.weekday)} ${formatShortDate(d)}',
+                subtitle: times.isEmpty ? 'No times set' : times.map((s) => s.time).join(', '),
+                value: at == null ? (times.isEmpty ? '–' : 'Not in') : formatTime(at),
+                valueColor: at != null ? success : (times.isEmpty ? null : brand.muted),
+              );
+            }(),
+        ]),
+      ],
+    );
+  }
+}
+
+/// One cell of the stats strip: the figure, and what it counts; a tap opens
+/// what's behind it.
+class _Stat extends StatelessWidget {
+  final String value;
+  final String label;
+  final Color? color;
+  final VoidCallback onTap;
+
+  /// After [value], smaller: what it's out of.
+  final String? suffix;
+
+  const _Stat({required this.value, required this.label, required this.onTap, this.color, this.suffix});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(11), child: _body(brand)),
+    );
+  }
+
+  Widget _body(Brand brand) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       child: Column(
