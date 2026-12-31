@@ -332,18 +332,17 @@ class _ProblemReportsScreenState extends ConsumerState<ProblemReportsScreen> {
                         )
                       else ...[
                         SizedBox(
-                          height: 40,
+                          height: 42,
                           child: ListView(
+                            clipBehavior: Clip.none,
                             scrollDirection: Axis.horizontal,
                             children: [
                               for (final s in <ProblemStatus?>[null, ...ProblemStatus.values])
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: ChoiceChip(
-                                    label: Text('${s?.label ?? 'All'}  ${count(s)}'),
-                                    selected: _status == s,
-                                    onSelected: (_) => setState(() => _status = s),
-                                  ),
+                                PosCategoryTab(
+                                  label: s?.label ?? 'All',
+                                  count: count(s),
+                                  selected: _status == s,
+                                  onTap: () => setState(() => _status = s),
                                 ),
                             ],
                           ),
@@ -383,7 +382,6 @@ class _ProblemsTable extends StatelessWidget {
     return DataGrid<ProblemReport>(
       rows: rows,
       noun: 'reports',
-      pageSizes: const [25, 50, 100],
       rowLabel: (r) => 'Open ${r.category.label}',
       onRowTap: onOpen,
       columns: [
@@ -409,7 +407,7 @@ class _ProblemsTable extends StatelessWidget {
         GridColumn(key: 'from', label: 'From', flex: 3, showFrom: 980, sortBy: (r) => r.from, cell: (context, r) => line(r.from)),
         GridColumn(key: 'when', label: 'Reported', width: 130, showFrom: 680, sortBy: (r) => r.createdAt, cell: (context, r) => line(timeAgo(r.createdAt))),
         GridColumn(key: 'status', label: 'Status', width: 130, showFrom: 520, sortBy: (r) => r.status.index, cell: (context, r) => status(r)),
-        GridColumn.actions(width: 110, cell: (context, r) => GridOpenButton(onPressed: () => onOpen(r))),
+        GridColumn.actions(cell: (context, r) => GridOpenButton(onPressed: () => onOpen(r))),
       ],
     );
   }

@@ -14,5 +14,12 @@ abstract final class OfficePermission {
   /// Salaries, payslips and paying them (and each employee's pay).
   static const payroll = 'office.payroll';
 
-  static const all = [bank, assets, attendance, payroll];
+  /// Profit & loss, balance sheet, trial balance, ledger and journal entries.
+  static const accounts = 'office.accounts';
+
+  /// The stock of what is sold, at the branches it is given for: a Sales right
+  /// (SalesPermission.stock), so not in [all]. [assets] covers it too.
+  static const goodsStock = 'sales.stock';
+
+  static const all = [bank, assets, attendance, payroll, accounts];
 }

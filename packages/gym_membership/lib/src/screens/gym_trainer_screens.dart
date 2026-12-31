@@ -92,19 +92,17 @@ message: 'Add your trainers here with their details and certificates. Trainers c
                   if (list.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     SizedBox(
-                      height: 40,
+                      height: 42,
                       child: ListView(
+                        clipBehavior: Clip.none,
                         scrollDirection: Axis.horizontal,
                         children: [
                           for (final s in <TrainerStatus?>[null, ..._order])
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text('${s == null ? 'All' : s == TrainerStatus.pending ? 'Asking to train here' : s.label}  '
-                                    '${s == null ? list.length : list.where((t) => t.status == s).length}'),
-                                selected: _filter == s,
-                                onSelected: (_) => setState(() => _filter = s),
-                              ),
+                            PosCategoryTab(
+                              label: s == null ? 'All' : s == TrainerStatus.pending ? 'Asking to train here' : s.label,
+                              count: s == null ? list.length : list.where((t) => t.status == s).length,
+                              selected: _filter == s,
+                              onTap: () => setState(() => _filter = s),
                             ),
                         ],
                       ),

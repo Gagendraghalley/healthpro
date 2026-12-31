@@ -27,7 +27,7 @@ select t.eq((select is_enabled from public.app_modules where key = 'sales_counte
 select t.eq((select string_agg(r.key || ':' || rp.permission_key, ',' order by r.key, rp.permission_key)
              from public.role_permissions rp join public.roles r on r.id = rp.role_id
              where rp.permission_key like 'sales.%' and r.organisation_id is null),
-            'manager:sales.counter,manager:sales.manage,owner:sales.counter,owner:sales.manage,staff:sales.counter',
+            'manager:sales.counter,manager:sales.manage,manager:sales.stock,owner:sales.counter,owner:sales.manage,owner:sales.stock,staff:sales.counter',
             'owner and manager both, the desk the counter');
 set role anon;
 select t.as_user(null);

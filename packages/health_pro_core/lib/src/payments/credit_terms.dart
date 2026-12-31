@@ -297,7 +297,10 @@ class CreditDueField extends FormField<DateTime> {
             Future<void> pick() async {
               final picked = await showDatePicker(
                 context: context,
-                initialDate: state.value ?? DateTime(today.year, today.month, today.day + 7),
+                // An overdue one starts from today: the calendar has no days before it.
+                initialDate: state.value == null
+                    ? DateTime(today.year, today.month, today.day + 7)
+                    : state.value!.isBefore(today) ? today : state.value!,
                 firstDate: today,
                 lastDate: DateTime(today.year, today.month, today.day + 730),
               );

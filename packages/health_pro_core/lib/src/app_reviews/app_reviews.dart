@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_repository.dart';
 import '../supabase/supabase_provider.dart';
+import '../utils/every_row.dart';
 
 /// Health Pro reviews: members' reviews of Health Pro itself (app_reviews),
 /// not of a place or a trainer. A member writes one from My dashboard; the
@@ -95,11 +96,12 @@ class AppReviewRepository {
 
   /// Every review, with who wrote it, newest first ('reviews.manage').
   Future<List<AppReview>> all() async {
-    final rows = await _client
+    final rows = await everyRow((from, to) => _client
         .from('app_reviews')
         .select('*, profiles(full_name, email)')
         .order('created_at', ascending: false)
-        .limit(500);
+        .order('id')
+        .range(from, to), most: maxListRows);
     return rows.map(AppReview.fromJson).toList();
   }
 

@@ -15,7 +15,7 @@
 # errors the app reports through app_errors_test.sql, and pausing memberships and
 # numbered receipts through pauses_receipts_test.sql, and the activity log,
 # enquiries, WhatsApp reminders and birthday wishes through follow_ups_test.sql, and
-# the stock tables and connected suppliers through inventory_test.sql, and
+# the supplier test being gone through inventory_test.sql, and
 # discounts, offers and expenses through money_test.sql, and body progress,
 # workout and diet plans and group classes through coaching_test.sql, and the
 # emails about classes through class_emails_test.sql, and one date of a class changed or
@@ -36,7 +36,10 @@
 # expenses_all_test.sql, and how an organisation keeps its payments book (memberships and counter sales together, or
 # each on its own; the owner chooses) through income_book_test.sql, and the problems anyone reports from the QR code on
 # the wall (only the owner reads them) through problem_reports_test.sql, and what assets lose in value each month
-# through depreciation_test.sql.
+# through depreciation_test.sql, and buying from suppliers (order, sales order, invoice, received vouchers, returns)
+# through purchases_test.sql, and each branch's stock and what goods sold cost through stock_test.sql, and the cash book, cash
+# paid out of a drawer and the accounts (every book agrees, debits equal credits) through accounts_test.sql,
+# and the bank's statement beside the bank book through bank_reconciliation_test.sql.
 # Needs PostgreSQL 14+ installed (brew install postgresql). Touches nothing else.
 #
 #   scripts/test_database.sh
@@ -101,5 +104,9 @@ db -f tests/database/income_book_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED
 db -f tests/database/problem_reports_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/depreciation_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/payables_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/purchases_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/stock_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/accounts_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/bank_reconciliation_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 echo "Applying supabase/seed.sql (local test data)"
 db -f supabase/seed.sql

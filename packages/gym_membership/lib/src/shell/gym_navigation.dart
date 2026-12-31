@@ -84,10 +84,12 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
       ? (ref.watch(problemReportsProvider(id)).valueOrNull ?? const <ProblemReport>[]).where((r) => r.status == ProblemStatus.fresh).length
       : 0;
   // Three groups anyone can read, each opening and closing under its heading:
-  // the desk's day (people coming in, classes), money (what's paid, sold and
-  // bought), and the team and its settings. A count shows on a closed group.
+  // the desk's day (people coming in, classes), billing and finance, and the
+  // team and its settings. Pages that belong together are one entry with
+  // tabs. A count shows on a closed group.
   final sections = [
-    NavSection(items: [
+    NavSection(
+        items: NavDestination.tabbed(label: 'Dashboard', icon: Icons.space_dashboard_outlined, art: Art3D.chartIncreasing, tabs: [
       NavDestination(
           label: 'Dashboard',
           icon: Icons.space_dashboard_outlined,
@@ -95,89 +97,109 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
           route: GymRoutes.dashboardFor(id),
           exact: true),
       if (a.can(GymPermission.members))
-        NavDestination(label: 'Reports & analytics', icon: Icons.insights_rounded, art: Art3D.barChart, route: GymRoutes.reportsFor(id)),
-    ]),
+        NavDestination(
+            label: 'Reports & analytics', tabLabel: 'Reports', icon: Icons.insights_rounded, art: Art3D.barChart, route: GymRoutes.reportsFor(id)),
+    ])),
     NavSection(title: 'Daily operations', icon: Icons.room_service_rounded, art: Art3D.bellhopBell, color: BrandColors.orange, items: [
       if (a.can(GymPermission.checkIn))
         NavDestination(label: 'Check-in', icon: Icons.qr_code_scanner_rounded, art: Art3D.checkMark, route: GymRoutes.checkInFor(id)),
-      if (a.can(GymPermission.members))
-        NavDestination(label: 'Members', icon: Icons.groups_outlined, art: Art3D.person, route: GymRoutes.membersFor(id), notUnder: [register]),
-      if (a.can(GymPermission.register))
-        NavDestination(label: 'Register member', icon: Icons.person_add_alt_1_outlined, art: Art3D.memo, route: register),
-      if (answersJoins)
-        NavDestination(
-            label: 'Join requests',
-            icon: Icons.how_to_reg_outlined,
-            art: Art3D.handshake,
-            route: GymRoutes.requestsFor(id),
-            badge: waiting),
-      if (a.can(GymPermission.register))
-        NavDestination(
-            label: 'Enquiries & trials',
-            icon: Icons.contact_phone_outlined,
-            art: Art3D.speechBalloon,
-            route: GymRoutes.enquiriesFor(id),
-            badge: followUps),
+      ...NavDestination.tabbed(label: 'Members', icon: Icons.groups_outlined, art: Art3D.person, tabs: [
+        if (a.can(GymPermission.members))
+          NavDestination(label: 'Members', icon: Icons.groups_outlined, art: Art3D.person, route: GymRoutes.membersFor(id), notUnder: [register]),
+        if (a.can(GymPermission.register))
+          NavDestination(label: 'Register member', tabLabel: 'Register', icon: Icons.person_add_alt_1_outlined, art: Art3D.memo, route: register),
+        if (answersJoins)
+          NavDestination(
+              label: 'Join requests',
+              icon: Icons.how_to_reg_outlined,
+              art: Art3D.handshake,
+              route: GymRoutes.requestsFor(id),
+              badge: waiting),
+        if (a.can(GymPermission.register))
+          NavDestination(
+              label: 'Enquiries & trials',
+              tabLabel: 'Enquiries',
+              icon: Icons.contact_phone_outlined,
+              art: Art3D.speechBalloon,
+              route: GymRoutes.enquiriesFor(id),
+              badge: followUps),
+      ]),
       if (a.can(GymPermission.classes))
         NavDestination(label: 'Classes', icon: Icons.event_note_outlined, art: Art3D.calendar, route: GymRoutes.classesFor(id)),
-      if (a.can(GymPermission.register))
-        NavDestination(label: 'Service QR code', icon: Icons.qr_code_2_rounded, art: Art3D.phoneScan, route: GymRoutes.gymQrFor(id)),
-      if (a.can(GymPermission.problems))
-        NavDestination(
-            label: 'Problem reports',
-            icon: Icons.report_outlined,
-            art: Art3D.clipboard,
-            route: GymRoutes.problemsFor(id),
-            badge: newProblems),
+      ...NavDestination.tabbed(label: 'QR code & problems', icon: Icons.qr_code_2_rounded, art: Art3D.phoneScan, tabs: [
+        if (a.can(GymPermission.register))
+          NavDestination(label: 'Service QR code', icon: Icons.qr_code_2_rounded, art: Art3D.phoneScan, route: GymRoutes.gymQrFor(id)),
+        if (a.can(GymPermission.problems))
+          NavDestination(
+              label: 'Problem reports',
+              icon: Icons.report_outlined,
+              art: Art3D.clipboard,
+              route: GymRoutes.problemsFor(id),
+              badge: newProblems),
+      ]),
     ]),
-    NavSection(title: 'Money', icon: Icons.account_balance_wallet_rounded, art: Art3D.moneyBag, color: BrandColors.green, items: [
-      if (a.can(GymPermission.payments))
-        NavDestination(
-            label: 'Payments to confirm',
-            icon: Icons.fact_check_outlined,
-            art: Art3D.creditCard,
-            route: GymRoutes.paymentsFor(id),
-            badge: toConfirm),
-      if (a.can(VenuePermission.income))
-        NavDestination(label: 'Payments & income', icon: Icons.payments_outlined, art: Art3D.coin, route: GymRoutes.incomeFor(id)),
-      if (a.can(VenuePermission.income))
-        NavDestination(
-            label: 'Receivables',
-            icon: Icons.account_balance_wallet_outlined,
-            art: Art3D.moneyBag,
-            route: GymRoutes.receivablesFor(id)),
-      if (a.can(VenuePermission.income))
-        NavDestination(
-            label: 'Payables', icon: Icons.request_quote_outlined, art: Art3D.receipt, route: GymRoutes.payablesFor(id)),
-      if (a.can(VenuePermission.income))
-        NavDestination(label: 'Expenses & profit', icon: Icons.receipt_long_outlined, art: Art3D.receipt, route: GymRoutes.expensesFor(id)),
-      if (a.can(GymPermission.plans))
-        NavDestination(label: 'Memberships & packages', icon: Icons.sell_outlined, art: Art3D.tickets, route: GymRoutes.plansFor(id)),
-      if (a.can(GymPermission.plans))
-        NavDestination(label: 'Offers & discounts', icon: Icons.local_offer_outlined, art: Art3D.priceTag, route: GymRoutes.offersFor(id)),
-      if (a.can(GymPermission.inventory))
-        NavDestination(label: 'Suppliers', icon: Icons.storefront_outlined, art: Art3D.truck, route: GymRoutes.suppliersFor(id)),
+    NavSection(title: 'Billing & finance', icon: Icons.account_balance_wallet_rounded, art: Art3D.moneyBag, color: BrandColors.green, items: [
+      ...NavDestination.tabbed(label: 'Payments', icon: Icons.payments_outlined, art: Art3D.coin, tabs: [
+        if (a.can(VenuePermission.income))
+          NavDestination(
+              label: 'Payments & income', tabLabel: 'Payments', icon: Icons.payments_outlined, art: Art3D.coin, route: GymRoutes.incomeFor(id)),
+        if (a.can(GymPermission.payments))
+          NavDestination(
+              label: 'Payments to confirm',
+              tabLabel: 'To confirm',
+              icon: Icons.fact_check_outlined,
+              art: Art3D.creditCard,
+              route: GymRoutes.paymentsFor(id),
+              badge: toConfirm),
+        if (a.can(VenuePermission.income))
+          NavDestination(
+              label: 'Receivables',
+              icon: Icons.account_balance_wallet_outlined,
+              art: Art3D.moneyBag,
+              route: GymRoutes.receivablesFor(id)),
+      ]),
+      ...NavDestination.tabbed(label: 'Expenses', icon: Icons.receipt_long_outlined, art: Art3D.receipt, tabs: [
+        if (a.can(VenuePermission.income))
+          NavDestination(
+              label: 'Expenses & profit', tabLabel: 'Expenses', icon: Icons.receipt_long_outlined, art: Art3D.receipt, route: GymRoutes.expensesFor(id)),
+        if (a.can(VenuePermission.income))
+          NavDestination(label: 'Payables', icon: Icons.request_quote_outlined, art: Art3D.receipt, route: GymRoutes.payablesFor(id)),
+      ]),
+      ...NavDestination.tabbed(label: 'Packages & offers', icon: Icons.sell_outlined, art: Art3D.tickets, tabs: [
+        if (a.can(GymPermission.plans))
+          NavDestination(
+              label: 'Memberships & packages', tabLabel: 'Packages', icon: Icons.sell_outlined, art: Art3D.tickets, route: GymRoutes.plansFor(id)),
+        if (a.can(GymPermission.plans))
+          NavDestination(
+              label: 'Offers & discounts', tabLabel: 'Offers', icon: Icons.local_offer_outlined, art: Art3D.priceTag, route: GymRoutes.offersFor(id)),
+      ]),
     ]),
     NavSection(title: 'Team & settings', icon: Icons.settings_rounded, art: Art3D.gear, color: BrandColors.blue, items: [
-      if (a.can(VenuePermission.staff))
-        NavDestination(label: 'Staff', icon: Icons.badge_outlined, art: Art3D.officeWorker, route: CoreRoutes.venueStaffFor(id)),
-      if (a.can(GymPermission.trainers))
-        NavDestination(
-            label: 'Trainers',
-            icon: Icons.sports_outlined,
-            art: Art3D.biceps,
-            route: GymRoutes.gymTrainersFor(id),
-            badge: trainersWaiting),
-      if (a.can(VenuePermission.roles))
-        NavDestination(label: 'Roles & permissions', icon: Icons.verified_user_outlined, art: Art3D.key, route: CoreRoutes.venueRolesFor(id)),
-      if (a.can(VenuePermission.edit))
-        NavDestination(label: 'Service settings', icon: Icons.tune_rounded, art: Art3D.tools, route: CoreRoutes.editVenueFor(id)),
-      if (a.can(VenuePermission.edit))
-        NavDestination(label: 'Membership settings', icon: Icons.card_membership_rounded, art: Art3D.knobs, route: GymRoutes.settingsFor(id)),
-      if (a.can(GymPermission.activity))
-        NavDestination(label: 'Activity log', icon: Icons.manage_history_rounded, art: Art3D.notepad, route: GymRoutes.activityFor(id)),
-      if (a.role == 'owner')
-        NavDestination(label: 'Plan & billing', icon: Icons.workspace_premium_outlined, art: Art3D.receipt, route: CoreRoutes.venuePlanFor(id)),
+      ...NavDestination.tabbed(label: 'Team', icon: Icons.badge_outlined, art: Art3D.officeWorker, tabs: [
+        if (a.can(VenuePermission.staff))
+          NavDestination(label: 'App access', icon: Icons.badge_outlined, art: Art3D.officeWorker, route: CoreRoutes.venueStaffFor(id)),
+        if (a.can(GymPermission.trainers))
+          NavDestination(
+              label: 'Trainers',
+              icon: Icons.sports_outlined,
+              art: Art3D.biceps,
+              route: GymRoutes.gymTrainersFor(id),
+              badge: trainersWaiting),
+        if (a.can(VenuePermission.roles))
+          NavDestination(
+              label: 'Roles & permissions', tabLabel: 'Roles', icon: Icons.verified_user_outlined, art: Art3D.key, route: CoreRoutes.venueRolesFor(id)),
+      ]),
+      ...NavDestination.tabbed(label: 'Settings', icon: Icons.tune_rounded, art: Art3D.tools, tabs: [
+        if (a.can(VenuePermission.edit))
+          NavDestination(label: 'Service settings', tabLabel: 'Service', icon: Icons.tune_rounded, art: Art3D.tools, route: CoreRoutes.editVenueFor(id)),
+        if (a.can(VenuePermission.edit))
+          NavDestination(
+              label: 'Membership settings', tabLabel: 'Membership', icon: Icons.card_membership_rounded, art: Art3D.knobs, route: GymRoutes.settingsFor(id)),
+        if (a.can(GymPermission.activity))
+          NavDestination(label: 'Activity log', icon: Icons.manage_history_rounded, art: Art3D.notepad, route: GymRoutes.activityFor(id)),
+        if (a.role == 'owner')
+          NavDestination(label: 'Plan & billing', icon: Icons.workspace_premium_outlined, art: Art3D.receipt, route: CoreRoutes.venuePlanFor(id)),
+      ]),
     ]),
   ];
   return ServiceNav(
@@ -361,7 +383,7 @@ class GymOverviewCard extends ConsumerWidget {
           label: const Text('Set up your service'),
         ),
         Text(
-          'Work at a service? Its owner adds you on its Staff page; it shows here as soon as they do.',
+          'Work at a service? Its owner adds you on its App access page; it shows here as soon as they do.',
           style: TextStyle(color: muted, fontSize: 12.5),
         ),
       ],

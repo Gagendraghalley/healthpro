@@ -163,18 +163,16 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                     builder: (context, c) => ConsoleCells(
                       columns: c.maxWidth >= 900 ? 4 : 2,
                       children: staggered([
-                        ConsoleKpi(
+                        PosStat(
                           icon: Icons.sell_rounded,
-                          color: BrandColors.orange,
                           value: '${onSale.length}',
                           count: onSale.length,
                           label: 'On sale',
                           note: plans.length == onSale.length ? 'Every package' : '${plans.length - onSale.length} hidden',
                           onTap: () => details(_OnSaleDetails(plans: plans, stats: stats, onEdit: _edit)),
                         ),
-                        ConsoleKpi(
+                        PosStat(
                           icon: Icons.groups_rounded,
-                          color: BrandColors.blue,
                           value: '$activeTotal',
                           count: activeTotal,
                           label: 'Members on a package',
@@ -182,9 +180,8 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                           onTap: () => details(
                               _OnPackageDetails(plans: plans, stats: stats, subs: subs, today: today, venueId: _id, openMember: openMember)),
                         ),
-                        ConsoleKpi(
+                        PosStat(
                           icon: Icons.workspace_premium_rounded,
-                          color: BrandColors.amber,
                           value: best?.name ?? '—',
                           label: 'Best seller',
                           note: best == null ? 'Nothing sold yet' : '${stats[best.id]!.sold} sold',
@@ -198,9 +195,8 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                               openMember: openMember,
                               onEdit: _edit)),
                         ),
-                        ConsoleKpi(
+                        PosStat(
                           icon: Icons.payments_rounded,
-                          color: BrandColors.green,
                           value: formatNu(stats.values.fold(0, (sum, s) => sum + s.revenue)),
                           count: stats.values.fold<int>(0, (sum, s) => sum + s.revenue),
                           format: (v) => formatNu(v.round()),
@@ -215,22 +211,19 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                   const SizedBox(height: 20),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: SegmentedButton<_Show>(
-                      showSelectedIcon: false,
-                      segments: [
-                        for (final s in _Show.values)
-                          ButtonSegment(
-                            value: s,
-                            label: Text('${s.label} ${switch (s) {
-                              _Show.all => plans.length,
-                              _Show.onSale => onSale.length,
-                              _Show.hidden => plans.length - onSale.length,
-                            }}'),
-                          ),
-                      ],
-                      selected: {_show},
-                      onSelectionChanged: (v) => setState(() => _show = v.first),
-                    ),
+                    child: Wrap(runSpacing: 8, children: [
+                      for (final s in _Show.values)
+                        PosCategoryTab(
+                          label: s.label,
+                          count: switch (s) {
+                            _Show.all => plans.length,
+                            _Show.onSale => onSale.length,
+                            _Show.hidden => plans.length - onSale.length,
+                          },
+                          selected: _show == s,
+                          onTap: () => setState(() => _show = s),
+                        ),
+                    ]),
                   ),
                   const SizedBox(height: 16),
                   if (shown.isEmpty)
@@ -446,7 +439,7 @@ class _PackagesTable extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 SizedBox(
-                  width: 38,
+                  width: 44,
                   child: Text('${(share * 100).round()}%',
                       textAlign: TextAlign.end, style: TextStyle(fontWeight: FontWeight.w700, color: brand.body)),
                 ),
@@ -739,7 +732,8 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
   DateTime _day = BhutanTime.today();
   DateTime? _rangeStart;
   DateTime? _rangeEnd;
-  String _search = '';
+  final _find = TextEditingController();
+  String get _search => _find.text.trim();
   PaymentMethod? _method;
 
   /// The book picked here; null follows the organisation's (the owner's choice).
@@ -764,6 +758,12 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
     if (b.hasError) return b;
     if (!a.hasValue || !b.hasValue) return const AsyncLoading();
     return AsyncData([...a.value!, ...b.value!]..sort((x, y) => y.createdAt.compareTo(x.createdAt)));
+  }
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
   }
 
   @override
@@ -889,19 +889,38 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                           ? 'Every payment received, memberships and counter sales: together in one book, or each on '
                               'its own; by day, by month or between dates.'
                           : 'Every payment received: by day, by month or between dates.',
-                      children: const []),
-                  if (counterOn) ...[
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.center,
                       children: [
-                        for (final b in IncomeBook.values)
-                          ChoiceChip(
-                              label: Text(b.label),
-                              selected: book == b,
-                              onSelected: (_) => _pickBook(access, b, saved)),
-                      ],
+                        ExportButton(
+                      label: 'Export ${_periodLabel()}',
+                      fileName: '${access.venue.name} '
+                          '${book == IncomeBook.counter ? 'counter sales' : 'payments'} ${_periodLabel()}',
+                      load: () async {
+                        // The month on screen, or the day or dates chosen.
+                        final from = _period == _IncomePeriod.monthly
+                            ? _month
+                            : start;
+                        final to = _period == _IncomePeriod.monthly
+                            ? DateTime(_month.year, _month.month + 1)
+                            : endExclusive;
+                        return paymentsSheet(await ref
+                            .read(gymRepositoryProvider)
+                            .paymentsExport(widget.venueId,
+                                bhutanMidnightUtc(from), bhutanMidnightUtc(to), modules: book.modules));
+                      },
+                    ),
+                      ]),
+                  if (counterOn) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: ConsoleRangePicker<IncomeBook>(
+                          values: IncomeBook.values,
+                          value: book,
+                          label: (b) => b.label,
+                          onChanged: (b) => _pickBook(access, b, saved),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -910,7 +929,6 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                           : saved != null && book != saved
                               ? 'The owner keeps ${saved.label}: this choice is for now only.'
                               : 'The owner chooses the book this page opens on.',
-                      textAlign: TextAlign.center,
                       style: TextStyle(color: context.brand.muted, fontSize: 12.5),
                     ),
                     const SizedBox(height: 8),
@@ -918,26 +936,19 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    alignment: WrapAlignment.center,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      ChoiceChip(
-                          label: const Text('Daily'),
-                          selected: _period == _IncomePeriod.daily,
-                          onSelected: (_) => setState(() {
-                                _period = _IncomePeriod.daily;
-                                _search = '';
-                                _method = null;
-                              })),
-                      ChoiceChip(
-                          label: const Text('Monthly'),
-                          selected: _period == _IncomePeriod.monthly,
-                          onSelected: (_) => setState(() {
-                                _period = _IncomePeriod.monthly;
-                                _search = '';
-                                _method = null;
-                              })),
-                      OutlinedButton.icon(
+                      ConsoleRangePicker<_IncomePeriod>(
+                        values: const [_IncomePeriod.daily, _IncomePeriod.monthly],
+                        value: _period,
+                        label: (p) => p == _IncomePeriod.daily ? 'Daily' : 'Monthly',
+                        onChanged: (p) => setState(() {
+                          _period = p;
+                          _find.clear();
+                          _method = null;
+                        }),
+                      ),
+                      TextButton.icon(
                         icon:
                             const Icon(Icons.calendar_today_rounded, size: 18),
                         label: Text(_period == _IncomePeriod.daily
@@ -973,7 +984,7 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                               _rangeStart = picked.start;
                               _rangeEnd = picked.end;
                               _period = _IncomePeriod.custom;
-                              _search = '';
+                              _find.clear();
                               _method = null;
                             });
                           }
@@ -985,28 +996,6 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                   Text('Statement of payments recorded by this service. Tap a payment for its receipt.',
                       style: TextStyle(
                           color: context.brand.muted, fontSize: 13)),
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ExportButton(
-                      label: 'Export ${_periodLabel()}',
-                      fileName: '${access.venue.name} '
-                          '${book == IncomeBook.counter ? 'counter sales' : 'payments'} ${_periodLabel()}',
-                      load: () async {
-                        // The month on screen, or the day or dates chosen.
-                        final from = _period == _IncomePeriod.monthly
-                            ? _month
-                            : start;
-                        final to = _period == _IncomePeriod.monthly
-                            ? DateTime(_month.year, _month.month + 1)
-                            : endExclusive;
-                        return paymentsSheet(await ref
-                            .read(gymRepositoryProvider)
-                            .paymentsExport(widget.venueId,
-                                bhutanMidnightUtc(from), bhutanMidnightUtc(to), modules: book.modules));
-                      },
-                    ),
-                  ),
                   const SizedBox(height: 12),
                   if (_period == _IncomePeriod.monthly)
                     Row(
@@ -1038,9 +1027,8 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                     builder: (context, c) => ConsoleCells(
                       columns: c.maxWidth >= 900 ? 4 : 2,
                       children: staggered([
-                        ConsoleKpi(
+                        PosStat(
                           icon: Icons.account_balance_wallet_rounded,
-                          color: BrandColors.orange,
                           value: formatNu(summary.total),
                           count: summary.total,
                           format: (v) => formatNu(v.round()),
@@ -1058,9 +1046,8 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                             onOpen: openPayment,
                           )),
                         ),
-                        ConsoleKpi(
+                        PosStat(
                           icon: Icons.receipt_long_rounded,
-                          color: BrandColors.blue,
                           value: '${summary.count}',
                           count: summary.count,
                           label: 'Payments',
@@ -1070,11 +1057,10 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                           onTap: () => details(_PaymentsCountDetails(
                               payments: inPeriod, period: periodLabel, kind: _period, from: from, to: to, onOpen: openPayment)),
                         ),
-                        ConsoleKpi(
+                        PosStat(
                           icon: _period == _IncomePeriod.monthly
                               ? Icons.history_rounded
                               : Icons.account_balance_rounded,
-                          color: BrandColors.green,
                           value: _period == _IncomePeriod.monthly
                               ? before == null
                                   ? '—'
@@ -1104,11 +1090,10 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                                 )
                               : byMethod(PaymentMethod.bank)),
                         ),
-                        ConsoleKpi(
+                        PosStat(
                           icon: _period == _IncomePeriod.monthly
                               ? Icons.calendar_month_rounded
                               : Icons.payments_rounded,
-                          color: const Color(0xFF7C4DFF),
                           value: formatNu(_period == _IncomePeriod.monthly
                               ? yearToDate
                               : summary.byMethod[PaymentMethod.cash] ?? 0),
@@ -1221,32 +1206,15 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                   SectionTitle('Payments · ${_periodLabel()}',
                       trailing: Text('${shown.length} of ${inPeriod.length}',
                           style: TextStyle(color: context.brand.muted))),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: 300,
-                        child: TextField(
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            prefixIcon: Icon(Icons.search_rounded),
-                            hintText: 'Name or reference',
-                          ),
-                          onChanged: (v) => setState(() => _search = v.trim()),
-                        ),
-                      ),
-                      ChoiceChip(
-                          label: const Text('All'),
-                          selected: _method == null,
-                          onSelected: (_) => setState(() => _method = null)),
+                  PosFinder(
+                    search: _find,
+                    hint: 'Name or reference',
+                    onSearch: () => setState(() {}),
+                    tabs: [
+                      PosCategoryTab(label: 'All', selected: _method == null, onTap: () => setState(() => _method = null)),
                       for (final m in PaymentMethod.values)
                         if (summary.byMethod.containsKey(m))
-                          ChoiceChip(
-                              label: Text(m.label),
-                              selected: _method == m,
-                              onSelected: (_) => setState(() => _method = m)),
+                          PosCategoryTab(label: m.label, selected: _method == m, onTap: () => setState(() => _method = m)),
                     ],
                   ),
                   const SizedBox(height: 12),

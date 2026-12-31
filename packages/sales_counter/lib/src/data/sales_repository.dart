@@ -15,16 +15,21 @@ class SalesRepository {
 
   static const _sale =
       '*, lines:sale_lines(item_id, name, unit_price, quantity, gst_exempt), seller:profiles!sales_sold_by_fkey(full_name)';
-  static const _shift = '*, credit_cash, opener:profiles!sales_shifts_opened_by_fkey(full_name), '
+  static const _shift = '*, credit_cash, cash_paid_out, opener:profiles!sales_shifts_opened_by_fkey(full_name), '
       'closer:profiles!sales_shifts_closed_by_fkey(full_name)';
 
   Future<List<SalesItem>> items(String venueId) async {
-    final rows = await _client.from('sales_items').select().eq('venue_id', venueId).order('name');
+    final rows = await everyRow((from, to) => _client.from('sales_items').select().eq('venue_id', venueId).order('name').order('id').range(from, to));
     return rows.map(SalesItem.fromJson).toList();
   }
 
   Future<String> saveItem(String venueId, Map<String, dynamic> details, {String? itemId}) async =>
       await _client.rpc('sales_save_item', params: {'venue_id': venueId, 'item_id': itemId, 'details': details}) as String;
+
+  /// New items typed in Excel, all of them or none ([items] as [saveItem]'s
+  /// details, each with its 'row'; 20261231000018_excel_import.sql).
+  Future<void> importItems(String venueId, List<Map<String, dynamic>> items) =>
+      _client.rpc('sales_import_items', params: {'venue_id': venueId, 'items': items});
 
   Future<void> deleteItem(String itemId) => _client.rpc('sales_delete_item', params: {'item_id': itemId});
 
@@ -44,21 +49,23 @@ class SalesRepository {
 
   /// Sales from [from] up to (not including) [to], newest first.
   Future<List<Sale>> sales(String venueId, {required DateTime from, required DateTime to}) async {
-    final rows = await _client
+    final rows = await everyRow((first, last) => _client
         .from('sales')
         .select(_sale)
         .eq('venue_id', venueId)
         .gte('created_at', from.toUtc().toIso8601String())
         .lt('created_at', to.toUtc().toIso8601String())
         .order('created_at', ascending: false)
-        .limit(2000);
+        .order('id')
+        .range(first, last));
     return rows.map(Sale.fromJson).toList();
   }
 
   Future<Sale> sale(String saleId) async => Sale.fromJson(await _client.from('sales').select(_sale).eq('id', saleId).single());
 
   Future<List<Sale>> shiftSales(String shiftId) async {
-    final rows = await _client.from('sales').select(_sale).eq('shift_id', shiftId).order('created_at', ascending: false);
+    final rows = await everyRow((from, to) =>
+        _client.from('sales').select(_sale).eq('shift_id', shiftId).order('created_at', ascending: false).order('id').range(from, to));
     return rows.map(Sale.fromJson).toList();
   }
 
@@ -77,13 +84,14 @@ class SalesRepository {
   /// The last 90 days of shifts they may see, newest first.
   Future<List<SalesShift>> shifts(String venueId) async {
     final since = DateTime.now().toUtc().subtract(const Duration(days: 90));
-    final rows = await _client
+    final rows = await everyRow((from, to) => _client
         .from('sales_shifts')
         .select(_shift)
         .eq('venue_id', venueId)
         .gte('opened_at', since.toIso8601String())
         .order('opened_at', ascending: false)
-        .limit(500);
+        .order('id')
+        .range(from, to));
     return rows.map(SalesShift.fromJson).toList();
   }
 
@@ -158,8 +166,10 @@ class SalesRepository {
   /// Every member of the organisation (every branch's), by name: the till's
   /// customer dropdown.
   Future<List<CounterMember>> members(String venueId) async {
-    final rows = await _client.rpc('sales_members', params: {'venue_id': venueId}) as List;
-    return [for (final r in rows) CounterMember.fromJson(Map<String, dynamic>.from(r as Map))];
+    final rows = await everyRow((from, to) async => [
+          for (final r in await _client.rpc('sales_members', params: {'venue_id': venueId}).range(from, to) as List) Map<String, dynamic>.from(r as Map),
+        ]);
+    return rows.map(CounterMember.fromJson).toList();
   }
 
   Future<void> voidSale(String saleId, String reason) =>
@@ -239,4 +249,5 @@ void refreshSales(WidgetRef ref, String venueId) {
   ref.invalidate(salesShiftsProvider(venueId));
   ref.invalidate(shiftSalesProvider);
   ref.invalidate(venuePaymentsProvider);
+  ref.invalidate(salesItemsProvider(venueId)); // How many are left.
 }

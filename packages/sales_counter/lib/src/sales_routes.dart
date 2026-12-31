@@ -17,6 +17,9 @@ abstract final class SalesRoutes {
   /// The price list.
   static const items = '/sales/:id/items';
 
+  /// What the branch has left to sell (the page is the office package's).
+  static const stock = '/sales/:id/stock';
+
   /// GST: on or off, its rate and the TPN (Back office).
   static const settings = '/sales/:id/settings';
 
@@ -25,6 +28,7 @@ abstract final class SalesRoutes {
   static String historyFor(String id) => '/sales/$id/history';
   static String shiftsFor(String id) => '/sales/$id/shifts';
   static String itemsFor(String id, {bool add = false}) => add ? '/sales/$id/items?new=1' : '/sales/$id/items';
+  static String stockFor(String id) => '/sales/$id/stock';
   static String settingsFor(String id) => '/sales/$id/settings';
 
   /// The venue of a Sales page's [path], if it is one.

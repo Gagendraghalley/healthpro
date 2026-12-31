@@ -22,7 +22,7 @@ class NavDestination {
   /// path is the start of all the service's others).
   final bool exact;
 
-  /// Also open under these paths (a gym's Staff page lives at the core's
+  /// Also open under these paths (a gym's App access page lives at the core's
   /// `/manage/<id>/staff`).
   final List<String> alsoUnder;
 
@@ -39,6 +39,13 @@ class NavDestination {
   /// How what's there stands, at the end of its line: a cash drawer Open or Closed.
   final NavStatus? status;
 
+  /// The pages it holds, as tabs under the top bar ([PageTabs]); each is a
+  /// page of its own. Made with [tabbed].
+  final List<NavDestination> tabs;
+
+  /// Its name on its tab, where [label] is long ('Bank' for Bank book).
+  final String? tabLabel;
+
   const NavDestination({
     required this.label,
     required this.icon,
@@ -50,13 +57,27 @@ class NavDestination {
     this.notUnder = const [],
     this.badge = 0,
     this.status,
+    this.tabs = const [],
+    this.tabLabel,
   }) : assert((route == null) != (externalUrl == null), 'Give a route or an externalUrl');
+
+  /// One entry for the [tabs] the person may open; with only one of them, that
+  /// page under its own name; none without any.
+  static List<NavDestination> tabbed(
+          {required String label, required IconData icon, Art3D? art, required List<NavDestination> tabs}) =>
+      tabs.length < 2
+          ? tabs
+          : [
+              NavDestination(
+                  label: label, icon: icon, art: art, route: tabs.first.route, tabs: tabs, badge: tabs.fold(0, (sum, t) => sum + t.badge)),
+            ];
 
   bool get isExternal => externalUrl != null;
 
   /// Whether [location] (a page's path) is this page, or under it.
   bool isOpenAt(String location) {
     if (route == null) return false;
+    if (tabs.isNotEmpty) return tabs.any((t) => t.isOpenAt(location));
     bool under(String base) => location == base || location.startsWith('$base/');
     if (exact) return location == route;
     if (notUnder.any(under)) return false;
@@ -199,6 +220,16 @@ class ServiceNav {
   });
 
   Iterable<NavDestination> get destinations => sections.expand((s) => s.items);
+
+  /// Every page, those behind tabs one by one (the search).
+  Iterable<NavDestination> get pages => destinations.expand((d) => d.tabs.isEmpty ? [d] : d.tabs);
+
+  /// The tabs of the page at [location]: none for one that stands alone, or
+  /// that is under a tab (one member of Members).
+  List<NavDestination> tabsAt(String location) {
+    final tabs = openAt(location)?.tabs ?? const <NavDestination>[];
+    return tabs.any((t) => t.route == location) ? tabs : const [];
+  }
 
   /// Its name under its icon in the rail.
   String get railName => shortName ?? name;

@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../access/access_repository.dart' show userSearchPattern;
 import '../supabase/supabase_provider.dart';
+import '../utils/every_row.dart';
 import 'location.dart';
 
 final masterRepositoryProvider = Provider<MasterRepository>((ref) => MasterRepository(ref.watch(supabaseProvider)));
@@ -30,7 +31,7 @@ final masterListProvider = FutureProvider.autoDispose.family<List<LocationItem>,
 );
 
 /// How many rows Admin -> Master data shows at once; more means narrow it.
-const masterListLimit = 300;
+const masterListLimit = maxListRows;
 
 class MasterRepository {
   MasterRepository(this._client);
@@ -76,7 +77,8 @@ class MasterRepository {
         if (!q.withInactive) query = query.eq('is_active', true);
         if (q.dzongkhagId != null) query = query.eq('dzongkhag_id', q.dzongkhagId!);
         if (search.isNotEmpty) query = query.ilike('name', '%$search%');
-        final rows = await query.order('name').limit(masterListLimit);
+        final all = query;
+        final rows = await everyRow((from, to) => all.order('name').order('id').range(from, to), most: masterListLimit);
         return rows.map(LocationItem.gewog).toList();
       case LocationLevel.village:
         var query = _client.from('villages').select(
@@ -90,7 +92,8 @@ class MasterRepository {
           query = query.inFilter('gewog_id', [for (final g in gewogs) g['id'] as int]);
         }
         if (search.isNotEmpty) query = query.ilike('name', '%$search%');
-        final rows = await query.order('name').limit(masterListLimit);
+        final all = query;
+        final rows = await everyRow((from, to) => all.order('name').order('id').range(from, to), most: masterListLimit);
         return rows.map(LocationItem.village).toList();
     }
   }

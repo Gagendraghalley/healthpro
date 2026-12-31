@@ -60,7 +60,7 @@ class VenueStaffScreen extends ConsumerWidget {
         if (_canChange(s, roles, me)) _change(context, ref, s, roles);
       },
       child: AppPage(
-      title: 'Staff',
+      title: 'App access',
       floatingActionButton: canEdit
           ? FloatingActionButton.extended(
               onPressed: () => _add(context, ref, roles),

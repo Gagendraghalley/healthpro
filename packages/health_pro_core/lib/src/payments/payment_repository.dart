@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../supabase/supabase_provider.dart';
+import '../utils/bhutan_time.dart';
+import '../utils/every_row.dart';
 import 'payment.dart';
 
 final paymentRepositoryProvider = Provider<PaymentRepository>((ref) => PaymentRepository(ref.watch(supabaseProvider)));
@@ -19,29 +21,34 @@ class PaymentRepository {
 
   Future<List<Payment>> forVenue(String venueId,
       {required String moduleKey, required DateTime from, required DateTime to}) async {
-    final rows = await _client
+    final rows = await everyRow((first, last) => _client
         .from('payments')
         .select('*, payer:profiles!payments_user_id_fkey(full_name)')
         .eq('venue_id', venueId)
         .eq('module_key', moduleKey)
         .gte('created_at', from.toUtc().toIso8601String())
         .lt('created_at', to.toUtc().toIso8601String())
-        .order('created_at', ascending: false);
+        .order('created_at', ascending: false)
+        .order('id')
+        .range(first, last));
     return rows.map(Payment.fromJson).toList();
   }
 
-  /// Records [paymentId] (on credit) paid now, by [method] with [reference]
+  /// Records [paymentId] (on credit) paid now, all of it or only [amount], by [method] with [reference]
   /// (e.g. the bank's journal number). At the counter, cash goes into the person's open cash drawer.
-  Future<void> settleCredit(String paymentId, PaymentMethod method, {String? reference}) => _client.rpc(
+  /// [dueOn]: a new day for the rest to be paid by; null keeps the one it has.
+  Future<void> settleCredit(String paymentId, PaymentMethod method, {String? reference, int? amount, DateTime? dueOn}) => _client.rpc(
         'settle_credit',
-        params: {'payment_id': paymentId, 'method': method.value, 'reference': reference?.trim()},
+        params: {'payment_id': paymentId, 'method': method.value, 'reference': reference?.trim(), 'amount': amount, 'due_on': _day(dueOn)},
       );
 
-  /// Records an expense on credit ([expenseId]) paid now, by [method].
-  Future<void> settleExpense(String expenseId, PaymentMethod method, {String? reference}) => _client.rpc(
+  /// Records an expense on credit ([expenseId]) paid now, all of it or only [amount], by [method].
+  Future<void> settleExpense(String expenseId, PaymentMethod method, {String? reference, int? amount, DateTime? dueOn}) => _client.rpc(
         'settle_expense_credit',
-        params: {'expense_id': expenseId, 'method': method.value, 'reference': reference?.trim()},
+        params: {'expense_id': expenseId, 'method': method.value, 'reference': reference?.trim(), 'amount': amount, 'due_on': _day(dueOn)},
       );
+
+  static String? _day(DateTime? d) => d == null ? null : BhutanTime.formatIsoDate(d);
 
   /// The bank account an expense on credit is to be paid from; null for the
   /// one all expenses use.

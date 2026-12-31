@@ -341,7 +341,9 @@ class GymFollowUpRepository {
   final SupabaseClient _client;
 
   Future<List<GymEnquiry>> enquiries(String venueId) async {
-    final rows = await _client.from('gym_enquiries').select().eq('venue_id', venueId).order('created_at', ascending: false).limit(1000);
+    final rows = await everyRow(
+        (from, to) => _client.from('gym_enquiries').select().eq('venue_id', venueId).order('created_at', ascending: false).order('id').range(from, to),
+        most: maxListRows);
     return rows.map(GymEnquiry.fromJson).toList();
   }
 
@@ -355,12 +357,14 @@ class GymFollowUpRepository {
 
   Future<List<MemberMessage>> messages(String venueId) async {
     final since = DateTime.now().toUtc().subtract(const Duration(days: 60));
-    final rows = await _client
+    final rows = await everyRow((from, to) => _client
         .from('gym_member_messages')
         .select('gym_member_id, kind, sent_at')
         .eq('venue_id', venueId)
         .gte('sent_at', since.toIso8601String())
-        .order('sent_at', ascending: false);
+        .order('sent_at', ascending: false)
+        .order('id')
+        .range(from, to));
     return rows.map(MemberMessage.fromJson).toList();
   }
 
@@ -369,9 +373,11 @@ class GymFollowUpRepository {
       _client.rpc('gym_note_message', params: {'gym_member_id': gymMemberId, 'kind': kind.value});
 
   Future<List<AuditEntry>> auditLog(String venueId, {String? gymMemberId, int limit = 100}) async {
-    var query = _client.from('gym_audit_log').select().eq('venue_id', venueId);
-    if (gymMemberId != null) query = query.eq('gym_member_id', gymMemberId);
-    final rows = await query.order('id', ascending: false).limit(limit);
+    final rows = await everyRow((from, to) {
+      var query = _client.from('gym_audit_log').select().eq('venue_id', venueId);
+      if (gymMemberId != null) query = query.eq('gym_member_id', gymMemberId);
+      return query.order('id', ascending: false).range(from, to);
+    }, most: limit);
     return rows.map(AuditEntry.fromJson).toList();
   }
 }

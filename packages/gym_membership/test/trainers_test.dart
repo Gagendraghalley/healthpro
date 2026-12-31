@@ -111,12 +111,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Add trainer'), findsOneWidget, reason: 'the gym can add one itself, under the bar');
       expect(find.descendant(of: find.byType(GlassAppBar), matching: find.text('Add trainer')), findsNothing);
-      expect(find.text('Asking to train here  1'), findsOneWidget, reason: 'a filter, with how many');
-      expect(find.text('Open'), findsNWidgets(2), reason: 'a table: each row opens from its Action column');
+      expect(find.byWidgetPredicate((w) => w is PosCategoryTab && w.label == 'Asking to train here' && w.count == 1), findsOneWidget, reason: 'a filter, with how many');
+      expect(find.byTooltip('Open'), findsNWidgets(2), reason: 'a table: each row opens from its arrow');
       expect(find.text('Verify'), findsNothing, reason: 'in the details, not the table');
       // The one asking comes first: their certificates to check.
-      await tester.ensureVisible(find.text('Open').first);
-      await tester.tap(find.text('Open').first);
+      await tester.ensureVisible(find.byTooltip('Open').first);
+      await tester.tap(find.byTooltip('Open').first);
       await tester.pumpAndSettle();
       expect(inDialog(find.textContaining('NSCA CSCS')), findsOneWidget);
       expect(inDialog(find.text('Verify')), findsOneWidget);
@@ -124,8 +124,8 @@ void main() {
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       // Ours: their week here and attendance.
-      await tester.ensureVisible(find.text('Open').last);
-      await tester.tap(find.text('Open').last);
+      await tester.ensureVisible(find.byTooltip('Open').last);
+      await tester.tap(find.byTooltip('Open').last);
       await tester.pumpAndSettle();
       expect(inDialog(find.text('Days attended')), findsOneWidget);
       expect(find.text('2 pm–3 pm · Not available').evaluate().isNotEmpty || find.text('2–3 pm · Not available').evaluate().isNotEmpty,
@@ -145,7 +145,7 @@ void main() {
           ]),
     ]);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open'));
+    await tester.tap(find.byTooltip('Open'));
     await tester.pumpAndSettle();
     Future<void> open(String number, List<String> shows) async {
       await tester.ensureVisible(inDialog(find.text(number)).first);
@@ -174,7 +174,7 @@ void main() {
     ]);
     await tester.pumpAndSettle();
     expect(find.text('+97517100004'), findsOneWidget, reason: 'their phone in the table');
-    await tester.tap(find.text('Open'));
+    await tester.tap(find.byTooltip('Open'));
     await tester.pumpAndSettle();
     expect(inDialog(find.text('Added by the service')), findsOneWidget);
     expect(inDialog(find.text('+97517100004')), findsOneWidget);
@@ -382,7 +382,7 @@ void main() {
     // Closed, its group counts those waiting; open, the page does.
     expect(nav.groupBadge('Team & settings', 1), findsOneWidget);
     await nav.openGroup(tester, 'Team & settings');
-    expect(nav.inMenu('Trainers'), findsOneWidget);
+    expect(nav.groupBadge('Team', 1), findsOneWidget, reason: 'Trainers is a tab of Team');
     expect(nav.groupBadge('Team & settings', 1), findsNothing);
     // A trainer's own page is under Home, with their other pages.
     await tester.tap(nav.inRail('Home'));

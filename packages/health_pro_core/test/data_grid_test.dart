@@ -49,7 +49,7 @@ void main() {
 
   testWidgets('every row has a serial number, counting on across pages', (tester) async {
     await show(tester);
-    expect(find.text('Sl. No.'), findsOneWidget);
+    expect(find.text('SL. NO.'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
     expect(find.text('9'), findsOneWidget);
 
@@ -60,14 +60,14 @@ void main() {
     expect(find.text('1'), findsNothing);
 
     // Sorted, they still run 1, 2, 3 down the page.
-    await tester.tap(find.text('Name'));
+    await tester.tap(find.text('NAME'));
     await tester.pumpAndSettle();
     expect(find.text('1'), findsOneWidget);
 
     // A phone has no room for the serial column.
     await show(tester, width: 360);
     expect(find.text('#'), findsNothing);
-    expect(find.text('Sl. No.'), findsNothing);
+    expect(find.text('SL. NO.'), findsNothing);
     expect(find.text('1'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -76,15 +76,15 @@ void main() {
     await show(tester);
     final sorted = [...names]..sort();
 
-    await tester.tap(find.text('Name'));
+    await tester.tap(find.text('NAME'));
     await tester.pumpAndSettle();
     expect(shownNames(tester), sorted.take(10).toList());
 
-    await tester.tap(find.text('Name'));
+    await tester.tap(find.text('NAME'));
     await tester.pumpAndSettle();
     expect(shownNames(tester), sorted.reversed.take(10).toList());
 
-    await tester.tap(find.text('Name'));
+    await tester.tap(find.text('NAME'));
     await tester.pumpAndSettle();
     expect(shownNames(tester), names.take(10).toList());
   });
@@ -98,14 +98,14 @@ void main() {
 
   testWidgets('columns step aside on a narrow screen', (tester) async {
     await show(tester);
-    expect(find.text('Only wide'), findsOneWidget);
+    expect(find.text('ONLY WIDE'), findsOneWidget);
     await show(tester, width: 600);
-    expect(find.text('Only wide'), findsNothing);
+    expect(find.text('ONLY WIDE'), findsNothing);
     expect(find.text('wide cell'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the Action column: Open at every width, and the details it shows', (tester) async {
+  testWidgets('the arrow of a row: Open at every width, and the details it shows', (tester) async {
     for (final width in [1200.0, 360.0]) {
       tester.view.physicalSize = Size(width, 900);
       tester.view.devicePixelRatio = 1;
@@ -130,9 +130,8 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Action'), findsOneWidget, reason: 'never steps aside');
-      expect(find.text('Open'), findsNWidgets(2));
-      await tester.tap(find.text('Open').last);
+      expect(find.byTooltip('Open'), findsNWidgets(2), reason: 'never steps aside');
+      await tester.tap(find.byTooltip('Open').last);
       await tester.pumpAndSettle();
       expect(find.text('All about Karma'), findsOneWidget);
       await tester.tap(find.byTooltip('Close'));

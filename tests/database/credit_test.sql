@@ -234,4 +234,88 @@ select t.eq((select bool_and((select sum((i ->> 'amount')::int) from jsonb_array
 select t.as_user('00000000-0000-0000-0000-0000000a7c03');
 select t.fails(format('select public.gym_receivables(%L)', :'gym'), 'payments and income');
 
+-- ---- Paid off bit by bit (20261231000016) ----------------------------------------------------------
+select t.as_user('00000000-0000-0000-0000-0000000a7c02');
+select public.gym_renew_member(:'deki', :'plan', 1, 1500, 'credit', credit => jsonb_build_object('due_on', public.bhutan_today() + 10)) as bits \gset
+select :'bits'::jsonb ->> 'payment_id' as bit, :'bits'::jsonb ->> 'subscription_id' as bit_sub \gset
+select t.fails(format($$select public.settle_credit(%L, 'cash', null, 1501)$$, :'bit'), 'Nu. 1500 is owed');
+select t.fails(format($$select public.settle_credit(%L, 'cash', null, 0)$$, :'bit'), 'enter that or less');
+select public.settle_credit(:'bit', 'bank', 'JRN 90', 700) as bit_paid \gset
+reset role;
+select t.eq((select string_agg(amount || ' ' || coalesce(credit_paid_method || ' ' || credit_paid_reference, 'owed') || ' ' || part_paid, ', ' order by amount)
+             from public.payments where reference_id = :'bit_sub'), '700 bank JRN 90 0, 800 owed 700', 'half paid: 700 received, 800 still owed');
+select t.eq((select count(distinct (created_at, due_on)) || ' ' || count(distinct receipt_no) from public.payments where reference_id = :'bit_sub'),
+            '1 2', 'sold and due the same day, a receipt number each');
+select t.eq((select string_agg(summary, ', ') from public.gym_audit_log where venue_id = :'gym' and summary like '%(part of a credit)'),
+            'Received Nu. 700 from Deki Credit (part of a credit)', 'one line in the activity log');
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000a7c01');
+select t.eq((select string_agg(concat_ws(' ', e ->> 'total', e ->> 'amount', e ->> 'whole_total', e ->> 'credit_total', jsonb_array_length(e -> 'paid_since')), ', '
+                               order by (e ->> 'amount')::int)
+             from jsonb_array_elements(public.gym_receivables(:'gym')) e where :'bit' in (e ->> 'payment_id', e ->> 'part_of')),
+            '700 700 1500 1500 0, 800 800 1500 1500 1', 'the report''s lines add up to the package, and say what was paid since');
+select t.as_user('00000000-0000-0000-0000-0000000a7c02');
+select public.settle_credit(:'bit', 'cash', null, 300);
+select t.fails(format($$select public.settle_credit(%L, 'cash', null, 800)$$, :'bit'), 'Nu. 500 is owed');
+select public.settle_credit(:'bit', 'cash');
+select t.fails(format($$select public.settle_credit(%L, 'cash', null, 1)$$, :'bit'), 'already paid');
+select t.fails(format($$select public.settle_credit(%L, 'cash', null, 1)$$, :'bit_paid'), 'already paid');
+reset role;
+select t.eq((select sum(amount) || ' ' || count(*) filter (where credit_paid_at is null) from public.payments where reference_id = :'bit_sub'), '1500 0', 'three goes, all paid');
+set role authenticated;
+
+-- At the counter: 80, 20 of it now in cash, then 25 and the last 35.
+reset role;
+select public.sales_expected_cash(:'shift2') as was \gset
+set role authenticated;
+select public.sales_record_sale(:'gym', format(
+  '{"lines":[{"item_id":"%s","quantity":1}],"method":"credit","customer_name":"Pema","credit":{"due_on":"%s","paid_now":20,"paid_now_method":"cash"}}',
+  :'water', public.bhutan_today() + 3)::jsonb) as bs \gset
+select payment_id as bsp from public.sales where id = :'bs' \gset
+select public.settle_credit(:'bsp', 'cash', null, 25);
+select t.eq((select (credit_paid_at is null) || ' ' || jsonb_array_length(credit_parts) || ' ' || (credit_parts -> 0 ->> 'amount') from public.sales where id = :'bs'),
+            'true 1 25', 'the sale keeps the part, and is still owed');
+reset role;
+select t.eq(public.sales_expected_cash(:'shift2') - :was, 45, 'what was paid is in the drawer, no more');
+set role authenticated;
+select public.settle_credit(:'bsp', 'cash', null, 35);
+reset role;
+select t.eq(public.sales_expected_cash(:'shift2') - :was, 80, 'then the whole price');
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000a7c01');
+select t.eq((select sum((e ->> 'total')::int) || ' ' || sum((e ->> 'amount')::int) || ' ' || count(*) filter (where e ->> 'what' = 'Water')
+             from jsonb_array_elements(public.gym_receivables(:'gym')) e where :'bsp' in (e ->> 'payment_id', e ->> 'part_of')), '80 60 2', 'both lines are that sale');
+select public.sales_void_sale(:'bs', 'Returned it');
+reset role;
+select t.eq(public.sales_expected_cash(:'shift2') - :was, 0, 'voided: every part goes back');
+select t.eq((select count(*) from public.payments where reference_id = :'bs' and status = 'completed')::int, 0, 'and none of its payments stands');
+
+-- A new day for the rest (20261231000017): a package, then a counter sale.
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000a7c02');
+select public.gym_renew_member(:'deki', :'plan', 1, 1500, 'credit', credit => jsonb_build_object('due_on', public.bhutan_today() + 10)) ->> 'payment_id' as later \gset
+select t.fails(format($$select public.settle_credit(%L, 'cash', null, 500, public.bhutan_today() - 1)$$, :'later'), 'before today');
+select t.fails(format($$select public.settle_credit(%L, 'cash', null, 500, public.bhutan_today() + 731)$$, :'later'), 'within two years');
+select public.settle_credit(:'later', 'cash', null, 500, public.bhutan_today() + 20) as later_part \gset
+reset role;
+select t.eq((select string_agg(amount || ' ' || (due_on - public.bhutan_today()), ', ' order by amount) from public.payments where id in (:'later', :'later_part')),
+            '500 10, 1000 20', 'the rest has its new day, the part paid keeps its own');
+select t.eq((select count(*) from public.gym_audit_log where venue_id = :'gym' and summary like 'Received Nu. 500 from Deki Credit%'
+             and details like '%the rest, Nu. 1,000, now due %, not %')::int, 1, 'the activity log says so');
+-- Overdue, and no new day agreed: it stays as it was.
+update public.payments set due_on = public.bhutan_today() - 3 where id = :'later';
+set role authenticated;
+select public.settle_credit(:'later', 'cash', null, 100, public.bhutan_today() - 3);
+select public.settle_credit(:'later', 'cash', null, 100);
+reset role;
+select t.eq((select amount || ' ' || (due_on - public.bhutan_today()) from public.payments where id = :'later'), '800 -3', 'an overdue rest stays overdue');
+set role authenticated;
+select public.sales_record_sale(:'gym', format(
+  '{"lines":[{"item_id":"%s","quantity":1}],"method":"credit","customer_name":"Pema","credit":{"due_on":"%s"}}', :'water', public.bhutan_today() + 3)::jsonb) as ls \gset
+select payment_id as lsp from public.sales where id = :'ls' \gset
+select public.settle_credit(:'lsp', 'bank', null, 30, public.bhutan_today() + 9);
+reset role;
+select t.eq((select x.due_on - public.bhutan_today() || ' ' || (p.due_on = x.due_on) from public.sales x join public.payments p on p.id = x.payment_id where x.id = :'ls'),
+            '9 true', 'a sale and its payment move together');
+
 do $$ begin raise notice 'ALL CREDIT CHECKS PASSED'; end $$;

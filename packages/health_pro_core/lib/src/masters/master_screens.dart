@@ -107,7 +107,7 @@ class _AdminMastersScreenState extends ConsumerState<AdminMastersScreen> {
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
                                 child: FormHint(
-                                  'Showing the first $masterListLimit. Search, or choose a '
+                                  'Showing the first 10,000. Search, or choose a '
                                   '${_level == LocationLevel.village ? 'gewog' : 'dzongkhag'}, to see the rest.',
                                 ),
                               )
@@ -271,7 +271,6 @@ class _MasterTable extends StatelessWidget {
       key: ValueKey(level),
       rows: items,
       noun: level.plural.toLowerCase(),
-      pageSizes: const [25, 50, 100],
       rowLabel: (i) => 'Change ${i.name}',
       dimmed: (i) => !i.isActive,
       onRowTap: onTap,

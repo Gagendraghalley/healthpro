@@ -12,6 +12,7 @@ import '../venues/venue_repository.dart';
 import '../venues/venue_widgets.dart';
 import '../widgets/dashboard_kit.dart';
 import '../widgets/motion.dart';
+import '../widgets/pos_list.dart';
 import 'assistant_chat.dart';
 
 // Health Pro's assistant, for anyone, visitors included: what the floating
@@ -223,8 +224,7 @@ class _PublicAnswer extends ConsumerWidget {
     final muted = context.brand.muted;
     if (reply.kind == PublicAskKind.findVenues) return _Venues(reply: reply, modules: modules);
     if (reply.kind == PublicAskKind.other) {
-      return ConsoleCard(
-        icon: Icons.auto_awesome_rounded,
+      return PosSection(
         title: 'Health Pro assistant',
         child: Text(reply.answer ?? publicAssistantWhatICanDo, style: const TextStyle(height: 1.45)),
       );
@@ -234,8 +234,7 @@ class _PublicAnswer extends ConsumerWidget {
       for (final m in modules) ...m.assistantLinks,
     };
     final link = links[reply.page];
-    return ConsoleCard(
-      icon: Icons.lightbulb_outline_rounded,
+    return PosSection(
       title: 'Health Pro',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,8 +281,7 @@ class _Venues extends ConsumerWidget {
     final where = reply.dzongkhag == null ? 'on Health Pro' : 'in ${reply.dzongkhag}';
     final title = '${what[0].toUpperCase()}${what.substring(1)} $where';
     if (module == null || kind == null) {
-      return ConsoleCard(
-        icon: Icons.storefront_rounded,
+      return PosSection(
         title: title,
         child: Text('There are no $what on Health Pro yet.', style: TextStyle(color: muted)),
       );
@@ -291,8 +289,7 @@ class _Venues extends ConsumerWidget {
     final query = (type: reply.venueType, dzongkhag: reply.dzongkhag);
     final value = ref.watch(publicVenuesProvider(query));
     final all = module.assistantLinks.entries.where((e) => e.value.route != null).firstOrNull?.value;
-    return ConsoleCard(
-      icon: kind.icon,
+    return PosSection(
       title: title,
       child: switch (value) {
         AsyncValue(:final List<Venue> value) => Column(

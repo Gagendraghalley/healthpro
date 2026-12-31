@@ -2,20 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
 /// The till's look, shared by the counter and the back office: its main key
-/// in the theme's colour, its dark display for what's to pay, an item's
-/// initials on its key, the dashed key for something else, and a receipt's
-/// torn edge. One colour throughout (the one they picked); none per category.
-
-/// The main key's fill: the theme's colour, a little lighter at the top left
-/// and deeper at the bottom right.
-LinearGradient posKeyFill(Brand brand) {
-  final a = brand.accent;
-  return LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color.lerp(a, Colors.white, 0.08)!, Color.lerp(a, Colors.black, 0.3)!],
-  );
-}
+/// in the theme's colour, its dark display for what's to pay, the dashed key
+/// for something else, and a receipt's torn edge. One colour throughout (the
+/// one they picked); none per category. What its lists share with Office's
+/// Stock (initials, tabs, finder, figures, panel) is core's pos_list.dart.
 
 /// The till's main key (Charge, Complete sale, Next sale, Open cash drawer):
 /// the theme's colour with a soft glow under it; quiet and flat while there's
@@ -222,49 +212,6 @@ class PosEyebrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(text,
       style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: color ?? context.brand.muted));
-}
-
-/// An item's initials on its key, as a till shows an item without a photo:
-/// quiet grey, filled in the theme's colour when [lit] (on the ticket).
-class PosMonogram extends StatelessWidget {
-  final String name;
-  final double size;
-  final bool lit;
-
-  const PosMonogram({super.key, required this.name, this.size = 36, this.lit = false});
-
-  /// 'DP' from 'Day pass', 'PT' from 'Personal training (1 hr)', 'TO' from 'Towels'.
-  static String initials(String name) {
-    final words = [
-      for (final w in name.trim().split(RegExp(r'\s+')))
-        if (w.isNotEmpty && RegExp(r'^[\p{L}\p{N}]', unicode: true).hasMatch(w)) w,
-    ];
-    if (words.isEmpty) return '•';
-    if (words.length == 1) return words.first.characters.take(2).toString().toUpperCase();
-    return '${words[0].characters.first}${words[1].characters.first}'.toUpperCase();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final brand = context.brand;
-    final ink = ConsoleInk.of(context);
-    return AnimatedContainer(
-      duration: Motion.of(context, Motion.hover),
-      curve: Motion.ease,
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        gradient: lit ? posKeyFill(brand) : null,
-        color: lit ? null : ink.tint,
-        borderRadius: BorderRadius.circular(size * 0.3),
-        border: Border.all(color: lit ? Colors.transparent : brand.glassBorder),
-      ),
-      child: Text(initials(name),
-          maxLines: 1,
-          style: TextStyle(fontSize: size * 0.34, fontWeight: FontWeight.w800, letterSpacing: 0.4, color: lit ? Colors.white : brand.muted)),
-    );
-  }
 }
 
 /// A dashed outline with rounded corners: a key that adds something.

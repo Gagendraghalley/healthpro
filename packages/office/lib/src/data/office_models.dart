@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:health_pro_core/health_pro_core.dart';
 
+import 'books.dart' show MoneyFor;
+
 /// app_modules.key of the Office module (20261224000001_office.sql).
 const officeModuleKey = 'office';
 
@@ -259,6 +261,11 @@ class BankLine {
   /// spending): what it was spent on.
   final ExpenseKind? expenseKind;
 
+  /// An entry that is no expense: what it was for; and whose cash a deposit
+  /// or withdrawal moved (null: the main branch's).
+  final MoneyFor? moneyFor;
+  final String? cashBranchId;
+
   const BankLine({
     required this.id,
     required this.source,
@@ -274,6 +281,8 @@ class BankLine {
     this.transferId,
     this.method,
     this.expenseKind,
+    this.moneyFor,
+    this.cashBranchId,
   });
 
   factory BankLine.fromJson(Map<String, dynamic> json) => BankLine(
@@ -291,6 +300,8 @@ class BankLine {
         transferId: json['transfer_id'] as String?,
         method: json['method'] as String?,
         expenseKind: ExpenseKind.from(json['expense_category'] as String?),
+        moneyFor: MoneyFor.from(json['against'] as String?),
+        cashBranchId: json['cash_branch_id'] as String?,
       );
 
   int get net => moneyIn - moneyOut;
@@ -422,6 +433,9 @@ class Asset {
   /// Its purchase in Expenses (Equipment), once added there.
   final String? expenseId;
 
+  /// It came with a purchase: its cost is in the supplier's invoice.
+  final bool purchased;
+
   const Asset({
     required this.id,
     required this.venueId,
@@ -440,6 +454,7 @@ class Asset {
     this.splitFrom,
     this.depreciationRate,
     this.expenseId,
+    this.purchased = false,
   });
 
   factory Asset.fromJson(Map<String, dynamic> json) => Asset(
@@ -460,6 +475,7 @@ class Asset {
         splitFrom: json['split_from'] as String?,
         depreciationRate: (json['depreciation_rate'] as num?)?.toDouble(),
         expenseId: json['expense_id'] as String?,
+        purchased: json['purchase_line_id'] != null,
       );
 
   /// What it cost: each times how many.
@@ -483,9 +499,10 @@ class Asset {
     return cost - depreciatedAfter(cost, r, (day.year - from.year) * 12 + day.month - from.month);
   }
 
-  /// What it cost can still go into Expenses: not there yet, and not part of
-  /// a set split off (its cost went in with the set).
-  bool get canAddToExpenses => expenseId == null && splitFrom == null;
+  /// What it cost can still go into Expenses: not there yet, not part of a
+  /// set split off (its cost went in with the set), and not bought through
+  /// Purchases (it goes in with the supplier's invoice).
+  bool get canAddToExpenses => expenseId == null && splitFrom == null && !purchased;
 
   /// Its service is due within two weeks of [today], or overdue.
   bool serviceDue(DateTime today) =>
@@ -677,7 +694,7 @@ class OfficePerson {
 }
 
 /// Someone who works for the organisation (office_employees), with an app
-/// account or not. Everyone on a branch's team (its Staff page) is here by
+/// account or not. Everyone on a branch's team (its App access page) is here by
 /// themselves, linked by [userId].
 class Employee {
   final String id;
@@ -723,7 +740,7 @@ class Employee {
         userId: _text(json['user_id']),
       );
 
-  /// From the team: they sign in to Health Pro, and the Staff page adds and
+  /// From the team: they sign in to Health Pro, and the App access page adds and
   /// takes them off.
   bool get onTeam => userId != null;
 

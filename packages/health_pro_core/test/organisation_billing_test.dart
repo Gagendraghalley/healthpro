@@ -281,7 +281,7 @@ void main() {
       expect(find.text('Peak Fitness'), findsWidgets);
       expect(find.text('Ends soon'), findsOneWidget);
       expect(find.text('Blue Lagoon Pool'), findsNothing, reason: 'paid up: not in Needs attention');
-      await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+      await tester.tap(find.widgetWithText(PosCategoryTab, 'All'));
       await tester.pumpAndSettle();
       expect(find.text('Blue Lagoon Pool'), findsOneWidget);
       expect(find.text('Zen Yoga'), findsOneWidget);
@@ -292,7 +292,7 @@ void main() {
     testWidgets("each number opens all that's behind it; the old filter is its footer button", (tester) async {
       await show(tester, const AdminBillingScreen(), overrides(billing()));
       Future<void> open(int tile, List<String> shows) async {
-        final card = find.byType(ConsoleKpi).at(tile);
+        final card = find.byType(PosStat).at(tile);
         await Scrollable.ensureVisible(tester.element(card), alignment: 0.5);
         await tester.pumpAndSettle();
         await tester.tap(card);

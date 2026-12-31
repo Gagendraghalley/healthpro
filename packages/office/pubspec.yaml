@@ -21,3 +21,10 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  archive: ^4.0.0 # fills in the Excel template in tests
+  file_selector: ^1.0.3
+
+flutter:
+  assets:
+    # Each bank's logo at 128px (BankLogo), named by BhutanBank.value; from the banks' own websites and apps.
+    - assets/banks/

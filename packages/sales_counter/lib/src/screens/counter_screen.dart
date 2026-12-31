@@ -26,7 +26,7 @@ class CounterScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SalesStaffPage(
         venueId: venueId,
-        title: 'Counter',
+        title: 'Point of sale',
         permission: SalesPermission.counter,
         builder: (context, access) => _Counter(access: access),
       );
@@ -207,7 +207,7 @@ class _CounterState extends ConsumerState<_Counter> {
   @override
   Widget build(BuildContext context) {
     return AppPage(
-      title: 'Counter',
+      title: 'Point of sale',
       body: AsyncValueView<SalesShift?>(
         value: ref.watch(myOpenShiftProvider(_id)),
         onRetry: () => ref.invalidate(myOpenShiftProvider(_id)),
@@ -604,9 +604,9 @@ class _Catalogue extends StatelessWidget {
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                _CategoryTab(label: 'All', count: items.length, selected: category == null, onTap: () => onCategory(null)),
+                PosCategoryTab(label: 'All', count: items.length, selected: category == null, onTap: () => onCategory(null)),
                 for (final k in groups.keys)
-                  _CategoryTab(label: k, count: groups[k]!.length, selected: category == k, onTap: () => onCategory(k)),
+                  PosCategoryTab(label: k, count: groups[k]!.length, selected: category == k, onTap: () => onCategory(k)),
               ],
             ),
           ),
@@ -615,8 +615,8 @@ class _Catalogue extends StatelessWidget {
         if (items.isEmpty) ...[
           Text(
             canManage
-                ? 'Nothing on the price list yet. Add what you sell, or ring up something else below.'
-                : 'Nothing on the price list yet: ask the owner to add what you sell. You can still ring up something else.',
+                ? 'No items yet. Add what you sell, or ring up something else below.'
+                : 'No items yet: ask the owner to add what you sell. You can still ring up something else.',
             style: TextStyle(color: brand.muted),
           ),
           if (canManage)
@@ -625,28 +625,32 @@ class _Catalogue extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: () => context.go(SalesRoutes.itemsFor(venueId, add: true)),
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Add to the price list'),
+                label: const Text('Add an item'),
               ),
             ),
           const SizedBox(height: 8),
         ] else if (shown.isEmpty) ...[
-          Text('Nothing on the price list matches "${query.trim()}".', style: TextStyle(color: brand.muted)),
+          Text('No item matches "${query.trim()}".', style: TextStyle(color: brand.muted)),
           const SizedBox(height: 12),
         ],
         Expanded(
           child: LayoutBuilder(builder: (context, c) {
-            // A phone fits three keys a row; a till as many as fit.
             final compact = c.maxWidth < 560;
-            return GridView.builder(
-              padding: const EdgeInsets.only(bottom: 16),
-              gridDelegate: compact
-                  ? const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisExtent: 118, mainAxisSpacing: 10, crossAxisSpacing: 10)
-                  : const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 196, mainAxisExtent: 136, mainAxisSpacing: 14, crossAxisSpacing: 14),
+            return ListView.separated(
+              // Room at the sides and top for a row's shadow and lift.
+              padding: const EdgeInsets.fromLTRB(2, 4, 2, 16),
               itemCount: shown.length + 1,
+              separatorBuilder: (_, __) => SizedBox(height: compact ? 8 : 10),
               itemBuilder: (context, i) {
-                if (i == shown.length) return _CustomTile(compact: compact, onTap: onCustom);
+                if (i == shown.length) return _CustomRow(compact: compact, onTap: onCustom);
                 final item = shown[i];
-                return _ItemTile(item: item, count: inCart[item.id] ?? 0, compact: compact, onTap: () => onAdd(item));
+                return _ItemRow(
+                  item: item,
+                  count: inCart[item.id] ?? 0,
+                  compact: compact,
+                  showCategory: category == null,
+                  onTap: () => onAdd(item),
+                );
               },
             );
           }),
@@ -656,76 +660,20 @@ class _Catalogue extends StatelessWidget {
   }
 }
 
-/// A category on the counter: its name and how many items; the one chosen
-/// filled in the theme's colour, the rest plain outlines.
-class _CategoryTab extends StatelessWidget {
-  final String label;
-  final int count;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _CategoryTab({required this.label, required this.count, required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final brand = context.brand;
-    final ink = ConsoleInk.of(context);
-    final text = selected ? Colors.white : ink.heading;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: AnimatedContainer(
-        duration: Motion.of(context, Motion.hover),
-        curve: Motion.ease,
-        decoration: ShapeDecoration(
-          gradient: selected ? posKeyFill(brand) : null,
-          color: selected ? null : ink.card,
-          shape: StadiumBorder(side: BorderSide(color: selected ? Colors.transparent : brand.glassBorder)),
-          shadows: selected
-              ? [BoxShadow(color: brand.accent.withValues(alpha: 0.28), blurRadius: 14, spreadRadius: -6, offset: const Offset(0, 6))]
-              : null,
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: text)),
-                const SizedBox(width: 8),
-                Container(
-                  constraints: const BoxConstraints(minWidth: 24),
-                  height: 24,
-                  padding: const EdgeInsets.symmetric(horizontal: 7),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: selected ? Colors.white.withValues(alpha: 0.2) : ink.tint,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text('$count',
-                      style: TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w800, color: selected ? Colors.white : brand.muted, fontFeatures: const [FontFeature.tabularFigures()])),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A till key: the item's initials, its name and price on a white card;
-/// once it's on the ticket, outlined in the theme's colour, its initials lit
-/// and how many in a badge.
-class _ItemTile extends StatelessWidget {
+/// An item on the counter, a row to press: its initials, its name with its
+/// category and stock under it, its price, and an add sign; once it's on the
+/// ticket, outlined in the theme's colour, its initials lit and how many in
+/// place of the add sign.
+class _ItemRow extends StatelessWidget {
   final SalesItem item;
   final int count;
   final bool compact;
+
+  /// Off when one category is picked: every row would say the same.
+  final bool showCategory;
   final VoidCallback onTap;
 
-  const _ItemTile({required this.item, required this.count, required this.compact, required this.onTap});
+  const _ItemRow({required this.item, required this.count, required this.compact, required this.showCategory, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -733,10 +681,14 @@ class _ItemTile extends StatelessWidget {
     final ink = ConsoleInk.of(context);
     final picked = count > 0;
     final r = compact ? 14.0 : 16.0;
+    final badge = compact ? 32.0 : 36.0;
+    final group = showCategory ? (item.category ?? '').trim() : '';
+    final stock = item.stockText;
+    final small = TextStyle(fontSize: compact ? 12 : 12.5, height: 1.3, fontWeight: FontWeight.w500, color: brand.muted);
     return Pressable(
       child: HoverLift(
         radius: r,
-        lift: 3,
+        lift: 2,
         child: AnimatedContainer(
           duration: Motion.of(context, Motion.hover),
           curve: Motion.ease,
@@ -758,45 +710,70 @@ class _ItemTile extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
-              child: Padding(
-                padding: compact ? const EdgeInsets.fromLTRB(10, 10, 8, 10) : const EdgeInsets.fromLTRB(14, 14, 12, 12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    PosMonogram(name: item.name, size: compact ? 28 : 36, lit: picked),
-                    const Spacer(),
-                    if (picked)
-                      PopIn(
-                        key: ValueKey(count),
-                        child: Container(
-                          constraints: BoxConstraints(minWidth: compact ? 24 : 28),
-                          height: compact ? 22 : 26,
-                          padding: const EdgeInsets.symmetric(horizontal: 7),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: brand.accent, borderRadius: BorderRadius.circular(13)),
-                          child: Text('×$count',
-                              style: TextStyle(
-                                  fontSize: compact ? 11.5 : 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                  fontFeatures: const [FontFeature.tabularFigures()])),
-                        ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: compact ? 62 : 70),
+                child: Padding(
+                  padding: compact ? const EdgeInsets.fromLTRB(12, 10, 12, 10) : const EdgeInsets.fromLTRB(14, 12, 16, 12),
+                  child: Row(children: [
+                    PosMonogram(name: item.name, size: compact ? 38 : 44, lit: picked),
+                    SizedBox(width: compact ? 12 : 14),
+                    Expanded(
+                      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(item.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: compact ? 14 : 15, height: 1.25, fontWeight: FontWeight.w700, color: ink.heading)),
+                        if (group.isNotEmpty || stock != null) ...[
+                          const SizedBox(height: 2),
+                          Row(children: [
+                            if (group.isNotEmpty) Flexible(child: Text(group, maxLines: 1, overflow: TextOverflow.ellipsis, style: small)),
+                            if (group.isNotEmpty && stock != null) Text('  ·  ', style: small),
+                            // Never stops the sale: the shelf knows better than the book.
+                            if (stock != null)
+                              Text(stock,
+                                  style: small.copyWith(
+                                      fontWeight: FontWeight.w600, color: item.inStock! > 0 ? brand.muted : brand.readable(brand.danger))),
+                          ]),
+                        ],
+                      ]),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(formatNu(item.price),
+                        style: TextStyle(
+                            fontSize: compact ? 14.5 : 16,
+                            fontWeight: FontWeight.w700,
+                            color: picked ? brand.accentText : ink.heading,
+                            fontFeatures: const [FontFeature.tabularFigures()])),
+                    SizedBox(width: compact ? 12 : 18),
+                    // One width for both, so the prices stay in line down the list.
+                    SizedBox(
+                      width: badge + 8,
+                      child: Center(
+                        child: picked
+                            ? PopIn(
+                                key: ValueKey(count),
+                                child: Container(
+                                  constraints: BoxConstraints(minWidth: badge),
+                                  height: badge - 6,
+                                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(color: brand.accent, borderRadius: BorderRadius.circular(badge / 2)),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text('×$count',
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                            fontFeatures: [FontFeature.tabularFigures()])),
+                                  ),
+                                ),
+                              )
+                            : _AddBadge(size: badge),
                       ),
+                    ),
                   ]),
-                  const Spacer(),
-                  Text(item.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: compact ? 13 : 14.5, height: 1.25, fontWeight: FontWeight.w700, color: ink.heading)),
-                  SizedBox(height: compact ? 3 : 4),
-                  Text(formatNu(item.price),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: compact ? 13 : 15,
-                          fontWeight: FontWeight.w600,
-                          color: picked ? brand.accentText : ink.body,
-                          fontFeatures: const [FontFeature.tabularFigures()])),
-                ]),
+                ),
               ),
             ),
           ),
@@ -806,18 +783,35 @@ class _ItemTile extends StatelessWidget {
   }
 }
 
-/// The key for something not on the price list: a dashed outline, an add sign.
-class _CustomTile extends StatelessWidget {
+/// The add sign of a row on the counter, in a soft round of the theme's colour.
+class _AddBadge extends StatelessWidget {
+  final double size;
+
+  const _AddBadge({required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: brand.accent.withValues(alpha: brand.isLight ? 0.1 : 0.2), shape: BoxShape.circle),
+      child: Icon(Icons.add_rounded, color: brand.accentText, size: size * 0.6),
+    );
+  }
+}
+
+/// The last row, for something not on the price list: a dashed outline, an add sign.
+class _CustomRow extends StatelessWidget {
   final bool compact;
   final VoidCallback onTap;
 
-  const _CustomTile({required this.compact, required this.onTap});
+  const _CustomRow({required this.compact, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
     final r = compact ? 14.0 : 16.0;
-    final badge = compact ? 32.0 : 40.0;
     return Pressable(
       child: Material(
         color: Colors.transparent,
@@ -826,25 +820,25 @@ class _CustomTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(r),
           child: CustomPaint(
             painter: PosDashedOutline(color: brand.fieldBorder, radius: r),
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: badge,
-                    height: badge,
-                    decoration: BoxDecoration(color: brand.accent.withValues(alpha: brand.isLight ? 0.1 : 0.2), shape: BoxShape.circle),
-                    child: Icon(Icons.add_rounded, color: brand.accentText, size: compact ? 20 : 24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: compact ? 62 : 70),
+              child: Padding(
+                padding: compact ? const EdgeInsets.fromLTRB(12, 10, 12, 10) : const EdgeInsets.fromLTRB(14, 12, 16, 12),
+                child: Row(children: [
+                  _AddBadge(size: compact ? 38 : 44),
+                  SizedBox(width: compact ? 12 : 14),
+                  Expanded(
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Something else',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: compact ? 14 : 15, fontWeight: FontWeight.w700, color: brand.accentText)),
+                      const SizedBox(height: 2),
+                      Text('Not on the list',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 12 : 12.5, color: brand.muted)),
+                    ]),
                   ),
-                  SizedBox(height: compact ? 6 : 10),
-                  Text('Something else',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: compact ? 12.5 : 14, fontWeight: FontWeight.w700, color: brand.accentText)),
-                  Text('Not on the list',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 11 : 12, color: brand.muted)),
-                ],
+                ]),
               ),
             ),
           ),
@@ -1649,9 +1643,9 @@ typedef _Payment = ({PaymentMethod method, String reference, int? cashGiven, Cre
 enum _PayWay {
   cash(PaymentMethod.cash, 'Cash'),
   bank(PaymentMethod.bank, 'Bank transfer'),
-  other(PaymentMethod.other, 'Other'),
   credit(PaymentMethod.credit, 'Credit'),
-  split(PaymentMethod.credit, 'Split payment');
+  split(PaymentMethod.credit, 'Split payment'),
+  other(PaymentMethod.other, 'Other');
 
   const _PayWay(this.method, this.label);
   final PaymentMethod method;
@@ -1809,7 +1803,7 @@ class _PayDialogState extends State<_PayDialog> {
   }
 
   /// At a computer, the width of the till's display down the left.
-  static const _side = 330.0;
+  static const _side = 270.0;
 
   String get _itemsNote {
     final cart = _cart;
@@ -1825,11 +1819,11 @@ class _PayDialogState extends State<_PayDialog> {
     final header = Row(children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text('Take payment', style: TextStyle(fontFamily: displayFont, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: ink.heading)),
-          if (wide) Text('Choose how they pay, then complete the sale.', style: TextStyle(fontSize: 13, color: brand.muted)),
+          Text('Take payment', style: TextStyle(fontFamily: displayFont, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: ink.heading)),
+          if (wide) Text('Choose how they pay, then complete the sale.', style: TextStyle(fontSize: 12.5, color: brand.muted)),
         ]),
       ),
-      IconButton(tooltip: 'Back to the sale', icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(context)),
+      IconButton(tooltip: 'Back to the sale', icon: const Icon(Icons.close_rounded, size: 20), visualDensity: VisualDensity.compact, onPressed: () => Navigator.pop(context)),
     ]);
     final options = _SaleOptions(
       cart: _cart,
@@ -1857,7 +1851,7 @@ class _PayDialogState extends State<_PayDialog> {
     final complete = PosPrimaryButton(
       label: _way == _PayWay.credit ? 'Complete sale on credit' : 'Complete sale',
       icon: Icons.check_circle_rounded,
-      height: wide ? 62 : 56,
+      height: wide ? 50 : 52,
       onPressed: _notReady ? null : _done,
     );
     return Dialog(
@@ -1867,48 +1861,51 @@ class _PayDialogState extends State<_PayDialog> {
         autofocus: true,
         onKeyEvent: _onKey,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: wide ? 920 : 500),
-          // On a phone the button stays at the bottom, whatever is open above it.
-          child: _pinned(
-            bottom: wide ? null : Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 16), child: complete),
-            child: wide
-                // The till's display down the left (what's to pay and the
-                // ticket), the ways to pay and the cash at the right.
-                ? Stack(children: [
-                    const Positioned(
-                      left: 0,
-                      top: 0,
-                      bottom: 0,
+          constraints: BoxConstraints(maxWidth: wide ? 820 : 500),
+          // The button stays at the bottom, whatever is open above it.
+          child: wide
+              // The till's display down the left (what's to pay and the
+              // ticket), the ways to pay and the cash at the right.
+              ? Stack(children: [
+                  const Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: _side,
+                    child: PosDisplay(radius: null, padding: EdgeInsets.zero, child: SizedBox.expand()),
+                  ),
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SizedBox(
                       width: _side,
-                      child: PosDisplay(radius: null, padding: EdgeInsets.zero, child: SizedBox.expand()),
+                      child: SingleChildScrollView(padding: const EdgeInsets.all(22), child: _summary(context)),
                     ),
-                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      SizedBox(width: _side, child: Padding(padding: const EdgeInsets.all(28), child: _summary(context))),
-                      Expanded(
+                    Expanded(
+                      child: _pinned(
+                        top: Padding(padding: const EdgeInsets.fromLTRB(20, 14, 12, 10), child: header),
+                        bottom: Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 18), child: complete),
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 20, 20, 24),
+                          // Room under the last keys for their edge.
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 3),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              header,
-                              const SizedBox(height: 14),
                               options,
-                              const SizedBox(height: 6),
                               const PosEyebrow('HOW THEY PAY'),
-                              const SizedBox(height: 10),
-                              _methodKeys(columns: 5, height: 82),
-                              const SizedBox(height: 18),
+                              const SizedBox(height: 8),
+                              _methodKeys(columns: 5, height: 64),
+                              const SizedBox(height: 14),
                               details,
-                              const SizedBox(height: 16),
-                              complete,
                             ],
                           ),
                         ),
                       ),
-                    ]),
-                  ])
-                : Padding(
+                    ),
+                  ]),
+                ])
+              : _pinned(
+                  bottom: Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 16), child: complete),
+                  child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -1925,19 +1922,19 @@ class _PayDialogState extends State<_PayDialog> {
                       ],
                     ),
                   ),
-          ),
+                ),
         ),
       ),
     );
   }
 
-  /// [child], scrolling when it is too tall, with [bottom] always in view under it.
-  Widget _pinned({required Widget child, Widget? bottom}) => bottom == null
-      ? SingleChildScrollView(child: child)
-      : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Flexible(child: SingleChildScrollView(child: child)),
-          bottom,
-        ]);
+  /// [child], scrolling when it is too tall, with [top] and [bottom] always in view.
+  Widget _pinned({required Widget child, required Widget bottom, Widget? top}) =>
+      Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (top != null) top,
+        Flexible(child: SingleChildScrollView(child: child)),
+        bottom,
+      ]);
 
   /// At a computer, on the till's display: what's to pay, big, and the
   /// ticket under it (the first lines, then how many more).
@@ -1963,11 +1960,11 @@ class _PayDialogState extends State<_PayDialog> {
         alignment: Alignment.centerLeft,
         child: Text(formatNu(_total),
             maxLines: 1,
-            style: TextStyle(fontFamily: displayFont, fontSize: 46, height: 1.05, fontWeight: FontWeight.w700, letterSpacing: -0.7, color: strong, fontFeatures: figures)),
+            style: TextStyle(fontFamily: displayFont, fontSize: 36, height: 1.05, fontWeight: FontWeight.w700, letterSpacing: -0.7, color: strong, fontFeatures: figures)),
       ),
       const SizedBox(height: 6),
-      Text(_itemsNote, style: TextStyle(color: soft, fontFeatures: figures)),
-      const SizedBox(height: 22),
+      Text(_itemsNote, style: TextStyle(fontSize: 13, color: soft, fontFeatures: figures)),
+      const SizedBox(height: 16),
       rule,
       const SizedBox(height: 12),
       for (final l in cart.lines.take(shown))
@@ -2033,7 +2030,7 @@ class _PayDialogState extends State<_PayDialog> {
   }
 
   Widget _methodKeys({required int columns, required double height}) => LayoutBuilder(builder: (context, c) {
-        const gap = 10.0;
+        const gap = 8.0;
         final width = (c.maxWidth - (columns - 1) * gap) / columns;
         return Wrap(spacing: gap, runSpacing: gap, children: [
           for (final w in _PayWay.values)
@@ -2048,35 +2045,43 @@ class _PayDialogState extends State<_PayDialog> {
       final cash = _cash;
       final tone = _short ? brand.danger : brand.success;
       final notes = [null, ...quickCash(_total)];
+      Widget figure(String label, String value, Color color) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: brand.muted)),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value,
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontFamily: displayFont,
+                      fontSize: 23,
+                      height: 1.2,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                      color: color,
+                      fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+          ]);
       return Column(
         key: const ValueKey('cash'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // The till's display: the cash handed over, edged in the theme's colour once typed.
+          // The till's display: the cash handed over, and beside it the change
+          // (or what is still to pay), always there so nothing moves while typing.
           AnimatedContainer(
             duration: Motion.of(context, Motion.hover),
-            padding: EdgeInsets.symmetric(horizontal: 18, vertical: wide ? 12 : 9),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             decoration: BoxDecoration(
               color: ink.tint,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: cash == null ? brand.glassBorder : brand.accent.withValues(alpha: 0.55), width: cash == null ? 1 : 1.5),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: cash == null ? brand.glassBorder : brand.accent.withValues(alpha: 0.55)),
             ),
             child: Row(children: [
-              const PosEyebrow('CASH RECEIVED'),
-              const SizedBox(width: 12),
+              Expanded(child: figure('Cash received', formatNu(cash ?? 0), cash == null ? brand.muted : ink.heading)),
+              Container(width: 1, height: 36, margin: const EdgeInsets.symmetric(horizontal: 14), color: brand.glassBorder),
               Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(formatNu(cash ?? 0),
-                      maxLines: 1,
-                      style: TextStyle(
-                          fontSize: wide ? 34 : 26,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.5,
-                          color: cash == null ? brand.muted : ink.heading,
-                          fontFeatures: const [FontFeature.tabularFigures()])),
-                ),
+                child: figure(_short ? 'Still to pay' : 'Change to give', cash == null ? '–' : formatNu((cash - _total).abs()),
+                    cash == null ? brand.muted : brand.readable(tone)),
               ),
             ]),
           ),
@@ -2095,39 +2100,7 @@ class _PayDialogState extends State<_PayDialog> {
             ],
           ]),
           const SizedBox(height: 10),
-          _Keypad(keyHeight: wide ? 54 : 46, onKey: _key),
-          if (cash != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
-              decoration: BoxDecoration(
-                color: tone.withValues(alpha: brand.isLight ? 0.08 : 0.12),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: tone.withValues(alpha: 0.3)),
-              ),
-              child: Row(children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(color: tone.withValues(alpha: brand.isLight ? 0.14 : 0.22), borderRadius: BorderRadius.circular(10)),
-                  child: Icon(_short ? Icons.error_outline_rounded : Icons.savings_rounded, size: 20, color: brand.readable(tone)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(_short ? 'Still to pay' : 'Change to give',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: brand.readable(tone))),
-                ),
-                Text(formatNu((cash - _total).abs()),
-                    style: TextStyle(
-                        fontFamily: displayFont,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.25,
-                        color: brand.readable(tone),
-                        fontFeatures: const [FontFeature.tabularFigures()])),
-              ]),
-            ),
-          ],
+          _Keypad(keyHeight: wide ? 42 : 44, onKey: _key),
         ],
       );
     }
@@ -2240,44 +2213,44 @@ class _MethodTile extends StatelessWidget {
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
     final tone = brand.accent;
-    final short = height < 64;
+    final short = height < 60;
     final icon = AnimatedContainer(
       duration: Motion.of(context, Motion.hover),
-      width: short ? 30 : 40,
-      height: short ? 30 : 40,
+      width: 30,
+      height: 30,
       decoration: BoxDecoration(
         gradient: selected ? posKeyFill(brand) : null,
         color: selected ? null : ink.tint,
-        borderRadius: BorderRadius.circular(short ? 9 : 12),
+        borderRadius: BorderRadius.circular(9),
       ),
-      child: Icon(way.icon, size: short ? 17 : 21, color: selected ? Colors.white : brand.muted),
+      child: Icon(way.icon, size: 17, color: selected ? Colors.white : brand.muted),
     );
     final label = FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(way.label,
-          maxLines: 1, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: selected ? brand.accentText : ink.heading)),
+          maxLines: 1, style: TextStyle(fontSize: short ? 14 : 12.5, fontWeight: FontWeight.w700, color: selected ? brand.accentText : ink.heading)),
     );
     return SizedBox(
       width: width,
       height: height,
       child: DecoratedBox(
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), boxShadow: brand.isLight && !selected ? brand.cardShadow : null),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), boxShadow: brand.isLight && !selected ? brand.cardShadow : null),
         child: Material(
           color: selected ? tone.withValues(alpha: brand.isLight ? 0.06 : 0.14) : ink.card,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             child: AnimatedContainer(
               duration: Motion.of(context, Motion.hover),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: EdgeInsets.symmetric(horizontal: short ? 10 : 6),
               foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: selected ? tone : brand.glassBorder, width: selected ? 2 : 1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: selected ? tone : brand.glassBorder, width: selected ? 1.5 : 1),
               ),
               child: short
                   ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [icon, const SizedBox(width: 10), Flexible(child: label)])
-                  : Column(mainAxisAlignment: MainAxisAlignment.center, children: [icon, const SizedBox(height: 8), label]),
+                  : Column(mainAxisAlignment: MainAxisAlignment.center, children: [icon, const SizedBox(height: 5), label]),
             ),
           ),
         ),
@@ -2308,12 +2281,12 @@ class _NoteKey extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         child: AnimatedContainer(
           duration: Motion.of(context, Motion.hover),
-          height: 46,
+          height: 38,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: selected ? brand.accent : brand.fieldBorder, width: selected ? 2 : 1),
+            border: Border.all(color: selected ? brand.accent : brand.fieldBorder, width: selected ? 1.5 : 1),
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -2325,7 +2298,7 @@ class _NoteKey extends StatelessWidget {
               Text(label,
                   maxLines: 1,
                   style: TextStyle(
-                      fontWeight: FontWeight.w800, color: selected ? brand.accentText : ink.heading, fontFeatures: const [FontFeature.tabularFigures()])),
+                      fontSize: 13.5, fontWeight: FontWeight.w700, color: selected ? brand.accentText : ink.heading, fontFeatures: const [FontFeature.tabularFigures()])),
             ]),
           ),
         ),
@@ -2358,21 +2331,20 @@ class _Keypad extends StatelessWidget {
     // Raised like a till's keys: white on a firmer edge below, in the light.
     Widget key(String k) => DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(10),
             boxShadow: light
                 ? [
-                    BoxShadow(color: brand.fieldBorder, offset: const Offset(0, 2)),
+                    BoxShadow(color: brand.fieldBorder, offset: const Offset(0, 1)),
                     BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 4)),
                   ]
                 : null,
           ),
           child: Material(
-            color: k == back
-                ? (light ? Color.alphaBlend(brand.danger.withValues(alpha: 0.06), ink.card) : brand.danger.withValues(alpha: 0.14))
-                : (light ? ink.card : ink.tint),
-            borderRadius: BorderRadius.circular(14),
+            // Back is the odd one out: flat and quiet, not a number.
+            color: light && k != back ? ink.card : ink.tint,
+            borderRadius: BorderRadius.circular(10),
             child: InkWell(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(10),
               onTap: () {
                 HapticFeedback.selectionClick();
                 onKey(k);
@@ -2381,13 +2353,13 @@ class _Keypad extends StatelessWidget {
               child: Container(
                 height: keyHeight,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: brand.glassBorder)),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: brand.glassBorder)),
                 child: k == back
-                    ? Tooltip(message: 'Back a digit (hold to clear)', child: Icon(Icons.backspace_outlined, color: brand.danger))
+                    ? Tooltip(message: 'Back a digit (hold to clear)', child: Icon(Icons.backspace_outlined, size: 19, color: brand.muted))
                     : Text(k,
                         style: TextStyle(
                             fontFamily: displayFont,
-                            fontSize: 22, fontWeight: FontWeight.w700, color: ink.heading, fontFeatures: const [FontFeature.tabularFigures()])),
+                            fontSize: 18, fontWeight: FontWeight.w700, color: ink.heading, fontFeatures: const [FontFeature.tabularFigures()])),
               ),
             ),
           ),
@@ -2453,7 +2425,7 @@ class _CustomLineDialogState extends State<_CustomLineDialog> {
     return PosDialog(
       icon: Icons.add_rounded,
       title: 'Something else',
-      subtitle: "Not on the price list: say what it is and what it costs. It's sold this once.",
+      subtitle: "Not in Items & prices: say what it is and what it costs. It's sold this once.",
       width: 440,
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),

@@ -46,9 +46,16 @@ class _History extends ConsumerStatefulWidget {
 class _HistoryState extends ConsumerState<_History> {
   SalesPeriod _period = SalesPeriod.week;
   _Show _show = _Show.all;
-  String _query = '';
+  final _search = TextEditingController();
+  String get _query => _search.text;
 
   String get _id => widget.access.venue.id;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   bool _matches(Sale s) {
     final q = _query.trim().toLowerCase();
@@ -86,14 +93,14 @@ class _HistoryState extends ConsumerState<_History> {
             // all that's behind it. A sale there opens as on the page.
             void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
             void openSale(Sale s) => showSale(context, ref, s, canVoid: manage);
-            final brand = context.brand;
+            final line = Divider(height: 1, thickness: 1, color: context.brand.glassBorder);
+            final searched = _query.trim().isNotEmpty;
             // The receipts by day, the latest first.
             final days = <DateTime, List<Sale>>{};
             for (final s in shown) {
               final at = BhutanTime.toBhutan(s.createdAt);
               (days[DateTime(at.year, at.month, at.day)] ??= []).add(s);
             }
-            final order = days.keys.toList()..sort((a, b) => b.compareTo(a));
             return LayoutBuilder(
               builder: (context, c) => ListView(
                 padding: pagePadding(context, top: 16, bottom: 40),
@@ -146,93 +153,65 @@ class _HistoryState extends ConsumerState<_History> {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 10,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: c.maxWidth < 400 ? c.maxWidth - 32 : 360,
-                        child: TextField(
-                          decoration: const InputDecoration(
-                            prefixIcon: Icon(Icons.search_rounded),
-                            hintText: 'Item, customer, seller or receipt no.',
-                          ),
-                          onChanged: (q) => setState(() => _query = q),
+                  PosFinder(
+                    search: _search,
+                    hint: 'Item, customer, seller or receipt no.',
+                    onSearch: () => setState(() {}),
+                    tabs: [
+                      for (final v in _Show.values)
+                        PosCategoryTab(
+                          label: v.label,
+                          count: switch (v) {
+                            _Show.all => matching.length,
+                            _Show.completed => matching.length - summary.voided,
+                            _Show.voided => summary.voided,
+                          },
+                          selected: _show == v,
+                          onTap: () => setState(() => _show = v),
                         ),
-                      ),
-                      ConsoleRangePicker<_Show>(
-                        values: _Show.values,
-                        value: _show,
-                        label: (s) => s.label,
-                        onChanged: (s) => setState(() => _show = s),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 14),
-                  PosPanel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (shown.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 28),
-                            child: Text(
-                              _query.trim().isEmpty ? 'No sales in this period.' : 'No sale matches "${_query.trim()}".',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: brand.muted),
-                            ),
-                          )
-                        else ...[
-                          const SaleTableHeader(),
-                          for (final day in order) ...[
-                            _DayStrip(day: day, today: today, sales: days[day]!),
-                            for (final (i, s) in days[day]!.indexed) ...[
-                              if (i > 0) Divider(height: 1, color: brand.glassBorder),
-                              SaleRow(sale: s, onTap: () => showSale(context, ref, s, canVoid: manage)),
+                  if (shown.isEmpty)
+                    EmptyState(
+                      icon: searched ? Icons.search_off_rounded : Icons.receipt_long_outlined,
+                      title: searched ? 'No receipt found' : (_show == _Show.voided ? 'No voided sales' : 'No sales yet'),
+                      message: searched ? 'No sale matches "${_query.trim()}".' : 'No sales to show in this period.',
+                      actionLabel: searched ? 'Clear the search' : null,
+                      onAction: searched ? () => setState(_search.clear) : null,
+                    )
+                  else
+                    PosPanel(
+                      padding: EdgeInsets.zero,
+                      child: PinnedHeader(
+                        header: const SaleTableHeader(flush: true),
+                        child: PagedList(
+                          key: ValueKey('$_period $_show'),
+                          items: [for (final day in days.keys.toList()..sort((a, b) => b.compareTo(a))) for (final s in days[day]!) (day, s)],
+                          builder: (context, page) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final (n, (day, s)) in page.indexed) ...[
+                                // The day's totals are the whole day's, on every page it runs over.
+                                if (n == 0 || page[n - 1].$1 != day) ...[
+                                  if (n > 0) line,
+                                  SaleDayBand(day: day, today: today, sales: days[day]!),
+                                ],
+                                line,
+                                SaleRow(sale: s, flush: true, onTap: () => openSale(s)),
+                              ],
+                              line,
                             ],
-                            const SizedBox(height: 6),
-                          ],
-                        ],
-                      ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
                 ],
               ),
             );
           },
         ),
       ),
-    );
-  }
-}
-
-/// A day in the list of receipts: its name, how many sales and the takings.
-class _DayStrip extends StatelessWidget {
-  final DateTime day;
-  final DateTime today;
-  final List<Sale> sales;
-
-  const _DayStrip({required this.day, required this.today, required this.sales});
-
-  @override
-  Widget build(BuildContext context) {
-    final brand = context.brand;
-    final ink = ConsoleInk.of(context);
-    final summary = summarizeSales(sales);
-    return Container(
-      margin: const EdgeInsets.only(top: 4, bottom: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(color: ink.tint, borderRadius: BorderRadius.circular(10)),
-      child: Row(children: [
-        Icon(Icons.calendar_today_rounded, size: 15, color: brand.muted),
-        const SizedBox(width: 8),
-        Expanded(child: Text(salesDayName(day, today), style: TextStyle(fontWeight: FontWeight.w800, color: ink.heading))),
-        Text(
-          '${summary.count} ${summary.count == 1 ? 'sale' : 'sales'} · ${formatNu(summary.total)}',
-          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: brand.muted, fontFeatures: const [FontFeature.tabularFigures()]),
-        ),
-      ]),
     );
   }
 }

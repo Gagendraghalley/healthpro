@@ -22,6 +22,7 @@ import '../widgets/details_dialog.dart';
 import '../widgets/export_button.dart';
 import '../widgets/feedback.dart';
 import '../widgets/motion.dart';
+import '../widgets/pos_list.dart';
 import '../widgets/page_actions.dart';
 import '../widgets/searchable_dropdown.dart';
 
@@ -119,9 +120,8 @@ class _AdminSubscriptionIncomeScreenState extends ConsumerState<AdminSubscriptio
     void openPayment(SubscriptionPayment p) => showSubscriptionPayment(context, p, canVoid: canRecord);
     final range = chosen == null ? _range.title : '${chosen.name} · ${_range.title}';
     final kpis = [
-      ConsoleKpi(
+      PosStat(
         icon: Icons.payments_rounded,
-        color: BrandColors.green,
         value: money(totals.amount),
         count: totals.amount / 100,
         format: countTo(totals.amount),
@@ -130,9 +130,8 @@ class _AdminSubscriptionIncomeScreenState extends ConsumerState<AdminSubscriptio
             '${totals.voided == 0 ? '' : ' (${totals.voided} voided)'}',
         onTap: () => details(_ReceivedDetails(inRange: inRange, scoped: scoped, range: range, today: today, onOpen: openPayment)),
       ),
-      ConsoleKpi(
+      PosStat(
         icon: Icons.business_rounded,
-        color: _innovatesColor,
         value: money(totals.innovates),
         count: totals.innovates / 100,
         format: countTo(totals.innovates),
@@ -141,9 +140,8 @@ class _AdminSubscriptionIncomeScreenState extends ConsumerState<AdminSubscriptio
         onTap: () => details(
             _ShareDetails(innovates: true, inRange: inRange, scoped: scoped, range: range, today: today, onOpen: openPayment)),
       ),
-      ConsoleKpi(
+      PosStat(
         icon: Icons.code_rounded,
-        color: _developerColor,
         value: money(totals.developer),
         count: totals.developer / 100,
         format: countTo(totals.developer),
@@ -153,9 +151,8 @@ class _AdminSubscriptionIncomeScreenState extends ConsumerState<AdminSubscriptio
             _ShareDetails(innovates: false, inRange: inRange, scoped: scoped, range: range, today: today, onOpen: openPayment)),
       ),
       if (chosen == null)
-        ConsoleKpi(
+        PosStat(
           icon: Icons.apartment_rounded,
-          color: BrandColors.amber,
           value: '${totals.organisations}',
           count: totals.organisations,
           label: 'Organisations paid',
@@ -164,9 +161,8 @@ class _AdminSubscriptionIncomeScreenState extends ConsumerState<AdminSubscriptio
               organisations: byOrganisation, range: range, onShow: (o) => setState(() => _org = o.key))),
         )
       else
-        ConsoleKpi(
+        PosStat(
           icon: Icons.event_available_rounded,
-          color: BrandColors.amber,
           value: chosen.paidUntil == null ? '—' : formatDate(chosen.paidUntil!),
           label: 'Paid until',
           note: chosen.standing.label,
@@ -493,7 +489,6 @@ class _MonthsTable extends StatelessWidget {
     return DataGrid<MonthIncome>(
       rows: rows,
       noun: 'months',
-      pageSizes: const [12, 24, 60],
       columns: [
         GridColumn(
           key: 'month',

@@ -194,6 +194,35 @@ Color bankColor(BhutanBank bank) => switch (bank) {
       BhutanBank.other => BrandColors.mutedSlate,
     };
 
+/// A bank's own logo, small, on a white tile (in dark mode too: the logos are
+/// drawn for white). Another bank has none: a plain bank icon.
+class BankLogo extends StatelessWidget {
+  final BhutanBank bank;
+  final double size;
+
+  const BankLogo(this.bank, {super.key, this.size = 20});
+
+  @override
+  Widget build(BuildContext context) {
+    if (bank == BhutanBank.other) return Icon(Icons.account_balance_rounded, size: size * 0.9, color: context.brand.muted);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.22),
+      child: ColoredBox(
+        color: Colors.white,
+        child: Image.asset(
+          'assets/banks/${bank.value}.png',
+          package: 'office',
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          excludeFromSemantics: true,
+        ),
+      ),
+    );
+  }
+}
+
 /// A bank's short name on a tile of its colour: 'BoB', 'BNB'.
 class BankBadge extends StatelessWidget {
   final BankAccount account;
@@ -244,19 +273,23 @@ class AssetStatusChip extends StatelessWidget {
   }
 }
 
-/// Key figures side by side: three across on a wide screen, two on a
-/// tablet, one under another on a phone.
-class KpiCells extends StatelessWidget {
-  final List<Widget> children;
-
-  const KpiCells({super.key, required this.children});
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
-        final columns = c.maxWidth >= 900 ? (children.length >= 4 ? 4 : 3) : (c.maxWidth >= 560 ? 2 : 1);
-        return ConsoleCells(columns: columns, spacing: 16, children: children);
-      });
+/// The type of a list's lines: a name or sum, a figure beside it, and the small print.
+({TextStyle strong, TextStyle plain, TextStyle small}) listType(BuildContext context) {
+  final ink = ConsoleInk.of(context);
+  const figures = [FontFeature.tabularFigures()];
+  final strong = TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: ink.heading, fontFeatures: figures);
+  return (
+    strong: strong,
+    plain: strong.copyWith(fontWeight: FontWeight.w500, color: ink.body),
+    small: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: context.brand.muted, fontFeatures: figures),
+  );
 }
+
+/// The arrow that ends a line that opens; its room is kept where it doesn't.
+Widget listArrow(BuildContext context, {required bool wide, bool shown = true}) => SizedBox(
+      width: wide ? PosTable.openWidth : 24,
+      child: shown ? Align(alignment: Alignment.centerRight, child: Icon(Icons.chevron_right_rounded, size: 18, color: context.brand.muted)) : null,
+    );
 
 /// A list of named amounts to change: an allowance or deduction a line, a
 /// name and an amount, with [suggestions] to start from. [withKind]: each
@@ -398,6 +431,7 @@ String officePrintHtml({
   List<(String, String)> details = const [],
   List<({String? heading, List<String> columns, List<List<String>> rows, bool footer, Set<int> numeric})> tables = const [],
   String? note,
+  List<String> signatures = const [],
 }) {
   final out = StringBuffer()
     ..write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>${_esc(title)}</title><style>'
@@ -411,6 +445,7 @@ String officePrintHtml({
         'th{text-align:left;border-bottom:1px solid #000;padding:5px 4px;font-size:9.5pt}td{padding:4px;border-bottom:1px solid #ddd;'
         'vertical-align:top}.n{text-align:right;white-space:nowrap}tr.total td{border-top:2px solid #000;border-bottom:none;font-weight:700}'
         '.note{margin-top:14px;color:#333}.foot{margin-top:22px;color:#555;font-size:8.5pt;text-align:center}'
+        '.sign{display:flex;gap:28px;margin-top:64px}.sign div{flex:1;border-top:1px solid #000;padding-top:4px;color:#333}'
         '</style></head><body>')
     ..write('<div class="top"><div><div class="org">${_esc(organisation)}</div>')
     ..write(subtitle == null ? '' : '<div class="sub">${_esc(subtitle)}</div>')
@@ -441,6 +476,7 @@ String officePrintHtml({
     out.write('</tbody></table>');
   }
   if (note != null) out.write('<p class="note">${_esc(note)}</p>');
+  if (signatures.isNotEmpty) out.write('<div class="sign">${[for (final s in signatures) '<div>${_esc(s)}</div>'].join()}</div>');
   out.write('<div class="foot">Printed from Health Pro</div></body></html>');
   return out.toString();
 }

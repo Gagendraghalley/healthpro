@@ -382,7 +382,7 @@ class PaymentsToConfirmScreen extends ConsumerWidget {
             data: (list) {
               final waiting = list.where((c) => c.isPending).toList();
               final answered =
-                  list.where((c) => !c.isPending).take(30).toList();
+                  list.where((c) => !c.isPending).toList();
               return RefreshIndicator(
                 onRefresh: () =>
                     ref.refresh(gymPaymentClaimsProvider(venueId).future),

@@ -122,7 +122,6 @@ class _TypesTable extends StatelessWidget {
     return DataGrid<VenueType>(
       rows: types,
       noun: 'types',
-      pageSizes: const [25, 50],
       rowLabel: (t) => 'Change ${t.name}',
       dimmed: (t) => !t.isActive,
       onRowTap: onTap,

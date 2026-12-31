@@ -56,8 +56,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             ),
             // Every visit in the range, to Excel.
             ExportButton(
-              compact: true,
-              label: 'Export visits, ${_range.description}',
+              compact: MediaQuery.sizeOf(context).width < 600,
+              label: 'Export visits',
               fileName: '${access.venue.name} visits ${isoDate(from)} to ${isoDate(today)}',
               load: () async => visitsSheet(await ref.read(gymRepositoryProvider).visitsExport(
                     _id,
@@ -154,19 +154,17 @@ class _Report extends ConsumerWidget {
               ConsoleCells(
                 columns: c.maxWidth >= 900 ? 4 : 2,
                 children: staggered([
-                  ConsoleKpi(
+                  PosStat(
                     icon: Icons.person_add_alt_1_rounded,
-                    color: BrandColors.blue,
                     value: '$joined',
                     count: joined,
-                    label: 'New members',
-                    note: '${members.length} registered in all',
+                    label: 'Joined',
+                    note: 'Of ${members.length} registered',
                     onTap: () => details(
                         _NewMembersDetails(members: members, subs: subs, range: range, from: from, today: today, venueId: id)),
                   ),
-                  ConsoleKpi(
+                  PosStat(
                     icon: Icons.login_rounded,
-                    color: BrandColors.green,
                     value: '${visits.length}',
                     count: visits.length,
                     label: 'Check-ins',
@@ -174,9 +172,8 @@ class _Report extends ConsumerWidget {
                     onTap: () => details(_CheckInsDetails(
                         visits: visits, range: range, from: from, today: today, venueId: id, canCheckIn: access.can(GymPermission.checkIn))),
                   ),
-                  ConsoleKpi(
+                  PosStat(
                     icon: Icons.autorenew_rounded,
-                    color: const Color(0xFF7C4DFF),
                     value: renewal.ended == 0 ? '—' : '${(100 * renewal.renewed / renewal.ended).round()}%',
                     count: renewal.ended == 0 ? null : (100 * renewal.renewed / renewal.ended).round(),
                     format: (v) => '${v.round()}%',
@@ -185,9 +182,8 @@ class _Report extends ConsumerWidget {
                     onTap: () => details(_RenewalsDetails(subs: subs, range: range, from: from, today: today, venueId: id)),
                   ),
                   if (seesIncome)
-                    ConsoleKpi(
+                    PosStat(
                       icon: Icons.payments_rounded,
-                      color: BrandColors.orange,
                       value: revenue == null ? '…' : formatNu(revenue),
                       count: revenue,
                       format: (v) => formatNu(v.round()),
@@ -201,13 +197,12 @@ class _Report extends ConsumerWidget {
                       },
                     )
                   else
-                    ConsoleKpi(
+                    PosStat(
                       icon: Icons.event_busy_rounded,
-                      color: BrandColors.amber,
                       value: '$ending',
                       count: ending,
-                      label: 'Ending this week',
-                      note: 'Packages to renew',
+                      label: 'Ending',
+                      note: 'In the next 7 days',
                       onTap: () => details(_EndingDetails(subs: subs, today: today, venueId: id)),
                     ),
                 ]),
@@ -220,23 +215,21 @@ class _Report extends ConsumerWidget {
               FadeSlideIn(
                 delay: const Duration(milliseconds: 80),
                 child: pair(
-                  ConsoleCard(
-                    icon: Icons.calendar_view_week_rounded,
+                  PosSection(
                     title: 'Busiest days',
-                    child: ConsoleBarChart(
+                    child: _Bars(
                       name: 'Check-ins by day of the week',
+                      empty: 'No check-ins in ${range.description}.',
                       points: byWeekday,
-                      format: (v) => '${v.round()}',
                       color: BrandColors.orange,
                     ),
                   ),
-                  ConsoleCard(
-                    icon: Icons.schedule_rounded,
+                  PosSection(
                     title: 'Busiest hours',
-                    child: ConsoleBarChart(
+                    child: _Bars(
                       name: 'Check-ins by hour',
+                      empty: 'No check-ins in ${range.description}.',
                       points: byHour,
-                      format: (v) => '${v.round()}',
                       color: BrandColors.blue,
                     ),
                   ),
@@ -246,17 +239,15 @@ class _Report extends ConsumerWidget {
               FadeSlideIn(
                 delay: const Duration(milliseconds: 140),
                 child: pair(
-                  ConsoleCard(
-                    icon: Icons.group_add_rounded,
+                  PosSection(
                     title: range == ReportRange.year ? 'New members by month' : 'New members by week',
-                    child: ConsoleBarChart(
+                    child: _Bars(
                       name: 'New members',
+                      empty: 'Nobody joined in ${range.description}.',
                       points: joinedOverTime(members, range, today),
-                      format: (v) => '${v.round()}',
                     ),
                   ),
-                  ConsoleCard(
-                    icon: Icons.sell_rounded,
+                  PosSection(
                     title: 'Package mix today',
                     child: mix.isEmpty
                         ? Padding(
@@ -305,8 +296,7 @@ class _Report extends ConsumerWidget {
                 delay: const Duration(milliseconds: 200),
                 child: pair(
                   seesIncome
-                      ? ConsoleCard(
-                          icon: Icons.show_chart_rounded,
+                      ? PosSection(
                           title: 'Revenue',
                           trailing: ConsoleLink(label: 'Income', onPressed: () => context.go(GymRoutes.incomeFor(id))),
                           child: SizedBox(
@@ -329,30 +319,25 @@ class _Report extends ConsumerWidget {
                           ),
                         )
                       : _MembershipCard(subs: subs, today: today),
-                  ConsoleCard(
-                    icon: Icons.emoji_events_rounded,
+                  PosSection(
                     title: 'Most regular',
+                    flush: true,
                     child: top.isEmpty
                         ? Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            padding: const EdgeInsets.all(18),
                             child: EmptyNote(icon: Icons.how_to_reg_outlined, art: Art3D.runner, message: 'No check-ins in ${range.description}.'),
                           )
                         : Column(
                             children: [
-                              for (final (i, r) in top.indexed)
-                                ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  leading: CircleAvatar(
-                                    backgroundColor: themeTone(context, i == 0 ? BrandColors.amber : BrandColors.blue).withValues(alpha: 0.14),
-                                    child: Text('${i + 1}',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w800, color: themeTone(context, i == 0 ? BrandColors.amber : BrandColors.blue))),
-                                  ),
-                                  title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                  trailing: Text('${r.visits} visit${r.visits == 1 ? '' : 's'}',
-                                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                              for (final (i, r) in top.indexed) ...[
+                                if (i > 0) Divider(height: 1, thickness: 1, color: context.brand.glassBorder),
+                                _RegularRow(
+                                  place: i + 1,
+                                  name: r.name,
+                                  visits: r.visits,
                                   onTap: r.gymMemberId == null ? null : () => context.go(GymRoutes.memberFor(id, r.gymMemberId!)),
                                 ),
+                              ],
                             ],
                           ),
                   ),
@@ -376,8 +361,7 @@ class _MembershipCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = memberStanding(subs, today);
-    return ConsoleCard(
-      icon: Icons.donut_large_rounded,
+    return PosSection(
       title: 'Where members stand',
       child: Column(
         children: [
@@ -399,6 +383,67 @@ class _MembershipCard extends StatelessWidget {
   }
 }
 
+/// A chart of whole numbers, or a line that says there is nothing to draw.
+class _Bars extends StatelessWidget {
+  final String name;
+  final String empty;
+  final List<({String label, num value})> points;
+  final Color color;
+
+  const _Bars({required this.name, required this.empty, required this.points, this.color = BrandColors.orange});
+
+  @override
+  Widget build(BuildContext context) => points.every((p) => p.value == 0)
+      ? Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Text(empty, style: TextStyle(color: context.brand.muted)),
+        )
+      : ConsoleBarChart(name: name, points: points, format: (v) => '${v.round()}', color: color);
+}
+
+/// One of the most regular: their place, who, and how often they came; a tap
+/// opens the page of someone registered here.
+class _RegularRow extends StatelessWidget {
+  final int place;
+  final String name;
+  final int visits;
+  final VoidCallback? onTap;
+
+  const _RegularRow({required this.place, required this.name, required this.visits, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    const figures = [FontFeature.tabularFigures()];
+    final strong = TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: ConsoleInk.of(context).heading, fontFeatures: figures);
+    return InkWell(
+      onTap: onTap,
+      hoverColor: brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 10, 14, 10),
+        child: Row(children: [
+          SizedBox(
+            width: 26,
+            child: Text('$place', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: brand.muted, fontFeatures: figures)),
+          ),
+          PersonAvatar(name: name, radius: 18),
+          const SizedBox(width: 12),
+          Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: strong)),
+          const SizedBox(width: 12),
+          Text('$visits visit${visits == 1 ? '' : 's'}', style: strong),
+          // Its room is kept where there is no page to open.
+          SizedBox(
+            width: 24,
+            child: onTap == null
+                ? null
+                : Align(alignment: Alignment.centerRight, child: Icon(Icons.chevron_right_rounded, size: 18, color: brand.muted)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// What the figures say, in plain words.
 class _Insights extends StatelessWidget {
   final List<String> notes;
@@ -407,30 +452,23 @@ class _Insights extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final blue = context.colors.tertiary;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        gradient: LinearGradient(colors: [blue.withValues(alpha: 0.10), context.brand.highlight.withValues(alpha: 0.06)]),
-        border: Border.all(color: blue.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final brand = context.brand;
+    return PosSection(
+      title: 'What this says',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.auto_awesome_rounded, color: blue),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('What this says', style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 6),
-                for (final n in notes)
-                  Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('•  $n', style: const TextStyle(height: 1.4))),
-              ],
-            ),
-          ),
+          for (final (i, n) in notes.indexed) ...[
+            if (i > 0) const SizedBox(height: 10),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(Icons.auto_awesome_rounded, size: 16, color: brand.isLight ? brand.accentText : brand.accent),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(n, style: TextStyle(fontSize: 14, height: 1.4, color: ConsoleInk.of(context).body))),
+            ]),
+          ],
         ],
       ),
     );

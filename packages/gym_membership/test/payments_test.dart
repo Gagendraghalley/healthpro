@@ -8,7 +8,7 @@ import 'package:gym_membership/src/shell/gym_navigation.dart' show answersJoinRe
 import 'package:health_pro_core/health_pro_core.dart' show VenueAccess, VenueRole;
 
 import 'gym_navigation_test.dart' as nav
-    show frontDesk, groupBadge, gymId, inMenu, openGroup, openGym, owner, person, showApp, venue;
+    show frontDesk, groupBadge, gymId, inMenu, inTabs, openGroup, openGym, owner, person, showApp, venue;
 import 'gym_screens_test.dart' show day, inDialog, overrides, show;
 
 // Paying online with a journal number, and the gym's settings (the database
@@ -116,7 +116,7 @@ void main() {
       expect(find.text('Waiting (1)'), findsOneWidget);
       expect(find.text('Pema Yangzom'), findsOneWidget);
       expect(find.text('Set up your bank account'), findsOneWidget, reason: 'the owner, with none yet');
-      await tester.tap(find.text('Open'));
+      await tester.tap(find.byTooltip('Open'));
       await tester.pumpAndSettle();
       expect(inDialog(find.text('JRN445566')), findsOneWidget);
       expect(inDialog(find.text('Gym · 2 months')), findsOneWidget);
@@ -136,7 +136,7 @@ void main() {
       gymSettingsProvider.overrideWith((ref, id) async => GymSettings.defaults(id)),
     ]);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open'));
+    await tester.tap(find.byTooltip('Open'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
@@ -248,13 +248,17 @@ void main() {
         gymSettingsProvider.overrideWith((ref, id) async => GymSettings.defaults(id)),
       ]);
       await nav.openGym(tester);
-      expect(nav.groupBadge('Money', 2), findsOneWidget, reason: 'closed, its group counts them');
-      await nav.openGroup(tester, 'Money');
-      expect(nav.inMenu('Payments to confirm'), findsOneWidget);
+      expect(nav.groupBadge('Billing & finance', 2), findsOneWidget, reason: 'closed, its group counts them');
+      await nav.openGroup(tester, 'Billing & finance');
+      expect(nav.groupBadge('Payments', 2), findsOneWidget, reason: 'to confirm: a tab of Payments');
       await nav.openGroup(tester, 'Daily operations');
-      expect(nav.inMenu('Join requests'), findsOneWidget);
+      await tester.tap(nav.inMenu('Members'));
+      await tester.pumpAndSettle();
+      expect(nav.inTabs('Join requests'), findsOneWidget);
       await nav.openGroup(tester, 'Team & settings');
-      expect(nav.inMenu('Membership settings'), findsOneWidget);
+      await tester.tap(nav.inMenu('Settings'));
+      await tester.pumpAndSettle();
+      expect(nav.inTabs('Membership'), findsOneWidget);
     });
 
     testWidgets('the front desk, where managers answer requests to join: none for them', (tester) async {
@@ -265,12 +269,15 @@ void main() {
         gymSettingsProvider.overrideWith((ref, id) async => GymSettings(venueId: id, joinApproval: JoinApproval.managers)),
       ], at: '/gyms/${nav.gymId}/manage');
       await nav.openGym(tester);
-      await nav.openGroup(tester, 'Money');
+      await nav.openGroup(tester, 'Billing & finance');
       expect(nav.inMenu('Payments to confirm'), findsOneWidget, reason: 'they take payments');
       await nav.openGroup(tester, 'Daily operations');
       expect(nav.inMenu('Check-in'), findsOneWidget);
-      expect(nav.inMenu('Join requests'), findsNothing);
-      expect(nav.inMenu('Membership settings'), findsNothing, reason: "they don't edit the gym");
+      expect(nav.inMenu('Settings'), findsNothing, reason: "they don't edit the gym");
+      await tester.tap(nav.inMenu('Members'));
+      await tester.pumpAndSettle();
+      expect(nav.inTabs('Register'), findsOneWidget);
+      expect(nav.inTabs('Join requests'), findsNothing);
     });
   });
 }

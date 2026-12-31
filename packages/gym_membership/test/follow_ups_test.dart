@@ -143,10 +143,10 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       expect(find.textContaining('1 to follow up today'), findsOneWidget);
-      expect(find.text('To follow up  3'), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is PosCategoryTab && w.label == 'To follow up' && w.count == 3), findsOneWidget);
       expect(find.text('Follow-up missed, ${formatShortDate(day(-1))}'), findsOneWidget);
       expect(find.text('Trial until ${formatShortDate(day(2))}'), findsOneWidget);
-      expect(find.text('Open'), findsNWidgets(3), reason: 'a table: each row opens from its Action column');
+      expect(find.byTooltip('Open'), findsNWidgets(3), reason: 'a table: each row opens from its arrow');
       expect(find.text('Karma 4'), findsNothing, reason: 'joined: under Joined');
       // The missed one comes first.
       expect(tester.getTopLeft(find.text('Karma 2')).dy, lessThanOrEqualTo(tester.getTopLeft(find.text('Karma 1')).dy));

@@ -25,7 +25,9 @@ dependencies:
   latlong2: ^0.10.1 # flutter_map's coordinates
   geolocator: ^14.0.2 # gyms near me, and pinning a venue where you stand
   video_player: ^2.10.0 # plays a venue's promotional video (its own short clip)
-  archive: ^4.0.0 # zips the Excel files that staff export (Spreadsheet)
+  archive: ^4.0.0 # zips the Excel files that staff export (Spreadsheet), and opens those they import
+  xml: ^6.5.0 # reads the filled Excel template (ImportTemplate)
+  file_selector: ^1.0.3 # picks the filled Excel template on this device
   pdf: ^3.11.0 # the invoices Health Pro sends organisations for their plans (invoicePdf)
   http: ^1.2.0 # asks Supabase Auth whether Google sign-in is on (googleSignInProvider)
   firebase_core: ^5.1.0 # push notifications on the Android and iOS apps (Firebase Cloud Messaging)

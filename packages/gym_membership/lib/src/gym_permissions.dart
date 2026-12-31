@@ -33,10 +33,6 @@ abstract final class GymPermission {
   /// (20261115000004_trainers.sql).
   static const trainers = 'gym.trainers';
 
-  /// Suppliers: items from connected suppliers
-  /// (20261118000009_gym_inventory.sql; the gym's own stock was taken out).
-  static const inventory = 'gym.inventory';
-
   /// The activity log: who registered, sold, took payments, paused or
   /// cancelled what (20261118000006_gym_audit_log.sql). Enquiries are
   /// [register]'s.

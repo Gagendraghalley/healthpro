@@ -36,6 +36,11 @@ class PayrollScreen extends StatelessWidget {
       );
 }
 
+/// The widths of the columns at a computer.
+const _daysWidth = 110.0;
+const _moneyWidth = 126.0;
+const _statusWidth = 110.0;
+
 class _Payroll extends ConsumerStatefulWidget {
   final OfficeScope scope;
 
@@ -52,6 +57,16 @@ class _PayrollState extends ConsumerState<_Payroll> {
     return t.day <= 10 ? DateTime(t.year, t.month - 1) : DateTime(t.year, t.month);
   }();
   bool _working = false;
+  final _search = TextEditingController();
+
+  /// Only the paid (true) or those still to pay (false); null for all.
+  bool? _paid;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   String get _org => widget.scope.organisationId;
 
@@ -99,10 +114,20 @@ class _PayrollState extends ConsumerState<_Payroll> {
         value: ref.watch(payslipsProvider(query)),
         onRetry: () => ref.invalidate(payslipsProvider(query)),
         data: (slips) {
-          final brand = context.brand;
           final t = payrollTotals(slips);
           final drafts = [for (final p in slips) if (!p.paid && p.net > 0) p];
           final unmarked = slips.where((p) => !p.paid).fold(0, (s, p) => s + p.unmarked);
+          final q = _search.text.trim().toLowerCase();
+          // Those still to pay first.
+          final shown = [
+            for (final paid in const [false, true])
+              for (final p in slips)
+                if (p.paid == paid &&
+                    (_paid == null || _paid == paid) &&
+                    (q.isEmpty || '${p.fullName} ${p.position ?? ''} ${scope.manyBranches ? scope.branchName(p.venueId) : ''}'.toLowerCase().contains(q)))
+                  p,
+          ];
+          void print() => printOfficePage(context, () => _registerHtml(slips));
           // Each card is the month's summary; a tap shows all that's behind it.
           void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
           return RefreshIndicator(
@@ -114,31 +139,43 @@ class _PayrollState extends ConsumerState<_Payroll> {
                   text: "Each month's pay, worked out from the attendance register.",
                   children: [
                     if (slips.isNotEmpty) ...[
-                      OutlinedButton.icon(
-                        onPressed: () => printOfficePage(context, () => _registerHtml(slips)),
-                        style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                        icon: const Icon(Icons.print_outlined, size: 18),
-                        label: const Text('Print'),
-                      ),
+                      if (wide)
+                        OutlinedButton.icon(
+                          onPressed: print,
+                          style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                          icon: const Icon(Icons.print_outlined, size: 18),
+                          label: const Text('Print'),
+                        )
+                      else
+                        IconButton(tooltip: 'Print', onPressed: print, icon: const Icon(Icons.print_outlined)),
                       ExportButton(
                         compact: !wide,
                         fileName: '${scope.organisationName} payroll ${formatMonth(_month)}',
                         load: () async => _sheet(slips),
                       ),
-                      OutlinedButton.icon(
-                        onPressed: _working ? null : () => _prepare(again: true),
-                        style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                        icon: const Icon(Icons.refresh_rounded, size: 18),
-                        label: const Text('Work out again'),
-                      ),
+                      if (wide)
+                        OutlinedButton.icon(
+                          onPressed: _working ? null : () => _prepare(again: true),
+                          style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('Work out again'),
+                        )
+                      else
+                        IconButton(
+                            tooltip: 'Work out again', onPressed: _working ? null : () => _prepare(again: true), icon: const Icon(Icons.refresh_rounded)),
                     ],
-                    if (drafts.isNotEmpty)
+                    if (drafts.isNotEmpty && wide)
                       FilledButton.icon(
                         onPressed: () => _pay(drafts),
                         style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
                         icon: const Icon(Icons.payments_outlined, size: 18),
                         label: Text(drafts.length == 1 ? 'Pay 1 payslip' : 'Pay ${drafts.length} payslips'),
-                      ),
+                      )
+                    else if (drafts.isNotEmpty)
+                      IconButton.filled(
+                          tooltip: drafts.length == 1 ? 'Pay 1 payslip' : 'Pay ${drafts.length} payslips',
+                          onPressed: () => _pay(drafts),
+                          icon: const Icon(Icons.payments_outlined)),
                   ],
                 ),
                 MonthStepper(month: _month, onChanged: (m) => setState(() => _month = m)),
@@ -154,31 +191,27 @@ class _PayrollState extends ConsumerState<_Payroll> {
                     onAction: _working ? null : () => _prepare(again: false),
                   )
                 else ...[
-                  KpiCells(children: [
-                    ConsoleKpi(
+                  ConsoleCells(columns: MediaQuery.sizeOf(context).width >= 1000 ? 4 : 2, spacing: 12, children: [
+                    PosStat(
                         icon: Icons.account_balance_wallet_outlined,
-                        color: brand.accent,
                         value: formatNu(t.gross),
                         label: 'Gross pay',
                         note: '${t.count} ${t.count == 1 ? 'person' : 'people'}',
                         onTap: () => details(_GrossDetails(slips: slips, month: _month, scope: scope, onOpen: _open))),
-                    ConsoleKpi(
+                    PosStat(
                         icon: Icons.remove_circle_outline_rounded,
-                        color: brand.warning,
                         value: formatNu(t.deductions),
                         label: 'Deductions',
                         note: 'Provident fund, TDS and the rest',
                         onTap: () => details(_DeductionsDetails(slips: slips, month: _month, scope: scope, onOpen: _open))),
-                    ConsoleKpi(
+                    PosStat(
                         icon: Icons.payments_outlined,
-                        color: brand.success,
                         value: formatNu(t.net),
                         label: 'Net pay',
                         note: 'To take home',
                         onTap: () => details(_NetDetails(slips: slips, month: _month, scope: scope, onOpen: _open))),
-                    ConsoleKpi(
+                    PosStat(
                         icon: t.paid == t.count ? Icons.check_circle_rounded : Icons.pending_outlined,
-                        color: t.paid == t.count ? brand.success : brand.muted,
                         value: '${t.paid} of ${t.count}',
                         label: 'Paid',
                         note: formatNu(t.netPaid),
@@ -189,71 +222,51 @@ class _PayrollState extends ConsumerState<_Payroll> {
                     FormHint('$unmarked ${unmarked == 1 ? 'day is' : 'days are'} not marked in the register, and counted as worked. '
                         'Mark them under Attendance, then work the month out again.'),
                   ],
-                  const SizedBox(height: 16),
-                  DataGrid<Payslip>(
-                    noun: 'payslips',
-                    pageSizes: const [25, 50, 100],
-                    rows: slips,
-                    onRowTap: _open,
-                    rowLabel: (p) => p.fullName,
-                    columns: [
-                      GridColumn(
-                        key: 'name',
-                        label: 'Name',
-                        flex: 4,
-                        sortBy: (p) => p.fullName.toLowerCase(),
-                        cell: (_, p) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(p.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          Text([p.position ?? 'Staff', if (scope.manyBranches) scope.branchName(p.venueId)].join(' · '),
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: brand.muted)),
-                        ]),
-                      ),
-                      GridColumn(
-                          key: 'days',
-                          label: 'Days paid',
-                          flex: 2,
-                          showFrom: 620,
-                          sortBy: (p) => p.paidDays,
-                          cell: (_, p) => Text('${p.paidDaysText} of ${p.daysInMonth}')),
-                      GridColumn(
-                          key: 'gross',
-                          label: 'Gross',
-                          flex: 2,
-                          alignEnd: true,
-                          showFrom: 760,
-                          sortBy: (p) => p.gross,
-                          cell: (_, p) => Text(formatNu(p.gross))),
-                      GridColumn(
-                          key: 'deductions',
-                          label: 'Deductions',
-                          flex: 2,
-                          alignEnd: true,
-                          showFrom: 860,
-                          sortBy: (p) => p.totalDeductions,
-                          cell: (_, p) => Text(formatNu(p.totalDeductions))),
-                      GridColumn(
-                          key: 'net',
-                          label: 'Net pay',
-                          flex: 2,
-                          alignEnd: true,
-                          sortBy: (p) => p.net,
-                          cell: (_, p) => Text(formatBalance(p.net), style: const TextStyle(fontWeight: FontWeight.w800))),
-                      GridColumn(
-                        key: 'status',
-                        label: 'Status',
-                        flex: 2,
-                        showFrom: 520,
-                        sortBy: (p) => p.status.index,
-                        cell: (_, p) => Align(
-                          alignment: Alignment.centerLeft,
-                          child: p.paid
-                              ? StatusChip(label: 'Paid', color: brand.success, icon: Icons.check_circle_rounded)
-                              : StatusChip(label: 'Draft', color: brand.muted, icon: Icons.edit_note_rounded),
-                        ),
-                      ),
-                      GridColumn.actions(cell: (_, p) => GridOpenButton(onPressed: () => _open(p))),
+                  const SizedBox(height: 20),
+                  PosFinder(
+                    search: _search,
+                    hint: 'Name or position',
+                    onSearch: () => setState(() {}),
+                    tabs: [
+                      for (final (paid, label, count) in [(null, 'All', t.count), (false, 'To pay', t.count - t.paid), (true, 'Paid', t.paid)])
+                        PosCategoryTab(label: label, count: count, selected: _paid == paid, onTap: () => setState(() => _paid = paid)),
                     ],
                   ),
+                  const SizedBox(height: 14),
+                  if (shown.isEmpty && q.isNotEmpty)
+                    EmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'No payslip found',
+                      message: 'No one here matches "${_search.text.trim()}".',
+                      actionLabel: 'Clear the search',
+                      onAction: () => setState(_search.clear),
+                    )
+                  else if (shown.isEmpty)
+                    EmptyNote(icon: Icons.payments_outlined, message: _paid! ? 'No one is paid for ${formatMonth(_month)} yet.' : 'Everyone is paid for ${formatMonth(_month)}.')
+                  else
+                    PosTable<Payslip>(
+                      // A fresh list, from its first lines, for another month, tab or search.
+                      key: ValueKey('$_month-$_paid-$q'),
+                      noun: 'payslip',
+                      rows: shown,
+                      band: (p) => p.paid ? 'Paid' : 'To pay',
+                      bandTotal: (list) => 'Net ${formatBalance(list.fold(0, (n, p) => n + p.net))}',
+                      columns: [
+                        PosColumn('Name', sortBy: (p) => p.fullName.toLowerCase()),
+                        PosColumn('Days paid', width: _daysWidth, sortBy: (p) => p.paidDays),
+                        PosColumn('Gross', width: _moneyWidth, right: true, fullOnly: true, sortBy: (p) => p.gross),
+                        PosColumn('Deductions', width: _moneyWidth, right: true, fullOnly: true, sortBy: (p) => p.totalDeductions),
+                        PosColumn('Net pay', width: _moneyWidth, right: true, sortBy: (p) => p.net),
+                        const PosColumn('Status', width: _statusWidth, right: true),
+                      ],
+                      row: (p, wide, full) => _PayslipRow(
+                        slip: p,
+                        branch: scope.manyBranches ? scope.branchName(p.venueId) : null,
+                        wide: wide,
+                        full: full,
+                        onTap: () => _open(p),
+                      ),
+                    ),
                 ],
               ],
             ),
@@ -305,6 +318,59 @@ class _PayrollState extends ConsumerState<_Payroll> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// A payslip in the month's list: who, the days paid, what is earned and
+/// taken off, the net, and whether it is paid.
+class _PayslipRow extends StatelessWidget {
+  final Payslip slip;
+  final String? branch;
+  final bool wide;
+  final bool full;
+  final VoidCallback onTap;
+
+  const _PayslipRow({required this.slip, this.branch, required this.wide, required this.full, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final p = slip;
+    final (:strong, :plain, :small) = listType(context);
+    final days = '${p.paidDaysText} of ${p.daysInMonth}';
+    final status = PosQuietStatus(p.paid ? 'Paid' : 'Draft', on: p.paid);
+    final net = Text(formatBalance(p.net), textAlign: TextAlign.right, style: strong.copyWith(color: p.net < 0 ? brand.readable(brand.danger) : null));
+    Widget money(int n) => SizedBox(width: _moneyWidth, child: Text(formatNu(n), textAlign: TextAlign.right, style: plain));
+    return InkWell(
+      onTap: onTap,
+      hoverColor: brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08),
+      child: Padding(
+        padding: wide ? PosTable.rowPadding : const EdgeInsets.fromLTRB(14, 11, 10, 11),
+        child: Row(children: [
+          PersonAvatar(name: p.fullName, radius: 18),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(p.fullName, maxLines: wide ? 1 : 2, overflow: TextOverflow.ellipsis, style: strong),
+                const SizedBox(height: 2),
+                Text([p.position ?? 'Staff', if (branch != null) branch!].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+                if (!wide) Text('$days days', style: small),
+              ]),
+            ),
+          ),
+          if (wide) ...[
+            SizedBox(width: _daysWidth, child: Text(days, style: plain)),
+            if (full) ...[money(p.gross), money(p.totalDeductions)],
+            SizedBox(width: _moneyWidth, child: net),
+            SizedBox(width: _statusWidth, child: Align(alignment: Alignment.centerRight, child: status)),
+          ] else
+            Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [net, const SizedBox(height: 3), status]),
+          listArrow(context, wide: wide),
+        ]),
+      ),
     );
   }
 }

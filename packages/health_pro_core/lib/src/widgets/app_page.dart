@@ -12,6 +12,7 @@ import '../shell/service_nav.dart';
 import '../theme/brand.dart';
 import '../theme/theme_mode.dart';
 import 'motion.dart';
+import 'page_tabs.dart';
 
 /// Every page's frame: a frosted-glass app bar with the page blurred behind
 /// it as it scrolls, over Health Pro's soft background. The content uses the
@@ -85,8 +86,9 @@ class AppPage extends StatelessWidget {
     final gutter = pageGutter(context);
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final askAi = AskAiScope.of(context);
+    final tabs = PageTabs.of(context);
     final page = ScrollProgressOverlay(
-      top: MediaQuery.paddingOf(context).top + kToolbarHeight - 2,
+      top: MediaQuery.paddingOf(context).top + kToolbarHeight + PageTabs.heightOf(context) - 2,
       child: BrandBackdrop(
         child: Align(
           alignment: Alignment.topCenter,
@@ -129,6 +131,7 @@ class AppPage extends StatelessWidget {
           ],
         ],
         leading: lead,
+        bottom: tabs.isEmpty ? null : PageTabs(tabs: tabs, location: scope!.location),
       ),
       body: scope == null ? WithThemeSwitch(child: page) : page,
       floatingActionButton: floatingActionButton,
@@ -415,7 +418,7 @@ class ServiceActionsButton extends StatelessWidget {
 /// [horizontal] is given.
 EdgeInsets pagePadding(BuildContext context, {double? horizontal, double top = 12, double bottom = 24}) {
   final insets = MediaQuery.paddingOf(context);
-  final appBar = context.findAncestorWidgetOfExactType<AppPage>() == null ? kToolbarHeight : 0.0;
+  final appBar = context.findAncestorWidgetOfExactType<AppPage>() == null ? kToolbarHeight + PageTabs.heightOf(context) : 0.0;
   final gutter = horizontal ?? pageGutter(context);
   return EdgeInsets.fromLTRB(gutter, insets.top + appBar + top, gutter, insets.bottom + bottom);
 }
@@ -442,18 +445,21 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Room after the last action.
   final double endSpacing;
 
+  /// Under the bar, on the same glass: the page's tabs.
+  final PreferredSizeWidget? bottom;
+
   const GlassAppBar(
-      {super.key, this.title, this.actions, this.leading, this.search, this.titleSpacing, this.endSpacing = 8});
+      {super.key, this.title, this.actions, this.leading, this.search, this.titleSpacing, this.endSpacing = 8, this.bottom});
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
 
   @override
   Widget build(BuildContext context) {
     final glass = GlassBar(border: Border(bottom: BorderSide(color: context.brand.glassBorder)));
     final trailing = [...?actions, SizedBox(width: endSpacing)];
     if (search == null) {
-      return AppBar(title: title, leading: leading, titleSpacing: titleSpacing, actions: trailing, flexibleSpace: glass);
+      return AppBar(title: title, leading: leading, titleSpacing: titleSpacing, actions: trailing, flexibleSpace: glass, bottom: bottom);
     }
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -493,6 +499,9 @@ class GlassAppBar extends StatelessWidget implements PreferredSizeWidget {
           title: SizedBox(width: searchWidth, child: search),
           actions: trailing,
           flexibleSpace: glass,
+          bottom: bottom,
+          // The page icon's glow falls onto the tabs' row, not cut off above it.
+          clipBehavior: bottom == null ? null : Clip.none,
         );
       },
     );

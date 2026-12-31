@@ -23,7 +23,7 @@ class SalesOverviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SalesStaffPage(
         venueId: venueId,
-        title: 'Sales overview',
+        title: 'Sales reports',
         permission: SalesPermission.manage,
         builder: (context, access) => _Overview(access: access),
       );
@@ -48,7 +48,7 @@ class _OverviewState extends ConsumerState<_Overview> {
     final today = BhutanTime.today();
     final query = recentSalesQuery(_id, today);
     return AppPage(
-      title: 'Sales overview',
+      title: 'Sales reports',
       body: RefreshIndicator(
         onRefresh: () async {
           refreshSales(ref, _id);
@@ -64,7 +64,7 @@ class _OverviewState extends ConsumerState<_Overview> {
   }
 
   Widget _content(BuildContext context, List<Sale> all, DateTime today, double width) {
-    final pad = width >= 900 ? 32.0 : 16.0;
+    final pad = pageGutter(context);
     final inner = width - pad * 2;
     final period = salesBetween(all, _period.from(today), today).toList();
     final summary = summarizeSales(period);
@@ -84,7 +84,7 @@ class _OverviewState extends ConsumerState<_Overview> {
     void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
     void openSale(Sale s) => showSale(context, ref, s, canVoid: true);
 
-    // The figures as the till's tiles: each its colour down the edge.
+    // The figures as the till's tiles.
     final kpis = [
       PosStat(
         icon: Icons.payments_rounded,
@@ -130,27 +130,37 @@ class _OverviewState extends ConsumerState<_Overview> {
 
     final chartDays = _period == SalesPeriod.today || _period == SalesPeriod.week ? 7 : (_period == SalesPeriod.month ? today.day.clamp(7, 31) : 30);
     final takings = dailyTakings(all, today, chartDays);
-    final chart = ConsoleCard(
-      icon: Icons.bar_chart_rounded,
+    String dayOf(int i) => formatShortDate(DateTime(today.year, today.month, today.day - (takings.length - 1 - i)));
+    final taken = takings.fold<int>(0, (n, v) => n + v);
+    final bestDay = takings.indexed.fold<(int, int)>((0, 0), (b, d) => d.$2 > b.$2 ? d : b);
+    final chart = PosSection(
       title: 'Takings by day',
-      trailing: Text('Last $chartDays days', style: TextStyle(fontSize: 12.5, color: context.brand.muted)),
-      child: ConsoleBarChart(
-        name: 'Takings by day',
-        height: 220,
-        color: BrandColors.green,
-        highlight: takings.length - 1,
-        points: [
-          for (var i = 0; i < takings.length; i++)
-            (label: formatShortDate(DateTime(today.year, today.month, today.day - (takings.length - 1 - i))), value: takings[i]),
-        ],
-        format: (v) => formatNu(v.round()),
-      ),
+      note: 'Last $chartDays days',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _ChartFigure(label: 'Total', value: formatNu(taken)),
+          _ChartFigure(label: 'Daily average', value: formatNu((taken / chartDays).round())),
+          _ChartFigure(label: taken == 0 ? 'Best day' : 'Best day, ${dayOf(bestDay.$1)}', value: taken == 0 ? '–' : formatNu(bestDay.$2)),
+        ]),
+        const SizedBox(height: 14),
+        ConsoleBarChart(
+          name: 'Takings by day',
+          height: 210,
+          color: context.brand.accent,
+          highlight: takings.length - 1,
+          points: [
+            for (var i = 0; i < takings.length; i++)
+              (label: dayOf(i), value: takings[i]),
+          ],
+          format: (v) => formatNu(v.round()),
+        ),
+      ]),
     );
-    final best = _BestSellers(items: summary.items, total: summary.total);
+    final best = _BestSellers(items: summary.items);
     final methods = _Methods(byMethod: summary.byMethod, total: summary.total, owed: summary.owed);
     final shiftsCard = _OpenShifts(open: open, sales: all, venueId: _id);
-    final latest = ConsoleCard(
-      icon: Icons.history_rounded,
+    final latest = PosSection(
+      flush: all.isNotEmpty,
       title: 'Latest sales',
       trailing: ConsoleLink(label: 'All sales', onPressed: () => context.go(SalesRoutes.historyFor(_id))),
       child: all.isEmpty
@@ -159,10 +169,10 @@ class _OverviewState extends ConsumerState<_Overview> {
               child: EmptyNote(icon: Icons.receipt_long_outlined, art: Art3D.receipt, message: 'No sales yet. Sales rung up at the counter show here.'),
             )
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const SaleTableHeader(showDate: true),
+              const SaleTableHeader(showDate: true, flush: true),
               for (final (i, s) in all.take(8).indexed) ...[
                 if (i > 0) Divider(height: 1, color: context.brand.glassBorder),
-                SaleRow(sale: s, showDate: true, onTap: () => showSale(context, ref, s, canVoid: true)),
+                SaleRow(sale: s, showDate: true, flush: true, onTap: () => openSale(s)),
               ],
             ]),
     );
@@ -171,7 +181,7 @@ class _OverviewState extends ConsumerState<_Overview> {
         ? IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(flex: fa, child: a),
-              const SizedBox(width: 20),
+              const SizedBox(width: 16),
               Expanded(flex: fb, child: b),
             ]),
           )
@@ -199,41 +209,126 @@ class _OverviewState extends ConsumerState<_Overview> {
               ),
           ],
         ),
-        ConsoleCells(columns: inner >= 900 ? 4 : 2, spacing: 14, children: staggered(kpis)),
-        const SizedBox(height: 20),
+        ConsoleCells(columns: inner >= 900 ? 4 : 2, spacing: 12, children: staggered(kpis)),
+        const SizedBox(height: 16),
         FadeSlideIn(delay: const Duration(milliseconds: 100), child: pair(chart, best, fa: 3, fb: 2)),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         FadeSlideIn(delay: const Duration(milliseconds: 160), child: pair(methods, shiftsCard)),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         FadeSlideIn(delay: const Duration(milliseconds: 220), child: latest),
       ],
     );
   }
 }
 
-class _BestSellers extends StatelessWidget {
-  final List<ItemSales> items;
-  final int total;
+/// A figure over the chart: its label, and the amount.
+class _ChartFigure extends StatelessWidget {
+  final String label;
+  final String value;
 
-  const _BestSellers({required this.items, required this.total});
+  const _ChartFigure({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.brand.muted)),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value,
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontFamily: displayFont,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                      color: ConsoleInk.of(context).heading,
+                      fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+          ]),
+        ),
+      );
+}
+
+/// A line of a ranking: its mark, its name over a thin bar of its [share],
+/// the amount and a [note] under it. One colour for every bar.
+class _ShareLine extends StatelessWidget {
+  final Widget mark;
+  final String label;
+  final String value;
+  final String note;
+  final double share;
+
+  const _ShareLine({required this.mark, required this.label, required this.value, required this.note, required this.share});
 
   @override
   Widget build(BuildContext context) {
-    return ConsoleCard(
-      icon: Icons.emoji_events_rounded,
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    const figures = [FontFeature.tabularFigures()];
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(children: [
+        mark,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, color: ink.heading)),
+            const SizedBox(height: 7),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: share.clamp(0, 1).toDouble()),
+                duration: Motion.of(context, Motion.chart),
+                curve: Motion.ease,
+                builder: (context, v, _) =>
+                    LinearProgressIndicator(value: v, minHeight: 5, color: brand.accent, backgroundColor: brand.accent.withValues(alpha: 0.12)),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 16),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 76),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(value, style: TextStyle(fontWeight: FontWeight.w700, color: ink.heading, fontFeatures: figures)),
+            const SizedBox(height: 1),
+            Text(note, style: TextStyle(fontSize: 12, color: brand.muted, fontFeatures: figures)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _BestSellers extends StatelessWidget {
+  final List<ItemSales> items;
+
+  const _BestSellers({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final top = items.fold<int>(0, (n, i) => i.amount > n ? i.amount : n);
+    return PosSection(
       title: 'Best sellers',
+      note: items.length > 5 ? 'Top 5 of ${items.length}' : null,
       child: items.isEmpty
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 18),
               child: Text('Nothing sold in this period.', style: TextStyle(color: context.brand.muted)),
             )
           : Column(children: [
-              for (final (i, it) in items.take(6).indexed)
-                ConsoleShareRow(
-                  color: chartColor(context, i),
-                  label: '${it.name} · ${it.quantity} sold',
+              // Each bar against the best seller's.
+              for (final (i, it) in items.take(5).indexed)
+                _ShareLine(
+                  mark: PosMonogram(name: it.name, size: 34, lit: i == 0),
+                  label: it.name,
                   value: formatNu(it.amount),
-                  share: total == 0 ? 0 : it.amount / total,
+                  note: '${it.quantity} sold',
+                  share: top == 0 ? 0 : it.amount / top,
                 ),
             ]),
     );
@@ -251,8 +346,14 @@ class _Methods extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ConsoleCard(
-      icon: Icons.account_balance_wallet_rounded,
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    String percent(int v) {
+      final p = v * 100 / total;
+      return p > 0 && p < 1 ? 'Under 1%' : '${p.round()}%';
+    }
+
+    return PosSection(
       title: 'How people paid',
       child: total == 0
           ? const Padding(
@@ -262,21 +363,27 @@ class _Methods extends StatelessWidget {
           : Column(children: [
               for (final m in PaymentMethod.values)
                 if ((byMethod[m] ?? 0) > 0)
-                  ConsoleShareRow(
-                    color: context.brand.accent,
+                  _ShareLine(
+                    mark: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(color: ink.tint, borderRadius: BorderRadius.circular(10), border: Border.all(color: brand.glassBorder)),
+                      child: Icon(methodIcon(m), size: 17, color: brand.muted),
+                    ),
                     label: m.label,
                     value: formatNu(byMethod[m]!),
+                    note: percent(byMethod[m]!),
                     share: byMethod[m]! / total,
                   ),
               if (owed > 0)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Row(children: [
-                    Icon(Icons.schedule_rounded, size: 16, color: context.brand.danger),
+                    Icon(Icons.schedule_rounded, size: 16, color: brand.danger),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text('${formatNu(owed)} on credit still owed. Open the sale in Receipts to mark it paid.',
-                          style: TextStyle(color: context.brand.body, fontSize: 12.5)),
+                          style: TextStyle(color: brand.body, fontSize: 12.5)),
                     ),
                   ]),
                 ),
@@ -298,8 +405,7 @@ class _OpenShifts extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
-    return ConsoleCard(
-      icon: Icons.lock_open_rounded,
+    return PosSection(
       title: 'At the counter now',
       trailing: ConsoleLink(label: 'All cash drawers', onPressed: () => context.go(SalesRoutes.shiftsFor(venueId))),
       child: open.isEmpty
@@ -313,21 +419,30 @@ class _OpenShifts extends ConsumerWidget {
                   margin: const EdgeInsets.symmetric(vertical: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
-                    color: brand.success.withValues(alpha: brand.isLight ? 0.07 : 0.14),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: brand.success.withValues(alpha: 0.3)),
+                    color: ink.tint,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: brand.glassBorder),
                   ),
                   child: Row(children: [
-                    const LiveDot(),
-                    const SizedBox(width: 12),
                     PersonAvatar(name: s.openerName ?? 'Staff', radius: 18),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(s.openerName ?? 'Staff', style: TextStyle(fontWeight: FontWeight.w700, color: ink.heading)),
-                        Text('Since ${formatMoment(s.openedAt)}', style: TextStyle(fontSize: 12.5, color: brand.muted)),
+                        Text(s.openerName ?? 'Staff',
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: ink.heading)),
+                        const SizedBox(height: 2),
+                        Row(children: [
+                          const SizedBox(width: 3),
+                          const LiveDot(size: 7),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text('Since ${formatMoment(s.openedAt)}',
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: brand.muted)),
+                          ),
+                        ]),
                       ]),
                     ),
+                    const SizedBox(width: 12),
                     Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                       Text(formatNu(expectedCash(s, sales)),
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: ink.heading, fontFeatures: const [FontFeature.tabularFigures()])),

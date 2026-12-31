@@ -9,6 +9,7 @@ import '../office_permissions.dart';
 import '../office_routes.dart';
 import '../shell/office_navigation.dart';
 import '../widgets/office_widgets.dart';
+import 'asset_import.dart';
 
 part 'asset_details.dart';
 
@@ -69,7 +70,7 @@ class _Assets extends ConsumerStatefulWidget {
 
 class _AssetsState extends ConsumerState<_Assets> {
   _Show _show = _Show.held;
-  String _search = '';
+  final _search = TextEditingController();
 
   String get _org => widget.scope.organisationId;
 
@@ -79,10 +80,21 @@ class _AssetsState extends ConsumerState<_Assets> {
     if (widget.add) WidgetsBinding.instance.addPostFrameCallback((_) => _edit());
   }
 
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   Future<void> _edit([Asset? asset]) async {
     if (!mounted) return;
     final saved = await showAppDialog<bool>(context: context, builder: (_) => AssetFormDialog(scope: widget.scope, asset: asset));
     if (saved == true) _refreshAssets(ref, _org);
+  }
+
+  Future<void> _import(List<Asset> assets) async {
+    final saved = await showAssetImport(context, ref, scope: widget.scope, assets: assets);
+    if (saved && mounted) _refreshAssets(ref, _org);
   }
 
   Future<void> _open(Asset asset) async {
@@ -107,12 +119,11 @@ class _AssetsState extends ConsumerState<_Assets> {
         value: ref.watch(assetsProvider(_org)),
         onRetry: () => ref.invalidate(assetsProvider(_org)),
         data: (assets) {
-          final brand = context.brand;
           final today = BhutanTime.today();
           final held = assets.where((a) => a.status.held).toList();
           final attention = assets.where((a) => a.status == AssetStatus.underMaintenance || a.status == AssetStatus.damaged).toList();
           final due = held.where((a) => a.serviceDue(today)).length;
-          final q = _search.trim().toLowerCase();
+          final q = _search.text.trim().toLowerCase();
           final rows = [
             for (final a in assets)
               if (_shows(a) &&
@@ -123,6 +134,7 @@ class _AssetsState extends ConsumerState<_Assets> {
           int count(bool Function(Asset) test) => assets.where(test).length;
           // Each card is the summary; a tap shows all that's behind it.
           void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+          void reports() => context.go(OfficeRoutes.assetReportsFor(scope.venueId));
           return RefreshIndicator(
             onRefresh: () async => _refreshAssets(ref, _org),
             child: ListView(
@@ -131,22 +143,26 @@ class _AssetsState extends ConsumerState<_Assets> {
                 PageActions(
                   text: 'What ${scope.organisationName} owns, where it is, and its condition.',
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: () => context.go(OfficeRoutes.assetReportsFor(scope.venueId)),
-                      style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                      icon: const Icon(Icons.build_circle_outlined, size: 18),
-                      label: const Text('Reports'),
-                    ),
+                    if (wide)
+                      OutlinedButton.icon(
+                        onPressed: reports,
+                        style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                        icon: const Icon(Icons.build_circle_outlined, size: 18),
+                        label: const Text('Reports'),
+                      )
+                    else
+                      IconButton(tooltip: 'Reports', onPressed: reports, icon: const Icon(Icons.build_circle_outlined)),
                     ExportButton(
                       compact: !wide,
                       fileName: '${scope.organisationName} assets ${isoDay(today)}',
                       load: () async => _sheet(assets),
                     ),
+                    ImportButton(compact: MediaQuery.sizeOf(context).width < 1000, onPressed: () => _import(assets)),
                     FilledButton.icon(
                       onPressed: _edit,
                       style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Add asset'),
+                      label: Text(wide ? 'Add asset' : 'Add'),
                     ),
                   ],
                 ),
@@ -161,143 +177,88 @@ class _AssetsState extends ConsumerState<_Assets> {
                     onAction: _edit,
                   )
                 else ...[
-                  KpiCells(children: [
-                    ConsoleKpi(
+                  ConsoleCells(columns: MediaQuery.sizeOf(context).width >= 1000 ? 4 : 2, spacing: 12, children: [
+                    PosStat(
                       icon: Icons.inventory_2_outlined,
-                      color: brand.accent,
                       value: '${held.fold(0, (s, a) => s + a.quantity)}',
                       label: 'Items held',
-                      note: '${held.length} ${held.length == 1 ? 'line' : 'lines'} in the register',
+                      note: detailCount(held.length, 'line'),
                       onTap: () => details(_HeldDetails(assets: assets, scope: scope, onOpen: _open)),
                     ),
-                    ConsoleKpi(
+                    PosStat(
                       icon: Icons.savings_outlined,
-                      color: brand.success,
                       value: formatNu(held.fold(0, (s, a) => s + a.value)),
-                      label: 'What they cost',
+                      label: 'Cost',
                       note: 'Everything still held',
                       onTap: () => details(_CostDetails(assets: assets, scope: scope, onOpen: _open)),
                     ),
-                    ConsoleKpi(
+                    PosStat(
                       icon: Icons.build_outlined,
-                      color: attention.isEmpty ? brand.muted : brand.warning,
                       value: '${attention.length}',
-                      label: 'Need attention',
-                      note: 'Damaged or with the repairer',
+                      label: 'Attention',
+                      note: 'Damaged or at repair',
                       onTap: () => details(_AttentionDetails(
                           assets: assets, scope: scope, onOpen: _open, onShowList: () => setState(() => _show = _Show.attention))),
                     ),
-                    ConsoleKpi(
+                    PosStat(
                       icon: Icons.event_repeat_outlined,
-                      color: due == 0 ? brand.muted : brand.warning,
                       value: '$due',
                       label: 'Service due',
-                      note: 'In the next 2 weeks, or overdue',
+                      note: 'Overdue or in 2 weeks',
                       onTap: () => details(_ServiceDueDetails(assets: assets, today: today, scope: scope, onOpen: _open)),
                     ),
                   ]),
                   const SizedBox(height: 20),
-                  ViewTabs<_Show>(
-                    selected: _show,
-                    onChanged: (v) => setState(() => _show = v),
+                  PosFinder(
+                    search: _search,
+                    hint: 'Name, tag, serial or supplier',
+                    onSearch: () => setState(() {}),
                     tabs: [
-                      ViewTab(value: _Show.held, label: 'All held', icon: Icons.inventory_2_outlined, count: count((a) => a.status.held)),
-                      ViewTab(
-                          value: _Show.inUse,
-                          label: 'In use',
-                          icon: Icons.check_circle_outline_rounded,
-                          count: count((a) => a.status == AssetStatus.inUse)),
-                      ViewTab(value: _Show.attention, label: 'Need attention', icon: Icons.build_outlined, count: attention.length),
-                      ViewTab(value: _Show.lost, label: 'Lost', icon: Icons.help_outline_rounded, count: count((a) => a.status == AssetStatus.lost)),
-                      ViewTab(
-                          value: _Show.disposed,
-                          label: 'Written off',
-                          icon: Icons.delete_outline_rounded,
-                          count: count((a) => a.status == AssetStatus.disposed)),
+                      for (final (show, label, n) in [
+                        (_Show.held, 'All held', held.length),
+                        (_Show.inUse, 'In use', count((a) => a.status == AssetStatus.inUse)),
+                        (_Show.attention, 'Need attention', attention.length),
+                        (_Show.lost, 'Lost', count((a) => a.status == AssetStatus.lost)),
+                        (_Show.disposed, 'Written off', count((a) => a.status == AssetStatus.disposed)),
+                      ])
+                        PosCategoryTab(label: label, count: n, selected: _show == show, onTap: () => setState(() => _show = show)),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    onChanged: (v) => setState(() => _search = v),
-                    decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search_rounded), hintText: 'Find by name, tag, serial number or supplier', isDense: true),
-                  ),
-                  const SizedBox(height: 12),
-                  if (rows.isEmpty)
-                    EmptyNote(icon: Icons.inventory_2_outlined, message: q.isEmpty ? 'Nothing here.' : 'Nothing matches "$_search".')
+                  const SizedBox(height: 14),
+                  if (rows.isEmpty && q.isNotEmpty)
+                    EmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'No asset found',
+                      message: 'Nothing here matches "${_search.text.trim()}".',
+                      actionLabel: 'Clear the search',
+                      onAction: () => setState(_search.clear),
+                    )
+                  else if (rows.isEmpty)
+                    EmptyNote(
+                        icon: Icons.inventory_2_outlined, message: _show == _Show.attention ? 'Nothing needs attention.' : 'Nothing here.')
                   else
-                    DataGrid<Asset>(
-                      noun: 'assets',
-                      pageSizes: const [25, 50, 100],
-                      rows: rows,
-                      onRowTap: _open,
-                      rowLabel: (a) => a.name,
-                      dimmed: (a) => !a.status.held,
+                    PosTable<Asset>(
+                      // A fresh list, from its first assets, for another tab or search.
+                      key: ValueKey('$_show-$q'),
+                      noun: 'asset',
+                      rows: [for (final c in AssetCategory.values) for (final a in rows) if (a.category == c) a],
+                      band: (a) => a.category.label,
+                      bandTotal: (list) => formatNu(list.fold(0, (n, a) => n + a.value)),
                       columns: [
-                        GridColumn(
-                          key: 'name',
-                          label: 'Asset',
-                          flex: 4,
-                          sortBy: (a) => a.name.toLowerCase(),
-                          cell: (context, a) {
-                            // A phone has no Qty or Condition column: both come under the name.
-                            final narrow = !DataGrid.shows(context, 'status');
-                            return Row(children: [
-                              Icon(_iconOf(a.category), size: 18, color: brand.muted),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                  Text(
-                                      [
-                                        if (narrow && a.quantity > 1) '× ${a.quantity}',
-                                        a.category.label,
-                                        if (a.assetCode != null) a.assetCode!,
-                                        if (scope.manyBranches) scope.branchName(a.venueId),
-                                      ].join(' · '),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 12, color: brand.muted)),
-                                  if (narrow) Padding(padding: const EdgeInsets.only(top: 4), child: AssetStatusChip(a.status)),
-                                ]),
-                              ),
-                            ]);
-                          },
-                        ),
-                        GridColumn(
-                            key: 'qty',
-                            label: 'Qty',
-                            width: 64,
-                            alignEnd: true,
-                            showFrom: 560,
-                            sortBy: (a) => a.quantity,
-                            cell: (_, a) => Text('${a.quantity}')),
-                        GridColumn(
-                            key: 'value',
-                            label: 'Cost',
-                            flex: 2,
-                            alignEnd: true,
-                            showFrom: 560,
-                            sortBy: (a) => a.value,
-                            cell: (_, a) => Text(formatNu(a.value))),
-                        GridColumn(
-                            key: 'status',
-                            label: 'Condition',
-                            flex: 2,
-                            showFrom: 560,
-                            sortBy: (a) => a.status.index,
-                            cell: (_, a) => Align(alignment: Alignment.centerLeft, child: AssetStatusChip(a.status))),
-                        GridColumn(
-                          key: 'service',
-                          label: 'Next service',
-                          flex: 2,
-                          showFrom: 760,
-                          sortBy: (a) => a.nextServiceOn ?? DateTime(9999),
-                          cell: (_, a) => Text(a.nextServiceOn == null ? '' : formatShortDate(a.nextServiceOn!),
-                              style: TextStyle(color: a.serviceDue(today) ? brand.readable(brand.warning) : null)),
-                        ),
-                        GridColumn.actions(cell: (_, a) => GridOpenButton(onPressed: () => _open(a))),
+                        PosColumn('Asset', sortBy: (a) => a.name.toLowerCase()),
+                        PosColumn('Condition', width: _conditionWidth, sortBy: (a) => a.status.index),
+                        PosColumn('Next service', width: _serviceWidth, fullOnly: true, sortBy: (a) => a.nextServiceOn ?? DateTime(9999)),
+                        PosColumn('Qty', width: _quantityWidth, right: true, sortBy: (a) => a.quantity),
+                        PosColumn('Cost', width: _costWidth, right: true, sortBy: (a) => a.value),
                       ],
+                      row: (a, wide, full) => _AssetRow(
+                        asset: a,
+                        branch: scope.manyBranches ? scope.branchName(a.venueId) : null,
+                        today: today,
+                        wide: wide,
+                        full: full,
+                        onTap: () => _open(a),
+                      ),
                     ),
                 ],
               ],
@@ -319,6 +280,112 @@ class _AssetsState extends ConsumerState<_Assets> {
               a.supplier, a.warrantyUntil, a.status.label, a.nextServiceOn, a.note],
         ],
       );
+}
+
+/// The widths of the register's columns at a computer.
+const _conditionWidth = 190.0;
+const _serviceWidth = 130.0;
+const _quantityWidth = 70.0;
+const _costWidth = 130.0;
+
+/// A line of the register: what it is and its tag, its condition, when it is
+/// to be serviced, how many, and what they cost.
+class _AssetRow extends StatelessWidget {
+  final Asset asset;
+  final String? branch;
+  final DateTime today;
+  final bool wide;
+
+  /// Room for the next service in a column of its own.
+  final bool full;
+  final VoidCallback onTap;
+
+  const _AssetRow({required this.asset, this.branch, required this.today, required this.wide, required this.full, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final a = asset;
+    final on = a.status.held;
+    final due = a.serviceDue(today);
+    const figures = [FontFeature.tabularFigures()];
+    final small = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: brand.muted, fontFeatures: figures);
+    final strong = TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: on ? ink.heading : brand.muted, fontFeatures: figures);
+    final plain = strong.copyWith(fontWeight: FontWeight.w500, color: on ? ink.body : brand.muted);
+    final about = [if (!wide && a.quantity > 1) '× ${a.quantity}', a.category.label, if (a.assetCode != null) a.assetCode!, if (branch != null) branch!].join(' · ');
+    final mark = Opacity(opacity: on ? 1 : 0.55, child: PosIconMark(_iconOf(a.category)));
+    final status = switch (a.status) {
+      AssetStatus.inUse => PosQuietStatus(a.status.label),
+      AssetStatus.disposed => PosQuietStatus(a.status.label, on: false),
+      _ => AssetStatusChip(a.status),
+    };
+    // Said under the name where it has no column, once it is due.
+    final service = Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(Icons.event_repeat_outlined, size: 14, color: brand.readable(brand.warning)),
+      const SizedBox(width: 5),
+      Text(a.nextServiceOn == null ? '' : 'Service ${formatShortDate(a.nextServiceOn!)}',
+          style: small.copyWith(fontWeight: FontWeight.w700, color: brand.readable(brand.warning))),
+    ]);
+    final cost = formatNu(a.value);
+    final open = Icon(Icons.chevron_right_rounded, size: 20, color: brand.muted);
+    final name = Text(a.name, maxLines: wide ? 1 : 2, overflow: TextOverflow.ellipsis, style: strong);
+    return InkWell(
+      onTap: onTap,
+      hoverColor: brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08),
+      child: wide
+          ? Padding(
+              padding: PosTable.rowPadding,
+              child: Row(children: [
+                mark,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      name,
+                      const SizedBox(height: 2),
+                      Text(about, maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+                      if (!full && due) Padding(padding: const EdgeInsets.only(top: 3), child: service),
+                    ]),
+                  ),
+                ),
+                SizedBox(width: _conditionWidth, child: Align(alignment: Alignment.centerLeft, child: status)),
+                if (full)
+                  SizedBox(
+                    width: _serviceWidth,
+                    child: Text(a.nextServiceOn == null ? '–' : formatShortDate(a.nextServiceOn!),
+                        style: due ? plain.copyWith(fontWeight: FontWeight.w700, color: brand.readable(brand.warning)) : plain),
+                  ),
+                SizedBox(width: _quantityWidth, child: Text('${a.quantity}', textAlign: TextAlign.right, style: plain)),
+                SizedBox(width: _costWidth, child: Text(cost, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: strong)),
+                SizedBox(width: PosTable.openWidth, child: Align(alignment: Alignment.centerRight, child: open)),
+              ]),
+            )
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
+              child: Row(children: [
+                mark,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: name),
+                      const SizedBox(width: 12),
+                      Text(cost, style: strong),
+                    ]),
+                    const SizedBox(height: 3),
+                    Text(about, maxLines: 2, overflow: TextOverflow.ellipsis, style: small),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 12, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [status, if (due) service]),
+                  ]),
+                ),
+                const SizedBox(width: 2),
+                open,
+              ]),
+            ),
+    );
+  }
 }
 
 /// An asset: its details and condition, what has happened to it, and the
@@ -441,7 +508,8 @@ class AssetDialog extends ConsumerWidget {
         if (events.isEmpty)
           Text('Nothing recorded yet.', style: TextStyle(color: brand.muted))
         else
-          for (final e in events)
+          PagedList(items: events, builder: (context, page) => Column(children: [
+          for (final e in page)
             ListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
@@ -456,6 +524,7 @@ class AssetDialog extends ConsumerWidget {
                 if (e.expenseId != null) 'in Expenses',
               ].join(' · ')),
             ),
+          ])),
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
@@ -631,7 +700,9 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
             ),
           ]),
           if (_old?.expenseId != null)
-            const FormHint('What it cost is in Expenses (Equipment). Change it there.'),
+            const FormHint('What it cost is in Expenses (Equipment). Change it there.')
+          else if (_old?.purchased ?? false)
+            const FormHint('It came with a purchase: its cost goes into Expenses with the supplier\'s invoice (Purchases).'),
           if (_total > 0) ...[
             const SizedBox(height: 14),
             RateField(controller: _rate, onChanged: (_) => setState(() {}), helper: _rateHelp()),
@@ -993,7 +1064,21 @@ class _Reports extends ConsumerStatefulWidget {
 class _ReportsState extends ConsumerState<_Reports> {
   _Span _span = _Span.month;
   late DateTime _at = monthOf(BhutanTime.today());
+  final _search = TextEditingController();
+
+  /// The figure whose records the list shows; null for everything.
   AssetEventKind? _kind;
+
+  /// Maintenance and repairs go together, as in their figure.
+  bool _shows(AssetEvent e) => _kind == null || e.kind == _kind || (_kind == AssetEventKind.maintenance && e.kind == AssetEventKind.repair);
+
+  static String _kindName(AssetEventKind? k) => k == null ? 'All' : (k == AssetEventKind.maintenance ? 'Maintenance & repairs' : k.past);
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   DateTime get _from => _span == _Span.month ? monthOf(_at) : DateTime(_at.year);
   DateTime get _to {
@@ -1022,16 +1107,20 @@ class _ReportsState extends ConsumerState<_Reports> {
             final today = BhutanTime.today();
             final byId = {for (final a in assets) a.id: a};
             final totals = AssetTotals.of(events, _from, _to);
-            final inPeriod = [
-              for (final e in events)
-                if (!e.happenedOn.isBefore(_from) && !e.happenedOn.isAfter(_to) && (_kind == null || e.kind == _kind)) e,
-            ];
+            final recorded = [for (final e in events) if (!e.happenedOn.isBefore(_from) && !e.happenedOn.isAfter(_to)) e];
+            final inPeriod = [for (final e in recorded) if (_shows(e)) e];
             final due = [for (final a in assets) if (a.serviceDue(today)) a]..sort((a, b) => a.nextServiceOn!.compareTo(b.nextServiceOn!));
             final attention = [
               for (final a in assets)
                 if (a.status == AssetStatus.underMaintenance || a.status == AssetStatus.damaged) a,
             ];
             String nameOf(AssetEvent e) => byId[e.assetId]?.name ?? 'An asset';
+            final q = _search.text.trim().toLowerCase();
+            final rows = [
+              for (final e in inPeriod)
+                if (q.isEmpty || '${nameOf(e)} ${e.doneBy ?? ''} ${e.note ?? ''} ${e.kind.label}'.toLowerCase().contains(q)) e,
+            ]..sort((a, b) => a.kind != b.kind ? a.kind.index.compareTo(b.kind.index) : b.happenedOn.compareTo(a.happenedOn));
+            void open(String id) => showAppDialog<void>(context: context, builder: (_) => AssetDialog(scope: scope, assetId: id));
             // Each card is the summary; a tap shows all that's behind it, and
             // can show its records in the list as the card used to.
             void details(AssetEventKind kind, String title, IconData icon, Color color) => showAppDialog<void>(
@@ -1047,7 +1136,7 @@ class _ReportsState extends ConsumerState<_Reports> {
                     period: _period,
                     byId: byId,
                     scope: scope,
-                    onOpen: (id) => showAppDialog<void>(context: context, builder: (_) => AssetDialog(scope: scope, assetId: id)),
+                    onOpen: open,
                     onFilter: () => setState(() => _kind = kind),
                   ),
                 );
@@ -1082,11 +1171,11 @@ class _ReportsState extends ConsumerState<_Reports> {
                     ],
                   ),
                   Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    SegmentedButton<_Span>(
-                      showSelectedIcon: false,
-                      segments: const [ButtonSegment(value: _Span.month, label: Text('Month')), ButtonSegment(value: _Span.year, label: Text('Year'))],
-                      selected: {_span},
-                      onSelectionChanged: (s) => setState(() => _span = s.first),
+                    ConsoleRangePicker<_Span>(
+                      values: _Span.values,
+                      value: _span,
+                      label: (s) => s == _Span.month ? 'Month' : 'Year',
+                      onChanged: (s) => setState(() => _span = s),
                     ),
                     if (_span == _Span.month)
                       MonthStepper(month: _at, onChanged: (m) => setState(() => _at = m))
@@ -1099,39 +1188,41 @@ class _ReportsState extends ConsumerState<_Reports> {
                         Text('${_at.year}', style: const TextStyle(fontWeight: FontWeight.w700)),
                         IconButton(
                             tooltip: 'Year after',
-                            onPressed: _at.year < today.year ? () => setState(() => _at = DateTime(_at.year + 1, _at.month)) : null,
+                            // Not past this month, when this year is reached.
+                            onPressed: _at.year < today.year
+                                ? () => setState(() {
+                                      final next = DateTime(_at.year + 1, _at.month);
+                                      _at = next.isAfter(today) ? monthOf(today) : next;
+                                    })
+                                : null,
                             icon: const Icon(Icons.chevron_right_rounded)),
                       ]),
                   ]),
-                  const SizedBox(height: 8),
-                  KpiCells(children: [
-                    ConsoleKpi(
+                  const SizedBox(height: 12),
+                  ConsoleCells(columns: MediaQuery.sizeOf(context).width >= 1000 ? 4 : 2, spacing: 12, children: [
+                    PosStat(
                       icon: Icons.build_outlined,
-                      color: brand.accent,
                       value: formatNu(totals.serviceCost),
-                      label: 'Maintenance & repairs',
-                      note: '${totals.serviced} done in $_period',
+                      label: 'Serviced',
+                      note: totals.serviced == 1 ? '1 service or repair' : '${totals.serviced} services or repairs',
                       onTap: () => details(AssetEventKind.maintenance, 'Maintenance & repairs', Icons.build_outlined, brand.accent),
                     ),
-                    ConsoleKpi(
+                    PosStat(
                       icon: Icons.report_problem_outlined,
-                      color: totals.damaged == 0 ? brand.muted : brand.warning,
                       value: formatNu(totals.damageValue),
                       label: 'Damaged',
                       note: '${totals.damaged} ${totals.damaged == 1 ? 'item' : 'items'}',
                       onTap: () => details(AssetEventKind.damaged, 'Damaged', Icons.report_problem_outlined, brand.warning),
                     ),
-                    ConsoleKpi(
+                    PosStat(
                       icon: Icons.help_outline_rounded,
-                      color: totals.lost == 0 ? brand.muted : brand.danger,
                       value: formatNu(totals.lostValue),
                       label: 'Lost',
                       note: '${totals.lost} ${totals.lost == 1 ? 'item' : 'items'}',
                       onTap: () => details(AssetEventKind.lost, 'Lost', Icons.help_outline_rounded, brand.danger),
                     ),
-                    ConsoleKpi(
+                    PosStat(
                       icon: Icons.delete_outline_rounded,
-                      color: brand.muted,
                       value: '${totals.writtenOff}',
                       label: 'Written off',
                       note: totals.recovered == 0 ? 'Nothing recovered' : '${formatNu(totals.recovered)} recovered',
@@ -1139,107 +1230,94 @@ class _ReportsState extends ConsumerState<_Reports> {
                     ),
                   ]),
                   const SizedBox(height: 20),
-                  ResponsiveColumns(
-                    breakpoint: 1000,
-                    flex: (3, 2),
-                    first: [
-                      SectionTitle(
-                        'What happened in $_period',
-                        trailing: _kind == null
-                            ? null
-                            : InputChip(label: Text(_kind!.label), onDeleted: () => setState(() => _kind = null)),
-                      ),
-                      if (inPeriod.isEmpty)
-                        EmptyNote(icon: Icons.event_note_outlined, message: 'Nothing recorded in $_period.')
-                      else
-                        DataGrid<AssetEvent>(
-                          noun: 'events',
-                          pageSizes: const [25, 50, 100],
-                          rows: inPeriod,
-                          onRowTap: (e) => showAppDialog<void>(context: context, builder: (_) => AssetDialog(scope: scope, assetId: e.assetId)),
-                          rowLabel: nameOf,
-                          columns: [
-                            GridColumn(
-                                key: 'date',
-                                label: 'Date',
-                                width: 100,
-                                showFrom: 520,
-                                sortBy: (e) => e.happenedOn,
-                                cell: (_, e) => Text(formatShortDate(e.happenedOn))),
-                            GridColumn(
-                              key: 'asset',
-                              label: 'Asset',
-                              flex: 3,
-                              sortBy: nameOf,
-                              cell: (context, e) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(nameOf(e), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                                Text(
-                                    [
-                                      // A phone has no Date column: the date leads.
-                                      if (!DataGrid.shows(context, 'date')) formatShortDate(e.happenedOn),
-                                      e.kind.label,
-                                      if (e.kind.partial && e.quantity > 1) '${e.quantity}',
-                                      if (e.doneBy != null) e.doneBy!,
-                                    ].join(' · '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 12, color: brand.muted)),
-                              ]),
-                            ),
-                            GridColumn(
-                                key: 'amount',
-                                label: 'Amount',
-                                flex: 2,
-                                alignEnd: true,
-                                sortBy: (e) => e.amount,
-                                cell: (_, e) => Text(e.amount == 0 ? '' : formatNu(e.amount))),
-                          ],
+                  PosFinder(
+                    search: _search,
+                    hint: 'Asset, person or note',
+                    onSearch: () => setState(() {}),
+                    tabs: [
+                      for (final k in const [null, AssetEventKind.maintenance, AssetEventKind.damaged, AssetEventKind.lost, AssetEventKind.disposed])
+                        PosCategoryTab(
+                          label: _kindName(k),
+                          count: k == null
+                              ? recorded.length
+                              : recorded.where((e) => e.kind == k || (k == AssetEventKind.maintenance && e.kind == AssetEventKind.repair)).length,
+                          selected: _kind == k,
+                          onTap: () => setState(() => _kind = k),
                         ),
                     ],
-                    second: [
-                      const SectionTitle('Service due'),
-                      SectionCard(
-                        padding: EdgeInsets.zero,
-                        child: due.isEmpty
-                            ? Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Text('Nothing due in the next 2 weeks.', style: TextStyle(color: brand.muted)))
-                            : Column(children: [
-                                for (final a in due)
-                                  ListTile(
-                                    dense: true,
-                                    leading: Icon(_iconOf(a.category), color: brand.muted),
-                                    title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                                    subtitle: Text(scope.manyBranches ? scope.branchName(a.venueId) : a.category.label),
-                                    trailing: Text(formatShortDate(a.nextServiceOn!),
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            color: a.nextServiceOn!.isBefore(today) ? brand.readable(brand.danger) : brand.readable(brand.warning))),
-                                    onTap: () => showAppDialog<void>(context: context, builder: (_) => AssetDialog(scope: scope, assetId: a.id)),
-                                  ),
-                              ]),
-                      ),
-                      const SectionTitle('Needs attention'),
-                      SectionCard(
-                        padding: EdgeInsets.zero,
-                        child: attention.isEmpty
-                            ? Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Text('Nothing damaged or with the repairer.', style: TextStyle(color: brand.muted)))
-                            : Column(children: [
-                                for (final a in attention)
-                                  ListTile(
-                                    dense: true,
-                                    leading: Icon(_iconOf(a.category), color: brand.muted),
-                                    title: Text(a.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                                    subtitle: Text('${a.quantity} · ${formatNu(a.value)}'),
-                                    trailing: AssetStatusChip(a.status),
-                                    onTap: () => showAppDialog<void>(context: context, builder: (_) => AssetDialog(scope: scope, assetId: a.id)),
-                                  ),
-                              ]),
-                      ),
-                    ],
                   ),
+                  const SizedBox(height: 14),
+                  if (rows.isEmpty && q.isNotEmpty)
+                    EmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'Nothing found',
+                      message: 'Nothing here in $_period matches "${_search.text.trim()}".',
+                      actionLabel: 'Clear the search',
+                      onAction: () => setState(_search.clear),
+                    )
+                  else if (rows.isEmpty)
+                    EmptyNote(icon: Icons.event_note_outlined, message: 'Nothing recorded in $_period.')
+                  else
+                    PosTable<AssetEvent>(
+                      // A fresh list, from its first records, for another period, tab or search.
+                      key: ValueKey('$_period-$_kind-$q'),
+                      noun: 'record',
+                      rows: rows,
+                      band: (e) => e.kind.label,
+                      // What each kind's amounts are: a cost, a value lost, or money got back.
+                      bandTotal: (list) {
+                        final sum = list.fold(0, (n, e) => n + e.amount);
+                        return sum == 0 ? '' : '${formatNu(sum)}${list.first.kind == AssetEventKind.disposed ? ' recovered' : ''}';
+                      },
+                      columns: [
+                        PosColumn('Asset', sortBy: (e) => nameOf(e).toLowerCase()),
+                        PosColumn('Date', width: _dateWidth, sortBy: (e) => e.happenedOn),
+                        PosColumn('By', width: _byWidth, fullOnly: true, sortBy: (e) => (e.doneBy ?? '').toLowerCase()),
+                        PosColumn('Qty', width: _quantityWidth, right: true, sortBy: (e) => e.quantity),
+                        PosColumn('Amount', width: _costWidth, right: true, sortBy: (e) => e.amount),
+                      ],
+                      row: (e, wide, full) => _EventRow(event: e, name: nameOf(e), wide: wide, full: full, onTap: () => open(e.assetId)),
+                    ),
+                  const SizedBox(height: 20),
+                  LayoutBuilder(builder: (context, c) {
+                    final cards = [
+                      PosSection(
+                        title: 'Service due',
+                        note: due.isEmpty ? null : 'Overdue or in 2 weeks',
+                        flush: true,
+                        child: _AssetLines(
+                          assets: due,
+                          empty: 'Nothing due in the next 2 weeks.',
+                          about: (a) => scope.manyBranches ? scope.branchName(a.venueId) : a.category.label,
+                          trailing: (a) {
+                            final late = a.nextServiceOn!.isBefore(today);
+                            return Text('${late ? 'Overdue · ' : ''}${formatShortDate(a.nextServiceOn!)}',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: brand.readable(late ? brand.danger : brand.warning)));
+                          },
+                          onOpen: open,
+                        ),
+                      ),
+                      PosSection(
+                        title: 'Needs attention',
+                        note: attention.isEmpty ? null : 'Now',
+                        flush: true,
+                        child: _AssetLines(
+                          assets: attention,
+                          empty: 'Nothing damaged or with the repairer.',
+                          about: (a) => '${a.quantity} · ${formatNu(a.value)}',
+                          trailing: (a) => AssetStatusChip(a.status),
+                          onOpen: open,
+                        ),
+                      ),
+                    ];
+                    return c.maxWidth >= 900
+                        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Expanded(child: cards.first),
+                            const SizedBox(width: 16),
+                            Expanded(child: cards.last),
+                          ])
+                        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [cards.first, const SizedBox(height: 16), cards.last]);
+                  }),
                 ],
               ),
             );
@@ -1261,7 +1339,7 @@ class _ReportsState extends ConsumerState<_Reports> {
         ],
         tables: [
           (
-            heading: _kind == null ? 'Everything recorded' : _kind!.label,
+            heading: _kind == null ? 'Everything recorded' : _kindName(_kind),
             columns: const ['Date', 'Asset', 'What happened', 'How many', 'Amount', 'By'],
             numeric: const {3, 4},
             footer: false,
@@ -1272,4 +1350,121 @@ class _ReportsState extends ConsumerState<_Reports> {
           ),
         ],
       );
+}
+
+/// The widths of the report's date and person columns at a computer.
+const _dateWidth = 110.0;
+const _byWidth = 170.0;
+
+/// A line of the report: the asset, what happened to it, when, by whom, how
+/// many and for how much.
+class _EventRow extends StatelessWidget {
+  final AssetEvent event;
+  final String name;
+  final bool wide;
+
+  /// Room for the person in a column of their own.
+  final bool full;
+  final VoidCallback onTap;
+
+  const _EventRow({required this.event, required this.name, required this.wide, required this.full, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final e = event;
+    const figures = [FontFeature.tabularFigures()];
+    final small = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: brand.muted, fontFeatures: figures);
+    final strong = TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: ink.heading, fontFeatures: figures);
+    final plain = strong.copyWith(fontWeight: FontWeight.w500, color: ink.body);
+    final about = [
+      if (!wide) formatShortDate(e.happenedOn),
+      e.kind.label,
+      if (!wide && e.quantity > 1) '× ${e.quantity}',
+      if (!full && e.doneBy != null) e.doneBy!,
+    ].join(' · ');
+    final amount = e.amount == 0 ? '–' : formatNu(e.amount);
+    final open = Icon(Icons.chevron_right_rounded, size: 20, color: brand.muted);
+    final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(name, maxLines: wide ? 1 : 2, overflow: TextOverflow.ellipsis, style: strong),
+      const SizedBox(height: 2),
+      Text(about, maxLines: wide ? 1 : 2, overflow: TextOverflow.ellipsis, style: small),
+    ]);
+    return InkWell(
+      onTap: onTap,
+      hoverColor: brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08),
+      child: Padding(
+        padding: wide ? PosTable.rowPadding : const EdgeInsets.fromLTRB(14, 11, 8, 11),
+        child: Row(children: [
+          PosIconMark(_eventIcon(e.kind)),
+          const SizedBox(width: 12),
+          Expanded(child: Padding(padding: const EdgeInsets.only(right: 12), child: words)),
+          if (wide) ...[
+            SizedBox(width: _dateWidth, child: Text(formatShortDate(e.happenedOn), style: plain)),
+            if (full)
+              SizedBox(
+                width: _byWidth,
+                child: Text(e.doneBy ?? '–', maxLines: 1, overflow: TextOverflow.ellipsis, style: plain),
+              ),
+            SizedBox(width: _quantityWidth, child: Text('${e.quantity}', textAlign: TextAlign.right, style: plain)),
+            SizedBox(width: _costWidth, child: Text(amount, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: strong)),
+            SizedBox(width: PosTable.openWidth, child: Align(alignment: Alignment.centerRight, child: open)),
+          ] else ...[
+            Text(amount, style: strong),
+            const SizedBox(width: 2),
+            open,
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+/// Assets in a card, a line each: what it is, a word on it, and why it's here.
+class _AssetLines extends StatelessWidget {
+  final List<Asset> assets;
+  final String empty;
+  final String Function(Asset) about;
+  final Widget Function(Asset) trailing;
+  final void Function(String assetId) onOpen;
+
+  const _AssetLines({required this.assets, required this.empty, required this.about, required this.trailing, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    if (assets.isEmpty) return Padding(padding: const EdgeInsets.all(18), child: Text(empty, style: TextStyle(fontSize: 13, color: brand.muted)));
+    return Material(
+      type: MaterialType.transparency,
+      child: PagedList(items: assets, builder: (context, page) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final (n, a) in page.indexed) ...[
+          if (n > 0) Divider(height: 1, thickness: 1, color: brand.glassBorder),
+          InkWell(
+            onTap: () => onOpen(a.id),
+            hoverColor: brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+              child: Row(children: [
+                PosIconMark(_iconOf(a.category)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(a.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: ConsoleInk.of(context).heading)),
+                    const SizedBox(height: 2),
+                    Text(about(a), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: brand.muted)),
+                  ]),
+                ),
+                const SizedBox(width: 12),
+                trailing(a),
+              ]),
+            ),
+          ),
+        ],
+      ])),
+    );
+  }
 }

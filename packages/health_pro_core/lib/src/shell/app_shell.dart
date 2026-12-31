@@ -43,10 +43,13 @@ class AppShellScope extends InheritedWidget {
   /// title, its shortcuts in the bar.
   final ServiceNav? service;
 
+  /// The page open: which of its menu entry's tabs it is ([PageTabs]).
+  final String location;
+
   /// Opens the search over the page (the search in the bar).
   final VoidCallback? openSearch;
 
-  const AppShellScope({super.key, required this.openMenu, this.service, this.openSearch, required super.child});
+  const AppShellScope({super.key, required this.openMenu, this.service, this.location = '', this.openSearch, required super.child});
 
   static AppShellScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppShellScope>();
 
@@ -55,7 +58,11 @@ class AppShellScope extends InheritedWidget {
       (oldWidget.openMenu == null) != (openMenu == null) || oldWidget.service?.key != service?.key ||
       (oldWidget.openSearch == null) != (openSearch == null) ||
       oldWidget.service?.actions.length != service?.actions.length ||
-      oldWidget.service?.actionsInBar != service?.actionsInBar;
+      oldWidget.service?.actionsInBar != service?.actionsInBar ||
+      oldWidget.location != location ||
+      _tabs(oldWidget) != _tabs(this);
+
+  static String _tabs(AppShellScope s) => [for (final t in s.service?.tabsAt(s.location) ?? const <NavDestination>[]) '${t.route} ${t.badge}'].join(',');
 }
 
 /// Whether the side menu is folded to its icons. Kept on the device.

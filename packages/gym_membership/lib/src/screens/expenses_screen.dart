@@ -26,6 +26,7 @@ IconData _iconOf(ExpenseCategory c) => switch (c) {
       ExpenseCategory.fees => Icons.card_membership_outlined,
       ExpenseCategory.other => Icons.receipt_long_outlined,
       ExpenseCategory.depreciation => Icons.trending_down_rounded,
+      ExpenseCategory.goods => Icons.shopping_basket_outlined,
     };
 
 /// Expenses and profit, for those who see income: a month's payments in
@@ -125,25 +126,35 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     final thisMonth = DateTime(today.year, today.month);
     final spent = spentByCategory(expenses, _month);
     final list = expenses.where((e) => e.spentOn.year == _month.year && e.spentOn.month == _month.month).toList();
-    final profitColor = month.profit < 0 ? brand.danger : brand.success;
     // Each card is the summary; a tap shows all that's behind it.
     void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
 
-    final picker = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          tooltip: 'Month before',
-          onPressed: _month.isAfter(first) ? () => setState(() => _month = DateTime(_month.year, _month.month - 1)) : null,
-          icon: const Icon(Icons.chevron_left_rounded),
-        ),
-        Text(formatMonth(_month), style: const TextStyle(fontWeight: FontWeight.w700)),
-        IconButton(
-          tooltip: 'Month after',
-          onPressed: _month.isBefore(thisMonth) ? () => setState(() => _month = DateTime(_month.year, _month.month + 1)) : null,
-          icon: const Icon(Icons.chevron_right_rounded),
-        ),
-      ],
+    // Depreciation and the cost of stock: expenses no money was paid for.
+    final noMoney = [for (final e in list) if (!e.isMoney) e];
+
+    final picker = Container(
+      decoration: BoxDecoration(
+          color: ConsoleInk.of(context).card, borderRadius: BorderRadius.circular(14), border: Border.all(color: brand.glassBorder)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Month before',
+            onPressed: _month.isAfter(first) ? () => setState(() => _month = DateTime(_month.year, _month.month - 1)) : null,
+            icon: const Icon(Icons.chevron_left_rounded),
+          ),
+          // As wide for May as for September, so the arrows stay put.
+          SizedBox(
+            width: 132,
+            child: Text(formatMonth(_month), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: brand.ink)),
+          ),
+          IconButton(
+            tooltip: 'Month after',
+            onPressed: _month.isBefore(thisMonth) ? () => setState(() => _month = DateTime(_month.year, _month.month + 1)) : null,
+            icon: const Icon(Icons.chevron_right_rounded),
+          ),
+        ],
+      ),
     );
 
     return RefreshIndicator(
@@ -156,8 +167,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         padding: pagePadding(context, bottom: 40),
         children: [
           PageActions(
-            text: 'What the service spends, and what\'s left of the payments each month. Salaries paid in Payroll, '
-                'bank charges, assets bought, their depreciation and the Health Pro plan come in by themselves.',
+            text: 'What came in, what was spent and what is left, month by month.',
             children: [
               ExportButton(
                 compact: !wide,
@@ -173,15 +183,26 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               ),
             ],
           ),
-          Align(alignment: Alignment.centerLeft, child: picker),
-          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 4,
+            children: [
+              picker,
+              TextButton.icon(
+                onPressed: () => details(const _HowItIsCounted()),
+                icon: const Icon(Icons.help_outline_rounded, size: 18),
+                label: const Text('How it is counted'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           ConsoleCells(
             columns: wide ? 3 : 1,
             spacing: 16,
             children: [
-              ConsoleKpi(
+              PosStat(
                 icon: Icons.payments_outlined,
-                color: brand.success,
                 value: formatNu(month.income),
                 count: month.income,
                 format: (v) => formatNu(v.round()),
@@ -189,9 +210,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 note: formatMonth(_month),
                 onTap: () => details(_PaymentsDetails(month: month, payments: paymentsIn(payments, _month))),
               ),
-              ConsoleKpi(
+              PosStat(
                 icon: Icons.receipt_long_outlined,
-                color: brand.danger,
                 value: formatNu(month.expenses),
                 count: month.expenses,
                 format: (v) => formatNu(v.round()),
@@ -200,12 +220,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 onTap: () => details(_ExpensesDetails(
                     month: month, expenses: list, onOpen: _edit, onPayables: () => context.push(GymRoutes.payablesFor(widget.venueId)))),
               ),
-              ConsoleKpi(
+              PosStat(
                 icon: month.profit < 0 ? Icons.trending_down_rounded : Icons.trending_up_rounded,
-                color: profitColor,
                 value: month.profit < 0 ? '- ${formatNu(-month.profit)}' : formatNu(month.profit),
                 label: month.profit < 0 ? 'Loss' : 'Profit',
-                note: month.income == 0 ? 'No payments yet' : '${(month.profit * 100 / month.income).round()}% of payments',
+                note: month.income == 0 ? 'No payments in ${formatMonth(_month)}' : month.profit < 0 ? 'More spent than came in' : '${(month.profit * 100 / month.income).round()}% of payments kept',
                 onTap: () => details(_ProfitDetails(
                   month: month,
                   months: months,
@@ -215,7 +234,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          if (noMoney.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            _Explain(_noMoneyText(noMoney)),
+          ],
+          const SizedBox(height: 6),
           ResponsiveColumns(
             breakpoint: 1000,
             flex: (3, 2),
@@ -231,15 +254,24 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 )
               else
                 for (final (title, note, group) in _groupsOf(list)) ...[
-                  _GroupTitle(title: title, note: note, amount: group.fold(0, (sum, e) => sum + e.amount)),
                   SectionCard(
                     padding: EdgeInsets.zero,
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (var i = 0; i < group.length; i++) ...[
-                          if (i > 0) const Divider(height: 1),
-                          _ExpenseRow(expense: group[i], onTap: () => _edit(group[i])),
-                        ],
+                        _GroupHeader(title: title, note: note, amount: group.fold(0, (sum, e) => sum + e.amount)),
+                        PagedList(
+                          key: ValueKey('$_month $title'),
+                          items: group,
+                          builder: (context, page) => Column(
+                            children: [
+                              for (final e in page) ...[
+                                const Divider(height: 1),
+                                _ExpenseRow(expense: e, onTap: () => _edit(e)),
+                              ],
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -247,7 +279,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 ],
             ],
             second: [
-              const SectionTitle('What it went on'),
+              const SectionTitle('Expenses by category'),
               SectionCard(
                 padding: const EdgeInsets.all(16),
                 child: spent.isEmpty
@@ -257,31 +289,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                           for (final kind in ExpenseKind.values)
                             for (final (i, (category, amount)) in spentOfKind(spent, kind).$1.indexed) ...[
                               if (i == 0) _GroupTitle(title: kind.label, amount: spentOfKind(spent, kind).$2),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(_iconOf(category), size: 18, color: brand.muted),
-                                        const SizedBox(width: 8),
-                                        Expanded(child: Text(category.label)),
-                                        Text(formatNu(amount), style: const TextStyle(fontWeight: FontWeight.w700)),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(4),
-                                      child: LinearProgressIndicator(
-                                        value: amount / month.expenses,
-                                        minHeight: 6,
-                                        color: brand.danger,
-                                        backgroundColor: brand.danger.withValues(alpha: 0.12),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                              DetailShare(
+                                icon: _iconOf(category),
+                                label: category.label,
+                                value: formatNu(amount),
+                                share: DetailShare.of(amount, month.expenses),
+                                color: brand.accent,
                               ),
                             ],
                         ],
@@ -295,6 +308,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                     _MonthLine.heading(context),
                     for (final m in months.reversed)
                       _MonthLine(month: m, selected: m.month == _month, onTap: () => setState(() => _month = m.month)),
+                    const Divider(height: 9),
+                    _MonthLine(
+                      name: 'Total',
+                      month: MonthMoney(
+                        month: months.last.month,
+                        income: months.fold(0, (sum, m) => sum + m.income),
+                        expenses: months.fold(0, (sum, m) => sum + m.expenses),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -307,11 +329,63 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
 }
 
 /// A month's expenses in their sections, those with any: direct, indirect,
-/// and the assets whose cost is spread as depreciation.
+/// and the assets and stock whose cost is counted later.
 List<(String, String?, List<GymExpense>)> _groupsOf(List<GymExpense> list) => [
       for (final kind in ExpenseKind.values) (kind.label, null, [for (final e in list) if (!e.spread && e.category.kind == kind) e]),
-      ('Assets bought', 'Not in the month\'s expenses: their cost is counted month by month as depreciation.', [for (final e in list) if (e.spread) e]),
+      ('Assets and stock bought', 'Paid for, but not counted in this month\'s expenses: assets count a little each month as depreciation, stock when it is sold or used.', [for (final e in list) if (e.spread) e]),
     ].where((g) => g.$3.isNotEmpty).toList();
+
+/// Why some of the month's expenses, [lines], took no money out.
+String _noMoneyText(List<GymExpense> lines) {
+  int of(ExpenseCategory c) => lines.where((e) => e.category == c).fold(0, (sum, e) => sum + e.amount);
+  final (worn, goods) = (of(ExpenseCategory.depreciation), of(ExpenseCategory.goods));
+  final total = '${formatNu(worn + goods)} of the expenses is not money paid out:';
+  if (goods == 0) return '$total it is value the assets lost (depreciation).';
+  if (worn == 0) return '$total it is what the stock sold, used or lost had cost.';
+  return '$total ${formatNu(worn)} is value the assets lost (depreciation), and ${formatNu(goods)} is what the stock sold, used or lost had cost.';
+}
+
+/// Something to know about the figures, in plain words, on a soft band.
+class _Explain extends StatelessWidget {
+  final String text;
+  final IconData icon;
+
+  const _Explain(this.text, {this.icon = Icons.info_outline_rounded});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: brand.highlight.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: brand.highlight.withValues(alpha: 0.16)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 18, color: brand.readable(brand.highlight)),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: TextStyle(color: brand.ink, fontSize: 13, height: 1.4))),
+      ]),
+    );
+  }
+}
+
+/// The top of a section's card: its name, what it adds up to, and a [note].
+class _GroupHeader extends StatelessWidget {
+  final String title;
+  final String? note;
+  final int amount;
+
+  const _GroupHeader({required this.title, required this.amount, this.note});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: ConsoleInk.of(context).tint,
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
+        child: _GroupTitle(title: title, note: note, amount: amount),
+      );
+}
 
 /// A section's name and what it adds up to.
 class _GroupTitle extends StatelessWidget {
@@ -324,12 +398,13 @@ class _GroupTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    final style = TextStyle(fontWeight: FontWeight.w800, color: brand.ink);
+    final style = TextStyle(fontWeight: FontWeight.w800, color: brand.ink, fontFeatures: const [FontFeature.tabularFigures()]);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 6, 2, 8),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [Expanded(child: Text(title, style: style)), Text(formatNu(amount), style: style)]),
-        if (note != null) Text(note!, style: TextStyle(color: brand.muted, fontSize: 12.5)),
+        if (note != null)
+          Padding(padding: const EdgeInsets.only(top: 2), child: Text(note!, style: TextStyle(color: brand.muted, fontSize: 12.5, height: 1.35))),
       ]),
     );
   }
@@ -339,13 +414,19 @@ class _GroupTitle extends StatelessWidget {
 String isoDateOf(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+/// 'Dec 2026'.
+String _shortMonth(DateTime m) => '${formatMonth(m).substring(0, 3)} ${m.year}';
+
 /// One month in the 12-month table: in, out, and what's left.
 class _MonthLine extends StatelessWidget {
   final MonthMoney? month;
+
+  /// In place of the month's own name ('Total').
+  final String? name;
   final bool selected;
   final VoidCallback? onTap;
 
-  const _MonthLine({required this.month, this.selected = false, this.onTap});
+  const _MonthLine({required this.month, this.name, this.selected = false, this.onTap});
 
   static Widget heading(BuildContext context) => const _MonthLine(month: null);
 
@@ -355,10 +436,18 @@ class _MonthLine extends StatelessWidget {
     final m = month;
     final style = m == null ? TextStyle(color: brand.muted, fontSize: 12, fontWeight: FontWeight.w700) : const TextStyle(fontSize: 13.5);
     Widget cell(String text, {Color? color, bool bold = false}) => Expanded(
-          flex: 3,
-          child: Text(text,
-              textAlign: TextAlign.end,
-              style: style.copyWith(color: color, fontWeight: bold ? FontWeight.w700 : null)),
+          flex: bold ? 4 : 3,
+          // One line always: a long amount shrinks a little on a phone.
+          child: Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(text,
+                  style: style.copyWith(
+                      color: color, fontWeight: bold ? FontWeight.w700 : null, fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+          ),
         );
     final profit = m?.profit ?? 0;
     return InkWell(
@@ -368,11 +457,12 @@ class _MonthLine extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
-            Expanded(flex: 3, child: Text(m == null ? 'Month' : formatMonth(m.month), style: style)),
-            cell(m == null ? 'In' : formatNu(m.income)),
-            cell(m == null ? 'Out' : formatNu(m.expenses)),
+            Expanded(flex: 3, child: Text(m == null ? 'Month' : name ?? _shortMonth(m.month),
+                    maxLines: 1, style: name == null && !selected ? style : style.copyWith(fontWeight: FontWeight.w700))),
+            cell(m == null ? 'Payments in' : formatNu(m.income)),
+            cell(m == null ? 'Expenses' : formatNu(m.expenses)),
             cell(m == null ? 'Profit' : (profit < 0 ? '- ${formatNu(-profit)}' : formatNu(profit)),
-                color: m == null ? null : (profit < 0 ? brand.danger : brand.success), bold: m != null),
+                color: m == null ? null : (profit == 0 ? brand.muted : brand.readable(profit < 0 ? brand.danger : brand.success)), bold: true),
           ],
         ),
       ),
@@ -390,38 +480,63 @@ class _ExpenseRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final e = expense;
-    final sub = [
-      formatDate(e.spentOn),
-      if (e.source != null) e.source!.label,
-      if (e.paidTo != null) e.paidTo!,
-      e.methodText,
-      if (e.note != null) e.note!,
-    ].join(' · ');
+    final owed = e.isOwed;
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: brand.danger.withValues(alpha: 0.1),
-              child: Icon(_iconOf(e.category), size: 18, color: brand.readable(brand.danger)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(e.category.label, style: TextStyle(fontWeight: FontWeight.w600, color: brand.ink)),
-                  Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: brand.muted, fontSize: 12.5)),
-                ],
+        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+        child: LayoutBuilder(builder: (context, box) {
+          // How it was paid has its own column when there's room, else it's in the line under the name.
+          final wide = box.maxWidth >= 520;
+          final sub = [
+            formatDate(e.spentOn),
+            if (e.source != null) e.source!.label,
+            if (e.paidTo != null) e.paidTo!,
+            if (!wide) e.methodText,
+            if (e.note != null) e.note!,
+          ].join(' · ');
+          final tone = owed ? brand.readable(brand.warning) : brand.muted;
+          return Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(color: brand.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(11)),
+                child: Icon(_iconOf(e.category), size: 19, color: brand.readable(brand.accent)),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(formatNu(e.amount), style: TextStyle(fontWeight: FontWeight.w700, color: e.isOwed ? brand.readable(brand.warning) : brand.ink)),
-          ],
-        ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(e.category.label, style: TextStyle(fontWeight: FontWeight.w600, color: brand.ink)),
+                    const SizedBox(height: 1),
+                    Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: brand.muted, fontSize: 12.5)),
+                  ],
+                ),
+              ),
+              if (wide) ...[
+                const SizedBox(width: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: tone.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
+                  child: Text(e.methodText, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tone)),
+                ),
+              ],
+              const SizedBox(width: 12),
+              ConstrainedBox(
+                constraints: BoxConstraints(minWidth: wide ? 96 : 0),
+                child: Text(formatNu(e.amount),
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: owed ? brand.readable(brand.warning) : brand.ink,
+                        fontFeatures: const [FontFeature.tabularFigures()])),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 20, color: brand.muted),
+            ],
+          );
+        }),
       ),
     );
   }
@@ -521,7 +636,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
   /// Pays what is owed for it.
   Future<void> _settle() async {
     final e = widget.expense!;
-    final paid = await showSettleCreditDialog(context, paymentId: e.id, amount: e.amount, who: e.paidTo, payable: true);
+    final paid = await showSettleCreditDialog(context, paymentId: e.id, amount: e.amount, who: e.paidTo, dueOn: e.dueOn, payable: true);
     if (paid && mounted) Navigator.pop(context, true);
   }
 
@@ -530,51 +645,9 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
     return PrintReceiptButton(receipt: () => expenseVoucher(place, e));
   }
 
-  /// A line kept in step where it came from: shown, not changed.
-  Widget _kept(BuildContext context, GymExpense e) {
-    final brand = context.brand;
-    Widget line(String label, String value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 96, child: Text(label, style: TextStyle(color: brand.muted))),
-            Expanded(child: Text(value, style: TextStyle(fontWeight: FontWeight.w600, color: brand.ink))),
-          ]),
-        );
-    return AppDialog(
-      icon: _iconOf(e.category),
-      title: Text(e.category.label),
-      subtitle: e.source!.label,
-      content: SizedBox(
-        width: 480,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: brand.highlight.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.lock_outline_rounded, size: 18, color: brand.readable(brand.highlight)),
-              const SizedBox(width: 10),
-              Expanded(child: Text(e.source!.keptBy!, style: TextStyle(color: brand.ink, fontSize: 13))),
-            ]),
-          ),
-          const SizedBox(height: 10),
-          line('Day', formatDate(e.spentOn)),
-          line('Amount', formatNu(e.amount)),
-          line('Paid with', e.methodText),
-          for (final a in e.assets)
-            line(formatNu(a.amount), '${a.quantity > 1 ? '${a.quantity} × ' : ''}${a.asset} · '
-                '${a.gone ? 'lost or written off: what was left of it' : '${percentText(a.rate)} a year'}'),
-          if (e.voucherNo != null) line('Voucher', receiptNumber(e.voucherNo!)),
-          if (e.paidTo != null) line('Paid to', e.paidTo!),
-          if (e.note != null && e.isMoney) line('Note', e.note!),
-        ]),
-      ),
-      actions: [if (e.isMoney) _voucher(e), FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Close'))],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (widget.expense?.locked ?? false) return _kept(context, widget.expense!);
+    if (widget.expense?.locked ?? false) return _KeptDetails(expense: widget.expense!, voucher: _voucher(widget.expense!));
     final today = BhutanTime.today();
     final brand = context.brand;
     Widget label(String text) => Padding(

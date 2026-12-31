@@ -109,7 +109,7 @@ enum AskPage {
   packages('packages', 'Memberships & packages', GymPermission.plans),
   income('income', 'Payments & income', VenuePermission.income),
   reports('reports', 'Reports & analytics', GymPermission.members),
-  staff('staff', 'Staff', VenuePermission.staff),
+  staff('staff', 'App access', VenuePermission.staff),
   roles('roles', 'Roles & permissions', VenuePermission.roles),
   settings('settings', 'Gym settings', VenuePermission.edit);
 

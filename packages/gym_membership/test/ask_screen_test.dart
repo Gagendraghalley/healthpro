@@ -140,6 +140,19 @@ void main() {
     expect(find.textContaining('23 questions left today'), findsOneWidget);
   });
 
+  testWidgets('with nothing to show, the sentence alone; the most regular in order', (tester) async {
+    await show(tester, FakeAsk([
+      {'kind': 'report', 'report': 'revenue', 'period': 'month'},
+      {'kind': 'report', 'report': 'top_members', 'period': 'month'},
+    ]));
+    await ask(tester, 'Revenue?');
+    expect(find.text('No payments in the last 30 days.'), findsOneWidget);
+    expect(find.byType(ConsoleLineChart), findsNothing);
+    await ask(tester, 'Who comes most?');
+    expect(find.widgetWithText(PosSection, 'Most regular · last 30 days'), findsOneWidget);
+    expect(find.text('2 visits'), findsNWidgets(2));
+  });
+
   testWidgets('a how-to opens the page that does it', (tester) async {
     await show(tester, FakeAsk([
       {'kind': 'help', 'page': 'members', 'answer': 'Open the member and tap Renew.'},

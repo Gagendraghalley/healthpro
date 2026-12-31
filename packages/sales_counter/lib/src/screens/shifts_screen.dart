@@ -29,20 +29,58 @@ class ShiftsScreen extends StatelessWidget {
       );
 }
 
-class _Shifts extends ConsumerWidget {
+/// The closed cash drawers by how the count came out.
+enum _Result {
+  all('All'),
+  matched('Matched'),
+  short('Short'),
+  over('Over');
+
+  const _Result(this.label);
+  final String label;
+
+  bool has(SalesShift s) => switch (this) {
+        all => true,
+        matched => (s.difference ?? 0) == 0,
+        short => (s.difference ?? 0) < 0,
+        over => (s.difference ?? 0) > 0,
+      };
+}
+
+class _Shifts extends ConsumerStatefulWidget {
   final VenueAccess access;
 
   const _Shifts({required this.access});
 
+  @override
+  ConsumerState<_Shifts> createState() => _ShiftsState();
+}
+
+class _ShiftsState extends ConsumerState<_Shifts> {
+  final _search = TextEditingController();
+  _Result _result = _Result.all;
+
+  VenueAccess get access => widget.access;
   String get _id => access.venue.id;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   Future<void> _close(BuildContext context, WidgetRef ref, SalesShift shift) async {
     final sales = await ref.read(shiftSalesProvider(shift.id).future);
     if (context.mounted) await closeShift(context, ref, shift, sales);
   }
 
+  bool _matches(SalesShift s) {
+    final q = _search.text.trim().toLowerCase();
+    return q.isEmpty || [s.openerName, s.closerName, s.note].any((t) => (t ?? '').toLowerCase().contains(q));
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final manage = access.can(SalesPermission.manage);
     final counter = access.can(SalesPermission.counter);
     final mine = counter ? ref.watch(myOpenShiftProvider(_id)) : null;
@@ -61,7 +99,16 @@ class _Shifts extends ConsumerWidget {
             final closed = shifts.where((s) => !s.isOpen).toList();
             final short = closed.where((s) => (s.difference ?? 0) < 0).toList();
             final over = closed.where((s) => (s.difference ?? 0) > 0).toList();
-            final brand = context.brand;
+            final found = closed.where(_matches).toList();
+            final shown = found.where(_result.has).toList();
+            // By month, in the order they come (the latest first).
+            final months = <DateTime, List<SalesShift>>{};
+            for (final s in shown) {
+              final at = BhutanTime.toBhutan(s.openedAt);
+              (months[DateTime(at.year, at.month)] ??= []).add(s);
+            }
+            final searched = _search.text.trim().isNotEmpty;
+            final line = Divider(height: 1, thickness: 1, color: context.brand.glassBorder);
             final me = ref.watch(currentUserIdProvider);
             // Each number is a summary; a tap shows all that's behind it.
             void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
@@ -134,20 +181,61 @@ class _Shifts extends ConsumerWidget {
                     const SizedBox(height: 10),
                   ],
                   PosGroupHeader(title: 'Closed', count: closed.length),
-                  PosPanel(
-                    child: closed.isEmpty
-                        ? const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 8),
-                            child: EmptyNote(icon: Icons.point_of_sale_rounded, art: Art3D.moneyBag, message: 'No closed cash drawers yet.'),
-                          )
-                        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                            const _ClosedHeader(),
-                            for (final (i, s) in closed.indexed) ...[
-                              if (i > 0) Divider(height: 1, color: brand.glassBorder),
-                              _ClosedRow(shift: s),
-                            ],
-                          ]),
-                  ),
+                  if (closed.isEmpty)
+                    const PosPanel(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: EmptyNote(icon: Icons.point_of_sale_rounded, art: Art3D.moneyBag, message: 'No closed cash drawers yet.'),
+                      ),
+                    )
+                  else ...[
+                    PosFinder(
+                      search: _search,
+                      hint: manage ? 'Person or note' : 'Find by note',
+                      onSearch: () => setState(() {}),
+                      tabs: [
+                        for (final v in _Result.values)
+                          PosCategoryTab(label: v.label, count: found.where(v.has).length, selected: _result == v, onTap: () => setState(() => _result = v)),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    if (shown.isEmpty)
+                      EmptyState(
+                        icon: searched ? Icons.search_off_rounded : Icons.point_of_sale_rounded,
+                        title: searched ? 'No cash drawer found' : 'None here',
+                        message: searched
+                            ? 'No closed cash drawer matches "${_search.text.trim()}".'
+                            : switch (_result) {
+                                _Result.short => 'No count came out short in the last 90 days.',
+                                _Result.over => 'No count came out over in the last 90 days.',
+                                _ => 'No count matched exactly in the last 90 days.',
+                              },
+                        actionLabel: searched ? 'Clear the search' : null,
+                        onAction: searched ? () => setState(_search.clear) : null,
+                      )
+                    else
+                      PosPanel(
+                        padding: EdgeInsets.zero,
+                        child: PinnedHeader(
+                          header: const _ClosedHeader(),
+                          child: PagedList(
+                            key: ValueKey(_result),
+                            items: [for (final m in months.entries) for (final s in m.value) (m.key, s)],
+                            builder: (context, page) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              for (final (n, (month, s)) in page.indexed) ...[
+                                if (n == 0 || page[n - 1].$1 != month) ...[
+                                  if (n > 0) line,
+                                  _MonthBand(month: month, drawers: months[month]!),
+                                ],
+                                line,
+                                _ClosedRow(shift: s),
+                              ],
+                              line,
+                            ]),
+                          ),
+                        ),
+                      ),
+                  ],
                 ],
               ),
             );
@@ -179,54 +267,64 @@ class _OpenDrawer extends ConsumerWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: strong ? PosDisplay.soft(context) : brand.muted)),
-        const SizedBox(height: 4),
+        const SizedBox(height: 3),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(value,
               style: TextStyle(
-                  fontSize: strong ? 22 : 18,
+                  fontSize: 19,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.3,
                   color: strong ? PosDisplay.strong(context) : ink.heading,
                   fontFeatures: const [FontFeature.tabularFigures()])),
         ),
       ]);
-      const pad = EdgeInsets.fromLTRB(14, 12, 14, 12);
+      const pad = EdgeInsets.fromLTRB(14, 10, 14, 10);
       return Expanded(
         child: strong
-            ? PosDisplay(radius: 14, padding: pad, child: text)
+            ? PosDisplay(radius: 12, padding: pad, child: text)
             : Container(
                 padding: pad,
-                decoration: BoxDecoration(color: ink.tint, borderRadius: BorderRadius.circular(14), border: Border.all(color: brand.glassBorder)),
+                decoration: BoxDecoration(color: ink.tint, borderRadius: BorderRadius.circular(12), border: Border.all(color: brand.glassBorder)),
                 child: text,
               ),
       );
     }
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: ink.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: brand.glassBorder),
-        boxShadow: ink.shadow,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final close = onClose == null
+        ? null
+        : OutlinedButton.icon(
+            onPressed: onClose,
+            style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+            icon: const Icon(Icons.lock_outline_rounded, size: 18),
+            label: const Text('Close cash drawer'),
+          );
+    final card = LayoutBuilder(builder: (context, c) {
+      // Closing it sits beside the name; under the figures on a phone.
+      final wide = c.maxWidth >= 560;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
-            const LiveDot(),
-            const SizedBox(width: 12),
-            PersonAvatar(name: shift.openerName ?? 'Staff', radius: 20),
+            PersonAvatar(name: shift.openerName ?? 'Staff', radius: 19),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(shift.openerName ?? 'Staff', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: ink.heading)),
-                Text('Open since ${formatMoment(shift.openedAt)}', style: TextStyle(fontSize: 12.5, color: brand.muted)),
+                Text(shift.openerName ?? 'Staff',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ink.heading)),
+                const SizedBox(height: 2),
+                Row(children: [
+                  const SizedBox(width: 3),
+                  const LiveDot(size: 7),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text('Open since ${formatMoment(shift.openedAt)}',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: brand.muted)),
+                  ),
+                ]),
               ]),
             ),
-            StatusChip(label: 'Open', color: brand.success, icon: Icons.lock_open_rounded),
+            if (wide && close != null) ...[const SizedBox(width: 12), close],
           ]),
           const SizedBox(height: 14),
           LayoutBuilder(builder: (context, c) {
@@ -247,28 +345,24 @@ class _OpenDrawer extends ConsumerWidget {
             const SizedBox(height: 10),
             Text(shift.note!, style: TextStyle(color: ink.body, fontStyle: FontStyle.italic)),
           ],
-          if (onClose != null) ...[
-            const SizedBox(height: 14),
-            OutlinedButton.icon(
-              onPressed: onClose,
-              style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-              icon: const Icon(Icons.lock_outline_rounded, size: 18),
-              label: const Text('Close cash drawer'),
-            ),
-          ],
+          if (!wide && close != null) ...[const SizedBox(height: 12), close],
         ],
-      ),
+      );
+    });
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PosPanel(padding: const EdgeInsets.all(16), child: card),
     );
   }
 }
 
 /// The widths of the closed cash drawers' columns.
 abstract final class _Columns {
-  static const wideFrom = 720.0;
-  static const opened = 150.0;
-  static const closed = 96.0;
-  static const money = 104.0;
-  static const result = 156.0;
+  static const wideFrom = 860.0;
+  static const opened = 144.0;
+  static const closed = 136.0;
+  static const money = 100.0;
+  static const result = 152.0;
 }
 
 /// The column names over the closed cash drawers, when there's room for a table.
@@ -278,9 +372,10 @@ class _ClosedHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         if (c.maxWidth < _Columns.wideFrom) return const SizedBox.shrink();
-        return const Padding(
-          padding: EdgeInsets.fromLTRB(8, 4, 8, 8),
-          child: Row(children: [
+        return Container(
+          padding: const EdgeInsets.fromLTRB(18, 13, 18, 13),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.brand.glassBorder))),
+          child: const Row(children: [
             Expanded(child: PosColumnName('Who')),
             SizedBox(width: _Columns.opened, child: PosColumnName('Opened')),
             SizedBox(width: _Columns.closed, child: PosColumnName('Closed')),
@@ -290,6 +385,55 @@ class _ClosedHeader extends StatelessWidget {
           ]),
         );
       });
+}
+
+/// A month in the closed cash drawers: its name, how many, and how their
+/// counts came out together.
+class _MonthBand extends StatelessWidget {
+  final DateTime month;
+  final List<SalesShift> drawers;
+
+  const _MonthBand({required this.month, required this.drawers});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final short = drawers.fold<int>(0, (n, s) => (s.difference ?? 0) < 0 ? n - s.difference! : n);
+    final over = drawers.fold<int>(0, (n, s) => (s.difference ?? 0) > 0 ? n + s.difference! : n);
+    final result = [if (short > 0) '${formatNu(short)} short', if (over > 0) '${formatNu(over)} over'];
+    return ColoredBox(
+      color: ink.tint,
+      child: LayoutBuilder(builder: (context, c) {
+        final side = c.maxWidth >= _Columns.wideFrom ? 18.0 : 14.0;
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: side, vertical: 10),
+          child: Row(children: [
+            Expanded(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: formatMonth(month), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ink.heading)),
+                  TextSpan(
+                      text: '   ${drawers.length} ${drawers.length == 1 ? 'drawer' : 'drawers'}', style: TextStyle(fontSize: 12.5, color: brand.muted)),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 12),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: c.maxWidth * 0.6),
+              child: Text(result.isEmpty ? 'All matched' : result.join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: ink.body, fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+          ]),
+        );
+      }),
+    );
+  }
 }
 
 /// A closed cash drawer: who, when, the cash expected and counted, whether it
@@ -304,6 +448,11 @@ class _ClosedRow extends StatelessWidget {
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
     const figures = [FontFeature.tabularFigures()];
+    // Its time only, unless it was closed on another day.
+    final from = BhutanTime.toBhutan(shift.openedAt);
+    final to = BhutanTime.toBhutan(shift.closedAt!);
+    final sameDay = from.year == to.year && from.month == to.month && from.day == to.day;
+    final closedAt = sameDay ? formatTime(shift.closedAt!) : formatMoment(shift.closedAt!);
     final closer = shift.closerName != null && shift.closerName != shift.openerName ? 'Closed by ${shift.closerName}' : null;
     final who = Row(children: [
       PersonAvatar(name: shift.openerName ?? 'Staff', radius: 16),
@@ -325,12 +474,12 @@ class _ClosedRow extends StatelessWidget {
     return LayoutBuilder(builder: (context, c) {
       if (c.maxWidth >= _Columns.wideFrom) {
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: who),
               SizedBox(width: _Columns.opened, child: Text(formatMoment(shift.openedAt), style: TextStyle(color: brand.muted, fontFeatures: figures))),
-              SizedBox(width: _Columns.closed, child: Text(formatTime(shift.closedAt!), style: TextStyle(color: brand.muted, fontFeatures: figures))),
+              SizedBox(width: _Columns.closed, child: Text(closedAt, style: TextStyle(color: brand.muted, fontFeatures: figures))),
               SizedBox(width: _Columns.money, child: money(shift.expectedCash)),
               SizedBox(width: _Columns.money, child: money(shift.countedCash)),
               SizedBox(width: _Columns.result, child: Align(alignment: Alignment.centerRight, child: CashResultChip(shift.difference ?? 0))),
@@ -340,15 +489,15 @@ class _ClosedRow extends StatelessWidget {
         );
       }
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [Expanded(child: who), const SizedBox(width: 8), CashResultChip(shift.difference ?? 0)]),
           Padding(
             padding: const EdgeInsets.only(top: 6, left: 42),
             child: Text(
-              '${formatMoment(shift.openedAt)} to ${formatTime(shift.closedAt!)} · expected ${formatNu(shift.expectedCash ?? 0)}, '
-              'counted ${formatNu(shift.countedCash ?? 0)}',
-              style: TextStyle(fontSize: 12.5, color: brand.muted, fontFeatures: figures),
+              '${formatMoment(shift.openedAt)} to $closedAt\n'
+              'Expected ${formatNu(shift.expectedCash ?? 0)} · counted ${formatNu(shift.countedCash ?? 0)}',
+              style: TextStyle(fontSize: 12.5, height: 1.45, color: brand.muted, fontFeatures: figures),
             ),
           ),
           if (note != null) note,

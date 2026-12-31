@@ -67,24 +67,31 @@ class SalesModule extends HealthProModule {
   List<ModuleMenuItem> managerMenuItems(Venue venue, VenueAccess access) => [
         if (access.can(SalesPermission.manage))
           ModuleMenuItem(
-            title: 'Sales overview',
+            title: 'Sales reports',
             subtitle: 'Takings, best sellers, how people paid and the cash drawers',
             icon: Icons.insights_rounded,
             route: SalesRoutes.overviewFor(venue.id),
           ),
         if (access.can(SalesPermission.counter))
           ModuleMenuItem(
-            title: 'Counter',
+            title: 'Point of sale',
             subtitle: 'Ring up products and services from your cash drawer',
             icon: Icons.point_of_sale_rounded,
             route: SalesRoutes.counterFor(venue.id),
           ),
         if (access.can(SalesPermission.manage))
           ModuleMenuItem(
-            title: 'Price list',
+            title: 'Items & prices',
             subtitle: 'What the counter sells, and the prices',
             icon: Icons.sell_outlined,
             route: SalesRoutes.itemsFor(venue.id),
+          ),
+        if (SalesPermission.canStock(access))
+          ModuleMenuItem(
+            title: 'Stock',
+            subtitle: 'What is left of what the counter sells, and what it earned',
+            icon: Icons.inventory_outlined,
+            route: SalesRoutes.stockFor(venue.id),
           ),
       ];
 }

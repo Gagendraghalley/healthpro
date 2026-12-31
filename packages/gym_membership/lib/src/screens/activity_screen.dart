@@ -37,7 +37,7 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
   AuditArea? _area;
   String? _by;
   String _search = '';
-  int _limit = 100;
+  int _limit = 1000;
 
   bool _passes(AuditEntry e) {
     if (_area != null && e.area != _area) return false;
@@ -94,18 +94,16 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
                     ),
                     const SizedBox(height: 14),
                     SizedBox(
-                      height: 40,
+                      height: 42,
                       child: ListView(
+                        clipBehavior: Clip.none,
                         scrollDirection: Axis.horizontal,
                         children: [
                           for (final area in <AuditArea?>[null, ...AuditArea.values])
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(area?.label ?? 'Everything'),
-                                selected: _area == area,
-                                onSelected: (_) => setState(() => _area = area),
-                              ),
+                            PosCategoryTab(
+                              label: area?.label ?? 'Everything',
+                              selected: _area == area,
+                              onTap: () => setState(() => _area = area),
                             ),
                         ],
                       ),
@@ -123,32 +121,43 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
                         child: Center(child: Text('Nothing matches.', style: TextStyle(color: context.brand.muted))),
                       )
                     else
-                      for (final day in days.entries) ...[
-                        SectionTitle(_dayLabel(day.key, today),
-                            trailing: Text('${day.value.length}', style: TextStyle(color: context.brand.muted))),
-                        SectionCard(
-                          padding: EdgeInsets.zero,
-                          child: Column(
-                            children: [
-                              for (var i = 0; i < day.value.length; i++) ...[
-                                if (i > 0) const Divider(height: 1),
-                                AuditEntryTile(
-                                  entry: day.value[i],
-                                  onTap: day.value[i].gymMemberId == null
-                                      ? null
-                                      : () => context.push(GymRoutes.memberFor(id, day.value[i].gymMemberId!)),
+                      PagedList(
+                        key: ValueKey('$_area $_by'),
+                        items: shown,
+                        builder: (context, page) {
+                          // Each day's entries on this page; its count is the whole day's.
+                          final onPage = <DateTime, List<AuditEntry>>{};
+                          for (final e in page) {
+                            onPage.putIfAbsent(_dayOf(e), () => []).add(e);
+                          }
+                          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            for (final day in onPage.entries) ...[
+                              SectionTitle(_dayLabel(day.key, today),
+                                  trailing: Text('${days[day.key]!.length}', style: TextStyle(color: context.brand.muted))),
+                              SectionCard(
+                                padding: EdgeInsets.zero,
+                                child: Column(
+                                  children: [
+                                    for (final (i, e) in day.value.indexed) ...[
+                                      if (i > 0) const Divider(height: 1),
+                                      AuditEntryTile(
+                                        entry: e,
+                                        onTap: e.gymMemberId == null ? null : () => context.push(GymRoutes.memberFor(id, e.gymMemberId!)),
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                              ],
+                              ),
                             ],
-                          ),
-                        ),
-                      ],
-                    if (all.length >= _limit)
+                          ]);
+                        },
+                      ),
+                    if (all.length >= _limit && _limit < maxListRows)
                       Padding(
                         padding: const EdgeInsets.only(top: 16),
                         child: Center(
                           child: OutlinedButton.icon(
-                            onPressed: () => setState(() => _limit += 100),
+                            onPressed: () => setState(() => _limit += 1000),
                             icon: const Icon(Icons.history_rounded),
                             label: const Text('Show older'),
                           ),
@@ -209,17 +218,20 @@ class MemberActivity extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final entries =
-        ref.watch(gymAuditLogProvider((venueId: venueId, gymMemberId: gymMemberId, limit: 20))).valueOrNull ?? const <AuditEntry>[];
+        ref.watch(gymAuditLogProvider((venueId: venueId, gymMemberId: gymMemberId, limit: 1000))).valueOrNull ?? const <AuditEntry>[];
     if (entries.isEmpty) return const FormHint('Nothing recorded yet.');
     return SectionCard(
       padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          for (var i = 0; i < entries.length; i++) ...[
-            if (i > 0) const Divider(height: 1),
-            AuditEntryTile(entry: entries[i], withDate: true),
+      child: PagedList(
+        items: entries,
+        builder: (context, page) => Column(
+          children: [
+            for (final (i, e) in page.indexed) ...[
+              if (i > 0) const Divider(height: 1),
+              AuditEntryTile(entry: e, withDate: true),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

@@ -45,28 +45,31 @@ class TrainerMembersScreen extends ConsumerWidget {
                   SectionTitle(gym.key),
                   SectionCard(
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      children: [
-                        for (final m in gym.value)
-                          ListTile(
-                            onTap: () => context.push(GymRoutes.trainerMemberFor(m.gymMemberId)),
-                            leading: CircleAvatar(
-                              backgroundColor: brand.highlight.withValues(alpha: 0.12),
-                              child: Text(m.fullName.characters.first.toUpperCase(),
-                                  style: TextStyle(color: brand.readable(brand.highlight), fontWeight: FontWeight.w800)),
+                    child: PagedList(
+                      items: gym.value,
+                      builder: (context, page) => Column(
+                        children: [
+                          for (final m in page)
+                            ListTile(
+                              onTap: () => context.push(GymRoutes.trainerMemberFor(m.gymMemberId)),
+                              leading: CircleAvatar(
+                                backgroundColor: brand.highlight.withValues(alpha: 0.12),
+                                child: Text(m.fullName.characters.first.toUpperCase(),
+                                    style: TextStyle(color: brand.readable(brand.highlight), fontWeight: FontWeight.w800)),
+                              ),
+                              title: Text(m.fullName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                              subtitle: Text([
+                                m.code,
+                                m.paidUntil == null || m.paidUntil!.isBefore(today)
+                                    ? 'no package now'
+                                    : 'until ${formatShortDate(m.paidUntil!)}',
+                                if (m.latestWeight != null) kgText(m.latestWeight!),
+                                m.activePlans == 0 ? 'no plan' : '${m.activePlans} ${m.activePlans == 1 ? 'plan' : 'plans'}',
+                              ].join(' · ')),
+                              trailing: Icon(Icons.chevron_right_rounded, color: brand.muted),
                             ),
-                            title: Text(m.fullName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                            subtitle: Text([
-                              m.code,
-                              m.paidUntil == null || m.paidUntil!.isBefore(today)
-                                  ? 'no package now'
-                                  : 'until ${formatShortDate(m.paidUntil!)}',
-                              if (m.latestWeight != null) kgText(m.latestWeight!),
-                              m.activePlans == 0 ? 'no plan' : '${m.activePlans} ${m.activePlans == 1 ? 'plan' : 'plans'}',
-                            ].join(' · ')),
-                            trailing: Icon(Icons.chevron_right_rounded, color: brand.muted),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],

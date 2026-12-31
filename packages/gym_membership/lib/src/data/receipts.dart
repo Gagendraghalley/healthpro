@@ -256,10 +256,13 @@ class ReceiptPart {
   const ReceiptPart({required this.receiptNo, required this.amount, required this.method, this.dueOn, this.isPaid = true});
 
   /// ('Also paid', 'Nu. 10,000 by Cash (No. 000012)') or ('Rest on
-  /// credit', 'Nu. 5,000 to pay by 15 Jan 2027').
+  /// credit', 'Nu. 5,000 to pay by 15 Jan 2027'); a credit's part already
+  /// paid: ('Credit paid', 'Nu. 700 (No. 000013)').
   (String, String) get line => method != PaymentMethod.credit
       ? ('Also paid', '${formatNu(amount)} by ${method.label} (No. ${receiptNumber(receiptNo)})')
-      : ('Rest on credit', '${formatNu(amount)}${isPaid ? ', paid' : ' to pay${dueOn == null ? '' : ' by ${formatDate(dueOn!)}'}'}');
+      : isPaid
+          ? ('Credit paid', '${formatNu(amount)} (No. ${receiptNumber(receiptNo)})')
+          : ('Rest on credit', '${formatNu(amount)} to pay${dueOn == null ? '' : ' by ${formatDate(dueOn!)}'}');
 
   factory ReceiptPart.fromJson(Map<String, dynamic> json) => ReceiptPart(
         receiptNo: (json['receipt_no'] as num).toInt(),

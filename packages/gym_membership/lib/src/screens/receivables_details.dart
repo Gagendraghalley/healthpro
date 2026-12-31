@@ -1,7 +1,7 @@
 part of 'receivables_screen.dart';
 
 /// At most this many rows in a card's dialog; the page has the rest.
-const _listed = 30;
+const _listed = maxListRows;
 
 bool _inRange(CreditEntry e, DateTimeRange? range) =>
     range == null || (!e.soldOn.isBefore(range.start) && !e.soldOn.isAfter(range.end));
@@ -28,7 +28,7 @@ IconData _kindIcon(String kind) => switch (kind) {
 /// Marks [e] paid, then has everything that shows it read afresh.
 Future<void> _settle(BuildContext context, WidgetRef ref, CreditEntry e, CreditSide side) async {
   final paid = await showSettleCreditDialog(context,
-      paymentId: e.paymentId, amount: e.amount, who: e.name, counter: e.moduleKey == counterModuleKey, payable: side == CreditSide.payable);
+      paymentId: e.paymentId, amount: e.amount, who: e.name, dueOn: e.dueOn, counter: e.moduleKey == counterModuleKey, payable: side == CreditSide.payable);
   if (!paid) return;
   ref
     ..invalidate(gymReceivablesProvider)
@@ -238,7 +238,7 @@ class _CreditEntryDialog extends ConsumerWidget {
             DetailLine('Full price', formatNu(e.fullPrice!)),
             DetailLine('Discount', '– ${formatNu(e.discount)}', note: e.discountNote),
           ],
-          DetailLine('Total', formatNu(e.total), bold: true),
+          DetailLine('Total', formatNu(e.wholeTotal), bold: true),
           if (e.parts.isEmpty && e.paidThen > 0) DetailLine('Paid at the time', '– ${formatNu(e.paidThen)}'),
           for (final p in e.parts)
             DetailLine('Paid at the time, ${p.method.label}', '– ${formatNu(p.amount)}',
@@ -246,10 +246,20 @@ class _CreditEntryDialog extends ConsumerWidget {
                   if (p.reference != null) p.reference!,
                   if (p.receiptNo != null) '${side.paper} ${receiptNumber(p.receiptNo!)}',
                 ].join(' · ').ifEmptyNull),
-          DetailLine('Put on credit', formatNu(e.amount), bold: true),
-          if (!e.isOwed) DetailLine('Paid since', '– ${formatNu(e.amount)}'),
+          DetailLine('Put on credit', formatNu(e.creditTotal), bold: true),
+          for (final p in e.since)
+            DetailLine('Paid ${formatShortDate(BhutanTime.toBhutan(p.paidAt))}, ${p.method.label}', '– ${formatNu(p.amount)}',
+                note: [
+                  if (p.reference != null) p.reference!,
+                  if (p.receiptNo != null) '${side.paper} ${receiptNumber(p.receiptNo!)}',
+                ].join(' · ').ifEmptyNull),
+          if (!e.isOwed && !e.isPart) DetailLine(e.since.isEmpty ? 'Paid since' : 'Paid last', '– ${formatNu(e.amount)}'),
           const Divider(height: 14),
-          DetailLine('Outstanding', formatNu(e.owed), bold: true, total: true, color: color),
+          // A part has its own line; what is left of the credit has another.
+          if (e.isPart)
+            DetailLine('This payment', formatNu(e.amount), bold: true, total: true, color: color)
+          else
+            DetailLine('Outstanding', formatNu(e.owed), bold: true, total: true, color: color),
         ]),
         DetailHeading(e.isOwed ? 'When it is to be paid' : 'How it was paid'),
         DetailBox([
@@ -449,8 +459,7 @@ class CreditCard extends ConsumerWidget {
       );
     }
 
-    return ConsoleCard(
-      icon: Icons.account_balance_wallet_outlined,
+    return PosSection(
       title: 'To receive and to pay',
       child: DetailRows([row(CreditSide.receivable), row(CreditSide.payable)]),
     );

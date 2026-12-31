@@ -91,7 +91,9 @@ class ProblemReportRepository {
   final SupabaseClient _client;
 
   Future<List<ProblemReport>> reports(String venueId) async {
-    final rows = await _client.from('gym_problem_reports').select().eq('venue_id', venueId).order('created_at', ascending: false).limit(1000);
+    final rows = await everyRow(
+        (from, to) => _client.from('gym_problem_reports').select().eq('venue_id', venueId).order('created_at', ascending: false).order('id').range(from, to),
+        most: maxListRows);
     return rows.map(ProblemReport.fromJson).toList();
   }
 

@@ -190,23 +190,29 @@ void main() {
     expect(find.text('20 days left'), findsOneWidget);
     expect(find.text('Karma Lhamo'), findsNothing, reason: 'ended: on its own list');
     expect(find.textContaining("Pema Dema's package ends"), findsOneWidget);
-    await tester.tap(find.text('Expired'));
+    await tester.tap(find.widgetWithText(PosCategoryTab, 'Ended'));
     await tester.pumpAndSettle();
     expect(find.text('Karma Lhamo'), findsOneWidget);
     expect(find.text('Ended 31 days ago'), findsOneWidget);
-    await tester.tap(find.text('New this month'));
+    await tester.tap(find.widgetWithText(PosCategoryTab, 'Joined'));
     await tester.pumpAndSettle();
     expect(find.text('Sonam Choden'), findsOneWidget);
     expect(find.text('No package'), findsWidgets);
-    await tester.tap(find.text('All members'));
+    await tester.ensureVisible(find.widgetWithText(PosCategoryTab, 'All'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Find by name, phone or member code'), 'pema');
+    await tester.tap(find.widgetWithText(PosCategoryTab, 'All'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name, phone or code'), 'pema');
     await tester.pumpAndSettle();
     expect(find.text('Pema Dema'), findsOneWidget);
     expect(find.text('20 days left'), findsNothing, reason: "Tshering's row is filtered out (his name stays under Latest sales)");
+    // The health bar is really drawn: a colour alone in a row has no height.
+    final bar = find.descendant(of: find.widgetWithText(PosSection, 'Membership health'), matching: find.byType(ColoredBox));
+    expect(bar.evaluate().where((e) => e.size!.height == 12), hasLength(4));
     // Membership health: 2 of 4 active, 1 ending this week, 1 ended, 1 with no package.
     expect(find.text('active of 4 members'), findsOneWidget);
-    expect(find.text('Packages sold this month'), findsOneWidget);
+    expect(find.text('Packages sold'), findsOneWidget);
+    expect(find.text('2 this month'), findsOneWidget);
     expect(find.text('Monthly · 2 sold'), findsOneWidget);
     expect(find.text('1 member has no package yet'), findsOneWidget);
   });
@@ -234,18 +240,18 @@ void main() {
     expect(find.text('1 payment to confirm'), findsOneWidget);
     expect(find.text("You're all caught up"), findsNothing);
     expect(find.textContaining('vs yesterday'), findsOneWidget, reason: "today's trend says what it's against");
-    for (final kpi in ['ACTIVE MEMBERS', 'CHECK-INS TODAY', 'JOINED THIS MONTH']) {
-      expect(find.text(kpi), findsOneWidget, reason: kpi);
+    for (final kpi in ['Active', 'Check-ins', 'Joined', 'Ending']) {
+      expect(find.widgetWithText(PosStat, kpi), findsOneWidget, reason: kpi);
     }
-    expect(find.text('of 4 registered'), findsOneWidget);
+    expect(find.text('Of 4 registered'), findsOneWidget);
   });
 
   testWidgets('each card at the top opens all that is behind it', (tester) async {
     await showDashboard(tester, tall);
     Future<void> open(String card, List<String> parts) async {
-      await tester.ensureVisible(find.text(card).first);
+      await tester.ensureVisible(find.descendant(of: find.byType(PosStat), matching: find.text(card)).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text(card).first);
+      await tester.tap(find.descendant(of: find.byType(PosStat), matching: find.text(card)).first);
       await tester.pumpAndSettle();
       for (final part in parts) {
         expect(find.text(part), findsOneWidget, reason: '$card shows $part');
@@ -255,10 +261,10 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await open('ACTIVE MEMBERS', ['WHERE THE MEMBERS STAND', 'THE PACKAGES THEY ARE ON', 'EVERY ACTIVE MEMBER']);
-    await open('CHECK-INS TODAY', ['MOST VISITS THIS WEEK']);
-    await open('JOINED THIS MONTH', ['THE LAST 6 MONTHS']);
-    await open('ENDING THIS WEEK', ['DAY BY DAY', 'WHO TO REMIND']);
+    await open('Active', ['WHERE THE MEMBERS STAND', 'THE PACKAGES THEY ARE ON', 'EVERY ACTIVE MEMBER']);
+    await open('Check-ins', ['MOST VISITS THIS WEEK']);
+    await open('Joined', ['THE LAST 6 MONTHS']);
+    await open('Ending', ['DAY BY DAY', 'WHO TO REMIND']);
   });
 
   /// Taps [figure] (the first) on the band and checks its details hold [parts].
@@ -337,7 +343,7 @@ void main() {
     for (final shortcut in ['Income', 'Plans and prices']) {
       expect(find.text(shortcut), findsNothing, reason: '$shortcut: not theirs');
     }
-    expect(find.text('Joined this month'), findsNothing, reason: 'the band has the members');
+    expect(find.byType(PosStat), findsNothing, reason: 'the band has the members');
   });
 
   test('chart steps are round numbers', () {

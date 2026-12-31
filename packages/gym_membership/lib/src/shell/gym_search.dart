@@ -8,7 +8,6 @@ import '../data/follow_ups.dart';
 import '../data/gym_repository.dart';
 import '../data/money.dart';
 import '../data/online_payments.dart';
-import '../data/suppliers.dart';
 import '../data/trainers.dart';
 import '../gym_permissions.dart';
 import '../gym_routes.dart';
@@ -28,7 +27,6 @@ const gymSearchGroups = [
   'Packages',
   'Offers',
   'Expenses',
-  'Suppliers',
   'Members you train',
   'My services',
   'My classes',
@@ -39,7 +37,7 @@ const gymSearchGroups = [
 /// gyms they work at and as their role there allows (the same as the menu):
 /// members (by name, phone, card code or email), requests to join, enquiries
 /// and trials, online payments (by name, card code or JRN), classes,
-/// trainers, packages, offers, expenses and suppliers. A trainer finds the
+/// trainers, packages, offers and expenses. A trainer finds the
 /// members they train; anyone signed in, their own gyms and classes; and
 /// everyone, the organisations on Health Pro (gyms, pools, wellness centres...,
 /// by name, place or type). Every result opens the page that shows
@@ -201,23 +199,6 @@ Future<List<SearchHit>> searchGyms(Ref ref, String query, {required Color color}
     ];
   }
 
-  // The suppliers are the same for every gym: one result each, opening the
-  // first gym's Suppliers whose role shows them.
-  final stockGyms = [for (final g in mine) if (g.access.can(GymPermission.inventory)) g.venue.id];
-  Future<List<SearchHit>> suppliers() async => [
-        for (final s in await ref.watch(connectedSuppliersProvider.future))
-          if (has([s.name, s.description]))
-            SearchHit(
-              title: s.name,
-              subtitle: s.description,
-              icon: Icons.storefront_outlined,
-              art: Art3D.truck,
-              route: GymRoutes.suppliersFor(stockGyms.first, open: s.key),
-              group: 'Suppliers',
-              color: color,
-            ),
-      ];
-
   // ---- Their own: as a trainer, as a member, and every gym.
 
   Future<List<SearchHit>> trained() async {
@@ -301,7 +282,6 @@ Future<List<SearchHit>> searchGyms(Ref ref, String query, {required Color color}
       part(() => offers(g)),
       part(() => expenses(g)),
     ],
-    if (stockGyms.isNotEmpty) part(suppliers),
     if (signedIn) ...[part(trained), part(myGyms), part(myClasses)],
     part(gyms),
   ]);

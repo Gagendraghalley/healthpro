@@ -1,3 +1,5 @@
+import 'package:archive/archive.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,8 +8,9 @@ import 'package:health_pro_core/health_pro_core.dart';
 import 'package:sales_counter/sales_counter.dart';
 import 'package:sales_counter/src/screens/counter_screen.dart';
 import 'package:sales_counter/src/screens/gst_settings_screen.dart';
+import 'package:sales_counter/src/screens/items_import.dart';
 import 'package:sales_counter/src/screens/items_screen.dart';
-import 'package:sales_counter/src/screens/sales_widgets.dart' show PosStat, SaleReceipt;
+import 'package:sales_counter/src/screens/sales_widgets.dart' show SaleDayBand, SaleReceipt, SaleRow;
 import 'package:sales_counter/src/screens/sales_history_screen.dart';
 import 'package:sales_counter/src/screens/sales_overview_screen.dart';
 import 'package:sales_counter/src/screens/shifts_screen.dart';
@@ -15,8 +18,24 @@ import 'package:sales_counter/src/shell/sales_navigation.dart';
 
 const _venueId = '11111111-2222-3333-4444-555555555555';
 
+/// [template] as someone filled it in, chosen in the import dialog.
+XFile _filled(ImportTemplate template, List<List<Object?>> rows) {
+  final out = Archive();
+  for (final f in ZipDecoder().decodeBytes(template.toXlsx()).files) {
+    out.addFile(f.name == 'xl/worksheets/sheet1.xml'
+        ? ArchiveFile.string(f.name, Spreadsheet(sheetName: 'x', headings: [for (final c in template.columns) c.heading], rows: rows).sheetXml())
+        : ArchiveFile.bytes(f.name, f.content as List<int>));
+  }
+  return XFile.fromData(ZipEncoder().encodeBytes(out), name: 'filled.xlsx');
+}
+
 /// Records the sale it's given and reads it back as receipt 7.
 class _FakeRepo implements SalesRepository {
+  List<Map<String, dynamic>>? imported;
+
+  @override
+  Future<void> importItems(String venueId, List<Map<String, dynamic>> items) async => imported = items;
+
   Cart? cart;
   PaymentMethod? method;
   String? reference;
@@ -92,7 +111,7 @@ const deki = CounterMember(id: 'm1', fullName: 'Deki Wangmo', code: 'K7P2QX', ph
 
 const water = SalesItem(id: 'i1', venueId: _venueId, name: 'Bottled water', category: 'Drinks', price: 30);
 const pass = SalesItem(id: 'i2', venueId: _venueId, name: 'Day pass', category: 'Services', price: 250);
-const cap = SalesItem(id: 'i3', venueId: _venueId, name: 'Swim cap', price: 120);
+const cap = SalesItem(id: 'i3', venueId: _venueId, name: 'Swim cap', price: 120, inStock: 3);
 
 Sale sale(String id, int total, {PaymentMethod method = PaymentMethod.cash, bool voided = false, int daysAgo = 0, String shift = 's1'}) {
   final today = BhutanTime.today();
@@ -344,6 +363,23 @@ void main() {
     expect(expectedCash(shift, [s]), 1900);
   });
 
+  test('a credit paid bit by bit: the receipt says each part and what is left', () {
+    final json = {
+      'id': 'c9', 'venue_id': _venueId, 'shift_id': 's1', 'subtotal': 50, 'gst': 3, 'gst_rate': 5, 'total': 53, 'method': 'credit',
+      'status': 'completed', 'created_at': '2026-12-10T03:00:00Z', 'due_on': '2027-01-30',
+      'paid_parts': [{'method': 'cash', 'amount': 20}, {'method': 'bank', 'amount': 20, 'reference': '43434'}],
+      'credit_parts': [{'method': 'cash', 'amount': 5, 'reference': null, 'paid_at': '2026-12-31T03:00:00Z', 'shift_id': 's2'}],
+    };
+    final s = Sale.fromJson(json);
+    expect((s.creditAmount, s.creditLeft, s.isOwed, s.toPayLine), (13, 8, true, 'Nu. 8 by 30 Jan 2027'));
+    expect(s.creditPartLines, [('Paid 31 Dec', 'Nu. 5 by Cash')]);
+    expect((summarizeSales([s]).owed, summarizeSales([s]).byMethod[PaymentMethod.credit]), (8, 13));
+    expect(salePrinted('Peak', s).payment, containsAllInOrder([('Paid 31 Dec', 'Nu. 5 by Cash'), ('To pay', 'Nu. 8 by 30 Jan 2027')]));
+    expect(saleMessage('Peak', s), contains('*To pay: Nu. 8 by 30 Jan 2027*'));
+    final done = Sale.fromJson({...json, 'credit_paid_at': '2027-01-05T03:00:00Z', 'credit_paid_method': 'bank'});
+    expect((done.isOwed, done.creditPaidLine), (false, 'Nu. 8, 5 Jan 2027, by Bank transfer'));
+  });
+
   test('a sale on credit: owed until paid; its cash counts in the drawer it was paid into', () {
     final owed = Sale.fromJson({
       'id': 'c1', 'venue_id': _venueId, 'shift_id': 's1', 'subtotal': 80, 'total': 80, 'method': 'credit',
@@ -364,6 +400,11 @@ void main() {
     expect(expectedCash(shift, [sale('a', 300), owed]), 880, reason: 'a credit sale puts no cash in; credit paid in cash does');
   });
 
+  test('how many are left, as the till says it', () {
+    SalesItem item(int? n) => SalesItem.fromJson({'id': 'x', 'venue_id': _venueId, 'name': 'Water', 'price': 30, 'in_stock': n});
+    expect([item(null), item(3), item(0), item(-2)].map((i) => i.stockText), [null, '3 left', 'Out of stock', 'Out of stock']);
+  });
+
   test("a shift's drawer: what it started with and its cash sales", () {
     final shift = SalesShift(id: 's1', venueId: _venueId, openedAt: DateTime.now(), openingCash: 500);
     final sales = [
@@ -373,6 +414,8 @@ void main() {
       sale('d', 70, shift: 'other'),
     ];
     expect(expectedCash(shift, sales), 800);
+    final billPaid = SalesShift.fromJson({'id': 's1', 'venue_id': _venueId, 'opened_at': '2026-12-10T03:00:00Z', 'opening_cash': 500, 'cash_paid_out': 200});
+    expect(expectedCash(billPaid, sales), 600, reason: 'a bill paid out of it');
     final closed = SalesShift.fromJson({
       'id': 's1', 'venue_id': _venueId, 'opened_at': '2026-12-10T03:00:00Z', 'opening_cash': 500,
       'closed_at': '2026-12-10T11:00:00Z', 'expected_cash': 800, 'counted_cash': 780, 'opener': {'full_name': 'Dawa Desk'},
@@ -430,7 +473,8 @@ void main() {
         bool pinSet = true,
         SalesRepository? repo,
         SalesGst gst = SalesGst.none,
-        Set<String>? rights}) {
+        Set<String>? rights,
+        List<SalesShift> closedShifts = const []}) {
       final permissions = rights ?? (role == VenueRole.staff ? const {SalesPermission.counter} : const <String>{});
       final shift = SalesShift(id: 's1', venueId: _venueId, openedBy: 'u1', openerName: 'Dawa Desk', openedAt: DateTime.now().toUtc(), openingCash: 500);
       final sales = [sale('a', 300), sale('b', 120, method: PaymentMethod.bank), sale('c', 250, daysAgo: 3)];
@@ -443,7 +487,7 @@ void main() {
         salesGstProvider.overrideWith((ref, id) async => gst),
         shiftSalesProvider.overrideWith((ref, id) async => sales),
         salesProvider.overrideWith((ref, q) async => sales),
-        salesShiftsProvider.overrideWith((ref, id) async => [shift]),
+        salesShiftsProvider.overrideWith((ref, id) async => [shift, ...closedShifts]),
         counterPayQrProvider.overrideWith(
             (ref, id) async => const CounterPayQr(bankName: 'Bank of Bhutan', accountNumber: '200123456789', accountName: 'Druk Pool Ltd')),
         unreadCountProvider.overrideWithValue(0),
@@ -463,17 +507,48 @@ void main() {
         bool pinSet = true,
         SalesRepository? repo,
         SalesGst gst = SalesGst.none,
-        Set<String>? rights}) async {
+        Set<String>? rights,
+        XFile Function()? file,
+        List<SalesShift> closedShifts = const []}) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
         key: UniqueKey(),
-        overrides: overrides(role: role, shiftOpen: shiftOpen, pinSet: pinSet, repo: repo, gst: gst, rights: rights),
+        overrides: [
+          ...overrides(role: role, shiftOpen: shiftOpen, pinSet: pinSet, repo: repo, gst: gst, rights: rights, closedShifts: closedShifts),
+          if (file != null) pickExcelFileProvider.overrideWithValue(() async => file()),
+        ],
         child: MaterialApp(theme: dark ? AppTheme.dark : AppTheme.light, home: page),
       ));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('Stock is in the menu for the owner and whoever has the right to it', (tester) async {
+      Future<List<String>> menu(String role, Set<String> rights) async {
+        List<String>? labels;
+        await tester.pumpWidget(ProviderScope(
+          key: UniqueKey(),
+          overrides: overrides(role: role, rights: rights),
+          child: Consumer(builder: (context, ref, _) {
+            final nav = salesNavigation(ref, SalesRoutes.counterFor(_venueId), name: 'Sales', icon: Icons.sell_outlined, color: Colors.green);
+            labels = [for (final s in nav?.sections ?? const <NavSection>[]) for (final d in s.items) d.label];
+            return const SizedBox();
+          }),
+        ));
+        await tester.pumpAndSettle();
+        return labels!;
+      }
+
+      expect(await menu(VenueRole.owner, const {}),
+          ['Point of sale', 'Cash drawer', 'Sales', 'Inventory', 'GST settings']);
+      expect(await menu(VenueRole.staff, const {SalesPermission.counter}), isNot(contains('Stock')));
+      expect(await menu(VenueRole.staff, const {SalesPermission.manage}), isNot(contains('Stock')));
+      expect(await menu(VenueRole.staff, const {SalesPermission.counter, SalesPermission.stock}), ['Point of sale', 'Cash drawer', 'Receipts', 'Stock']);
+      expect(await menu(VenueRole.staff, const {SalesPermission.stock}), ['Stock']);
+      expect(await menu(VenueRole.staff, const {SalesPermission.counter, 'office.assets'}), contains('Stock'));
+      expect(salesHomeFor(VenueAccess(venue, VenueRole.staff, permissions: const {SalesPermission.stock})), SalesRoutes.stockFor(_venueId));
+    });
 
     for (final (name, size) in [('computer', const Size(1440, 1000)), ('phone', const Size(390, 844))]) {
       for (final dark in [false, true]) {
@@ -514,6 +589,14 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(find.text('Takings'), findsOneWidget);
           expect(find.text('Best sellers'), findsOneWidget);
+          expect(find.text('Daily average'), findsOneWidget);
+          expect(find.textContaining('Best day, '), findsOneWidget);
+          await tester.scrollUntilVisible(find.text('How people paid'), 200, scrollable: find.byType(Scrollable).first);
+          await tester.pumpAndSettle();
+          expect(find.text('82%'), findsOneWidget, reason: 'cash: 550 of 670');
+          expect(find.text('18%'), findsOneWidget);
+          await tester.scrollUntilVisible(find.byType(SaleRow).first, 200, scrollable: find.byType(Scrollable).first);
+          expect(tester.takeException(), isNull);
         });
       }
     }
@@ -810,6 +893,17 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('picking a category animates its tab without an error', (tester) async {
+      await show(tester, const CounterScreen(venueId: _venueId), const Size(1440, 1000));
+      await tester.tap(find.text('Drinks').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50)); // Halfway from plain to filled.
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+      expect(find.text('Bottled water'), findsOneWidget);
+      expect(find.text('Day pass'), findsNothing);
+    });
+
     testWidgets('no shift open: the way to open one first', (tester) async {
       await show(tester, const CounterScreen(venueId: _venueId), const Size(1440, 1000), shiftOpen: false);
       expect(find.text("Your cash drawer isn't open"), findsOneWidget);
@@ -968,13 +1062,9 @@ void main() {
         await tester.tap(find.text('Charge GST'));
         await tester.pumpAndSettle();
         expect(find.text('GST IS ON'), findsOneWidget);
-        if (name == 'phone') {
-          expect(find.text('A Nu. 1,000 sale: Nu. 50 GST, Nu. 1,050 to pay'), findsOneWidget);
-        } else {
-          // A computer shows the example as figures under the headline.
-          for (final t in ['GST 5%', 'Nu. 50', 'TO PAY', 'Nu. 1,050']) {
-            expect(find.text(t), findsOneWidget, reason: t);
-          }
+        // The example bill beside the form.
+        for (final t in ['GST 5%', 'Nu. 50', 'TO PAY', 'Nu. 1,050', 'Changes not saved yet']) {
+          expect(find.text(t), findsOneWidget, reason: t);
         }
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
@@ -1001,6 +1091,136 @@ void main() {
       await show(tester, const GstSettingsScreen(venueId: _venueId), const Size(1440, 1000), role: VenueRole.staff);
       expect(find.text("Your role here doesn't include this"), findsOneWidget, reason: 'the desk has no back office');
     });
+
+    for (final (name, size) in [('computer', const Size(1440, 1000)), ('phone', const Size(390, 844))]) {
+      testWidgets('items from Excel on a $name: a taken name is told, new ones go in', (tester) async {
+        final repo = _FakeRepo();
+        var file = _filled(itemsTemplate, [['bottled water', null, 30]]);
+        Future<void> choose(String button) async {
+          await tester.ensureVisible(find.text(button));
+          await tester.runAsync(() => tester.tap(find.text(button)));
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+          await tester.pumpAndSettle();
+        }
+
+        await show(tester, const ItemsScreen(venueId: _venueId), size, repo: repo, file: () => file);
+        await tester.tap(find.text('Import'));
+        await tester.pumpAndSettle();
+        await choose('Choose file');
+        expect(find.textContaining('already in Items & prices'), findsOneWidget);
+        file = _filled(itemsTemplate, [['Green tea', 'Drinks', 40, 'No', 'Yes'], ['Sauna', null, 500]]);
+        await choose('Choose another file');
+        await tester.tap(find.text('Import 2 items'));
+        await tester.pumpAndSettle();
+        expect(repo.imported, [
+          {'row': 2, 'name': 'Green tea', 'category': 'Drinks', 'price': 40, 'is_active': false, 'gst_exempt': true},
+          {'row': 3, 'name': 'Sauna', 'category': '', 'price': 500, 'is_active': true, 'gst_exempt': false},
+        ]);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final (name, size) in [('computer', const Size(1440, 1000)), ('phone', const Size(390, 844))]) {
+      testWidgets('the price list on a $name: prices with GST, found by category and by name', (tester) async {
+        await show(tester, const ItemsScreen(venueId: _venueId), size, gst: gstOn5);
+        expect(find.textContaining('Nu. 263'), findsOneWidget, reason: 'the day pass, 250 and 5% GST (12.5, half up)');
+        expect(find.text('3 left'), findsOneWidget);
+        await tester.tap(find.text('Drinks').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Bottled water'), findsOneWidget);
+        expect(find.text('Day pass'), findsNothing);
+        await tester.tap(find.text('All'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'swim');
+        await tester.pumpAndSettle();
+        expect(find.text('Swim cap'), findsOneWidget);
+        expect(find.text('Bottled water'), findsNothing);
+        await tester.enterText(find.byType(TextField), 'zzz');
+        await tester.pumpAndSettle();
+        expect(find.text('No item found'), findsOneWidget);
+        await tester.ensureVisible(find.text('Clear the search'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Clear the search'));
+        await tester.pumpAndSettle();
+        expect(find.text('Bottled water'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final (name, size) in [('computer', const Size(1440, 1000)), ('phone', const Size(390, 844))]) {
+      testWidgets('Receipts on a $name: by day with its takings in line with the totals, found by tab and search', (tester) async {
+        await show(tester, const SalesHistoryScreen(venueId: _venueId), size);
+        final row = find.descendant(of: find.byType(SaleRow).first, matching: find.textContaining('Nu. ')).last;
+        final day = find.descendant(of: find.byType(SaleDayBand).first, matching: find.textContaining('Nu. '));
+        expect(tester.getTopRight(day).dx, moreOrLessEquals(tester.getTopRight(row).dx, epsilon: 1));
+        final all = find.byType(SaleRow).evaluate().length;
+        await tester.ensureVisible(find.widgetWithText(PosCategoryTab, 'Voided'));
+        await tester.tap(find.widgetWithText(PosCategoryTab, 'Voided'));
+        await tester.pumpAndSettle();
+        expect(find.text('No voided sales'), findsOneWidget);
+        await tester.tap(find.widgetWithText(PosCategoryTab, 'All'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'zzz');
+        await tester.pumpAndSettle();
+        expect(find.text('No receipt found'), findsOneWidget);
+        await tester.ensureVisible(find.text('Clear the search'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Clear the search'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SaleRow), findsNWidgets(all));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    // Three counts: matched, short (closed the next day) and over.
+    SalesShift closedDrawer(String id, String who, DateTime opened, int hours, int counted, {String? note}) => SalesShift(
+        id: id,
+        venueId: _venueId,
+        openedBy: id,
+        openerName: who,
+        openedAt: opened,
+        openingCash: 500,
+        closedAt: opened.add(Duration(hours: hours)),
+        closerName: who,
+        expectedCash: 1000,
+        countedCash: counted,
+        note: note);
+    final now = DateTime.now().toUtc();
+    final midMonth = DateTime.utc(now.year, now.month - 1, 15, 3);
+    final closedShifts = [
+      closedDrawer('c1', 'Pema Lhamo', midMonth, 8, 1000),
+      closedDrawer('c2', 'Karma Dorji', midMonth.subtract(const Duration(days: 1)), 26, 950, note: 'Gave wrong change'),
+      closedDrawer('c3', 'Pema Lhamo', DateTime.utc(now.year, now.month - 2, 15, 3), 8, 1020),
+    ];
+
+    for (final (name, size) in [('computer', const Size(1440, 1200)), ('phone', const Size(390, 1600))]) {
+      testWidgets('Cash drawers on a $name: closed ones by month, found by result and person', (tester) async {
+        await show(tester, const ShiftsScreen(venueId: _venueId), size, closedShifts: closedShifts);
+        expect(find.text('Close cash drawer'), findsOneWidget);
+        expect(find.text('Nu. 50 short'), findsNWidgets(2), reason: 'the drawer, and its month');
+        expect(find.text('Nu. 20 over'), findsNWidgets(2));
+        final edge = tester.getTopRight(find.widgetWithText(StatusChip, 'Nu. 20 over')).dx;
+        expect(tester.getTopRight(find.text('Nu. 20 over').first).dx, moreOrLessEquals(edge, epsilon: 1), reason: 'the month in line with its drawers');
+        await tester.tap(find.widgetWithText(PosCategoryTab, 'Short'));
+        await tester.pumpAndSettle();
+        expect(find.text('Karma Dorji'), findsOneWidget);
+        expect(find.text('Gave wrong change'), findsOneWidget);
+        expect(find.text('Pema Lhamo'), findsNothing);
+        await tester.tap(find.widgetWithText(PosCategoryTab, 'All'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'pema');
+        await tester.pumpAndSettle();
+        expect(find.text('Pema Lhamo'), findsNWidgets(2));
+        expect(find.text('Karma Dorji'), findsNothing);
+        await tester.enterText(find.byType(TextField), 'zzz');
+        await tester.pumpAndSettle();
+        expect(find.text('No cash drawer found'), findsOneWidget);
+        await tester.tap(find.text('Clear the search'));
+        await tester.pumpAndSettle();
+        expect(find.text('Karma Dorji'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('the price list says whether GST is on and marks exempt items', (tester) async {
       await show(tester, const ItemsScreen(venueId: _venueId), const Size(1440, 1000), gst: gstOn5);

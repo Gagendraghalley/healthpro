@@ -393,7 +393,7 @@ void main() {
         venuePaymentsProvider.overrideWith((ref, q) async => [payment(8000, day(0))]),
       ]);
       await tester.pumpAndSettle();
-      expect(find.text('PAYMENTS IN'), findsOneWidget);
+      expect(find.descendant(of: find.byType(PosStat), matching: find.text('Payments in')), findsOneWidget);
       expect(find.text('Profit'), findsWidgets);
       expect(find.text('Rent'), findsWidgets);
       expect(find.text('Last 12 months'), findsOneWidget);
@@ -408,7 +408,7 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       Future<void> open(String card, List<String> parts) async {
-        await tester.tap(find.text(card));
+        await tester.tap(find.descendant(of: find.byType(PosStat), matching: find.text(card)));
         await tester.pumpAndSettle();
         for (final part in parts) {
           expect(find.text(part), findsOneWidget, reason: '$card shows $part');
@@ -418,9 +418,9 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await open('PAYMENTS IN', ['WHERE IT CAME FROM', 'HOW IT WAS PAID', 'EVERY PAYMENT']);
-      await open('EXPENSES', ['INDIRECT EXPENSES', 'EVERY EXPENSE']);
-      await open('PROFIT', ['HOW IT ADDS UP', 'THE LAST 12 MONTHS']);
+      await open('Payments in', ['WHERE IT CAME FROM', 'HOW IT WAS PAID', 'EVERY PAYMENT']);
+      await open('Expenses', ['INDIRECT EXPENSES', 'EVERY EXPENSE']);
+      await open('Profit', ['HOW IT ADDS UP', 'THE LAST 12 MONTHS']);
     });
 
     testWidgets('an expense split two ways, with the rest owed to someone named', (tester) async {

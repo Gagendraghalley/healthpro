@@ -110,7 +110,7 @@ List<SearchHit> searchablePages({
   for (final nav in [...services, if (admin != null) admin]) {
     final where = nav.scope == null ? nav.name : '${nav.name} · ${nav.scope!.label}';
     for (final section in nav.sections) {
-      for (final d in section.items) {
+      for (final d in section.items.expand((d) => d.tabs.isEmpty ? [d] : d.tabs)) {
         if (d.route == null) continue;
         page(d.label, d.icon, d.route!, art: d.art, subtitle: where, color: nav.color, keywords: '${nav.name} ${section.title ?? ''}');
       }

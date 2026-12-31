@@ -479,7 +479,7 @@ void main() {
       expect(find.text('1 / 4'), findsOneWidget, reason: 'the day\'s places');
       expect(find.text('Changed this day only'), findsOneWidget);
 
-      await tester.tap(find.text('Open').first);
+      await tester.tap(find.byTooltip('Open').first);
       await tester.pumpAndSettle();
       expect(inDialog(find.textContaining('Changed this day only. Tashi is away. Every other ${weekdayNames[day(1).weekday - 1]}: '
           '7:00 AM to 8:00 AM with Tashi, 6 places.')), findsOneWidget);
@@ -513,7 +513,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Timetable'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Open').first);
+      await tester.tap(find.byTooltip('Open').first);
       await tester.pumpAndSettle();
       expect(find.textContaining('Changes every ${weekdayNames[day(1).weekday - 1]}. To change one date only'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -553,7 +553,7 @@ void main() {
       await tester.tap(find.text('${classDayLabel(day(-6), today)} · 5 booked'));
       await tester.pumpAndSettle();
       expect(find.text('5 / 6'), findsOneWidget);
-      await tester.tap(find.text('Open').first);
+      await tester.tap(find.byTooltip('Open').first);
       await tester.pumpAndSettle();
       expect(inDialog(find.text('Member 5')), findsOneWidget);
       expect(find.byTooltip('Take Member 5 out'), findsNothing, reason: 'over: who came stays on record');
@@ -605,7 +605,7 @@ void main() {
       expect(find.text('2 / 2'), findsOneWidget, reason: 'places taken, in the day\'s table');
       expect(find.text('1 class'), findsOneWidget, reason: 'the table\'s count, in the singular');
       // Who's booked: in the class's details, from Open.
-      await tester.tap(find.text('Open').first);
+      await tester.tap(find.byTooltip('Open').first);
       await tester.pumpAndSettle();
       expect(inDialog(find.text('Mindu Dema · ABC234')), findsOneWidget);
       expect(inDialog(find.text('Member')), findsOneWidget);
@@ -641,10 +641,10 @@ void main() {
       await open('People', ['MEMBERS AND NON-MEMBERS', 'NEW PEOPLE, MONTH BY MONTH', 'EVERYONE', 'Xo Out', 'Mindu Dema']);
       await open('Members', ['THE CLASSES THEY BOOK', 'EVERY MEMBER', 'Mindu Dema', 'ABC234 · Yoga · ${formatShortDate(day(0))}']);
       await open('Non-members', ['EVERY NON-MEMBER', 'Xo Out', 'xo@x.bt · Yoga · ${formatShortDate(day(0))}', '3 places']);
-      await tester.tap(find.text('Non-members (1)'));
+      await tester.tap(find.byWidgetPredicate((w) => w is PosCategoryTab && w.label == 'Non-members' && w.count == 1));
       await tester.pumpAndSettle();
       expect(find.text('Mindu Dema'), findsNothing, reason: 'non-members only');
-      await tester.tap(find.text('Everyone (2)'));
+      await tester.tap(find.byWidgetPredicate((w) => w is PosCategoryTab && w.label == 'Everyone' && w.count == 2));
       await tester.enterText(find.byType(TextField), '17700001');
       await tester.pumpAndSettle();
       expect(find.text('Xo Out'), findsNothing, reason: 'found by phone');

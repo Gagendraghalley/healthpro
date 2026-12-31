@@ -315,10 +315,13 @@ void main() {
 
     testWidgets('the owner sees it all; a manager only what they were given; the desk none of it', (tester) async {
       final owner = await navFor(tester, VenueRole.owner, const {});
-      expect(labels(owner!), ['Bank book', 'Attendance', 'Payroll', 'Staff list', 'Asset register', 'Asset reports']);
+      expect(labels(owner!), ['Finance', 'Purchasing', 'Assets', 'Staff & payroll']);
+      expect([for (final d in owner.pages) d.label],
+          ['Bank book', 'Bank reconciliation', 'Cash book', 'Accounts', 'Purchases', 'Supplies stock', 'Asset register', 'Asset reports', 'Attendance', 'Payroll', 'Staff list']);
       expect(owner.scope?.label, 'Peak Fitness Pvt Ltd');
       final manager = await navFor(tester, VenueRole.manager, const {OfficePermission.attendance});
-      expect(labels(manager!), ['Attendance', 'Staff list']);
+      expect(labels(manager!), ['Staff & payroll']);
+      expect([for (final d in manager.pages) d.label], ['Attendance', 'Staff list']);
       expect(await navFor(tester, VenueRole.staff, const {'sales.counter'}), isNull);
     });
   });
@@ -354,17 +357,82 @@ void main() {
         ];
 
     Future<void> show(WidgetTester tester, Widget page, Size size,
-        {String role = VenueRole.owner, Set<String> rights = const {}, bool dark = false, _FakeRepo? repo, List<Payslip>? payslips}) async {
+        {String role = VenueRole.owner, Set<String> rights = const {}, bool dark = false, _FakeRepo? repo, List<Payslip>? payslips, List<AssetEvent>? events}) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(ProviderScope(
         key: UniqueKey(),
-        overrides: overrides(role: role, rights: rights, repo: repo, payslips: payslips),
+        overrides: [
+          ...overrides(role: role, rights: rights, repo: repo, payslips: payslips),
+          if (events != null) assetEventsProvider.overrideWith((ref, id) async => events),
+        ],
         child: MaterialApp(theme: dark ? AppTheme.dark : AppTheme.light, home: page),
       ));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('asset reports: repairs show with maintenance, by tab, from the card and by search', (tester) async {
+      AssetEvent event(String id, AssetEventKind kind, int amount, String by) =>
+          AssetEvent(id: id, assetId: 'a1', venueId: _venueId, happenedOn: BhutanTime.today(), kind: kind, amount: amount, doneBy: by);
+      await show(tester, const AssetReportsScreen(venueId: _venueId), const Size(1440, 1400), events: [
+        event('1', AssetEventKind.maintenance, 500, 'Karma'),
+        event('2', AssetEventKind.repair, 900, 'Sonam'),
+        event('3', AssetEventKind.damaged, 4000, 'Pema'),
+      ]);
+      expect(find.text('3 records'), findsNothing, reason: 'a band for each kind');
+      expect(find.text('1 record'), findsNWidgets(3));
+      await tester.tap(find.descendant(of: find.byType(PosStat), matching: find.text('Serviced')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show them in the list'));
+      await tester.pumpAndSettle();
+      expect((find.text('Karma').evaluate().length, find.text('Sonam').evaluate().length, find.text('Pema').evaluate().length), (1, 1, 0));
+      await tester.tap(find.widgetWithText(PosCategoryTab, 'All'));
+      await tester.enterText(find.byType(TextField), 'pema');
+      await tester.pumpAndSettle();
+      expect((find.text('Karma').evaluate().length, find.text('Pema').evaluate().length), (0, 1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("an account's book by money in or out, and found", (tester) async {
+      await show(tester, const BankBookScreen(venueId: _venueId, accountId: 'bob'), const Size(1440, 1000));
+      await tester.tap(find.widgetWithText(PosCategoryTab, 'Money in'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Bhutan Power'), findsNothing);
+      expect(find.text('Cash deposited'), findsOneWidget);
+      expect(find.text('Ends at Nu. 15,300'), findsOneWidget, reason: "the month's end, not the last line shown");
+      await tester.tap(find.widgetWithText(PosCategoryTab, 'All'));
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.pumpAndSettle();
+      expect(find.text('Membership payment · Tashi'), findsOneWidget);
+      expect(find.text('Cash deposited'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear the search'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cash deposited'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the asset register by category, sorted, by tab and found', (tester) async {
+      await show(tester, const AssetsScreen(venueId: _venueId), const Size(1440, 1000));
+      expect(find.text('Machines'), findsNWidgets(2), reason: 'the band, and under its name');
+      expect(find.text('1 asset'), findsOneWidget);
+      expect(find.text('Dumbbells 10 kg'), findsNothing, reason: 'lost, so not held');
+      await tester.tap(find.text('COST'));
+      await tester.pumpAndSettle();
+      expect(find.text('Machines'), findsOneWidget, reason: 'one list while sorted: only under its name');
+      expect(find.text('1 asset'), findsNothing);
+      await tester.tap(find.widgetWithText(PosCategoryTab, 'Lost'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dumbbells 10 kg'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear the search'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dumbbells 10 kg'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets("the Overview's Office card: each number opens the page's details", (tester) async {
       await show(
@@ -407,10 +475,27 @@ void main() {
           expect(find.textContaining('2 bank payments'), findsOneWidget);
         });
 
+        testWidgets('a new bank account shows each bank with its logo ($how)', (tester) async {
+          await show(tester, const BankScreen(venueId: _venueId), size, dark: dark);
+          await tester.tap(find.text('Add bank account').first);
+          await tester.pumpAndSettle();
+          for (final bank in BhutanBank.values) {
+            final chip = find.widgetWithText(ChoiceChip, bank.label);
+            expect(chip, findsOneWidget);
+            final logo = find.descendant(of: chip, matching: find.byType(Image));
+            expect(logo, bank == BhutanBank.other ? findsNothing : findsOneWidget);
+            if (bank == BhutanBank.other) continue;
+            await tester.runAsync(() => precacheImage(tester.widget<Image>(logo).image, tester.element(logo)));
+          }
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        });
+
         testWidgets("an account's book runs its balance ($how)", (tester) async {
           await show(tester, const BankBookScreen(venueId: _venueId, accountId: 'bob'), size, dark: dark);
           expect(tester.takeException(), isNull);
-          expect(find.text('BROUGHT FORWARD'), findsOneWidget);
+          expect(find.descendant(of: find.byType(PosStat), matching: find.text('Opening')), findsOneWidget);
+          expect(find.text('Ends at Nu. 15,300'), findsOneWidget); // December's band
           expect(find.text('Nu. 15,300'), findsWidgets); // the balance at the end
           expect(find.text('Membership payment · Tashi'), findsOneWidget);
         });
@@ -453,16 +538,16 @@ void main() {
     for (final (name, size) in [('computer', const Size(1440, 1000)), ('phone', const Size(390, 2000))]) {
       testWidgets("each card opens all that's behind it ($name)", (tester) async {
         for (final (page, cards) in <(Widget, List<String>)>[
-          (const BankScreen(venueId: _venueId), ['IN THE BANK', 'MONEY IN', 'MONEY OUT']),
-          (const BankBookScreen(venueId: _venueId, accountId: 'bob'), ['BROUGHT FORWARD', 'MONEY IN', 'MONEY OUT', 'BALANCE']),
-          (const AssetsScreen(venueId: _venueId), ['ITEMS HELD', 'WHAT THEY COST', 'NEED ATTENTION', 'SERVICE DUE']),
-          (const AssetReportsScreen(venueId: _venueId), ['MAINTENANCE & REPAIRS', 'DAMAGED', 'LOST', 'WRITTEN OFF']),
-          (const StaffScreen(venueId: _venueId), ['WORKING HERE', 'PAY A MONTH', 'HAVE LEFT']),
-          (const PayrollScreen(venueId: _venueId), ['GROSS PAY', 'DEDUCTIONS', 'NET PAY', 'PAID']),
+          (const BankScreen(venueId: _venueId), ['In the bank', 'Money in', 'Money out']),
+          (const BankBookScreen(venueId: _venueId, accountId: 'bob'), ['Opening', 'Money in', 'Money out', 'Balance']),
+          (const AssetsScreen(venueId: _venueId), ['Items held', 'Cost', 'Attention', 'Service due']),
+          (const AssetReportsScreen(venueId: _venueId), ['Serviced', 'Damaged', 'Lost', 'Written off']),
+          (const StaffScreen(venueId: _venueId), ['Working here', 'Pay a month', 'Have left']),
+          (const PayrollScreen(venueId: _venueId), ['Gross pay', 'Deductions', 'Net pay', 'Paid']),
         ]) {
           await show(tester, page, size);
           for (final card in cards) {
-            await tester.tap(find.text(card));
+            await tester.tap(find.descendant(of: find.byType(PosStat), matching: find.text(card)));
             await tester.pumpAndSettle();
             expect(find.byType(DetailsDialog), findsOneWidget, reason: card);
             expect(tester.takeException(), isNull, reason: card);
@@ -476,7 +561,7 @@ void main() {
 
     testWidgets('the details of the month show each payslip, and a tap opens it', (tester) async {
       await show(tester, const PayrollScreen(venueId: _venueId), const Size(1440, 1000));
-      await tester.tap(find.text('GROSS PAY'));
+      await tester.tap(find.descendant(of: find.byType(PosStat), matching: find.text('Gross pay')));
       await tester.pumpAndSettle();
       expect(find.text('HOW IT ADDS UP'), findsOneWidget);
       await tester.tap(find.descendant(of: find.byType(DetailsDialog), matching: find.text('Tashi Dema')));
@@ -591,6 +676,30 @@ void main() {
       expect(repo.marked, {'emp-2': AttendanceStatus.present});
     });
 
+    testWidgets('payslips and staff by tab, and found', (tester) async {
+      await show(tester, const PayrollScreen(venueId: _venueId), const Size(1440, 1000));
+      expect(find.byType(PosCategoryTab), findsNWidgets(3));
+      await tester.tap(find.widgetWithText(PosCategoryTab, 'Paid'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tashi Dema').evaluate().length + find.text('Kinley Wangmo').evaluate().length, 1, reason: 'one of the two is paid');
+      await tester.tap(find.widgetWithText(PosCategoryTab, 'All'));
+      await tester.enterText(find.byType(TextField), 'tashi');
+      await tester.pumpAndSettle();
+      expect(find.text('Tashi Dema'), findsOneWidget);
+      expect(find.text('Kinley Wangmo'), findsNothing);
+
+      await show(tester, const StaffScreen(venueId: _venueId), const Size(1440, 1000));
+      await tester.enterText(find.byType(TextField), 'cleaner');
+      await tester.pumpAndSettle();
+      expect(find.text('Tashi Dema'), findsNothing);
+      expect(find.text('Cleaner'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.tap(find.widgetWithText(PosCategoryTab, 'Have left'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tashi Dema'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a month without payslips is worked out from the register; drafts are paid together', (tester) async {
       final repo = _FakeRepo();
       await show(tester, const PayrollScreen(venueId: _venueId), const Size(1440, 1000), repo: repo, payslips: const []);
@@ -607,7 +716,7 @@ void main() {
       expect(repo.paidWith, PaymentMethod.bank);
     });
 
-    testWidgets('someone from the team leaves it on the Staff page, not in Office', (tester) async {
+    testWidgets('someone from the team leaves it on the App access page, not in Office', (tester) async {
       await show(tester, const StaffScreen(venueId: _venueId), const Size(1440, 1000));
       await tester.tap(find.text('Tashi Dema'));
       await tester.pumpAndSettle();

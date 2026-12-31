@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:health_pro_core/health_pro_core.dart';
 
 /// app_modules.key of Sales & counter (20261210000001_sales_counter.sql). Its
@@ -16,6 +18,10 @@ class SalesItem {
   /// No GST on it (an exempt supply, e.g. medical treatment).
   final bool gstExempt;
 
+  /// How many are left at the branch (Sales & counter → Stock); below 0 when more were
+  /// sold than counted, null when no stock is kept of it.
+  final int? inStock;
+
   const SalesItem({
     required this.id,
     required this.venueId,
@@ -24,6 +30,7 @@ class SalesItem {
     this.category,
     this.isActive = true,
     this.gstExempt = false,
+    this.inStock,
   });
 
   factory SalesItem.fromJson(Map<String, dynamic> json) => SalesItem(
@@ -34,7 +41,11 @@ class SalesItem {
         price: (json['price'] as num).toInt(),
         isActive: json['is_active'] as bool? ?? true,
         gstExempt: json['gst_exempt'] as bool? ?? false,
+        inStock: (json['in_stock'] as num?)?.toInt(),
       );
+
+  /// '3 left', 'Out of stock'; null when no stock is kept.
+  String? get stockText => inStock == null ? null : inStock! > 0 ? '$inStock left' : 'Out of stock';
 
   /// What sales_save_item takes.
   static Map<String, dynamic> details(
@@ -165,6 +176,10 @@ class Sale {
   /// method. What is left, if anything, is on credit.
   final List<PaidPart> paidParts;
 
+  /// What has been paid of the credit since, bit by bit, while the rest
+  /// stayed owed (each with a receipt of its own).
+  final List<CreditPaidPart> creditParts;
+
   /// Its payment (payments.id), to mark a credit paid.
   final String? paymentId;
 
@@ -197,6 +212,7 @@ class Sale {
     this.creditPaidReference,
     this.dueOn,
     this.paidParts = const [],
+    this.creditParts = const [],
     this.paymentId,
   });
 
@@ -214,6 +230,13 @@ class Sale {
   /// What was sold on credit: all of it, or a split's rest.
   int get creditAmount => onCredit ? total - paidNow : 0;
 
+  /// What is left of it after the parts paid since: still to pay, or paid last.
+  int get creditLeft => creditAmount - creditParts.fold(0, (n, p) => n + p.amount);
+
+  /// The parts of the credit paid since: ('Paid 31 Dec', 'Nu. 5 by Cash').
+  List<(String, String)> get creditPartLines =>
+      [for (final p in creditParts) ('Paid ${formatShortDate(BhutanTime.toBhutan(p.paidAt))}', p.part.line)];
+
   /// How [total] was paid, each part by its method.
   List<(PaymentMethod, int)> get parts => isSplit
       ? [for (final p in paidParts) (p.method, p.amount), if (onCredit) (PaymentMethod.credit, creditAmount)]
@@ -224,7 +247,7 @@ class Sale {
   List<(String, String)> get paidLines => [for (final p in paidParts) (onCredit ? 'Paid now' : 'Paid', p.line)];
 
   /// 'Nu. 5,000 by 15 Jan 2027': what is still to pay, and by when.
-  String get toPayLine => '${formatNu(creditAmount)}${dueOn == null ? '' : ' by ${formatDate(dueOn!)}'}';
+  String get toPayLine => '${formatNu(creditLeft)}${dueOn == null ? '' : ' by ${formatDate(dueOn!)}'}';
 
   /// Sold with GST: its receipt is a tax invoice.
   bool get withGst => gstRate > 0;
@@ -250,10 +273,11 @@ class Sale {
       ? (isSplit ? paidParts.map((p) => p.method.label).join(' + ') : method.label)
       : '${isSplit ? 'Split' : 'Credit'} · ${isOwed ? creditDueText(dueOn) : 'paid'}';
 
-  /// '12 Dec 2026, by Cash': when and how a credit was paid.
+  /// '12 Dec 2026, by Cash': when and how a credit was paid (with how much
+  /// was left to pay then, when parts came before).
   String? get creditPaidLine => creditPaidAt == null
       ? null
-      : '${formatDate(BhutanTime.toBhutan(creditPaidAt!))}, by ${creditPaidMethod?.label ?? 'Other'}'
+      : '${creditParts.isEmpty ? '' : '${formatNu(creditLeft)}, '}${formatDate(BhutanTime.toBhutan(creditPaidAt!))}, by ${creditPaidMethod?.label ?? 'Other'}'
           '${creditPaidReference == null ? '' : ' (Ref. $creditPaidReference)'}';
 
   /// '3 items' or 'Day pass' or 'Bottled water and 2 more'.
@@ -297,8 +321,24 @@ class Sale {
         paidParts: [
           for (final p in json['paid_parts'] as List? ?? const []) PaidPart.fromJson(Map<String, dynamic>.from(p as Map)),
         ],
+        creditParts: [
+          for (final p in json['credit_parts'] as List? ?? const []) CreditPaidPart.fromJson(Map<String, dynamic>.from(p as Map)),
+        ],
         paymentId: json['payment_id'] as String?,
       );
+}
+
+/// Some of a credit, paid later: how much and how, and when (sales.credit_parts).
+class CreditPaidPart {
+  final PaidPart part;
+  final DateTime paidAt;
+
+  const CreditPaidPart(this.part, this.paidAt);
+
+  int get amount => part.amount;
+
+  factory CreditPaidPart.fromJson(Map<String, dynamic> json) =>
+      CreditPaidPart(PaidPart.fromJson(json), DateTime.parse(json['paid_at'] as String));
 }
 
 /// One person's time at the counter.
@@ -318,6 +358,9 @@ class SalesShift {
   /// Credit paid in cash into this drawer (credit_cash(shift)).
   final int creditCash;
 
+  /// Bills paid in cash out of this drawer from the office (cash_paid_out(shift)).
+  final int paidOut;
+
   const SalesShift({
     required this.id,
     required this.venueId,
@@ -331,6 +374,7 @@ class SalesShift {
     this.countedCash,
     this.note,
     this.creditCash = 0,
+    this.paidOut = 0,
   });
 
   bool get isOpen => closedAt == null;
@@ -353,20 +397,23 @@ class SalesShift {
         countedCash: (json['counted_cash'] as num?)?.toInt(),
         note: json['note'] as String?,
         creditCash: (json['credit_cash'] as num?)?.toInt() ?? 0,
+        paidOut: (json['cash_paid_out'] as num?)?.toInt() ?? 0,
       );
 }
 
 /// The cash an open shift should hold: what it started with, its cash
-/// sales and split parts (voided ones gave the money back) and credit paid in cash into it.
-/// As sales_expected_cash() works it out.
-int expectedCash(SalesShift shift, Iterable<Sale> sales) =>
+/// sales and split parts (voided ones gave the money back) and credit paid in
+/// cash into it, less what was paid out of it. As sales_expected_cash() works it out.
+int expectedCash(SalesShift shift, Iterable<Sale> sales) => math.max(
+    0,
     shift.openingCash +
-    shift.creditCash +
-    sales
-        .where((s) => s.shiftId == shift.id && !s.isVoided)
-        .expand((s) => s.parts)
-        .where((p) => p.$1 == PaymentMethod.cash)
-        .fold(0, (n, p) => n + p.$2);
+        shift.creditCash -
+        shift.paidOut +
+        sales
+            .where((s) => s.shiftId == shift.id && !s.isVoided)
+            .expand((s) => s.parts)
+            .where((p) => p.$1 == PaymentMethod.cash)
+            .fold(0, (n, p) => n + p.$2));
 
 // ─── The cart ──────────────────────────────────────────────────────────────
 
@@ -578,6 +625,7 @@ String saleMessage(String place, Sale sale) {
     if (sale.onCredit) ...[
       for (final (label, value) in sale.paidLines) '$label: $value',
       '${sale.isSplit ? 'Rest on' : 'On'} credit${sale.reference == null ? '' : ' (${sale.reference})'}',
+      for (final (label, value) in sale.creditPartLines) '$label: $value',
       sale.creditPaidLine == null ? (sale.isVoided ? '' : '*To pay: ${sale.toPayLine}*') : 'Paid: ${sale.creditPaidLine}',
     ] else if (sale.isSplit)
       for (final (label, value) in sale.paidLines) '$label: $value'
@@ -610,6 +658,7 @@ PrintedReceipt salePrinted(String place, Sale sale, {int? cashGiven, String? con
         ('Paid with', sale.isSplit ? 'Split payment' : sale.onCredit ? 'Credit (pay later)' : sale.method.label),
         ...sale.paidLines,
         if (sale.reference != null) (sale.onCredit ? 'Note' : 'Reference', sale.reference!),
+        ...sale.creditPartLines,
         if (sale.creditPaidLine != null) ('Credit paid', sale.creditPaidLine!),
         if (sale.isOwed) ('To pay', sale.toPayLine),
         if (cashGiven != null && cashGiven >= sale.total && sale.method == PaymentMethod.cash && !sale.isSplit && !sale.isVoided) ...[
@@ -708,7 +757,7 @@ SalesSummary summarizeSales(Iterable<Sale> sales) {
     for (final (method, amount) in s.parts) {
       byMethod[method] = (byMethod[method] ?? 0) + amount;
     }
-    if (s.isOwed) owed += s.creditAmount;
+    if (s.isOwed) owed += s.creditLeft;
     for (final l in s.lines) {
       final (q, a) = items[l.name] ?? (0, 0);
       items[l.name] = (q + l.quantity, a + l.total);

@@ -74,7 +74,7 @@ Future<GoRouter> showApp(WidgetTester tester, Size size, List<Override> who,
             (CoreRoutes.admin, 'Admin'),
             (CoreRoutes.registerVenue, 'Register an organisation'),
             (CoreRoutes.registerVenueForm, 'Register a gym'),
-            (CoreRoutes.venueStaff, 'Staff'),
+            (CoreRoutes.venueStaff, 'App access'),
             (CoreRoutes.venueRoles, 'Roles'),
             (CoreRoutes.editVenue, 'Gym settings'),
             (GymRoutes.dashboard, 'Dashboard'),
@@ -84,7 +84,6 @@ Future<GoRouter> showApp(WidgetTester tester, Size size, List<Override> who,
             (GymRoutes.plans, 'Packages'),
             (GymRoutes.income, 'Income'),
             (GymRoutes.reports, 'Reports'),
-            (GymRoutes.suppliers, 'Suppliers'),
             (GymRoutes.my, 'My services'),
             (GymRoutes.gyms, 'Find services'),
           ])
@@ -103,6 +102,9 @@ Future<GoRouter> showApp(WidgetTester tester, Size size, List<Override> who,
 }
 
 Finder inMenu(String label) => find.descendant(of: find.byType(PlatformSidebar), matching: find.text(label));
+
+/// A tab under the top bar.
+Finder inTabs(String label) => find.descendant(of: find.byType(PageTabs), matching: find.text(label));
 
 /// A space in the menu's rail, by its full name (its tooltip).
 Finder inRail(String name) => find.descendant(of: find.byType(PlatformSidebar), matching: find.byTooltip(name));
@@ -151,13 +153,12 @@ void main() {
       expect(inMenu(label), findsNothing, reason: '$label: on the dashboard, or the bell at the top');
     }
     // On the dashboard every group is closed under its heading until opened.
-    for (final label in ['Dashboard', 'Reports & analytics']) {
-      expect(inMenu(label), findsOneWidget, reason: label);
-    }
+    expect(inMenu('Dashboard'), findsOneWidget);
+    expect(inMenu('Reports & analytics'), findsNothing, reason: 'a tab of the Dashboard');
     final groups = {
-      'Daily operations': ['Check-in', 'Members', 'Register member', 'Join requests', 'Classes', 'Service QR code', 'Problem reports'],
-      'Money': ['Payments to confirm', 'Payments & income', 'Receivables', 'Payables', 'Memberships & packages', 'Suppliers'],
-      'Team & settings': ['Staff', 'Trainers', 'Roles & permissions', 'Service settings', 'Membership settings'],
+      'Daily operations': ['Check-in', 'Members', 'Classes', 'QR code & problems'],
+      'Billing & finance': ['Payments', 'Expenses', 'Packages & offers'],
+      'Team & settings': ['Team', 'Settings'],
     };
     // Three groups, no more: the old Requests, Training, Sales & money and Stock are folded in.
     for (final gone in ['Requests', 'Training', 'Sales & money', 'Stock']) {
@@ -195,12 +196,15 @@ void main() {
     expect(find.byTooltip('Menu'), findsNothing);
 
     // Still open on a page without the Ask AI button (the register form).
-    await tester.tap(inMenu('Register member'));
+    expect(inTabs('Register'), findsOneWidget);
+    await tester.tap(inTabs('Register'));
     await tester.pumpAndSettle();
-    expect(selected(tester, 'Register member'), isTrue);
+    expect(find.text('Page: Register member'), findsOneWidget);
+    expect(selected(tester, 'Members'), isTrue, reason: 'one entry for all its tabs');
     await tester.tap(inMenu('Check-in'));
     await tester.pumpAndSettle();
     expect(selected(tester, 'Check-in'), isTrue);
+    expect(find.byType(PageTabs), findsNothing, reason: 'a page on its own');
 
     // Home: My services, where they register what their place offers; no Find services.
     await tester.tap(inRail('Home'));
@@ -214,21 +218,15 @@ void main() {
   testWidgets("the core's pages for the gym (Staff, Gym settings) are the gym's in the menu", (tester) async {
     await showApp(tester, computer, person(gyms: owner), at: CoreRoutes.venueStaffFor(otherId));
     await openGym(tester);
-    expect(selected(tester, 'Staff'), isTrue);
+    expect(selected(tester, 'Team'), isTrue);
+    expect(inTabs('Trainers'), findsOneWidget);
     expect(inMenu('Paro Power Gym'), findsOneWidget, reason: 'the gym in the address');
-  });
-
-  testWidgets('Suppliers is in the menu; Inventory is gone', (tester) async {
-    await showApp(tester, computer, person(gyms: owner), at: GymRoutes.suppliersFor(gymId));
-    await openGym(tester);
-    expect(selected(tester, 'Suppliers'), isTrue);
-    expect(inMenu('Inventory'), findsNothing);
   });
 
   testWidgets("its organisation's roles are the gym's page too", (tester) async {
     await showApp(tester, computer, person(gyms: owner), at: CoreRoutes.venueRolesFor(otherId));
     await openGym(tester);
-    expect(selected(tester, 'Roles & permissions'), isTrue);
+    expect(selected(tester, 'Team'), isTrue);
     expect(inMenu('Paro Power Gym'), findsOneWidget, reason: 'the gym in the address');
   });
 
@@ -236,11 +234,11 @@ void main() {
     await showApp(tester, computer, person(gyms: frontDesk));
     await openGym(tester);
     await openGroup(tester, 'Daily operations');
-    for (final label in ['Check-in', 'Members', 'Register member', 'Reports & analytics']) {
+    for (final label in ['Check-in', 'Members', 'Dashboard']) {
       expect(inMenu(label), findsOneWidget, reason: label);
     }
     for (final hidden in [
-      'Memberships & packages', 'Payments & income', 'Receivables', 'Payables', 'Suppliers', 'Staff', 'Roles & permissions', 'Gym settings',
+      'Packages & offers', 'Payments', 'Expenses', 'Team', 'Settings',
     ]) {
       expect(inMenu(hidden), findsNothing, reason: hidden);
     }
@@ -297,7 +295,7 @@ void main() {
   testWidgets('the top bar never has New: not on Members or Check-in either', (tester) async {
     for (final at in [
       GymRoutes.membersFor(gymId), GymRoutes.registerMemberFor(gymId), GymRoutes.checkInFor(gymId),
-      GymRoutes.dashboardFor(gymId), GymRoutes.plansFor(gymId), GymRoutes.suppliersFor(gymId),
+      GymRoutes.dashboardFor(gymId), GymRoutes.plansFor(gymId),
     ]) {
       await showApp(tester, computer, person(gyms: owner), at: at, withNewMenu: true);
       expect(find.descendant(of: find.byType(GlassAppBar), matching: find.text('New')), findsNothing, reason: at);

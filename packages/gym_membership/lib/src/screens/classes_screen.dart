@@ -179,22 +179,18 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
                               )
                             else ...[
                               SizedBox(
-                                height: 40,
+                                height: 42,
                                 child: ListView(
                                   controller: _days,
+                                  clipBehavior: Clip.none,
                                   scrollDirection: Axis.horizontal,
                                   children: [
                                     for (final d in classDays)
-                                      Padding(
+                                      PosCategoryTab(
                                         key: d == lastPast ? _lastPast : null,
-                                        padding: const EdgeInsets.only(right: 8),
-                                        child: ChoiceChip(
-                                          label: Text(bookedOn(d) == 0
-                                              ? classDayLabel(d, today)
-                                              : '${classDayLabel(d, today)} · ${bookedOn(d)} booked'),
-                                          selected: d == day,
-                                          onSelected: (_) => setState(() => _picked = d),
-                                        ),
+                                        label: bookedOn(d) == 0 ? classDayLabel(d, today) : '${classDayLabel(d, today)} · ${bookedOn(d)} booked',
+                                        selected: d == day,
+                                        onTap: () => setState(() => _picked = d),
                                       ),
                                   ],
                                 ),
@@ -425,7 +421,8 @@ class _RegisteredToDate extends ConsumerStatefulWidget {
 }
 
 class _RegisteredToDateState extends ConsumerState<_RegisteredToDate> {
-  String _search = '';
+  final _find = TextEditingController();
+  String get _search => _find.text.trim().toLowerCase();
 
   /// Everyone (null), members (true) or non-members (false).
   bool? _members;
@@ -438,6 +435,12 @@ class _RegisteredToDateState extends ConsumerState<_RegisteredToDate> {
         (p.memberCode?.toLowerCase().contains(_search) ?? false) ||
         (p.email?.toLowerCase().contains(_search) ?? false) ||
         (digits.length >= 3 && (p.phone ?? '').replaceAll(RegExp(r'\D'), '').contains(digits));
+  }
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
   }
 
   @override
@@ -456,27 +459,13 @@ class _RegisteredToDateState extends ConsumerState<_RegisteredToDate> {
           );
         }
         final people = r.registrants.where(_matches).toList();
-        Widget filter(String label, bool? value, int count) => ChoiceChip(
-              label: Text('$label ($count)'),
-              selected: _members == value,
-              onSelected: (_) => setState(() => _members = value),
-            );
-        final search = TextField(
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search_rounded, size: 20),
-            hintText: 'Search name, phone, email or code',
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(vertical: 10),
-          ),
-          onChanged: (v) => setState(() => _search = v.trim().toLowerCase()),
-        );
-        final filters = Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            filter('Everyone', null, r.people),
-            filter('Members', true, r.members),
-            filter('Non-members', false, r.nonMembers),
+        final finder = PosFinder(
+          search: _find,
+          hint: 'Name, phone, email or code',
+          onSearch: () => setState(() {}),
+          tabs: [
+            for (final (value, label, count) in [(null, 'Everyone', r.people), (true, 'Members', r.members), (false, 'Non-members', r.nonMembers)])
+              PosCategoryTab(label: label, count: count, selected: _members == value, onTap: () => setState(() => _members = value)),
           ],
         );
         // Each number is the summary to date; a tap shows all that's behind it.
@@ -582,16 +571,11 @@ class _RegisteredToDateState extends ConsumerState<_RegisteredToDate> {
               ],
             ),
             SectionTitle('People (${r.people})'),
-            LayoutBuilder(
-              builder: (context, constraints) => constraints.maxWidth < 640
-                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [search, const SizedBox(height: 10), filters])
-                  : Row(children: [SizedBox(width: 340, child: search), const SizedBox(width: 14), Expanded(child: filters)]),
-            ),
+            finder,
             const SizedBox(height: 12),
             DataGrid<ClassRegistrant>(
               rows: people,
               noun: 'people',
-              pageSizes: const [25, 50, 100],
               columns: [
                 GridColumn(
                   key: 'name',
@@ -655,9 +639,10 @@ class _RegisteredToDateState extends ConsumerState<_RegisteredToDate> {
                     width: 140,
                     cell: (context, p) => p.isMember
                         ? const SizedBox.shrink()
-                        : GridOpenButton(
-                            label: 'Register',
-                            icon: Icons.person_add_alt_1_outlined,
+                        : OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 12)),
+                            icon: const Icon(Icons.person_add_alt_1_outlined, size: 16),
+                            label: const Text('Register'),
                             onPressed: () => context.go(GymRoutes.registerEnquiryFor(venueId, name: p.name, phone: p.phone ?? '')),
                           ),
                   ),
@@ -695,7 +680,6 @@ class _TimetableTable extends StatelessWidget {
     return DataGrid<GymClass>(
       rows: rows,
       noun: 'classes',
-      pageSizes: const [25, 50, 100],
       rowLabel: (c) => 'Open ${c.name}',
       dimmed: (c) => !c.isActive,
       onRowTap: onEdit,

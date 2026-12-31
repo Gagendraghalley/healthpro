@@ -77,7 +77,7 @@ Set "kind":
   packages: Memberships & packages. Add packages and set their prices; turn one off to stop selling it.
   income: Payments & income. Every payment, month by month and by method.
   reports: Reports & analytics. New members, visits by day and hour, renewal rate, package mix and revenue.
-  staff: Staff. Add staff by email and choose their role.
+  staff: App access. Add staff by email and choose their role.
   roles: Roles & permissions. Choose what each role may do at the gym.
   settings: Gym settings. The gym's name, place, phone and how members pay.
 - "other" for anything else. Set "answer" to one short friendly sentence: you answer questions about the gym and how to use Health Pro.

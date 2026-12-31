@@ -4,6 +4,7 @@ import '../theme/brand.dart';
 import 'app_dialog.dart';
 import 'dashboard_kit.dart';
 import 'motion.dart';
+import 'paging.dart';
 
 /// What's behind a summary card, in a dialog: the card shows the figure, a
 /// tap opens all of it. These are its parts: the frame ([DetailsDialog]), a
@@ -403,14 +404,31 @@ class DetailLine extends StatelessWidget {
 }
 
 /// Rows in one bordered box, a line between each.
-class DetailRows extends StatelessWidget {
+class DetailRows extends StatefulWidget {
   final List<Widget> rows;
 
   const DetailRows(this.rows, {super.key});
 
   @override
+  State<DetailRows> createState() => _DetailRowsState();
+}
+
+/// Ten at a time, as every long list.
+class _DetailRowsState extends State<DetailRows> {
+  static final _size = listPageSizes.first;
+  int _page = 0;
+
+  @override
+  void didUpdateWidget(DetailRows oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _page = pageAfterChange(_page, _size, oldWidget.rows.length, widget.rows.length);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(14);
+    final all = widget.rows;
+    final rows = all.skip(_page * _size).take(_size).toList();
     return Container(
       decoration: BoxDecoration(borderRadius: radius, border: Border.all(color: context.brand.glassBorder)),
       child: ClipRRect(
@@ -422,6 +440,10 @@ class DetailRows extends StatelessWidget {
               for (var i = 0; i < rows.length; i++) ...[
                 if (i > 0) const Divider(height: 1),
                 rows[i],
+              ],
+              if (all.length > _size) ...[
+                const Divider(height: 1),
+                ListPager(page: _page, pageSize: _size, total: all.length, onPage: (p) => setState(() => _page = p)),
               ],
             ],
           ),

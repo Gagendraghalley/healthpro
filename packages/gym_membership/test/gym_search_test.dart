@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_membership/gym_membership.dart';
 import 'package:gym_membership/src/data/classes.dart';
 import 'package:gym_membership/src/data/follow_ups.dart';
-import 'package:gym_membership/src/data/suppliers.dart';
 import 'package:gym_membership/src/data/joining.dart';
 import 'package:gym_membership/src/data/money.dart';
 import 'package:gym_membership/src/data/online_payments.dart';
@@ -81,7 +80,6 @@ Future<List<SearchHit>> _search(List<MyVenue> gyms, _Repo repo, String query,
           GymOffer(id: 'o-$id', venueId: id, name: 'Pema festival', kind: OfferKind.percent, value: 10),
         ]),
     gymExpensesProvider.overrideWith((ref, id) async => const []),
-    connectedSuppliersProvider.overrideWith((ref) async => const []),
     venueStaffProvider.overrideWith((ref, id) async => const []),
     currentUserIdProvider.overrideWithValue('u1'),
     myAccessProvider.overrideWith((ref) async => const PlatformAccess(isSuperAdmin: false, isActive: true, permissions: {})),

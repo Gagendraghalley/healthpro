@@ -167,6 +167,7 @@ class _PlatformShellState extends ConsumerState<PlatformShell> with SingleTicker
       openMenu: beside ? null : () => _scaffold.currentState?.openDrawer(),
       openSearch: _openSearch,
       service: active,
+      location: location,
       // Each page fades up into place, quick enough not to wait for,
       // and builds itself up: its cards step in one after another.
       child: FadeSlideIn(key: ValueKey(location), offset: 14, duration: Motion.page, child: PageReveal(child: widget.child)),

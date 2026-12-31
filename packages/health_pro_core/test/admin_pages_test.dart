@@ -22,7 +22,7 @@ const permissions = [
   AppPermission(key: 'users.manage', scope: 'platform', name: 'Users', description: 'Make accounts, give roles', sortOrder: 10),
   AppPermission(key: 'masters.manage', scope: 'platform', name: 'Master data', description: 'Dzongkhags, gewogs and villages', sortOrder: 30),
   AppPermission(key: 'venue.edit', scope: 'venue', name: 'Venue details', description: 'Change details and photos', sortOrder: 10),
-  AppPermission(key: 'venue.staff', scope: 'venue', name: 'Staff', sortOrder: 20),
+  AppPermission(key: 'venue.staff', scope: 'venue', name: 'App access', sortOrder: 20),
   AppPermission(key: 'gym.members', scope: 'venue', moduleKey: 'gym_membership', name: 'Members', sortOrder: 110),
   AppPermission(key: 'gym.check_in', scope: 'venue', moduleKey: 'gym_membership', name: 'Check-in', sortOrder: 130),
 ];

@@ -49,7 +49,7 @@ class _ReceiptDialogState extends ConsumerState<ReceiptDialog> {
   }
 
   Future<void> _markPaid(Receipt r) async {
-    final paid = await showSettleCreditDialog(context, paymentId: r.paymentId, amount: r.amount, who: r.memberName);
+    final paid = await showSettleCreditDialog(context, paymentId: r.paymentId, amount: r.amount, who: r.memberName, dueOn: r.dueOn);
     if (!paid || !mounted) return;
     ref.invalidate(gymReceiptProvider(r.paymentId));
     ref.invalidate(venuePaymentsProvider);

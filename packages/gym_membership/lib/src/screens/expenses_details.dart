@@ -111,7 +111,7 @@ class _ExpensesDetails extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final total = month.expenses;
-    // Assets whose cost is spread as depreciation aren't in the total; depreciation is, but no money paid it.
+    // Assets and stock bought aren't in the total; depreciation and what the goods sold cost are, but no money paid those.
     final counted = [for (final e in expenses) if (!e.spread) e];
     final spread = expenses.where((e) => e.spread).fold(0, (sum, e) => sum + e.amount);
     final categories = _totalsBy(counted, (e) => e.category, (e) => e.amount);
@@ -147,7 +147,7 @@ class _ExpensesDetails extends StatelessWidget {
         if (spread > 0)
           DetailNote(
               icon: Icons.trending_down_rounded,
-              text: '${formatNu(spread)} of assets bought is not in the total: it is counted month by month as depreciation.'),
+              text: '${formatNu(spread)} of assets and stock bought is not in the total: assets count month by month as depreciation, stock when it is sold or used.'),
         if (expenses.isEmpty)
           DetailEmpty('Nothing spent in ${formatMonth(month.month)}.')
         else ...[
@@ -159,7 +159,11 @@ class _ExpensesDetails extends StatelessWidget {
                   DetailShare(
                       icon: _iconOf(category),
                       label: category.label,
-                      note: category == ExpenseCategory.depreciation ? 'What the assets lost in value' : _plural(count, 'expense'),
+                      note: switch (category) {
+                        ExpenseCategory.depreciation => 'What the assets lost in value',
+                        ExpenseCategory.goods => 'What the stock sold, used or lost cost',
+                        _ => _plural(count, 'expense'),
+                      },
                       value: formatNu(amount),
                       share: DetailShare.of(amount, total),
                       color: brand.danger),
@@ -188,6 +192,117 @@ class _ExpensesDetails extends StatelessWidget {
       ],
     );
   }
+}
+
+/// An expense kept in step where it came from, shown and not changed: what it
+/// is in plain words, its figures, and what it is made of (each asset of a
+/// depreciation, each item of the cost of goods).
+class _KeptDetails extends StatelessWidget {
+  final GymExpense expense;
+
+  /// Prints its voucher; only for one that moved money.
+  final Widget voucher;
+
+  const _KeptDetails({required this.expense, required this.voucher});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final e = expense;
+    final parts = e.assets.isNotEmpty ? e.assets.length : e.goods.length;
+    final assets = [...e.assets]..sort((a, b) => b.amount.compareTo(a.amount));
+    final goods = [...e.goods]..sort((a, b) => b.amount.compareTo(a.amount));
+    return DetailsDialog(
+      icon: _iconOf(e.category),
+      color: brand.accent,
+      title: e.category.label,
+      subtitle: e.isMoney ? '${e.source!.label} · ${formatDate(e.spentOn)}' : '${e.source!.label} · ${formatMonth(e.spentOn)}',
+      actions: [if (e.isMoney) voucher, FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Close'))],
+      children: [
+        if (e.isMoney) ...[
+          DetailFacts([(formatNu(e.amount), 'Amount'), (formatDate(e.spentOn), 'Day it was spent')]),
+          const SizedBox(height: 12),
+          DetailBox([
+            DetailLine('Paid with', e.methodText),
+            if (e.voucherNo != null) DetailLine('Voucher', receiptNumber(e.voucherNo!)),
+            if (e.paidTo != null) DetailLine('Paid to', e.paidTo!),
+            if (e.note != null) DetailLine('Note', e.note!),
+          ]),
+        ] else
+          DetailFacts([
+            (formatNu(e.amount), e.assets.isNotEmpty ? 'Value lost in the month' : 'What the stock had cost'),
+            ('$parts', e.assets.isNotEmpty ? (parts == 1 ? 'Asset' : 'Assets') : (parts == 1 ? 'Stock line' : 'Stock lines')),
+            (formatNu(0), 'Money paid out'),
+          ]),
+        const SizedBox(height: 12),
+        if (e.assets.isNotEmpty) ...[
+          const _Explain('Equipment loses value as it gets older. Each month a small part of what it cost is counted as an expense: '
+              'its cost × its % a year ÷ 12. To change a %, open Office → Asset register.'),
+          const DetailHeading('Value lost by each asset', trailing: 'Largest first'),
+          DetailRows([
+            for (final a in assets)
+              DetailRow(
+                title: a.quantity > 1 ? '${a.asset} × ${a.quantity}' : a.asset,
+                subtitle: a.gone ? 'Lost or written off: all that was left of its value' : 'Loses ${percentText(a.rate)} of its cost a year',
+                value: formatNu(a.amount),
+              ),
+          ]),
+        ] else if (e.goods.isNotEmpty) ...[
+          _Explain(e.source!.keptBy!),
+          const DetailHeading('What each item had cost', trailing: 'Largest first'),
+          DetailRows([for (final g in goods) DetailRow(title: g.text, value: _signedNu(g.amount))]),
+        ] else
+          _Explain(e.source!.keptBy!, icon: Icons.lock_outline_rounded),
+        if (parts > 1) ...[
+          const SizedBox(height: 12),
+          DetailBox([DetailLine('Total', _signedNu(e.amount), bold: true, total: true)]),
+        ],
+      ],
+    );
+  }
+}
+
+/// How Expenses & profit counts, in plain words.
+class _HowItIsCounted extends StatelessWidget {
+  const _HowItIsCounted();
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    Widget part(IconData icon, String title, String text) => Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: 20, color: brand.readable(brand.accent)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: brand.ink)),
+                const SizedBox(height: 2),
+                Text(text, style: TextStyle(color: brand.muted, fontSize: 13.5, height: 1.4)),
+              ]),
+            ),
+          ]),
+        );
+    return DetailsDialog(
+      icon: Icons.help_outline_rounded,
+      color: brand.accent,
+      title: 'How it is counted',
+      subtitle: 'Expenses & profit',
+      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+      children: [
+        part(Icons.calculate_outlined, 'Profit or loss', 'Payments in less expenses. When more was spent than came in, it is a loss.'),
+        part(Icons.build_outlined, ExpenseKind.direct.label, 'What it takes to give the service: ${_namesOf(ExpenseKind.direct)}.'),
+        part(Icons.home_work_outlined, ExpenseKind.indirect.label, 'What it takes to stay open: ${_namesOf(ExpenseKind.indirect)}.'),
+        part(Icons.trending_down_rounded, 'Assets and depreciation',
+            'An asset with a depreciation rate is not one big expense when it is bought. A part of its cost is counted each month, as it loses value.'),
+        part(Icons.shopping_basket_outlined, 'Stock', 'Counted when it is sold or used, not when it is bought.'),
+        part(Icons.sync_rounded, 'Added by itself',
+            'Salaries paid in Payroll, bank charges, assets and stock bought, and the Health Pro plan. Add everything else with Add expense.'),
+      ],
+    );
+  }
+
+  static String _namesOf(ExpenseKind kind) => [for (final c in ExpenseCategory.values) if (c.kind == kind) c.label.toLowerCase()].join(', ');
 }
 
 /// A month's profit (or loss): how it adds up, payments in less expenses, and

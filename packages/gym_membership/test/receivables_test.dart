@@ -39,11 +39,18 @@ void main() {
           size: size, with_: [...overrides(), gymReceivablesProvider.overrideWith((ref, id) async => entries)]);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('All clients (2)'), findsOneWidget);
-      await tester.tap(find.text('Settled (1)'));
+      expect(find.byWidgetPredicate((w) => w is PosCategoryTab && w.label == 'All clients' && w.count == 2), findsOneWidget);
+      final tabs = find.ancestor(of: find.byType(PosCategoryTab).first, matching: find.byType(Scrollable)).first;
+      final settled = find.byWidgetPredicate((w) => w is PosCategoryTab && w.label == 'Settled' && w.count == 1);
+      if (size.width < 600) await tester.scrollUntilVisible(settled, 80, scrollable: tabs);
+      await tester.pumpAndSettle();
+      await tester.tap(settled);
       await tester.pumpAndSettle();
       expect(find.text('Dorji'), findsNothing);
-      await tester.tap(find.text('Owing (1)'));
+      final owing = find.byWidgetPredicate((w) => w is PosCategoryTab && w.label == 'Owing' && w.count == 1);
+      if (size.width < 600) await tester.scrollUntilVisible(owing, -80, scrollable: tabs);
+      await tester.pumpAndSettle();
+      await tester.tap(owing);
       await tester.pumpAndSettle();
       expect(find.text('Pelbu'), findsNothing);
       await tester.tap(find.text('Dorji'));
@@ -74,7 +81,7 @@ void main() {
         gymPayablesProvider.overrideWith((ref, id) async => [owedOut]),
       ]);
       await tester.pumpAndSettle();
-      expect(find.text('All suppliers (1)'), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is PosCategoryTab && w.label == 'All suppliers' && w.count == 1), findsOneWidget);
       await tester.ensureVisible(find.text('Druk Sports'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Druk Sports'));
@@ -90,10 +97,27 @@ void main() {
         await tester.tap(find.byTooltip('Mark as paid'));
       }
       await tester.pumpAndSettle();
-      expect(find.textContaining('You pay Druk Sports the Nu. 5,000'), findsOneWidget);
+      expect(find.text('You owe Druk Sports Nu. 5,000.'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  test('a credit paid bit by bit: a line for each part, which add up', () {
+    Map<String, dynamic> line(String id, int amount, int total, Map<String, dynamic> more) => {
+          'payment_id': id, 'venue_id': 'g1', 'branch': 'Peak', 'module_key': 'gym_membership', 'client_key': 'm1', 'name': 'Deki',
+          'what': 'Monthly', 'receipt_no': 7, 'sold_at': '2026-12-01T00:00:00Z', 'amount': amount, 'total': total, 'full_price': 2000,
+          'whole_total': 2000, 'credit_total': 1500, ...more,
+        };
+    final rest = CreditEntry.fromJson(line('p1', 800, 1300, {
+      'paid_since': [{'method': 'cash', 'amount': 700, 'paid_at': '2026-12-20T03:00:00Z', 'reference': null, 'receipt_no': 9}],
+    }));
+    final part = CreditEntry.fromJson(line('p2', 700, 700, {'part_of': 'p1', 'paid_at': '2026-12-20T03:00:00Z', 'paid_method': 'cash'}));
+    final client = clientCredits([rest, part]).single;
+    expect((client.bought, client.paidThen, client.total, client.owed), (2000, 500, 1500, 800));
+    expect((rest.discount, rest.sinceText), (0, 'Nu. 700 of Nu. 1,500 on credit paid before: Nu. 700 on 20 Dec 2026 by Cash'));
+    expect((part.isPart, part.sinceText), (true, 'Part of Nu. 1,500 on credit'));
+    expect(creditVoucher('Peak', part, CreditSide.receivable).details, contains(('Out of', 'Nu. 2,000')));
   });
 
   test('vouchers: payable, payment, receivable and receipt', () {
@@ -138,7 +162,7 @@ void main() {
       await show(tester, ReceivablesScreen(key: UniqueKey(), venueId: 'g1'),
           size: size, with_: [...overrides(), gymReceivablesProvider.overrideWith((ref, id) async => [...entries, full])]);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('OVERDUE'));
+      await tester.tap(find.descendant(of: find.byType(PosStat), matching: find.text('Overdue')));
       await tester.pumpAndSettle();
       expect(find.text('HOW LATE IT IS'), findsOneWidget);
       expect(find.text('1 to 7 days late', findRichText: true), findsNothing); // its count follows on the same line
@@ -147,7 +171,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Every credit'));
       await tester.pumpAndSettle();
-      expect(find.text('All credits (4)'), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is PosCategoryTab && w.label == 'All credits' && w.count == 4), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, 'friday');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Deki Wangmo'));
@@ -189,7 +213,7 @@ void main() {
         expect(find.text('Dorji'), findsNWidgets(separate ? 2 : 1));
         expect(find.text('Nu. 290 outstanding'), separate ? findsOneWidget : findsNothing);
         if (separate) {
-          await tester.tap(find.widgetWithText(ChoiceChip, 'BNB'));
+          await tester.tap(find.widgetWithText(PosCategoryTab, 'BNB'));
           await tester.pumpAndSettle();
           expect(find.text('Dorji'), findsOneWidget);
           await tester.tap(find.text('Dorji'));

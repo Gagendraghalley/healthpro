@@ -107,6 +107,7 @@ select public.register_venue('{"type":"gym","name":"Zhemgang Gym","dzongkhag":"Z
 select t.as_user('00000000-0000-0000-0000-0000000001a0');
 select public.review_venue(:'gym', true);
 select public.save_role(null, 'venue', 'Cashier', 'Takes payments only', true, array['gym.payments']) as cashier \gset
+select t.eq((select p.name from public.permissions p where p.key = 'venue.staff'), 'App access'::text, 'the right is named as its page');
 select public.save_role(null, 'venue', 'Supervisor', null, true, array['venue.staff', 'gym.members']) as supervisor \gset
 select public.save_role(null, 'venue', 'Viewer', null, true, array['gym.members']) as viewer \gset
 select t.eq((select count(*) from public.role_permissions rp join public.roles r on r.id = rp.role_id where r.key = 'owner')::int,

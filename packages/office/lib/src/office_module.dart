@@ -6,10 +6,14 @@ import 'package:health_pro_core/health_pro_core.dart';
 import 'data/office_models.dart';
 import 'office_permissions.dart';
 import 'office_routes.dart';
+import 'screens/accounts_screens.dart';
 import 'screens/asset_screens.dart';
 import 'screens/bank_screens.dart';
+import 'screens/cash_screens.dart';
 import 'screens/payroll_screen.dart';
+import 'screens/purchase_screens.dart';
 import 'screens/staff_screens.dart';
+import 'screens/stock_screens.dart';
 import 'shell/office_navigation.dart';
 
 /// Office: every organisation's back office, whatever its type. Its bank
@@ -29,7 +33,7 @@ class OfficeModule extends HealthProModule {
   String get name => 'Office';
 
   @override
-  String get description => 'Bank book, assets, staff attendance and payroll, for the owner.';
+  String get description => 'Bank and cash books, accounts, stock, assets, staff attendance and payroll, for the owner.';
 
   @override
   IconData get icon => Icons.business_center_rounded;
@@ -47,7 +51,25 @@ class OfficeModule extends HealthProModule {
           path: OfficeRoutes.bankBook,
           builder: (_, s) => BankBookScreen(venueId: s.pathParameters['id']!, accountId: s.pathParameters['accountId']!),
         ),
+        GoRoute(
+          path: OfficeRoutes.reconcile,
+          builder: (_, s) => ReconcileScreen(venueId: s.pathParameters['id']!, accountId: s.uri.queryParameters['account']),
+        ),
+        GoRoute(path: OfficeRoutes.cash, builder: (_, s) => CashBookScreen(venueId: s.pathParameters['id']!)),
+        GoRoute(path: OfficeRoutes.accounts, builder: (_, s) => AccountsScreen(venueId: s.pathParameters['id']!)),
+        GoRoute(
+          path: OfficeRoutes.stock,
+          builder: (_, s) => StockScreen(venueId: s.pathParameters['id']!, add: s.uri.queryParameters['new'] == '1'),
+        ),
+        GoRoute(
+          path: OfficeRoutes.goodsStock,
+          builder: (_, s) => StockScreen(venueId: s.pathParameters['id']!, add: s.uri.queryParameters['new'] == '1', goods: true),
+        ),
         GoRoute(path: OfficeRoutes.assetReports, builder: (_, s) => AssetReportsScreen(venueId: s.pathParameters['id']!)),
+        GoRoute(
+          path: OfficeRoutes.purchases,
+          builder: (_, s) => PurchasesScreen(venueId: s.pathParameters['id']!, add: s.uri.queryParameters['new'] == '1'),
+        ),
         GoRoute(
           path: OfficeRoutes.assets,
           builder: (_, s) => AssetsScreen(venueId: s.pathParameters['id']!, add: s.uri.queryParameters['new'] == '1'),
@@ -79,6 +101,27 @@ class OfficeModule extends HealthProModule {
             icon: Icons.account_balance_outlined,
             route: OfficeRoutes.bankFor(venue.id),
           ),
+        if (access.can(OfficePermission.bank))
+          ModuleMenuItem(
+            title: 'Bank reconciliation',
+            subtitle: 'The bank\'s statement beside your book, and what differs',
+            icon: Icons.fact_check_outlined,
+            route: OfficeRoutes.reconcileFor(venue.id),
+          ),
+        if (access.can(OfficePermission.bank))
+          ModuleMenuItem(
+            title: 'Cash book',
+            subtitle: 'The cash of each branch, in, out and left',
+            icon: Icons.payments_outlined,
+            route: OfficeRoutes.cashFor(venue.id),
+          ),
+        if (access.can(OfficePermission.accounts))
+          ModuleMenuItem(
+            title: 'Accounts',
+            subtitle: 'Profit & loss, balance sheet, trial balance and journal',
+            icon: Icons.balance_outlined,
+            route: OfficeRoutes.accountsFor(venue.id),
+          ),
         if (access.can(OfficePermission.attendance))
           ModuleMenuItem(
             title: 'Staff attendance',
@@ -99,6 +142,20 @@ class OfficeModule extends HealthProModule {
             subtitle: 'Equipment and its maintenance, damage and loss',
             icon: Icons.inventory_2_outlined,
             route: OfficeRoutes.assetsFor(venue.id),
+          ),
+        if (access.can(OfficePermission.assets))
+          ModuleMenuItem(
+            title: 'Purchases',
+            subtitle: 'Orders to suppliers, their invoices, what was received and sent back',
+            icon: Icons.local_shipping_outlined,
+            route: OfficeRoutes.purchasesFor(venue.id),
+          ),
+        if (access.can(OfficePermission.assets))
+          ModuleMenuItem(
+            title: 'Supplies stock',
+            subtitle: 'What each branch has left of what it uses up',
+            icon: Icons.inventory_outlined,
+            route: OfficeRoutes.stockFor(venue.id),
           ),
       ];
 }

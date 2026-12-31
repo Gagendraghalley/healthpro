@@ -12,11 +12,30 @@ abstract final class OfficeRoutes {
   /// One account's book.
   static const bankBook = '/office/:id/bank/:accountId';
 
+  /// The bank's statement beside an account's book (?account=).
+  static const reconcile = '/office/:id/reconciliation';
+
+  /// Every branch's cash.
+  static const cash = '/office/:id/cash';
+
+  /// Profit & loss, balance sheet, trial balance and the journal.
+  static const accounts = '/office/:id/accounts';
+
   /// The asset register.
   static const assets = '/office/:id/assets';
 
   /// Maintenance, damage and loss over a period.
   static const assetReports = '/office/:id/assets/reports';
+
+  /// Buying from suppliers: orders, invoices, received vouchers and returns.
+  static const purchases = '/office/:id/assets/purchases';
+
+  /// Each branch's stock of what it uses up.
+  static const stock = '/office/:id/assets/stock';
+
+  /// A branch's stock of what it sells: a page of Sales & counter's menu
+  /// (SalesRoutes.stock), kept here with the rest of the stock.
+  static const goodsStock = '/sales/:id/stock';
 
   /// Everyone who works here.
   static const staff = '/office/:id/staff';
@@ -30,8 +49,14 @@ abstract final class OfficeRoutes {
   static String homeFor(String id) => '/office/$id';
   static String bankFor(String id) => '/office/$id/bank';
   static String bankBookFor(String id, String accountId) => '/office/$id/bank/$accountId';
+  static String reconcileFor(String id, {String? accountId}) => '/office/$id/reconciliation${accountId == null ? '' : '?account=$accountId'}';
+  static String cashFor(String id) => '/office/$id/cash';
+  static String accountsFor(String id) => '/office/$id/accounts';
+  static String stockFor(String id, {bool add = false}) => add ? '/office/$id/assets/stock?new=1' : '/office/$id/assets/stock';
+  static String goodsStockFor(String id) => '/sales/$id/stock';
   static String assetsFor(String id, {bool add = false}) => add ? '/office/$id/assets?new=1' : '/office/$id/assets';
   static String assetReportsFor(String id) => '/office/$id/assets/reports';
+  static String purchasesFor(String id, {bool add = false}) => add ? '/office/$id/assets/purchases?new=1' : '/office/$id/assets/purchases';
   static String staffFor(String id, {bool add = false}) => add ? '/office/$id/staff?new=1' : '/office/$id/staff';
   static String attendanceFor(String id) => '/office/$id/attendance';
   static String payrollFor(String id) => '/office/$id/payroll';

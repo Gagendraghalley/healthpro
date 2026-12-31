@@ -103,13 +103,6 @@ reset role;
 select t.eq((select concat_ws('|', coalesce(color, '-'), coalesce(photo, '-'), show_when_empty) from public.venue_types
              where key = 'yoga_studio'), '-|-|t', 'none given: no colour, no photo, shown while empty');
 
--- Inventory is out of the app; its permission is now Suppliers, still the owner's and manager's.
-reset role;
-select t.eq((select name from public.permissions where key = 'gym.inventory'), 'Suppliers', 'the permission reads Suppliers');
-select t.eq((select count(*) from public.role_permissions rp join public.roles r on r.id = rp.role_id
-             where rp.permission_key = 'gym.inventory' and r.key in ('owner', 'manager'))::int > 0, true,
-            'owners and managers keep it');
-
 -- Test services (20261128000002), run again now there's a super admin: 39 places, every type, plainly a test.
 reset role;
 \ir ../../supabase/migrations/20261128000002_test_services.sql

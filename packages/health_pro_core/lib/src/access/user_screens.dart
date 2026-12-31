@@ -17,6 +17,7 @@ import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
+import '../widgets/pos_list.dart';
 import '../widgets/person_avatar.dart';
 import '../widgets/responsive.dart';
 import '../widgets/searchable_dropdown.dart';
@@ -149,12 +150,10 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Wrap(
-                        spacing: 8,
                         runSpacing: 8,
                         children: [
                           for (final f in UserFilter.values)
-                            ChoiceChip(
-                                label: Text(f.label), selected: _filter == f, onSelected: (_) => setState(() => _filter = f)),
+                            PosCategoryTab(label: f.label, selected: _filter == f, onTap: () => setState(() => _filter = f)),
                         ],
                       ),
                     ),

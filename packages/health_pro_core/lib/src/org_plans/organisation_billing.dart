@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../supabase/supabase_provider.dart';
 import '../utils/bhutan_time.dart';
+import '../utils/every_row.dart';
 import '../utils/formatters.dart';
 import 'organisation_plans.dart';
 import 'subscription_income.dart';
@@ -493,7 +494,7 @@ class OrganisationBillingRepository {
 
   /// Every invoice, voided ones too, newest first ('revenue.view').
   Future<List<SubscriptionInvoice>> invoices() async {
-    final rows = await _client.from('subscription_invoices').select().order('invoice_no', ascending: false);
+    final rows = await everyRow((from, to) => _client.from('subscription_invoices').select().order('invoice_no', ascending: false).range(from, to));
     return rows.map(SubscriptionInvoice.fromJson).toList();
   }
 

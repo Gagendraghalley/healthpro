@@ -64,7 +64,7 @@ class _Console extends ConsumerStatefulWidget {
 
 class _ConsoleState extends ConsumerState<_Console> {
   DeskList _list = DeskList.expiring;
-  String _query = '';
+  final _find = TextEditingController();
 
   String get _id => widget.access.venue.id;
 
@@ -75,6 +75,12 @@ class _ConsoleState extends ConsumerState<_Console> {
         from: bhutanMidnightUtc(DateTime(today.year, today.month - 1, 1)),
         to: bhutanMidnightUtc(DateTime(today.year, today.month, today.day + 1)),
       );
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
 
   Future<void> _refresh() async {
     refreshGym(ref, _id);
@@ -255,7 +261,7 @@ class _ConsoleState extends ConsumerState<_Console> {
     // A new service's checklist is its to-do; "all caught up" waits until then.
     final todoCard = todos.isEmpty && setup != null
         ? null
-        : _TodoCard(todos: todos, columns: width >= 1100 ? 3 : (phone ? 1 : 2));
+        : _TodoCard(todos: todos, columns: phone ? 1 : (width < 1100 ? 2 : (todos.length != 4 ? 3 : (width >= 1300 ? 4 : 2))));
 
     // Each card and each figure on the band is the summary; a tap shows all
     // that's behind it.
@@ -327,41 +333,37 @@ class _ConsoleState extends ConsumerState<_Console> {
             columns: width >= 900 ? 4 : 2,
             spacing: phone ? 12 : 16,
             children: [
-              ConsoleKpi(
+              PosStat(
                 icon: Icons.groups_rounded,
-                color: BrandColors.green,
                 value: '${health.active}',
                 count: health.active,
-                label: 'Active members',
-                note: 'of ${health.total} registered',
+                label: 'Active',
+                note: 'Of ${health.total} registered',
                 onTap: openActive,
               ),
-              ConsoleKpi(
+              PosStat(
                 icon: Icons.qr_code_scanner_rounded,
-                color: BrandColors.blue,
                 value: '${dash.checkInsToday}',
                 count: dash.checkInsToday,
-                label: 'Check-ins today',
-                note: '$week in the last 7 days',
+                label: 'Check-ins',
+                note: 'Today, $week in 7 days',
                 trailing: week == 0 ? null : ConsoleSparkline(values: [for (final p in visits) p.amount], color: BrandColors.blue),
                 onTap: openCheckIns,
               ),
-              ConsoleKpi(
+              PosStat(
                 icon: Icons.person_add_alt_1_rounded,
-                color: BrandColors.orange,
                 value: '$joined',
                 count: joined,
-                label: 'Joined this month',
-                note: 'new members since ${formatShortDate(DateTime(today.year, today.month))}',
+                label: 'Joined',
+                note: 'Since ${formatShortDate(DateTime(today.year, today.month))}',
                 onTap: openJoined,
               ),
-              ConsoleKpi(
+              PosStat(
                 icon: Icons.alarm_rounded,
-                color: BrandColors.amber,
                 value: '${health.endingThisWeek}',
                 count: health.endingThisWeek,
-                label: 'Ending this week',
-                note: health.endingThisWeek == 0 ? 'Nothing ending soon' : 'Remind them to renew',
+                label: 'Ending',
+                note: 'In the next 7 days',
                 onTap: openEnding,
               ),
             ],
@@ -370,13 +372,13 @@ class _ConsoleState extends ConsumerState<_Console> {
     final desk = _MembersDesk(
       lists: lists,
       list: _list,
-      query: _query,
+      search: _find,
       today: today,
       venueId: _id,
       gymName: venue.name,
       remind: access.can(GymPermission.members),
       onList: (l) => setState(() => _list = l),
-      onQuery: (q) => setState(() => _query = q),
+      onSearch: () => setState(() {}),
     );
     // Birthdays this week, of members with a package now or lately.
     final birthdays = birthdaysWithin(registered ?? const [], today, 7,
@@ -543,7 +545,7 @@ class _SetupCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: ink.card,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: context.brand.accent.withValues(alpha: 0.35)),
         boxShadow: ink.shadow,
       ),
@@ -663,16 +665,9 @@ class _TodoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = ConsoleInk.of(context);
     final brand = context.brand;
-    final box = BoxDecoration(
-      color: ink.card,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: brand.glassBorder),
-      boxShadow: ink.shadow,
-    );
     if (todos.isEmpty) {
-      return Container(
+      return PosPanel(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        decoration: box,
         child: Row(
           children: [
             const ToneBadge(icon: Icons.done_all_rounded, color: BrandColors.green, size: 36),
@@ -692,29 +687,12 @@ class _TodoCard extends StatelessWidget {
       );
     }
     final across = columns.clamp(1, todos.length);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-      decoration: box,
+    return PosSection(
+      title: 'Needs your attention',
+      note: todos.length == 1 ? '1 thing to do' : '${todos.length} things to do',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const ToneBadge(icon: Icons.notifications_active_rounded, color: BrandColors.amber, size: 38),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Needs your attention', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink.heading)),
-                    Text(todos.length == 1 ? '1 thing to do' : '${todos.length} things to do',
-                        style: TextStyle(fontSize: 12.5, color: brand.muted)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
           // Rows as tall as their tallest, so the tiles line up.
           for (var row = 0; row < todos.length; row += across) ...[
             if (row > 0) const SizedBox(height: 10),
@@ -939,11 +917,11 @@ class _Band extends StatelessWidget {
             brand.pick(LightColors.logoNavy, BrandColors.slateNavy),
           ],
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: ConsoleInk.of(context).shadow,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(18),
         child: Stack(
           children: [
             Positioned(right: -70, top: -90, child: _Glow(size: 260, color: Colors.white.withValues(alpha: 0.06))),
@@ -1488,40 +1466,32 @@ class _DoorBand extends StatelessWidget {
 class _MembersDesk extends StatelessWidget {
   final Map<DeskList, List<DeskMember>> lists;
   final DeskList list;
-  final String query;
+  final TextEditingController search;
   final DateTime today;
   final String venueId;
   final String gymName;
   final bool remind;
   final ValueChanged<DeskList> onList;
-  final ValueChanged<String> onQuery;
+  final VoidCallback onSearch;
 
   const _MembersDesk({
     required this.lists,
     required this.list,
-    required this.query,
+    required this.search,
     required this.today,
     required this.venueId,
     required this.gymName,
     required this.remind,
     required this.onList,
-    required this.onQuery,
+    required this.onSearch,
   });
 
   static const _shown = 8;
 
-  static const _tones = {
-    DeskList.expiring: BrandColors.amber,
-    DeskList.expired: BrandColors.red,
-    DeskList.joined: BrandColors.blue,
-    DeskList.all: BrandColors.green,
-  };
-
   @override
   Widget build(BuildContext context) {
-    final ink = ConsoleInk.of(context);
     final brand = context.brand;
-    final q = query.trim().toLowerCase();
+    final q = search.text.trim().toLowerCase();
     final digits = q.replaceAll(RegExp(r'\D'), '');
     final found = [
       for (final m in lists[list]!)
@@ -1537,151 +1507,55 @@ class _MembersDesk extends StatelessWidget {
       DeskList.joined => 'Nobody has joined this month yet.',
       DeskList.all => 'No members yet. Register your first one at the front desk.',
     };
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-      decoration: BoxDecoration(
-        color: ink.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: brand.glassBorder),
-        boxShadow: ink.shadow,
-      ),
+    final line = Divider(height: 1, thickness: 1, color: brand.glassBorder);
+    return PosSection(
+      title: 'Members',
+      flush: true,
+      trailing: ConsoleLink(label: 'Open the register', onPressed: () => context.push(GymRoutes.membersFor(venueId))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              ToneBadge(icon: Icons.groups_rounded, color: BrandColors.blue, size: 38),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Members', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink.heading)),
-                    Text('${lists[DeskList.all]!.length} registered', style: TextStyle(fontSize: 12.5, color: brand.muted)),
-                  ],
-                ),
-              ),
-              ConsoleLink(label: 'Open the register', onPressed: () => context.push(GymRoutes.membersFor(venueId))),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+            child: PosFinder(
+              search: search,
+              hint: 'Name, phone or code',
+              onSearch: onSearch,
+              tabs: [
                 for (final l in DeskList.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _ListTab(
-                      label: l.label,
-                      count: lists[l]!.length,
-                      tone: _tones[l]!,
-                      selected: l == list,
-                      onTap: () => onList(l),
-                    ),
-                  ),
+                  PosCategoryTab(label: l.label, count: lists[l]!.length, selected: l == list, onTap: () => onList(l)),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search_rounded),
-              hintText: 'Find by name, phone or member code',
-              isDense: true,
-            ),
-            onChanged: onQuery,
-          ),
-          const SizedBox(height: 6),
+          line,
           AnimatedSwitcher(
             duration: Motion.of(context, Motion.hover),
             child: found.isEmpty
                 ? Padding(
                     key: ValueKey('empty-$list'),
-                    padding: const EdgeInsets.symmetric(vertical: 26),
-                    child: Text(q.isEmpty ? empty : 'Nobody here matches "${query.trim()}".',
+                    padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 18),
+                    child: Text(q.isEmpty ? empty : 'Nobody here matches "${search.text.trim()}".',
                         textAlign: TextAlign.center, style: TextStyle(color: brand.muted)),
                   )
                 : Column(
                     key: ValueKey('$list-$q'),
                     children: [
                       for (final (i, m) in found.take(_shown).indexed) ...[
-                        if (i > 0) Divider(height: 1, color: brand.glassBorder),
+                        if (i > 0) line,
                         _DeskRow(member: m, list: list, today: today, venueId: venueId, gymName: gymName, remind: remind),
                       ],
                     ],
                   ),
           ),
-          if (found.length > _shown)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => context.push(GymRoutes.membersFor(venueId)),
-                child: Text('${found.length - _shown} more in the register'),
-              ),
+          if (found.length > _shown) ...[
+            line,
+            TextButton(
+              onPressed: () => context.push(GymRoutes.membersFor(venueId)),
+              child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6), child: Text('${found.length - _shown} more in the register')),
             ),
+          ],
         ],
-      ),
-    );
-  }
-}
-
-/// A list's tab: its name and how many, tinted when chosen.
-class _ListTab extends StatelessWidget {
-  final String label;
-  final int count;
-  final Color tone;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _ListTab({required this.label, required this.count, required this.tone, required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final brand = context.brand;
-    final color = themeTone(context, tone);
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(22),
-          child: AnimatedContainer(
-            duration: Motion.of(context, Motion.hover),
-            curve: Motion.ease,
-            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-            decoration: BoxDecoration(
-              color: selected ? color.withValues(alpha: 0.14) : Colors.transparent,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: selected ? color.withValues(alpha: 0.6) : brand.glassBorder),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label,
-                    style: TextStyle(
-                        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                        color: selected ? brand.readable(color) : ConsoleInk.of(context).body)),
-                const SizedBox(width: 8),
-                Container(
-                  constraints: const BoxConstraints(minWidth: 24),
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: selected ? color : brand.muted.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '$count',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: selected ? Colors.white : brand.muted),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -1761,16 +1635,17 @@ class _DeskRow extends StatelessWidget {
         if (inDialog) Navigator.pop(context);
         router.push(GymRoutes.memberFor(venueId, m.id));
       },
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: inDialog ? BorderRadius.circular(12) : null,
+      hoverColor: brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+        padding: EdgeInsets.symmetric(vertical: 10, horizontal: inDialog ? 2 : 18),
         child: LayoutBuilder(builder: (context, c) {
           final narrow = c.maxWidth < 460;
           final who = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(m.name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: ink.heading)),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: ink.heading)),
               Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: brand.muted)),
               if (narrow) ...[const SizedBox(height: 6), chip],
             ],
@@ -1782,7 +1657,7 @@ class _DeskRow extends StatelessWidget {
               Expanded(child: who),
               if (!narrow) ...[const SizedBox(width: 8), chip],
               if (reminder != null) ...[const SizedBox(width: 4), reminder],
-              if (!narrow) Icon(Icons.chevron_right_rounded, color: brand.muted),
+              if (!narrow) Icon(Icons.chevron_right_rounded, size: 18, color: brand.muted),
             ],
           );
         }),
@@ -1812,8 +1687,7 @@ class _HealthCard extends StatelessWidget {
       (brand.muted, 'No package', health.noPackage, null),
     ];
     final total = health.total;
-    return ConsoleCard(
-      icon: Icons.monitor_heart_outlined,
+    return PosSection(
       title: 'Membership health',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1840,7 +1714,8 @@ class _HealthCard extends StatelessWidget {
               height: 12,
               child: total == 0
                   ? ColoredBox(color: brand.muted.withValues(alpha: 0.15))
-                  : Row(children: [
+                  // Stretched: a colour alone has no height of its own.
+                  : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       for (final (color, _, n, _) in parts)
                         if (n > 0) Expanded(flex: n, child: ColoredBox(color: color)),
                     ]),
@@ -1884,9 +1759,8 @@ class _PackagesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final sold = packages.fold<int>(0, (n, p) => n + p.sold);
     final taken = packages.fold<int>(0, (n, p) => n + p.amount);
-    return ConsoleCard(
-      icon: Icons.sell_outlined,
-      title: 'Packages sold this month',
+    return PosSection(
+      title: 'Packages sold',
       trailing: canPlans ? ConsoleLink(label: 'Packages', onPressed: () => context.push(GymRoutes.plansFor(venueId))) : null,
       child: packages.isEmpty
           ? const Padding(
@@ -1894,7 +1768,10 @@ class _PackagesCard extends StatelessWidget {
               child: EmptyNote(icon: Icons.sell_outlined, art: Art3D.tickets, message: 'No package sold yet this month.'),
             )
           : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text('$sold this month', style: TextStyle(fontSize: 13, color: context.brand.muted)),
+                const SizedBox(height: 10),
                 for (final (i, p) in packages.take(5).indexed)
                   ConsoleShareRow(
                     color: chartColor(context, i),
@@ -1923,8 +1800,7 @@ class _DoorCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final points = visitSeries(checkIns, today, RevenueRange.week);
     final week = points.fold<int>(0, (s, p) => s + p.amount);
-    return ConsoleCard(
-      icon: Icons.login_rounded,
+    return PosSection(
       title: 'At the door',
       trailing: canCheckIn ? ConsoleLink(label: 'Scan a card', onPressed: () => context.push(GymRoutes.checkInFor(venueId))) : null,
       child: Column(
@@ -1961,13 +1837,13 @@ class _LatestSales extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = ConsoleInk.of(context);
     final brand = context.brand;
-    return ConsoleCard(
-      icon: Icons.receipt_long_rounded,
+    return PosSection(
       title: 'Latest sales',
+      flush: true,
       trailing: ConsoleLink(label: 'Payments & income', onPressed: onIncome),
       child: payments.isEmpty
           ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
+              padding: EdgeInsets.all(18),
               child: EmptyNote(
                 icon: Icons.receipt_long_outlined,
                 art: Art3D.receipt,
@@ -1976,9 +1852,10 @@ class _LatestSales extends StatelessWidget {
             )
           : Column(
               children: [
-                for (final p in payments.take(7))
+                for (final (i, p) in payments.take(7).indexed) ...[
+                  if (i > 0) Divider(height: 1, thickness: 1, color: brand.glassBorder),
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                     child: Row(
                       children: [
                         SizedBox(
@@ -2025,6 +1902,7 @@ class _LatestSales extends StatelessWidget {
                       ],
                     ),
                   ),
+                ],
               ],
             ),
     );
@@ -2055,12 +1933,12 @@ class _ActivityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = ConsoleInk.of(context);
-    return ConsoleCard(
-      icon: Icons.bolt_rounded,
+    return PosSection(
       title: 'Recent activity',
+      flush: true,
       child: activity.isEmpty
           ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 18),
+              padding: const EdgeInsets.all(18),
               child: Text(
                 'Nothing yet. Check-ins, requests and new memberships show up here.',
                 style: TextStyle(color: context.brand.muted),
@@ -2068,9 +1946,10 @@ class _ActivityCard extends StatelessWidget {
             )
           : Column(
               children: [
-                for (final a in activity)
+                for (final (i, a) in activity.indexed) ...[
+                  if (i > 0) Divider(height: 1, thickness: 1, color: context.brand.glassBorder),
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                     child: Row(
                       children: [
                         SizedBox(
@@ -2112,6 +1991,7 @@ class _ActivityCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                ],
               ],
             ),
     );

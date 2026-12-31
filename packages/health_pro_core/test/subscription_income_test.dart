@@ -274,7 +274,7 @@ void main() {
     testWidgets("each number opens all that's behind it; an organisation's, its Paid until", (tester) async {
       await show(tester, phone, adminWith(_Income(list)));
       Future<void> open(int tile, List<String> shows) async {
-        final card = find.byType(ConsoleKpi).at(tile);
+        final card = find.byType(PosStat).at(tile);
         await Scrollable.ensureVisible(tester.element(card), alignment: 0.5);
         await tester.pumpAndSettle();
         await tester.tap(card);
@@ -293,7 +293,7 @@ void main() {
       await open(2, ["Developer's share", 'EACH PAYMENT']);
       await open(3, ['HOW THEY STAND TODAY', 'Blue Lagoon Pool']);
       // An organisation's row shows its income on the page: then Paid until.
-      await tester.tap(find.byType(ConsoleKpi).at(3));
+      await tester.tap(find.byType(PosStat).at(3));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(of: find.byType(DetailsDialog), matching: find.text('Peak Fitness')));
       await tester.pumpAndSettle();

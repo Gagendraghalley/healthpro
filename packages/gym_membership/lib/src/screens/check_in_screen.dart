@@ -214,7 +214,7 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
       constraints: BoxConstraints(maxHeight: screenHeight * 0.45 < 220 ? 220 : screenHeight * 0.45),
       child: _Viewfinder(controller: _scanner, onDetect: _onDetect, state: _scan),
     );
-    final typeIt = SectionCard(
+    final typeIt = PosPanel(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -311,38 +311,31 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
     final visitors = list.map((c) => c.memberId).toSet().length;
     // Each number is today's summary; a tap shows all that's behind it.
     void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+    final times = <String, int>{};
+    for (final c in list) {
+      times[c.memberId] = (times[c.memberId] ?? 0) + 1;
+    }
+    final again = times.values.where((n) => n > 1).length;
     final todayList = AsyncValueView<List<GymCheckIn>>(
       value: today,
       loading: const LoadingSkeleton.rows(),
       onRetry: () => ref.invalidate(gymCheckInsTodayProvider(widget.venueId)),
       data: (list) => list.isEmpty
-          ? SectionCard(
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Text('Nobody has checked in yet today.', style: TextStyle(color: context.brand.muted)),
-              ),
+          ? PosPanel(
+              padding: const EdgeInsets.all(18),
+              child: Text('Nobody has checked in yet today.', style: TextStyle(color: context.brand.muted)),
             )
-          : SectionCard(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                children: [
-                  for (final c in list.take(40))
-                    ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: themeTone(context, BrandColors.green).withValues(alpha: 0.12),
-                        child: Text(
-                          (c.memberName ?? 'M').trim().isEmpty ? 'M' : (c.memberName ?? 'M').trim()[0].toUpperCase(),
-                          style: TextStyle(color: themeTone(context, BrandColors.green), fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                      title: Text(c.memberName ?? 'Member', maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(timeAgo(c.checkedInAt)),
-                      trailing: Text(formatTime(c.checkedInAt), style: const TextStyle(fontWeight: FontWeight.w700)),
-                      onTap: c.gymMemberId == null
-                          ? null
-                          : () => context.go(GymRoutes.memberFor(widget.venueId, c.gymMemberId!)),
-                    ),
-                ],
+          // The latest first, in bands by the hour.
+          : PosTable<GymCheckIn>(
+              noun: 'check-in',
+              rows: list,
+              columns: const [PosColumn('Member'), PosColumn('Time', width: _VisitRow.timeWidth, right: true)],
+              band: (c) => '${_hourName(_hourOf(c))} to ${_hourName(_hourOf(c) + 1)}',
+              bandTotal: (rows) => _plural(rows.map((c) => c.memberId).toSet().length, 'member', 'members'),
+              row: (c, wide, full) => _VisitRow(
+                visit: c,
+                wide: wide,
+                onTap: c.gymMemberId == null ? null : () => context.go(GymRoutes.memberFor(widget.venueId, c.gymMemberId!)),
               ),
             ),
     );
@@ -362,26 +355,26 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
             if (MediaQuery.sizeOf(context).width < 980) const SizedBox(height: 14),
             outcome,
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _Stat(
-                    label: 'Check-ins today',
-                    value: list.length,
-                    color: BrandColors.green,
-                    onTap: () => details(_CheckInsTodayDetails(checkIns: list, today: BhutanTime.today(), venueId: widget.venueId)),
-                  ),
+            ConsoleCells(
+              columns: 2,
+              children: staggered([
+                PosStat(
+                  icon: Icons.login_rounded,
+                  label: 'Check-ins',
+                  value: '${list.length}',
+                  count: list.length,
+                  note: list.isEmpty ? 'None yet today' : 'Today, last at ${formatTime(list.first.checkedInAt)}',
+                  onTap: () => details(_CheckInsTodayDetails(checkIns: list, today: BhutanTime.today(), venueId: widget.venueId)),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _Stat(
-                    label: 'Members today',
-                    value: visitors,
-                    color: BrandColors.blue,
-                    onTap: () => details(_MembersTodayDetails(checkIns: list, today: BhutanTime.today(), venueId: widget.venueId)),
-                  ),
+                PosStat(
+                  icon: Icons.groups_rounded,
+                  label: 'Members',
+                  value: '$visitors',
+                  count: visitors,
+                  note: again == 0 ? 'Here today' : 'Here today, $again came again',
+                  onTap: () => details(_MembersTodayDetails(checkIns: list, today: BhutanTime.today(), venueId: widget.venueId)),
                 ),
-              ],
+              ]),
             ),
             const SectionTitle('Today'),
             todayList,
@@ -392,17 +385,74 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
   }
 }
 
-/// A number for today, counting up; a tap opens what's behind it.
-class _Stat extends StatelessWidget {
-  final String label;
-  final int value;
-  final Color color;
-  final VoidCallback onTap;
+/// One of today's check-ins: who, how long ago and when; a tap opens the
+/// page of someone registered here.
+class _VisitRow extends StatelessWidget {
+  static const timeWidth = 120.0;
 
-  const _Stat({required this.label, required this.value, required this.color, required this.onTap});
+  final GymCheckIn visit;
+  final bool wide;
+  final VoidCallback? onTap;
+
+  const _VisitRow({required this.visit, required this.wide, this.onTap});
 
   @override
-  Widget build(BuildContext context) => ServiceStat(label: label, value: value, color: color, onTap: onTap);
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final strong = TextStyle(
+        fontSize: 14.5, fontWeight: FontWeight.w700, color: ConsoleInk.of(context).heading, fontFeatures: const [FontFeature.tabularFigures()]);
+    return InkWell(
+      onTap: onTap,
+      hoverColor: brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08),
+      child: Padding(
+        padding: wide ? PosTable.rowPadding : const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        child: Row(children: [
+          PersonAvatar(name: _who(visit), radius: 18),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(_who(visit), maxLines: 1, overflow: TextOverflow.ellipsis, style: strong),
+              const SizedBox(height: 2),
+              Text(timeAgo(visit.checkedInAt), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: brand.muted)),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(width: wide ? timeWidth : null, child: Text(formatTime(visit.checkedInAt), textAlign: TextAlign.right, style: strong)),
+          // Its room is kept where there is no page to open.
+          SizedBox(
+            width: wide ? PosTable.openWidth : 24,
+            child: onTap == null
+                ? null
+                : Align(alignment: Alignment.centerRight, child: Icon(Icons.chevron_right_rounded, size: 18, color: brand.muted)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The card an outcome shows on: the page's card, washed and edged in the
+/// outcome's [color].
+class _OutcomePanel extends StatelessWidget {
+  final Color color;
+  final Widget child;
+
+  const _OutcomePanel({required this.color, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = ConsoleInk.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(color.withValues(alpha: 0.1), ink.card),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+        boxShadow: ink.shadow,
+      ),
+      child: child,
+    );
+  }
 }
 
 /// Before anyone is scanned: what to do.
@@ -411,7 +461,7 @@ class _Waiting extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SectionCard(
+    return PosPanel(
       padding: const EdgeInsets.all(18),
       child: Row(
         children: [
@@ -515,7 +565,7 @@ class _ViewfinderState extends State<_Viewfinder> with SingleTickerProviderState
       _ScanState.refused => (Icons.cancel_rounded, 'Not checked in'),
     };
     return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(18),
       child: AspectRatio(
         aspectRatio: 4 / 3,
         child: LayoutBuilder(
@@ -709,63 +759,60 @@ class _ResultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final color = result.daysLeft <= 3 ? brand.warning : brand.success;
-    return Card(
-      color: color.withValues(alpha: 0.12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Outcome(
-              text: 'CHECKED IN · ${formatTime(at)}',
-              icon: Icons.check_circle_rounded,
-              color: brand.success,
-              mark: const SuccessBurst(size: 26),
-            ),
-            Row(
-              children: [
-                if (result.gymMemberId != null)
-                  MemberPhoto(path: result.photoPath, name: result.memberName, size: 88)
-                else
-                  Icon(Icons.check_circle_rounded, color: color, size: 44),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(result.memberName, style: context.text.titleLarge),
-                      if (result.memberCode != null) Text('Member code ${result.memberCode}', style: TextStyle(color: brand.muted)),
-                      Text('${result.planName} · until ${formatDate(result.endDate)}'),
-                      Text(
-                        result.daysLeft == 1 ? 'Last day of their package' : '${result.daysLeft} days left',
-                        style: TextStyle(color: brand.readable(color), fontWeight: FontWeight.w700),
-                      ),
-                      if (result.earlierToday > 0) Text('Already checked in earlier today', style: TextStyle(color: brand.muted)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (result.medicalNotes != null) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: brand.warning.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
+    return _OutcomePanel(
+      color: color,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Outcome(
+            text: 'CHECKED IN · ${formatTime(at)}',
+            icon: Icons.check_circle_rounded,
+            color: brand.success,
+            mark: const SuccessBurst(size: 26),
+          ),
+          Row(
+            children: [
+              if (result.gymMemberId != null)
+                MemberPhoto(path: result.photoPath, name: result.memberName, size: 88)
+              else
+                Icon(Icons.check_circle_rounded, color: color, size: 44),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.medical_information_outlined, color: brand.warning, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(result.medicalNotes!)),
+                    Text(result.memberName, style: context.text.titleLarge),
+                    if (result.memberCode != null) Text('Member code ${result.memberCode}', style: TextStyle(color: brand.muted)),
+                    Text('${result.planName} · until ${formatDate(result.endDate)}'),
+                    Text(
+                      result.daysLeft == 1 ? 'Last day of their package' : '${result.daysLeft} days left',
+                      style: TextStyle(color: brand.readable(color), fontWeight: FontWeight.w700),
+                    ),
+                    if (result.earlierToday > 0) Text('Already checked in earlier today', style: TextStyle(color: brand.muted)),
                   ],
                 ),
               ),
             ],
+          ),
+          if (result.medicalNotes != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: brand.warning.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.medical_information_outlined, color: brand.warning, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(result.medicalNotes!)),
+                ],
+              ),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -786,43 +833,40 @@ class _ErrorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final danger = context.brand.danger;
-    return Card(
-      color: danger.withValues(alpha: 0.12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Outcome(text: 'NOT CHECKED IN', icon: Icons.cancel_rounded, color: danger),
-            Row(
-              children: [
-                if (member != null)
-                  MemberPhoto(path: member!.photoPath, name: member!.fullName, size: 64)
-                else
-                  Icon(Icons.block_rounded, color: danger, size: 44),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(message, style: context.text.titleSmall),
-                      if (onOpen != null) ...[
-                        const SizedBox(height: 8),
-                        FilledButton.tonalIcon(
-                          onPressed: onOpen,
-                          icon: const Icon(Icons.autorenew_rounded),
-                          label: const Text('Open their page to renew'),
-                        ),
-                      ],
+    return _OutcomePanel(
+      color: danger,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Outcome(text: 'NOT CHECKED IN', icon: Icons.cancel_rounded, color: danger),
+          Row(
+            children: [
+              if (member != null)
+                MemberPhoto(path: member!.photoPath, name: member!.fullName, size: 64)
+              else
+                Icon(Icons.block_rounded, color: danger, size: 44),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(message, style: context.text.titleSmall),
+                    if (onOpen != null) ...[
+                      const SizedBox(height: 8),
+                      FilledButton.tonalIcon(
+                        onPressed: onOpen,
+                        icon: const Icon(Icons.autorenew_rounded),
+                        label: const Text('Open their page to renew'),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
-            // They paid online and it waits: confirm it, and check in again.
-            if (member != null) MemberPaymentsWaiting(gymMemberId: member!.id, canConfirm: canConfirm),
-          ],
-        ),
+              ),
+            ],
+          ),
+          // They paid online and it waits: confirm it, and check in again.
+          if (member != null) MemberPaymentsWaiting(gymMemberId: member!.id, canConfirm: canConfirm),
+        ],
       ),
     );
   }
@@ -840,8 +884,8 @@ class _NotMemberCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final color = themeTone(context, BrandColors.blue);
-    return SectionCard(
-      padding: const EdgeInsets.all(18),
+    return _OutcomePanel(
+      color: color,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -902,56 +946,53 @@ class _TrainerArrivalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final color = themeTone(context, BrandColors.blue);
-    return Card(
-      color: color.withValues(alpha: 0.1),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Outcome(
-                text: arrival.alreadyMarked ? 'ALREADY MARKED TODAY' : 'TRAINER ARRIVED',
-                icon: arrival.alreadyMarked ? Icons.event_available_rounded : Icons.sports_rounded,
-                color: color),
-            Row(
-              children: [
-                TrainerAvatar(name: arrival.name, photoUrl: arrival.photoUrl, size: 64),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(arrival.name, style: context.text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                      Text(
-                        arrival.alreadyMarked
-                            ? 'Already marked at ${formatTime(arrival.markedAt ?? at)}. No new attendance was added.'
-                            : 'Attendance recorded at ${formatTime(arrival.markedAt ?? at)}',
-                        style: TextStyle(color: brand.body),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        arrival.slotsToday.isEmpty
-                            ? 'Not scheduled here today'
-                            : 'Here today: ${arrival.slotsToday.map((p) => p.text).join(', ')}',
-                        style: TextStyle(color: brand.muted),
-                      ),
-                      if (!arrival.alreadyMarked && arrival.earlierToday > 0)
-                        Text('Also arrived earlier today (${arrival.earlierToday}x)', style: TextStyle(color: brand.muted)),
-                    ],
-                  ),
+    return _OutcomePanel(
+      color: color,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Outcome(
+              text: arrival.alreadyMarked ? 'ALREADY MARKED TODAY' : 'TRAINER ARRIVED',
+              icon: arrival.alreadyMarked ? Icons.event_available_rounded : Icons.sports_rounded,
+              color: color),
+          Row(
+            children: [
+              TrainerAvatar(name: arrival.name, photoUrl: arrival.photoUrl, size: 64),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(arrival.name, style: context.text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                    Text(
+                      arrival.alreadyMarked
+                          ? 'Already marked at ${formatTime(arrival.markedAt ?? at)}. No new attendance was added.'
+                          : 'Attendance recorded at ${formatTime(arrival.markedAt ?? at)}',
+                      style: TextStyle(color: brand.body),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      arrival.slotsToday.isEmpty
+                          ? 'Not scheduled here today'
+                          : 'Here today: ${arrival.slotsToday.map((p) => p.text).join(', ')}',
+                      style: TextStyle(color: brand.muted),
+                    ),
+                    if (!arrival.alreadyMarked && arrival.earlierToday > 0)
+                      Text('Also arrived earlier today (${arrival.earlierToday}x)', style: TextStyle(color: brand.muted)),
+                  ],
                 ),
-              ],
-            ),
-            if (onAsMember != null) ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: onAsMember,
-                icon: const Icon(Icons.fitness_center_rounded, size: 18),
-                label: const Text("They're here to work out: check in as a member"),
               ),
             ],
+          ),
+          if (onAsMember != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: onAsMember,
+              icon: const Icon(Icons.fitness_center_rounded, size: 18),
+              label: const Text("They're here to work out: check in as a member"),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

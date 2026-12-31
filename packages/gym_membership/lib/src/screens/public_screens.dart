@@ -674,29 +674,33 @@ class _GymListScreenState extends ConsumerState<GymListScreen> {
             },
           )
         else
-          ResponsiveGrid(
-            minItemWidth: 300,
-            maxColumns: 4,
-            spacing: 18,
-            runSpacing: 18,
-            equalHeight: false,
-            // Rising into place as they scroll into view, a row's
-            // cards one after another.
-            children: [
-              for (final (i, row) in shown.indexed)
-                GymReveal(
-                  key: ValueKey(row.gym.id),
-                  delay: Motion.stagger * (i % 4),
-                  child: GymListCard(
-                    gym: row.gym,
-                    price: row.price,
-                    km: row.km,
-                    typeLabel: single ? null : venueTypeName(types, row.gym.type),
-                    typeIcon: single ? null : venueTypeOf(types, row.gym.type)?.iconData,
-                    onTap: () => context.push(GymRoutes.gymFor(row.gym.id)),
+          PagedList(
+            key: ValueKey('$type $_area $_service $_budget $_within'),
+            items: shown,
+            builder: (context, page) => ResponsiveGrid(
+              minItemWidth: 300,
+              maxColumns: 4,
+              spacing: 18,
+              runSpacing: 18,
+              equalHeight: false,
+              // Rising into place as they scroll into view, a row's
+              // cards one after another.
+              children: [
+                for (final (i, row) in page.indexed)
+                  GymReveal(
+                    key: ValueKey(row.gym.id),
+                    delay: Motion.stagger * (i % 4),
+                    child: GymListCard(
+                      gym: row.gym,
+                      price: row.price,
+                      km: row.km,
+                      typeLabel: single ? null : venueTypeName(types, row.gym.type),
+                      typeIcon: single ? null : venueTypeOf(types, row.gym.type)?.iconData,
+                      onTap: () => context.push(GymRoutes.gymFor(row.gym.id)),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
       ],
     );

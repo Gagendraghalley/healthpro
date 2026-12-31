@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_repository.dart';
 import '../supabase/supabase_provider.dart';
+import '../utils/every_row.dart';
 import '../venues/venue.dart';
 import 'access.dart';
 
@@ -226,7 +227,8 @@ class AccessRepository {
       });
 
   Future<List<Organisation>> organisations() async {
-    final rows = await _client.from('organisations').select('id, name, description, venue_type, venues(count)').order('name');
+    final rows = await everyRow((from, to) =>
+        _client.from('organisations').select('id, name, description, venue_type, venues(count)').order('name').order('id').range(from, to));
     return rows.map(Organisation.fromJson).toList();
   }
 
@@ -259,23 +261,26 @@ class AccessRepository {
   /// Accounts matching [search], newest first; with [organisationId], only
   /// people who work at one of its venues (found first, so the [limit]
   /// counts only them).
-  Future<List<ManagedUser>> users({String search = '', String? organisationId, int limit = 200}) async {
-    var query = _client.from('profiles').select(_userColumns);
+  Future<List<ManagedUser>> users({String search = '', String? organisationId, int limit = maxListRows}) async {
+    Set<String>? ids;
     if (organisationId != null) {
       final staff = await _client
           .from('venue_staff')
           .select('user_id, venues!inner(organisation_id)')
           .eq('venues.organisation_id', organisationId);
-      final ids = {for (final row in staff) row['user_id'] as String};
+      ids = {for (final row in staff) row['user_id'] as String};
       if (ids.isEmpty) return const [];
-      query = query.inFilter('id', ids.toList());
     }
     final pattern = userSearchPattern(search);
-    if (pattern.isNotEmpty) {
-      query = query
-          .or('full_name.ilike.%$pattern%,email.ilike.%$pattern%,phone.ilike.%$pattern%,member_code.ilike.%$pattern%');
-    }
-    final rows = await query.order('created_at', ascending: false).limit(limit);
+    final rows = await everyRow((from, to) {
+      var query = _client.from('profiles').select(_userColumns);
+      if (ids != null) query = query.inFilter('id', ids.toList());
+      if (pattern.isNotEmpty) {
+        query = query
+            .or('full_name.ilike.%$pattern%,email.ilike.%$pattern%,phone.ilike.%$pattern%,member_code.ilike.%$pattern%');
+      }
+      return query.order('created_at', ascending: false).order('id').range(from, to);
+    }, most: limit);
     return rows.map(ManagedUser.fromJson).toList();
   }
 
@@ -285,7 +290,7 @@ class AccessRepository {
   }
 
   Future<List<Venue>> allVenues() async {
-    final rows = await _client.from('venues').select().order('name');
+    final rows = await everyRow((from, to) => _client.from('venues').select().order('name').order('id').range(from, to));
     return rows.map(Venue.fromJson).toList();
   }
 

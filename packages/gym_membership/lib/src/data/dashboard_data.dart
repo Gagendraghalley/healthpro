@@ -355,10 +355,10 @@ SalesPulse salesPulse({required Iterable<Payment> memberships, Iterable<Payment>
 
 /// The member lists on the owner's dashboard.
 enum DeskList {
-  expiring('Expiring soon'),
-  expired('Expired'),
-  joined('New this month'),
-  all('All members');
+  expiring('Ending soon'),
+  expired('Ended'),
+  joined('Joined'),
+  all('All');
 
   const DeskList(this.label);
   final String label;

@@ -673,6 +673,7 @@ class _CloseShiftDialogState extends ConsumerState<_CloseShiftDialog> {
                 line('Opened ${formatMoment(widget.shift.openedAt)} with', formatNu(widget.shift.openingCash)),
                 line('Cash sales', '+ ${formatNu(cashSales)}'),
                 if (widget.shift.creditCash > 0) line('Credit paid in cash', '+ ${formatNu(widget.shift.creditCash)}'),
+                if (widget.shift.paidOut > 0) line('Bills paid out of it', '− ${formatNu(widget.shift.paidOut)}'),
                 line('Paid other ways (not in the drawer)', formatNu(summary.total - cashSales), quiet: true),
               ]),
             ),
@@ -800,7 +801,7 @@ class _SaleDialog extends ConsumerWidget {
 
   Future<void> _markPaid(BuildContext context, WidgetRef ref) async {
     final paid = await showSettleCreditDialog(context,
-        paymentId: sale.paymentId!, amount: sale.creditAmount, who: sale.customerName, counter: true);
+        paymentId: sale.paymentId!, amount: sale.creditLeft, who: sale.customerName, dueOn: sale.dueOn, counter: true);
     if (!paid || !context.mounted) return;
     refreshSales(ref, sale.venueId);
     Navigator.pop(context, false);
@@ -869,7 +870,7 @@ class _SaleDialog extends ConsumerWidget {
                 FilledButton.tonalIcon(
                   onPressed: () => _markPaid(context, ref),
                   icon: const Icon(Icons.price_check_rounded, size: 18),
-                  label: Text('Mark as paid · ${formatNu(sale.total)}'),
+                  label: Text('Mark as paid · ${formatNu(sale.creditLeft)}'),
                 ),
                 const SizedBox(height: 10),
               ],
@@ -1026,6 +1027,7 @@ class SaleReceipt extends StatelessWidget {
           ),
           for (final (name, value) in sale.paidLines) pair(name, value),
           if (sale.reference != null) pair(sale.onCredit ? 'Note' : 'Reference', sale.reference!),
+          for (final (name, value) in sale.creditPartLines) pair(name, value, color: brand.success),
           if (sale.creditPaidLine != null) pair('Credit paid', sale.creditPaidLine!, color: brand.success),
           if (sale.isOwed) pair('To pay', sale.toPayLine, color: brand.danger),
           if (given != null && given >= sale.total) ...[
@@ -1496,110 +1498,6 @@ class LiveDot extends StatelessWidget {
   }
 }
 
-/// A figure on a plain card: a small icon and the label, the value big
-/// (counting up to [count] when given, written by [format]), and a note.
-/// With [onTap] it lifts on hover and opens what's behind it.
-class PosStat extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final num? count;
-  final String Function(num value)? format;
-  final String note;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-
-  const PosStat({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.note,
-    this.count,
-    this.format,
-    this.trailing,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final brand = context.brand;
-    final ink = ConsoleInk.of(context);
-    final style = TextStyle(
-        fontFamily: displayFont,
-        fontSize: 27, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.25, color: ink.heading, fontFeatures: const [FontFeature.tabularFigures()]);
-    final radius = BorderRadius.circular(16);
-    final decoration = BoxDecoration(
-      color: ink.card,
-      borderRadius: radius,
-      border: Border.all(color: brand.glassBorder),
-      boxShadow: brand.isLight ? brand.cardShadow : null,
-    );
-    final body = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(color: ink.tint, borderRadius: BorderRadius.circular(9), border: Border.all(color: brand.glassBorder)),
-            child: Icon(icon, size: 16, color: brand.muted),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: brand.muted)),
-          ),
-          if (trailing != null) trailing!,
-        ]),
-        const SizedBox(height: 12),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: count == null
-              ? Text(value, maxLines: 1, style: style)
-              : AnimatedCount(value: count!, format: format ?? AnimatedCount.whole, style: style),
-        ),
-        const SizedBox(height: 2),
-        Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: brand.muted)),
-      ]),
-    );
-    if (onTap == null) return DecoratedBox(decoration: decoration, child: body);
-    // Painted on the ink, so the press shows on the card.
-    return HoverLift(
-      radius: 16,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Ink(decoration: decoration, child: InkWell(onTap: onTap, borderRadius: radius, child: body)),
-      ),
-    );
-  }
-}
-
-/// A back-office panel: a card like the counter's ticket, its rows clipped to
-/// its corners.
-class PosPanel extends StatelessWidget {
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-
-  const PosPanel({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(12, 12, 12, 8)});
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = ConsoleInk.of(context);
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: ink.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.brand.glassBorder),
-        boxShadow: ink.shadow,
-      ),
-      child: child,
-    );
-  }
-}
-
 /// A group's heading in a back-office list: its name and how many, and
 /// [trailing] figures at the right.
 class PosGroupHeader extends StatelessWidget {
@@ -1639,21 +1537,6 @@ class PosGroupHeader extends StatelessWidget {
       ]),
     );
   }
-}
-
-/// A column name over a back-office table.
-class PosColumnName extends StatelessWidget {
-  final String text;
-  final TextAlign align;
-
-  const PosColumnName(this.text, {super.key, this.align = TextAlign.left});
-
-  @override
-  Widget build(BuildContext context) => Text(text.toUpperCase(),
-      textAlign: align,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: context.brand.muted));
 }
 
 /// 'Today', 'Yesterday' or 'Mon, 7 Dec': a day's name in a sales list.
@@ -1711,7 +1594,10 @@ class SaleRow extends StatelessWidget {
   final VoidCallback onTap;
   final bool showDate;
 
-  const SaleRow({super.key, required this.sale, required this.onTap, this.showDate = false});
+  /// In a table that runs to its card's edges: more room at the sides.
+  final bool flush;
+
+  const SaleRow({super.key, required this.sale, required this.onTap, this.showDate = false, this.flush = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1734,11 +1620,12 @@ class SaleRow extends StatelessWidget {
     final how = voided ? StatusChip(label: 'Voided', color: brand.danger) : MethodBadge(sale.method, owed: sale.isOwed, text: sale.methodText);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: flush ? null : BorderRadius.circular(12),
+      hoverColor: flush ? brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08) : null,
       child: LayoutBuilder(builder: (context, c) {
         if (c.maxWidth >= wideFrom) {
           return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            padding: EdgeInsets.symmetric(vertical: 12, horizontal: flush ? 18 : 8),
             child: Row(children: [
               SizedBox(width: _SaleColumns.receipt, child: Align(alignment: Alignment.centerLeft, child: ReceiptNo(sale.receiptNo))),
               SizedBox(
@@ -1764,7 +1651,7 @@ class SaleRow extends StatelessWidget {
           );
         }
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          padding: EdgeInsets.symmetric(vertical: flush ? 12 : 10, horizontal: flush ? 14 : 4),
           child: Row(children: [
             ReceiptNo(sale.receiptNo),
             const SizedBox(width: 12),
@@ -1793,13 +1680,17 @@ class SaleRow extends StatelessWidget {
 class SaleTableHeader extends StatelessWidget {
   final bool showDate;
 
-  const SaleTableHeader({super.key, this.showDate = false});
+  /// As [SaleRow.flush], with a line under the names.
+  final bool flush;
+
+  const SaleTableHeader({super.key, this.showDate = false, this.flush = false});
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         if (c.maxWidth < SaleRow.wideFrom) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        return Container(
+          padding: flush ? const EdgeInsets.fromLTRB(18, 13, 18, 13) : const EdgeInsets.fromLTRB(8, 4, 8, 8),
+          decoration: flush ? BoxDecoration(border: Border(bottom: BorderSide(color: context.brand.glassBorder))) : null,
           child: Row(children: [
             const SizedBox(width: _SaleColumns.receipt, child: PosColumnName('Receipt')),
             SizedBox(width: showDate ? _SaleColumns.moment : _SaleColumns.time, child: PosColumnName(showDate ? 'When' : 'Time')),
@@ -1812,4 +1703,46 @@ class SaleTableHeader extends StatelessWidget {
           ]),
         );
       });
+}
+
+/// A day in a flush sales table: its name and how many sales, its takings in
+/// line under the Total column.
+class SaleDayBand extends StatelessWidget {
+  final DateTime day;
+  final DateTime today;
+  final List<Sale> sales;
+
+  const SaleDayBand({super.key, required this.day, required this.today, required this.sales});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final summary = summarizeSales(sales);
+    return ColoredBox(
+      color: ink.tint,
+      child: LayoutBuilder(builder: (context, c) {
+        final wide = c.maxWidth >= SaleRow.wideFrom;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(wide ? 18 : 14, 10, wide ? 18 + _SaleColumns.chevron : 14, 10),
+          child: Row(children: [
+            Expanded(
+              child: Row(children: [
+                Flexible(
+                  child: Text(salesDayName(day, today),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ink.heading)),
+                ),
+                const SizedBox(width: 8),
+                Text('${summary.count} ${summary.count == 1 ? 'sale' : 'sales'}', style: TextStyle(fontSize: 12.5, color: brand.muted)),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Text(formatNu(summary.total),
+                semanticsLabel: '${formatNu(summary.total)} taken',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ink.body, fontFeatures: const [FontFeature.tabularFigures()])),
+          ]),
+        );
+      }),
+    );
+  }
 }

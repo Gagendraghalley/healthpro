@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../auth/auth_repository.dart';
 import '../profiles/profile_repository.dart';
 import '../supabase/supabase_provider.dart';
+import '../utils/every_row.dart';
 import 'venue.dart';
 import 'venue_type.dart';
 
@@ -70,19 +71,23 @@ class VenueRepository {
   static const maxPromoVideoBytes = 20 * 1024 * 1024;
 
   Future<List<Venue>> listPublic({required String type, String? dzongkhag}) async {
-    var query = _client.from('venues').select().eq('type', type).eq('verification_status', VerificationStatus.verified);
-    if (dzongkhag != null) query = query.eq('dzongkhag', dzongkhag);
-    final rows = await query.order('name');
+    final rows = await everyRow((from, to) {
+      var query = _client.from('venues').select().eq('type', type).eq('verification_status', VerificationStatus.verified);
+      if (dzongkhag != null) query = query.eq('dzongkhag', dzongkhag);
+      return query.order('name').order('id').range(from, to);
+    });
     return rows.map(Venue.fromJson).toList();
   }
 
   Future<List<Venue>> listForModule(String moduleKey) async {
-    final rows = await _client
+    final rows = await everyRow((from, to) => _client
         .from('venues')
         .select()
         .eq('module_key', moduleKey)
         .eq('verification_status', VerificationStatus.verified)
-        .order('name');
+        .order('name')
+        .order('id')
+        .range(from, to));
     return rows.map(Venue.fromJson).toList();
   }
 

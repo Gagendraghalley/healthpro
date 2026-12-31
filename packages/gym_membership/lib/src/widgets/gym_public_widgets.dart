@@ -3174,12 +3174,15 @@ class _StatTileState extends State<_StatTile> {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: brand.card,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: hover ? color.withValues(alpha: 0.35) : brand.glassBorder),
           boxShadow: hover ? _shadow(brand, light: 0.12, dark: 0.4, blur: 32, dy: 14) : _shadow(brand, light: 0.06, blur: 24, dy: 10),
         ),
-        child: tappable(Stack(
+        child: HoverScope(
+          hovered: _hover,
+          child: tappable(Stack(
           children: [
+            if (s.onTap != null) Positioned(top: 14, right: 12, child: HoverArrow(color: brand.readable(color))),
             Positioned(
               right: -40,
               top: -50,
@@ -3204,7 +3207,7 @@ class _StatTileState extends State<_StatTile> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -3216,37 +3219,37 @@ class _StatTileState extends State<_StatTile> {
                       duration: Motion.hover,
                       curve: Motion.pop,
                       child: Container(
-                        width: 42,
-                        height: 42,
+                        width: 34,
+                        height: 34,
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                             colors: [color.withValues(alpha: 0.2), color.withValues(alpha: 0.06)],
                           ),
-                          borderRadius: BorderRadius.circular(13),
+                          borderRadius: BorderRadius.circular(11),
                           border: Border.all(color: color.withValues(alpha: 0.22)),
                         ),
-                        child: Icon(s.icon, size: 21, color: brand.readable(color)),
+                        child: Icon(s.icon, size: 17, color: brand.readable(color)),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  AnimatedCount(
+                  const SizedBox(height: 10),
+                  HoverReplay(child: AnimatedCount(
                     value: s.value,
                     format: AnimatedCount.whole,
                     duration: Motion.count,
-                    style: TextStyle(fontFamily: displayFont, fontSize: 30, fontWeight: FontWeight.w800, height: 1, letterSpacing: -0.3, color: brand.ink),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(s.label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: brand.ink)),
+                    style: TextStyle(fontFamily: displayFont, fontSize: 23, fontWeight: FontWeight.w800, height: 1, letterSpacing: -0.3, color: brand.ink),
+                  )),
+                  const SizedBox(height: 4),
+                  HoverReplay(order: 1, child: Text(s.label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: brand.ink))),
                   const SizedBox(height: 2),
-                  Text(s.note, style: TextStyle(fontSize: 12.5, height: 1.4, color: brand.muted)),
+                  HoverReplay(order: 2, child: Text(s.note, style: TextStyle(fontSize: 12, height: 1.4, color: brand.muted))),
                 ],
               ),
             ),
           ],
-        )),
+        ))),
       ),
     );
   }

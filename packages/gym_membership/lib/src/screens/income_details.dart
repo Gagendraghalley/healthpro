@@ -7,7 +7,7 @@ part of 'staff_screens.dart';
 const _shortDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /// Rows listed at most in one list; the export has the rest.
-const _listed = 200;
+const _listed = maxListRows;
 
 String _count(int n, String one, String many) => '$n ${n == 1 ? one : many}';
 

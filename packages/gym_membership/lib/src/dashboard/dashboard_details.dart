@@ -62,7 +62,11 @@ class _ActiveDetails extends StatelessWidget {
   final String venueId;
   final String gymName;
 
-  const _ActiveDetails({required this.health, required this.members, required this.today, required this.venueId, required this.gymName});
+  /// Opened from the register itself, so no button to it.
+  final bool onRegister;
+
+  const _ActiveDetails(
+      {required this.health, required this.members, required this.today, required this.venueId, required this.gymName, this.onRegister = false});
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +84,7 @@ class _ActiveDetails extends StatelessWidget {
       color: BrandColors.green,
       title: 'Active members',
       subtitle: 'With a package running on ${formatDate(today)}',
-      actions: [_OpenButton('Open the register', GymRoutes.membersFor(venueId))],
+      actions: onRegister ? null : [_OpenButton('Open the register', GymRoutes.membersFor(venueId))],
       children: [
         DetailFacts([
           ('${health.active}', 'Active now'),
@@ -270,7 +274,11 @@ class _JoinedDetails extends StatelessWidget {
   final String venueId;
   final String gymName;
 
-  const _JoinedDetails({required this.members, required this.joined, required this.today, required this.venueId, required this.gymName});
+  /// Opened from the register itself, so no button to it.
+  final bool onRegister;
+
+  const _JoinedDetails(
+      {required this.members, required this.joined, required this.today, required this.venueId, required this.gymName, this.onRegister = false});
 
   @override
   Widget build(BuildContext context) {
@@ -286,7 +294,7 @@ class _JoinedDetails extends StatelessWidget {
       color: BrandColors.orange,
       title: 'Joined this month',
       subtitle: formatMonth(today),
-      actions: [_OpenButton('Open the register', GymRoutes.membersFor(venueId))],
+      actions: onRegister ? null : [_OpenButton('Open the register', GymRoutes.membersFor(venueId))],
       children: [
         DetailFacts([
           ('${joined.length}', 'Since ${formatShortDate(DateTime(today.year, today.month))}'),
@@ -343,6 +351,9 @@ class _EndingDetails extends StatelessWidget {
   final String gymName;
   final bool remind;
 
+  /// Opened from the register itself, so no button to it.
+  final bool onRegister;
+
   const _EndingDetails({
     required this.expiring,
     required this.expired,
@@ -350,6 +361,7 @@ class _EndingDetails extends StatelessWidget {
     required this.venueId,
     required this.gymName,
     required this.remind,
+    this.onRegister = false,
   });
 
   @override
@@ -368,7 +380,7 @@ class _EndingDetails extends StatelessWidget {
       color: BrandColors.amber,
       title: 'Ending this week',
       subtitle: '${formatShortDate(today)} to ${formatDate(DateTime(today.year, today.month, today.day + 6))}',
-      actions: [_OpenButton('Open the register', GymRoutes.membersFor(venueId))],
+      actions: onRegister ? null : [_OpenButton('Open the register', GymRoutes.membersFor(venueId))],
       children: [
         DetailFacts([
           ('${week.length}', 'Ending this week'),
@@ -404,6 +416,60 @@ class _EndingDetails extends StatelessWidget {
             DetailShare(icon: Icons.card_membership_outlined, label: plan, value: '$n', share: DetailShare.of(n, week.length), color: amber),
           DetailHeading('Who to remind', trailing: 'Soonest first'),
           _memberRows(week, DeskList.expiring, today, venueId, gymName, remind: remind),
+        ],
+      ],
+    );
+  }
+}
+
+/// Packages that ended without a renewal: how long ago, which packages, and
+/// who to win back, the latest to end first.
+class _EndedDetails extends StatelessWidget {
+  /// Ended, the latest first ([deskLists]).
+  final List<DeskMember> expired;
+  final int registered;
+  final DateTime today;
+  final String venueId;
+  final String gymName;
+  final bool remind;
+
+  const _EndedDetails(
+      {required this.expired, required this.registered, required this.today, required this.venueId, required this.gymName, required this.remind});
+
+  @override
+  Widget build(BuildContext context) {
+    final red = context.brand.danger;
+    int since(DeskMember m) => m.daysSinceEndOn(today) ?? 0;
+    final week = expired.where((m) => since(m) <= 7).length;
+    final month = expired.where((m) => since(m) <= 30).length;
+    final quarter = expired.where((m) => since(m) <= 90).length;
+    return DetailsDialog(
+      icon: Icons.history_rounded,
+      color: red,
+      title: 'Packages ended',
+      subtitle: 'Not renewed by ${formatDate(today)}',
+      children: [
+        DetailFacts([
+          ('${expired.length}', 'Ended'),
+          ('$month', 'In the last 30 days'),
+          (registered == 0 ? '–' : '${(expired.length * 100 / registered).round()}%', 'Of everyone registered'),
+        ]),
+        if (expired.isEmpty)
+          const DetailEmpty('Nobody has a package that ended.')
+        else ...[
+          const DetailHeading('How long ago'),
+          for (final (label, n) in [
+            ('Within 7 days', week),
+            ('8 to 30 days', month - week),
+            ('31 to 90 days', quarter - month),
+            ('Over 90 days', expired.length - quarter),
+          ])
+            DetailShare(icon: Icons.event_busy_outlined, label: label, value: '$n', share: DetailShare.of(n, expired.length), color: red),
+          const DetailHeading('The packages they were on'),
+          for (final (plan, n) in _countBy(expired, _planOf))
+            DetailShare(icon: Icons.card_membership_outlined, label: plan, value: '$n', share: DetailShare.of(n, expired.length), color: red),
+          const DetailHeading('Who to win back', trailing: 'Latest to end first'),
+          _memberRows(expired, DeskList.expired, today, venueId, gymName, remind: remind),
         ],
       ],
     );
@@ -587,11 +653,11 @@ class _SalesDetails extends StatelessWidget {
   }
 }
 
-/// A number on the Overview's service card that opens the Dashboard's details.
-enum GymOverviewFigure { active, checkIns, ending }
+/// A number on the Overview's service card or the Members page that opens the Dashboard's details.
+enum GymOverviewFigure { active, checkIns, ending, joined, ended }
 
-/// The Overview's figures open the same details as the Dashboard's cards,
-/// read as they open.
+/// The Overview's and the Members page's figures open the same details as the
+/// Dashboard's cards, read as they open.
 class GymOverviewDetails extends ConsumerWidget {
   final String venueId;
   final String gymName;
@@ -604,6 +670,9 @@ class GymOverviewDetails extends ConsumerWidget {
   /// They may remind members (Members).
   final bool remind;
 
+  /// Opened from the register itself, so no button to it.
+  final bool onRegister;
+
   const GymOverviewDetails({
     super.key,
     required this.venueId,
@@ -612,6 +681,7 @@ class GymOverviewDetails extends ConsumerWidget {
     required this.checkInsToday,
     required this.canCheckIn,
     required this.remind,
+    this.onRegister = false,
   });
 
   @override
@@ -626,6 +696,8 @@ class GymOverviewDetails extends ConsumerWidget {
         GymOverviewFigure.active => (Icons.groups_rounded, BrandColors.green, 'Active members'),
         GymOverviewFigure.checkIns => (Icons.qr_code_scanner_rounded, BrandColors.blue, 'Check-ins'),
         GymOverviewFigure.ending => (Icons.alarm_rounded, BrandColors.amber, 'Ending soon'),
+        GymOverviewFigure.joined => (Icons.person_add_alt_1_rounded, BrandColors.orange, 'Joined this month'),
+        GymOverviewFigure.ended => (Icons.history_rounded, context.brand.danger, 'Packages ended'),
       };
       return DetailsDialog(
         icon: icon,
@@ -639,7 +711,7 @@ class GymOverviewDetails extends ConsumerWidget {
     final lists = deskLists(members, today);
     return switch (figure) {
       GymOverviewFigure.active => _ActiveDetails(
-          health: memberHealth(members, today), members: lists[DeskList.all]!, today: today, venueId: venueId, gymName: gymName),
+          health: memberHealth(members, today), members: lists[DeskList.all]!, today: today, venueId: venueId, gymName: gymName, onRegister: onRegister),
       GymOverviewFigure.checkIns => _CheckInsDetails(
           checkIns: checkIns!,
           days: visitSeries(checkIns, today, RevenueRange.week),
@@ -655,7 +727,12 @@ class GymOverviewDetails extends ConsumerWidget {
           venueId: venueId,
           gymName: gymName,
           remind: remind,
+          onRegister: onRegister,
         ),
+      GymOverviewFigure.joined => _JoinedDetails(
+          members: lists[DeskList.all]!, joined: lists[DeskList.joined]!, today: today, venueId: venueId, gymName: gymName, onRegister: onRegister),
+      GymOverviewFigure.ended => _EndedDetails(
+          expired: lists[DeskList.expired]!, registered: members.length, today: today, venueId: venueId, gymName: gymName, remind: remind),
     };
   }
 }

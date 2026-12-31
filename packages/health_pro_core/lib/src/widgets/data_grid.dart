@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../theme/brand.dart';
 import 'app_dialog.dart';
-import 'common.dart';
+import 'dashboard_kit.dart';
 import 'feedback.dart';
 import 'motion.dart';
+import 'paging.dart';
+import 'pinned_header.dart';
+import 'pos_list.dart';
 
 // A data table in the manner of Material UI's data grid: a header row whose
 // columns sort when tapped (up, down, then as it came), rows that light up
@@ -44,33 +47,26 @@ class GridColumn<T> {
     this.alignEnd = false,
   });
 
-  /// The Action column, at a row's end: its buttons ([GridOpenButton] to
+  /// The column at a row's end, without a name: its buttons ([GridOpenButton] to
   /// open it). It never steps aside, so a row can always be opened.
-  factory GridColumn.actions({required Widget Function(BuildContext context, T row) cell, double width = 112}) =>
-      GridColumn(key: 'action', label: 'Action', width: width, alignEnd: true, cell: cell);
+  factory GridColumn.actions({required Widget Function(BuildContext context, T row) cell, double width = 56}) =>
+      GridColumn(key: 'action', label: '', width: width, alignEnd: true, cell: cell);
 }
 
-/// The Action column's button that opens a row: its page, or its details.
+/// What opens a row, at its end: its page, or its details. A quiet arrow, as
+/// in every back-office list ([PosTable]).
 class GridOpenButton extends StatelessWidget {
   final VoidCallback? onPressed;
-  final String label;
-  final IconData icon;
 
-  const GridOpenButton({super.key, required this.onPressed, this.label = 'Open', this.icon = Icons.open_in_new_rounded});
+  const GridOpenButton({super.key, required this.onPressed});
 
   @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon, size: 16),
-      label: Text(label, maxLines: 1),
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 36),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        textStyle: const TextStyle(fontFamily: brandFont, fontWeight: FontWeight.w700, fontSize: 13.5),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => IconButton(
+        tooltip: 'Open',
+        onPressed: onPressed,
+        visualDensity: VisualDensity.compact,
+        icon: Icon(Icons.chevron_right_rounded, size: 20, color: context.brand.muted),
+      );
 }
 
 /// A row's details when it has no page of its own (a trainer, a request):
@@ -116,7 +112,7 @@ class DataGrid<T> extends StatefulWidget {
     required this.rows,
     this.onRowTap,
     this.rowLabel,
-    this.pageSizes = const [10, 25, 50],
+    this.pageSizes = listPageSizes,
     this.noun = 'rows',
     this.dimmed,
   });
@@ -140,8 +136,7 @@ class _DataGridState<T> extends State<DataGrid<T>> {
   @override
   void didUpdateWidget(DataGrid<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Fewer rows (a filter, a search): back to a page that has some.
-    if (_page * _pageSize >= widget.rows.length) _page = 0;
+    _page = pageAfterChange(_page, _pageSize, oldWidget.rows.length, widget.rows.length);
   }
 
   /// Up, then down, then as the rows came: as Material UI's grid does.
@@ -173,72 +168,83 @@ class _DataGridState<T> extends State<DataGrid<T>> {
 
   @override
   Widget build(BuildContext context) {
-    return SectionCard(
+    final line = Divider(height: 1, thickness: 1, color: context.brand.glassBorder);
+    return StepIn(
+      child: PosPanel(
       padding: EdgeInsets.zero,
-      child: LayoutBuilder(
+      child: Material(
+        type: MaterialType.transparency,
+        child: LayoutBuilder(
         builder: (context, box) {
           final shown = [for (final c in widget.columns) if (box.maxWidth >= c.showFrom) c];
           final rows = _sorted;
           final total = rows.length;
-          final pages = (total / _pageSize).ceil();
           final page = rows.skip(_page * _pageSize).take(_pageSize).toList();
           final wide = box.maxWidth >= 480;
           return _GridScope(
             shown: {for (final c in shown) c.key},
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+            child: PinnedHeader(
+              header: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 _Header<T>(columns: shown, wide: wide, sortKey: _sortKey, ascending: _ascending, onSort: _sortBy),
-                const Divider(height: 1),
-                // A new page or order cross-fades in.
-                AnimatedSwitcher(
-                  duration: Motion.of(context, Motion.dropdown),
-                  switchInCurve: Motion.ease,
-                  switchOutCurve: Motion.easeIn,
-                  layoutBuilder: (current, previous) =>
-                      Stack(alignment: Alignment.topCenter, children: [...previous, if (current != null) current]),
-                  child: Column(
-                    key: ValueKey('$_page-$_pageSize-$_sortKey-$_ascending'),
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (i, row) in page.indexed) ...[
-                        if (i > 0) const Divider(height: 1),
-                        _Row<T>(
-                          columns: shown,
-                          // Counts on across pages, in the order shown.
-                          serial: _page * _pageSize + i + 1,
-                          wide: wide,
-                          row: row,
-                          label: widget.rowLabel?.call(row),
-                          dimmed: widget.dimmed?.call(row) ?? false,
-                          onTap: widget.onRowTap == null ? null : () => widget.onRowTap!(row),
-                        ),
+                line,
+              ]),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // A new page or order cross-fades in.
+                  AnimatedSwitcher(
+                    duration: Motion.of(context, Motion.dropdown),
+                    switchInCurve: Motion.ease,
+                    switchOutCurve: Motion.easeIn,
+                    layoutBuilder: (current, previous) =>
+                        Stack(alignment: Alignment.topCenter, children: [...previous, if (current != null) current]),
+                    child: Column(
+                      key: ValueKey('$_page-$_pageSize-$_sortKey-$_ascending'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (i, row) in page.indexed) ...[
+                          if (i > 0) line,
+                          _Row<T>(
+                            columns: shown,
+                            // Counts on across pages, in the order shown.
+                            serial: _page * _pageSize + i + 1,
+                            wide: wide,
+                            row: row,
+                            label: widget.rowLabel?.call(row),
+                            dimmed: widget.dimmed?.call(row) ?? false,
+                            onTap: widget.onRowTap == null ? null : () => widget.onRowTap!(row),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const Divider(height: 1),
-                _Footer(
+                  line,
                   // A short list: just how many; no pages to turn.
-                  paged: total > widget.pageSizes.first,
-                  from: total == 0 ? 0 : _page * _pageSize + 1,
-                  to: (_page * _pageSize + page.length),
-                  total: total,
-                  noun: widget.noun,
-                  pageSize: _pageSize,
-                  pageSizes: widget.pageSizes,
-                  wide: wide,
-                  onPageSize: (n) => setState(() {
-                    _pageSize = n;
-                    _page = 0;
-                  }),
-                  onPrevious: _page > 0 ? () => setState(() => _page--) : null,
-                  onNext: _page < pages - 1 ? () => setState(() => _page++) : null,
-                ),
-              ],
+                  if (total <= widget.pageSizes.first)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                      child: Text('$total ${total == 1 ? _singular(widget.noun) : widget.noun}', style: TextStyle(fontSize: 13.5, color: context.brand.muted)),
+                    )
+                  else
+                    ListPager(
+                      page: _page,
+                      pageSize: _pageSize,
+                      total: total,
+                      pageSizes: widget.pageSizes,
+                      wide: wide,
+                      onPage: (p) => setState(() => _page = p),
+                      onPageSize: (n) => setState(() {
+                        _pageSize = n;
+                        _page = 0;
+                      }),
+                    ),
+                ],
+              ),
             ),
           );
         },
+      ),
+      ),
       ),
     );
   }
@@ -258,7 +264,7 @@ class _GridScope extends InheritedWidget {
 /// phone has no room to spare for it: its rows start with what they show.
 Widget _cells<T>(List<GridColumn<T>> columns, bool wide, Widget serial, Widget Function(GridColumn<T> c) cell) => Row(
       children: [
-        if (wide) SizedBox(width: 72, child: serial),
+        if (wide) SizedBox(width: 64, child: serial),
         for (final c in columns)
           if (c.width != null)
             SizedBox(width: c.width, child: cell(c))
@@ -291,84 +297,25 @@ class _Header<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brand = context.brand;
-    // 'Sl. No.' (a phone has no serial column).
+    // 'Sl. No.' (a phone has no serial column), centred over the numbers.
     final serial = Semantics(
       label: 'Serial number',
       excludeSemantics: true,
-      // Centred over the numbers' tiles.
-      child: Center(
-        child: Text('Sl. No.',
-            maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: brand.muted, letterSpacing: 0.2)),
-      ),
+      child: const Center(child: PosColumnName('Sl. No.')),
     );
-    return Container(
-      color: brand.subtle,
+    return Padding(
       padding: _rowPadding,
-      constraints: const BoxConstraints(minHeight: 52),
-      child: _cells<T>(columns, wide, serial, (c) => _HeaderCell(column: c, sorted: sortKey == c.key, ascending: ascending, onSort: onSort)),
-    );
-  }
-}
-
-/// A column's name; tapped, it sorts by it, the arrow saying which way.
-/// Under the mouse a sortable column shows a faint arrow, as an invitation.
-class _HeaderCell<T> extends StatefulWidget {
-  final GridColumn<T> column;
-  final bool sorted;
-  final bool ascending;
-  final ValueChanged<GridColumn<T>> onSort;
-
-  const _HeaderCell({required this.column, required this.sorted, required this.ascending, required this.onSort});
-
-  @override
-  State<_HeaderCell<T>> createState() => _HeaderCellState<T>();
-}
-
-class _HeaderCellState<T> extends State<_HeaderCell<T>> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = widget.column;
-    final brand = context.brand;
-    final label = Text(
-      c.label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: widget.sorted ? brand.ink : brand.muted, letterSpacing: 0.2),
-    );
-    if (c.sortBy == null) {
-      return Padding(padding: _cellPadding, child: Align(alignment: c.alignEnd ? Alignment.centerRight : Alignment.centerLeft, child: label));
-    }
-    final arrow = AnimatedOpacity(
-      opacity: widget.sorted ? 1 : (_hover ? 0.45 : 0),
-      duration: Motion.hover,
-      child: AnimatedRotation(
-        // Up for ascending, turned to point down for descending.
-        turns: widget.sorted && !widget.ascending ? 0.5 : 0,
-        duration: Motion.of(context, Motion.dropdown),
-        curve: Motion.ease,
-        child: Icon(Icons.arrow_upward_rounded, size: 16, color: widget.sorted ? brand.ink : brand.muted),
-      ),
-    );
-    return Semantics(
-      button: true,
-      label: '${c.label}, ${widget.sorted ? (widget.ascending ? 'sorted ascending' : 'sorted descending') : 'sort'}',
-      excludeSemantics: true,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => widget.onSort(c),
-          child: Padding(
-            padding: _cellPadding.add(const EdgeInsets.symmetric(vertical: 14)),
-            child: Row(
-              mainAxisAlignment: c.alignEnd ? MainAxisAlignment.end : MainAxisAlignment.start,
-              children: [Flexible(child: label), const SizedBox(width: 4), arrow],
-            ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 42),
+        child: _cells<T>(
+          columns,
+          wide,
+          serial,
+          (c) => Padding(
+            padding: _cellPadding,
+            child: c.sortBy == null
+                ? Align(alignment: c.alignEnd ? Alignment.centerRight : Alignment.centerLeft, child: PosColumnName(c.label))
+                : PosSortName(c.label, sorted: sortKey == c.key, up: ascending, right: c.alignEnd, onTap: () => onSort(c)),
           ),
         ),
       ),
@@ -399,16 +346,19 @@ class _RowState<T> extends State<_Row<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final tint = context.colors.tertiary;
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    // What a row is stands out; the rest of its line is plainer.
+    final text = TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: ink.body, fontFeatures: const [FontFeature.tabularFigures()]);
     final row = AnimatedContainer(
       duration: Motion.hover,
       curve: Motion.ease,
-      color: tint.withValues(alpha: _hover && widget.onTap != null ? 0.05 : 0),
+      color: brand.accent.withValues(alpha: _hover && widget.onTap != null ? (brand.isLight ? 0.04 : 0.08) : 0),
       child: InkWell(
         onTap: widget.onTap,
         child: Container(
           padding: _rowPadding,
-          constraints: const BoxConstraints(minHeight: 64),
+          constraints: const BoxConstraints(minHeight: 58),
           child: _cells<T>(
             widget.columns,
             widget.wide,
@@ -417,7 +367,10 @@ class _RowState<T> extends State<_Row<T>> {
               padding: _cellPadding.add(const EdgeInsets.symmetric(vertical: 10)),
               child: Align(
                 alignment: c.alignEnd ? Alignment.centerRight : Alignment.centerLeft,
-                child: c.cell(context, widget.row),
+                child: DefaultTextStyle.merge(
+                  style: c == widget.columns.first ? text.copyWith(color: ink.heading) : text,
+                  child: c.cell(context, widget.row),
+                ),
               ),
             ),
           ),
@@ -485,85 +438,6 @@ class _SerialBadge extends StatelessWidget {
             child: Text('$serial', maxLines: 1),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// 'Rows per page 10 ▾   1–10 of 42   ‹ ›', at the table's foot; just
-/// '4 roles' when they all fit on one page.
-class _Footer extends StatelessWidget {
-  final bool paged;
-  final int from;
-  final int to;
-  final int total;
-  final String noun;
-  final int pageSize;
-  final List<int> pageSizes;
-  final bool wide;
-  final ValueChanged<int> onPageSize;
-  final VoidCallback? onPrevious;
-  final VoidCallback? onNext;
-
-  const _Footer({
-    required this.paged,
-    required this.from,
-    required this.to,
-    required this.total,
-    required this.noun,
-    required this.pageSize,
-    required this.pageSizes,
-    required this.wide,
-    required this.onPageSize,
-    required this.onPrevious,
-    required this.onNext,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final brand = context.brand;
-    final quiet = TextStyle(fontSize: 13.5, color: brand.body);
-    if (!paged) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-        child: Text('$total ${total == 1 ? _singular(noun) : noun}', style: quiet.copyWith(color: brand.muted)),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-      child: Row(
-        children: [
-          if (wide) ...[
-            Text('Rows per page', style: quiet),
-            const SizedBox(width: 10),
-            DropdownButtonHideUnderline(
-              child: DropdownButton<int>(
-                value: pageSize,
-                isDense: true,
-                borderRadius: BorderRadius.circular(12),
-                style: quiet.copyWith(color: brand.ink, fontWeight: FontWeight.w600, fontFamily: brandFont),
-                items: [for (final n in pageSizes) DropdownMenuItem(value: n, child: Text('$n'))],
-                onChanged: (n) => n == null ? null : onPageSize(n),
-              ),
-            ),
-          ],
-          const Spacer(),
-          Semantics(
-            liveRegion: true,
-            child: Text(total == 0 ? 'No $noun' : '$from–$to of $total', style: quiet),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            tooltip: 'Previous page',
-            onPressed: onPrevious,
-            icon: const Icon(Icons.chevron_left_rounded),
-          ),
-          IconButton(
-            tooltip: 'Next page',
-            onPressed: onNext,
-            icon: const Icon(Icons.chevron_right_rounded),
-          ),
-        ],
       ),
     );
   }

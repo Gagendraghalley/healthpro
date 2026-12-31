@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../supabase/supabase_provider.dart';
+import '../utils/every_row.dart';
 import '../venues/venue.dart';
 
 final adminRepositoryProvider = Provider<AdminRepository>((ref) => AdminRepository(ref.watch(supabaseProvider)));
@@ -33,7 +34,8 @@ class AdminRepository {
   /// The errors the app hit, the latest first ('errors.view').
   Future<List<AppError>> appErrors() async {
     final rows =
-        await _client.from('app_errors').select('*, profiles(full_name, email)').order('last_seen', ascending: false).limit(300);
+        await everyRow((from, to) => _client.from('app_errors').select('*, profiles(full_name, email)').order('last_seen', ascending: false).order('id').range(from, to),
+            most: maxListRows);
     return rows.map(AppError.fromJson).toList();
   }
 

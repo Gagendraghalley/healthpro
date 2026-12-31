@@ -7,7 +7,7 @@ const _shortDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /// Rows listed at most in one list; the export has the rest.
-const _listed = 200;
+const _listed = maxListRows;
 
 String _count(int n, String one, String many) => '$n ${n == 1 ? one : many}';
 

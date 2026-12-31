@@ -46,13 +46,14 @@ MyVenue? currentOfficeVenue(List<MyVenue> venues, List<MyVenue> all, {String? pa
 }
 
 /// Where someone lands in Office: the bank book, else the register, else
-/// payroll, else the assets.
+/// payroll, else the assets, else the accounts.
 String officeHomeFor(VenueAccess access) {
   final id = access.venue.id;
   if (access.can(OfficePermission.bank)) return OfficeRoutes.bankFor(id);
   if (access.can(OfficePermission.attendance)) return OfficeRoutes.attendanceFor(id);
   if (access.can(OfficePermission.payroll)) return OfficeRoutes.payrollFor(id);
-  return OfficeRoutes.assetsFor(id);
+  if (access.can(OfficePermission.assets) || !access.can(OfficePermission.accounts)) return OfficeRoutes.assetsFor(id);
+  return OfficeRoutes.accountsFor(id);
 }
 
 /// The organisation's name, as the Office menu shows it.
@@ -74,25 +75,43 @@ ServiceNav? officeNavigation(WidgetRef ref, String location,
   final attendance = a.can(OfficePermission.attendance);
   final payroll = a.can(OfficePermission.payroll);
   final assets = a.can(OfficePermission.assets);
+  // Four entries, each with its pages as tabs: the money, what is bought,
+  // what is owned, and the people.
   final sections = [
     NavSection(items: [
-      if (bank)
-        NavDestination(label: 'Bank book', icon: Icons.account_balance_outlined, art: Art3D.classicalBuilding, route: OfficeRoutes.bankFor(id)),
-    ]),
-    NavSection(title: 'Staff & payroll', icon: Icons.badge_outlined, art: Art3D.officeWorker, color: BrandColors.blue, items: [
-      if (attendance)
-        NavDestination(label: 'Attendance', icon: Icons.event_available_outlined, art: Art3D.calendar, route: OfficeRoutes.attendanceFor(id)),
-      if (payroll)
-        NavDestination(label: 'Payroll', icon: Icons.payments_outlined, art: Art3D.moneyBag, route: OfficeRoutes.payrollFor(id)),
-      if (attendance || payroll)
-        NavDestination(label: 'Staff list', icon: Icons.badge_outlined, art: Art3D.idCard, route: OfficeRoutes.staffFor(id)),
-    ]),
-    if (assets)
-      NavSection(title: 'Assets', icon: Icons.inventory_2_outlined, art: Art3D.cardFileBox, color: BrandColors.blue, items: [
-        NavDestination(
-            label: 'Asset register', icon: Icons.inventory_2_outlined, art: Art3D.cardFileBox, route: OfficeRoutes.assetsFor(id), exact: true),
-        NavDestination(label: 'Asset reports', icon: Icons.build_circle_outlined, art: Art3D.tools, route: OfficeRoutes.assetReportsFor(id)),
+      ...NavDestination.tabbed(label: 'Finance', icon: Icons.account_balance_outlined, art: Art3D.classicalBuilding, tabs: [
+        if (bank)
+          NavDestination(
+              label: 'Bank book', tabLabel: 'Bank', icon: Icons.account_balance_outlined, art: Art3D.classicalBuilding, route: OfficeRoutes.bankFor(id)),
+        if (bank)
+          NavDestination(
+              label: 'Bank reconciliation', tabLabel: 'Reconciliation', icon: Icons.fact_check_outlined, art: Art3D.checkMark, route: OfficeRoutes.reconcileFor(id)),
+        if (bank)
+          NavDestination(label: 'Cash book', tabLabel: 'Cash', icon: Icons.payments_outlined, art: Art3D.coin, route: OfficeRoutes.cashFor(id)),
+        if (a.can(OfficePermission.accounts))
+          NavDestination(label: 'Accounts', icon: Icons.balance_outlined, art: Art3D.barChart, route: OfficeRoutes.accountsFor(id)),
       ]),
+      if (assets) ...[
+        ...NavDestination.tabbed(label: 'Purchasing', icon: Icons.local_shipping_outlined, art: Art3D.truck, tabs: [
+          NavDestination(label: 'Purchases', icon: Icons.local_shipping_outlined, art: Art3D.truck, route: OfficeRoutes.purchasesFor(id)),
+          NavDestination(label: 'Supplies stock', icon: Icons.inventory_outlined, art: Art3D.package, route: OfficeRoutes.stockFor(id)),
+        ]),
+        ...NavDestination.tabbed(label: 'Assets', icon: Icons.inventory_2_outlined, art: Art3D.cardFileBox, tabs: [
+          NavDestination(
+              label: 'Asset register', tabLabel: 'Register', icon: Icons.inventory_2_outlined, art: Art3D.cardFileBox,
+              route: OfficeRoutes.assetsFor(id), exact: true),
+          NavDestination(
+              label: 'Asset reports', tabLabel: 'Reports', icon: Icons.build_circle_outlined, art: Art3D.tools, route: OfficeRoutes.assetReportsFor(id)),
+        ]),
+      ],
+      ...NavDestination.tabbed(label: 'Staff & payroll', icon: Icons.badge_outlined, art: Art3D.officeWorker, tabs: [
+        if (attendance)
+          NavDestination(label: 'Attendance', icon: Icons.event_available_outlined, art: Art3D.calendar, route: OfficeRoutes.attendanceFor(id)),
+        if (payroll) NavDestination(label: 'Payroll', icon: Icons.payments_outlined, art: Art3D.moneyBag, route: OfficeRoutes.payrollFor(id)),
+        if (attendance || payroll)
+          NavDestination(label: 'Staff list', icon: Icons.badge_outlined, art: Art3D.idCard, route: OfficeRoutes.staffFor(id)),
+      ]),
+    ]),
   ];
   return ServiceNav(
     key: officeModuleKey,
@@ -129,6 +148,10 @@ ServiceNav? officeNavigation(WidgetRef ref, String location,
         ServiceAction(
             label: 'Add an asset', icon: Icons.add_box_outlined, art: Art3D.cardFileBox, route: OfficeRoutes.assetsFor(id, add: true),
             hint: 'Equipment, a machine, furniture...'),
+      if (assets)
+        ServiceAction(
+            label: 'New purchase order', icon: Icons.local_shipping_outlined, art: Art3D.truck, route: OfficeRoutes.purchasesFor(id, add: true),
+            hint: 'Order from a supplier'),
     ],
   );
 }
@@ -187,7 +210,7 @@ class OfficePage extends ConsumerWidget {
       data: (all) {
         final mine = all.where((v) => v.venue.id == venueId).firstOrNull;
         final access = mine?.access;
-        final any = access != null && hasOfficeRight(access);
+        final any = access != null && (hasOfficeRight(access) || permissions.any(access.can));
         final allowed = any && (permissions.isEmpty || permissions.any(access.can));
         if (!allowed) {
           return AppPage(

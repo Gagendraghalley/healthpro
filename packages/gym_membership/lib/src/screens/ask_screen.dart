@@ -142,8 +142,7 @@ class AskChat extends ConsumerWidget {
       answer: (context, reply) => switch (reply.kind) {
         AskKind.report => _ReportAnswer(access: access, reply: reply),
         AskKind.help => _HelpAnswer(access: access, reply: reply),
-        AskKind.other => ConsoleCard(
-            icon: Icons.auto_awesome_rounded,
+        AskKind.other => PosSection(
             title: 'Ask AI',
             child: Text(reply.answer ?? askWhatICanDo, style: const TextStyle(height: 1.45)),
           ),
@@ -163,8 +162,7 @@ class _HelpAnswer extends StatelessWidget {
   Widget build(BuildContext context) {
     final page = reply.page;
     final muted = context.brand.muted;
-    return ConsoleCard(
-      icon: Icons.lightbulb_outline_rounded,
+    return PosSection(
       title: page == null ? 'How to' : 'How to · ${page.label}',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,22 +187,6 @@ class _HelpAnswer extends StatelessWidget {
     );
   }
 }
-
-IconData _iconOf(AskReport r) => switch (r) {
-      AskReport.visitsOverTime => Icons.login_rounded,
-      AskReport.busiestDays => Icons.calendar_view_week_rounded,
-      AskReport.busiestHours => Icons.schedule_rounded,
-      AskReport.newMembers => Icons.group_add_rounded,
-      AskReport.revenue => Icons.show_chart_rounded,
-      AskReport.revenueByMethod => Icons.account_balance_wallet_rounded,
-      AskReport.packageMix => Icons.sell_rounded,
-      AskReport.renewalRate => Icons.autorenew_rounded,
-      AskReport.memberCounts => Icons.donut_large_rounded,
-      AskReport.endingSoon => Icons.event_busy_rounded,
-      AskReport.inactiveMembers => Icons.person_off_rounded,
-      AskReport.topMembers => Icons.emoji_events_rounded,
-      AskReport.findMember => Icons.person_search_rounded,
-    };
 
 /// '1 visit', '3 visits'.
 String _count(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
@@ -233,8 +215,7 @@ class _ReportAnswer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final title = report.overPeriod ? '${report.title} · ${reply.period.label}' : report.title;
     if (!report.allowedFor(access)) {
-      return ConsoleCard(
-        icon: Icons.lock_outline_rounded,
+      return PosSection(
         title: report.title,
         child: Text("Your role here doesn't include this. Ask the service's owner if you need it.",
             style: TextStyle(color: context.brand.muted)),
@@ -257,9 +238,9 @@ class _ReportAnswer extends ConsumerWidget {
         ('Members', GymRoutes.membersFor(id)),
       _ => ('Reports', GymRoutes.reportsFor(id)),
     };
-    return ConsoleCard(
-      icon: _iconOf(report),
+    return PosSection(
       title: title,
+      flush: true,
       trailing: ConsoleLink(label: link, onPressed: () => assistantGo(context, route)),
       child: body,
     );
@@ -270,15 +251,20 @@ class _ReportAnswer extends ConsumerWidget {
   Widget _when(BuildContext context, List<AsyncValue<Object?>> values, VoidCallback retry, Widget Function() build) {
     for (final v in values) {
       if (v.hasError && !v.hasValue) {
-        return Row(
-          children: [
-            Expanded(child: Text(friendlyError(v.error!), style: TextStyle(color: context.brand.muted))),
-            TextButton(onPressed: retry, child: const Text('Try again')),
-          ],
+        return Padding(
+          padding: _Answer.inset,
+          child: Row(
+            children: [
+              Expanded(child: Text(friendlyError(v.error!), style: TextStyle(color: context.brand.muted))),
+              TextButton(onPressed: retry, child: const Text('Try again')),
+            ],
+          ),
         );
       }
     }
-    if (values.any((v) => !v.hasValue)) return const LoadingSkeleton.rows();
+    if (values.any((v) => !v.hasValue)) {
+      return const Padding(padding: _Answer.inset, child: LoadingSkeleton.rows());
+    }
     return build();
   }
 
@@ -300,8 +286,10 @@ class _ReportAnswer extends ConsumerWidget {
                 ? none()
                 : '${weekdayNames[best]}s are the busiest: ${_count(points[best].value.toInt(), 'check-in')} in $period.',
             note: capped,
-            child: ConsoleBarChart(
-                name: 'Check-ins by day of the week', points: points, format: (v) => '${v.round()}', color: BrandColors.orange),
+            child: best == null
+                ? null
+                : ConsoleBarChart(
+                    name: 'Check-ins by day of the week', points: points, format: (v) => '${v.round()}', color: BrandColors.orange),
           );
         case AskReport.busiestHours:
           final points = checkInsByHour(visits);
@@ -312,8 +300,10 @@ class _ReportAnswer extends ConsumerWidget {
                 : '${hourSpan(points[best].label)} is the busiest hour: '
                     '${_count(points[best].value.toInt(), 'check-in')} in $period.',
             note: capped,
-            child: ConsoleBarChart(
-                name: 'Check-ins by hour', points: points, format: (v) => '${v.round()}', color: BrandColors.blue),
+            child: best == null
+                ? null
+                : ConsoleBarChart(
+                    name: 'Check-ins by hour', points: points, format: (v) => '${v.round()}', color: BrandColors.blue),
           );
         case AskReport.topMembers:
           final top = regulars(visits, top: 8);
@@ -325,10 +315,11 @@ class _ReportAnswer extends ConsumerWidget {
                 : _MemberRows(venueId: id, rows: [
                     for (final (i, r) in top.indexed)
                       (
-                        title: r.name,
-                        subtitle: _count(r.visits, 'visit'),
-                        lead: '${i + 1}',
-                        trailing: null,
+                        name: r.name,
+                        code: null,
+                        subtitle: null,
+                        place: i + 1,
+                        trailing: Text(_count(r.visits, 'visit'), style: _MemberRows.strong(context)),
                         gymMemberId: r.gymMemberId,
                       ),
                   ]),
@@ -340,12 +331,14 @@ class _ReportAnswer extends ConsumerWidget {
                 ? none()
                 : '${_count(visits.length, 'check-in')} in $period: ${(visits.length / days).toStringAsFixed(1)} a day.',
             note: capped,
-            child: ConsoleBarChart(
-              name: 'Check-ins',
-              points: [for (final p in visitSeries(visits, today, reply.period.range)) (label: p.label, value: p.amount)],
-              format: (v) => '${v.round()}',
-              color: BrandColors.orange,
-            ),
+            child: visits.isEmpty
+                ? null
+                : ConsoleBarChart(
+                    name: 'Check-ins',
+                    points: [for (final p in visitSeries(visits, today, reply.period.range)) (label: p.label, value: p.amount)],
+                    format: (v) => '${v.round()}',
+                    color: BrandColors.orange,
+                  ),
           );
       }
     });
@@ -381,15 +374,17 @@ class _ReportAnswer extends ConsumerWidget {
       }
       return _Answer(
         summary: total == 0 ? 'No payments in $period.' : '${formatNu(total)} received in $period.',
-        child: SizedBox(
-          height: 220,
-          child: ConsoleLineChart(
-            name: 'Revenue',
-            noneText: 'no payments yet',
-            points: [for (final p in revenueSeries(payments, today, reply.period.range)) (label: p.label, value: p.amount)],
-            format: (v) => formatNu(v),
-          ),
-        ),
+        child: total == 0
+            ? null
+            : SizedBox(
+                height: 220,
+                child: ConsoleLineChart(
+                  name: 'Revenue',
+                  noneText: 'no payments yet',
+                  points: [for (final p in revenueSeries(payments, today, reply.period.range)) (label: p.label, value: p.amount)],
+                  format: (v) => formatNu(v),
+                ),
+              ),
       );
     });
   }
@@ -401,12 +396,16 @@ class _ReportAnswer extends ConsumerWidget {
       final from = reply.period.from(today);
       final joined = members.where((m) => !m.joinedOn.isBefore(from) && !m.joinedOn.isAfter(today)).length;
       return _Answer(
-        summary: '${_count(joined, 'new member')} in ${reply.period.description}.',
-        child: ConsoleBarChart(
-          name: 'New members',
-          points: [for (final p in joinedSeries(members, today, reply.period.range)) (label: p.label, value: p.amount)],
-          format: (v) => '${v.round()}',
-        ),
+        summary: joined == 0
+            ? 'Nobody joined in ${reply.period.description}.'
+            : '${_count(joined, 'new member')} in ${reply.period.description}.',
+        child: joined == 0
+            ? null
+            : ConsoleBarChart(
+                name: 'New members',
+                points: [for (final p in joinedSeries(members, today, reply.period.range)) (label: p.label, value: p.amount)],
+                format: (v) => '${v.round()}',
+              ),
       );
     });
   }
@@ -475,9 +474,10 @@ class _ReportAnswer extends ConsumerWidget {
                 : _MemberRows(venueId: id, rows: [
                     for (final s in ending)
                       (
-                        title: s.memberDisplayName,
+                        name: s.memberDisplayName,
+                        code: null,
                         subtitle: '${s.planName} · ends ${formatShortDate(s.endDate!)}',
-                        lead: null,
+                        place: null,
                         trailing: SubscriptionStatusChip(subscription: s),
                         gymMemberId: s.gymMemberId,
                       ),
@@ -508,9 +508,10 @@ class _ReportAnswer extends ConsumerWidget {
             : _MemberRows(venueId: id, rows: [
                 for (final s in away)
                   (
-                    title: s.memberDisplayName,
+                    name: s.memberDisplayName,
+                    code: null,
                     subtitle: s.memberPhone == null ? s.planName : '${s.planName} · ${s.memberPhone}',
-                    lead: null,
+                    place: null,
                     trailing: SubscriptionStatusChip(subscription: s),
                     gymMemberId: s.gymMemberId,
                   ),
@@ -562,9 +563,10 @@ class _ReportAnswer extends ConsumerWidget {
                   () {
                     final s = latest(m.id);
                     return (
-                      title: '${m.fullName} · ${m.code}',
+                      name: m.fullName,
+                      code: m.code,
                       subtitle: '${s?.planName ?? 'No package'} · ${lastCame(m.id)}',
-                      lead: null,
+                      place: null,
                       trailing: s == null
                           ? StatusChip(label: 'No package', color: context.brand.muted)
                           : SubscriptionStatusChip(subscription: s) as Widget,
@@ -578,7 +580,7 @@ class _ReportAnswer extends ConsumerWidget {
 }
 
 /// A report's answer: the sentence that answers the question, then what
-/// shows it.
+/// shows it. Members' rows run to the card's edges; the rest is held in.
 class _Answer extends StatelessWidget {
   final String summary;
   final Widget? child;
@@ -586,24 +588,38 @@ class _Answer extends StatelessWidget {
 
   const _Answer({required this.summary, this.child, this.note});
 
+  static const inset = EdgeInsets.fromLTRB(18, 14, 18, 16);
+
   @override
   Widget build(BuildContext context) {
+    final rows = child is _MemberRows;
+    final note = this.note == null
+        ? null
+        : Text(this.note!, style: TextStyle(color: context.brand.muted, fontSize: 12.5));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(summary,
-            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.4, color: ConsoleInk.of(context).heading)),
-        if (child != null) ...[const SizedBox(height: 16), child!],
-        if (note != null) ...[
-          const SizedBox(height: 10),
-          Text(note!, style: TextStyle(color: context.brand.muted, fontSize: 12.5)),
-        ],
+        Padding(
+          padding: rows ? inset.copyWith(bottom: 14) : inset,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(summary,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.4, color: ConsoleInk.of(context).heading)),
+              // Over the rows, so it isn't lost under a long list.
+              if (rows && note != null) ...[const SizedBox(height: 4), note],
+              if (!rows && child != null) ...[const SizedBox(height: 16), child!],
+              if (!rows && note != null) ...[const SizedBox(height: 10), note],
+            ],
+          ),
+        ),
+        if (rows) child!,
       ],
     );
   }
 }
 
-typedef _MemberRow = ({String title, String subtitle, String? lead, Widget? trailing, String? gymMemberId});
+typedef _MemberRow = ({String name, String? code, String? subtitle, int? place, Widget? trailing, String? gymMemberId});
 
 /// Members in an answer, each opening their page; the first [limit], then
 /// the way to the rest.
@@ -615,35 +631,69 @@ class _MemberRows extends StatelessWidget {
 
   static const limit = 8;
 
+  static TextStyle strong(BuildContext context) => TextStyle(
+      fontSize: 14.5, fontWeight: FontWeight.w700, color: ConsoleInk.of(context).heading, fontFeatures: const [FontFeature.tabularFigures()]);
+
   @override
   Widget build(BuildContext context) {
-    final blue = context.colors.tertiary;
+    final line = Divider(height: 1, thickness: 1, color: context.brand.glassBorder);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final r in rows.take(limit))
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: CircleAvatar(
-              radius: 18,
-              backgroundColor: blue.withValues(alpha: 0.14),
-              child: Text(
-                r.lead ?? (r.title.trim().isEmpty ? '?' : r.title.trim()[0].toUpperCase()),
-                style: TextStyle(fontWeight: FontWeight.w800, color: blue),
+        for (final r in rows.take(limit)) ...[line, _row(context, r)],
+        if (rows.length > limit) ...[
+          line,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: ConsoleLink(
+                label: '${rows.length - limit} more in Members',
+                onPressed: () => assistantGo(context, GymRoutes.membersFor(venueId)),
               ),
             ),
-            title: Text(r.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(r.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-            trailing: r.trailing,
-            onTap: r.gymMemberId == null ? null : () => assistantGo(context, GymRoutes.memberFor(venueId, r.gymMemberId!)),
           ),
-        if (rows.length > limit)
-          TextButton.icon(
-            onPressed: () => assistantGo(context, GymRoutes.membersFor(venueId)),
-            icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-            label: Text('${rows.length - limit} more in Members'),
-          ),
+        ],
       ],
+    );
+  }
+
+  Widget _row(BuildContext context, _MemberRow r) {
+    final brand = context.brand;
+    final onTap = r.gymMemberId == null ? null : () => assistantGo(context, GymRoutes.memberFor(venueId, r.gymMemberId!));
+    return InkWell(
+      onTap: onTap,
+      hoverColor: brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 10, 14, 10),
+        child: Row(children: [
+          if (r.place != null)
+            SizedBox(
+              width: 26,
+              child: Text('${r.place}', style: strong(context).copyWith(fontSize: 13, color: brand.muted)),
+            ),
+          PersonAvatar(name: r.name, radius: 18),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(r.code == null ? r.name : '${r.name} · ${r.code}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: strong(context)),
+              if (r.subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(r.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: brand.muted)),
+              ],
+            ]),
+          ),
+          if (r.trailing != null) ...[const SizedBox(width: 12), r.trailing!],
+          // Its room is kept where there is no page to open.
+          SizedBox(
+            width: 24,
+            child: onTap == null
+                ? null
+                : Align(alignment: Alignment.centerRight, child: Icon(Icons.chevron_right_rounded, size: 18, color: brand.muted)),
+          ),
+        ]),
+      ),
     );
   }
 }

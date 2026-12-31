@@ -47,6 +47,11 @@ class StaffScreen extends StatelessWidget {
       );
 }
 
+/// The widths of the columns at a computer.
+const _phoneWidth = 170.0;
+const _dayWidth = 110.0;
+const _payWidth = 130.0;
+
 class _Staff extends ConsumerStatefulWidget {
   final OfficeScope scope;
   final bool add;
@@ -59,6 +64,7 @@ class _Staff extends ConsumerStatefulWidget {
 
 class _StaffState extends ConsumerState<_Staff> {
   bool _current = true;
+  final _search = TextEditingController();
 
   String get _org => widget.scope.organisationId;
   bool get _payroll => widget.scope.can(OfficePermission.payroll);
@@ -67,6 +73,12 @@ class _StaffState extends ConsumerState<_Staff> {
   void initState() {
     super.initState();
     if (widget.add) WidgetsBinding.instance.addPostFrameCallback((_) => _edit());
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   Future<void> _edit([Employee? employee]) async {
@@ -89,10 +101,21 @@ class _StaffState extends ConsumerState<_Staff> {
         value: ref.watch(employeesProvider(_org)),
         onRetry: () => ref.invalidate(employeesProvider(_org)),
         data: (all) {
-          final brand = context.brand;
           final today = BhutanTime.today();
           final current = all.where((e) => e.current(today)).toList();
-          final rows = _current ? current : all.where((e) => !e.current(today)).toList();
+          final q = _search.text.trim().toLowerCase();
+          final digits = q.replaceAll(RegExp(r'\D'), '');
+          // Branch by branch.
+          final rows = [
+            for (final b in {for (final e in all) e.venueId})
+              for (final e in all)
+                if (e.venueId == b &&
+                    e.current(today) == _current &&
+                    (q.isEmpty ||
+                        '${e.fullName} ${e.position ?? ''} ${scope.branchName(e.venueId)}'.toLowerCase().contains(q) ||
+                        (digits.length >= 3 && (e.phone ?? '').replaceAll(RegExp(r'\D'), '').contains(digits))))
+                  e,
+          ];
           final monthly = pay == null ? null : current.fold(0, (s, e) => s + (pay[e.id]?.monthly ?? 0));
           // Each card is the summary; a tap shows all that's behind it.
           void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
@@ -102,7 +125,7 @@ class _StaffState extends ConsumerState<_Staff> {
               padding: pagePadding(context, top: 16, bottom: 40),
               children: [
                 PageActions(
-                  text: 'Everyone who works for ${scope.organisationName}. Your team (Team & settings → Staff) is here by itself; '
+                  text: 'Everyone who works for ${scope.organisationName}. Your team (Team & settings → App access) is here by itself; '
                       'add anyone without the app here.',
                   children: [
                     ExportButton(
@@ -130,12 +153,15 @@ class _StaffState extends ConsumerState<_Staff> {
                         ],
                       ),
                     ),
-                    FilledButton.icon(
-                      onPressed: _edit,
-                      style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                      icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-                      label: const Text('Add employee'),
-                    ),
+                    if (wide)
+                      FilledButton.icon(
+                        onPressed: _edit,
+                        style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                        icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                        label: const Text('Add employee'),
+                      )
+                    else
+                      IconButton.filled(tooltip: 'Add employee', onPressed: _edit, icon: const Icon(Icons.person_add_alt_1_outlined)),
                   ],
                 ),
                 if (all.isEmpty)
@@ -143,111 +169,141 @@ class _StaffState extends ConsumerState<_Staff> {
                     icon: Icons.badge_outlined,
                     art: Art3D.idCard,
                     title: 'No one on the staff list yet',
-                    message: 'Your team (Team & settings → Staff) shows here by itself. Add anyone else who works here without '
+                    message: 'Your team (Team & settings → App access) shows here by itself. Add anyone else who works here without '
                         'the app (cleaners, guards) to mark their attendance and pay them through payroll.',
                     actionLabel: 'Add employee',
                     onAction: _edit,
                   )
                 else ...[
-                  KpiCells(children: [
-                    ConsoleKpi(
+                  LayoutBuilder(builder: (context, c) {
+                    final figures = [
+                    PosStat(
                         icon: Icons.badge_outlined,
-                        color: brand.accent,
                         value: '${current.length}',
                         label: 'Working here',
                         note: scope.manyBranches ? 'At ${scope.branches.length} branches' : scope.organisationName,
                         onTap: () => details(_WorkingDetails(all: all, today: today, scope: scope, onOpen: _edit))),
                     if (monthly != null)
-                      ConsoleKpi(
+                      PosStat(
                           icon: Icons.payments_outlined,
-                          color: brand.success,
                           value: formatNu(monthly),
                           label: 'Pay a month',
-                          note: 'Basic and allowances, before deductions',
+                          note: 'Before deductions',
                           onTap: () => details(_MonthlyPayDetails(all: all, pay: pay!, today: today, scope: scope, onOpen: _edit))),
-                    ConsoleKpi(
+                    PosStat(
                         icon: Icons.logout_rounded,
-                        color: brand.muted,
                         value: '${all.length - current.length}',
                         label: 'Have left',
                         note: 'Kept for their payslips',
                         onTap: () => details(_LeftDetails(all: all, today: today, scope: scope, onOpen: _edit))),
-                  ]),
+                    ];
+                    if (c.maxWidth >= 760 || figures.length == 2) return ConsoleCells(columns: figures.length, spacing: 12, children: figures);
+                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      figures.first,
+                      const SizedBox(height: 12),
+                      ConsoleCells(columns: 2, spacing: 12, children: figures.sublist(1)),
+                    ]);
+                  }),
                   const SizedBox(height: 20),
-                  ViewTabs<bool>(
-                    selected: _current,
-                    onChanged: (v) => setState(() => _current = v),
+                  PosFinder(
+                    search: _search,
+                    hint: 'Name, position or phone',
+                    onSearch: () => setState(() {}),
                     tabs: [
-                      ViewTab(value: true, label: 'Working here', icon: Icons.badge_outlined, count: current.length),
-                      ViewTab(value: false, label: 'Have left', icon: Icons.logout_rounded, count: all.length - current.length),
+                      for (final (here, label, count) in [(true, 'Working here', current.length), (false, 'Have left', all.length - current.length)])
+                        PosCategoryTab(label: label, count: count, selected: _current == here, onTap: () => setState(() => _current = here)),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  if (rows.isEmpty)
+                  const SizedBox(height: 14),
+                  if (rows.isEmpty && q.isNotEmpty)
+                    EmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'No one found',
+                      message: 'No one here matches "${_search.text.trim()}".',
+                      actionLabel: 'Clear the search',
+                      onAction: () => setState(_search.clear),
+                    )
+                  else if (rows.isEmpty)
                     EmptyNote(icon: Icons.badge_outlined, message: _current ? 'No one is working here now.' : 'No one has left.')
                   else
-                    DataGrid<Employee>(
-                      noun: 'people',
-                      pageSizes: const [25, 50, 100],
+                    PosTable<Employee>(
+                      // A fresh list, from its first lines, for another tab or search.
+                      key: ValueKey('$_current-$q'),
+                      noun: 'employee',
                       rows: rows,
-                      onRowTap: _edit,
-                      rowLabel: (e) => e.fullName,
+                      band: (e) => scope.branchName(e.venueId),
+                      bandTotal: (list) => pay == null ? '' : '${formatNu(list.fold(0, (n, e) => n + (pay[e.id]?.monthly ?? 0)))} a month',
                       columns: [
-                        GridColumn(
-                          key: 'name',
-                          label: 'Name',
-                          flex: 4,
-                          sortBy: (e) => e.fullName.toLowerCase(),
-                          cell: (_, e) => Row(children: [
-                            PersonAvatar(name: e.fullName, radius: 17),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(e.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                Text(
-                                    [
-                                      e.position ?? 'Staff',
-                                      if (scope.manyBranches) scope.branchName(e.venueId),
-                                      if (e.onTeam) 'On the app',
-                                    ].join(' · '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 12, color: brand.muted)),
-                              ]),
-                            ),
-                          ]),
-                        ),
-                        GridColumn(
-                            key: 'phone',
-                            label: 'Phone',
-                            flex: 2,
-                            showFrom: 620,
-                            cell: (_, e) => Text(e.phone == null ? '' : formatPhone(e.phone!))),
-                        GridColumn(
-                            key: 'joined',
-                            label: _current ? 'Joined' : 'Left',
-                            flex: 2,
-                            showFrom: 480,
-                            sortBy: (e) => (_current ? e.joinedOn : e.leftOn) ?? e.joinedOn,
-                            cell: (_, e) => Text(formatShortDate(_current ? e.joinedOn : (e.leftOn ?? e.joinedOn)))),
-                        if (pay != null)
-                          GridColumn(
-                            key: 'pay',
-                            label: 'A month',
-                            flex: 2,
-                            alignEnd: true,
-                            sortBy: (e) => pay[e.id]?.monthly ?? 0,
-                            cell: (_, e) => Text(pay[e.id] == null ? 'Not set' : formatNu(pay[e.id]!.monthly),
-                                style: TextStyle(color: pay[e.id] == null ? brand.muted : null)),
-                          ),
-                        GridColumn.actions(cell: (_, e) => GridOpenButton(onPressed: () => _edit(e))),
+                        PosColumn('Name', sortBy: (e) => e.fullName.toLowerCase()),
+                        const PosColumn('Phone', width: _phoneWidth),
+                        PosColumn(_current ? 'Joined' : 'Left', width: _dayWidth, sortBy: (e) => (_current ? e.joinedOn : e.leftOn) ?? e.joinedOn),
+                        if (pay != null) PosColumn('A month', width: _payWidth, right: true, sortBy: (e) => pay[e.id]?.monthly ?? 0),
                       ],
+                      row: (e, wide, full) => _EmployeeRow(
+                        employee: e,
+                        day: _current ? e.joinedOn : (e.leftOn ?? e.joinedOn),
+                        monthly: pay == null ? null : (pay[e.id] == null ? 'Not set' : formatNu(pay[e.id]!.monthly)),
+                        paySet: pay?[e.id] != null,
+                        wide: wide,
+                        onTap: () => _edit(e),
+                      ),
                     ),
                 ],
               ],
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Someone on the staff list: who, their phone, the [day] they joined (or
+/// left), and what a full month comes to ([monthly], for payroll).
+class _EmployeeRow extends StatelessWidget {
+  final Employee employee;
+  final DateTime day;
+  final String? monthly;
+  final bool paySet;
+  final bool wide;
+  final VoidCallback onTap;
+
+  const _EmployeeRow({required this.employee, required this.day, this.monthly, required this.paySet, required this.wide, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final e = employee;
+    final (:strong, :plain, :small) = listType(context);
+    final phone = e.phone == null ? null : formatPhone(e.phone!);
+    final month = monthly == null ? null : Text(monthly!, textAlign: TextAlign.right, style: paySet ? strong : plain.copyWith(color: brand.muted));
+    return InkWell(
+      onTap: onTap,
+      hoverColor: brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08),
+      child: Padding(
+        padding: wide ? PosTable.rowPadding : const EdgeInsets.fromLTRB(14, 11, 10, 11),
+        child: Row(children: [
+          PersonAvatar(name: e.fullName, radius: 18),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(e.fullName, maxLines: wide ? 1 : 2, overflow: TextOverflow.ellipsis, style: strong),
+                const SizedBox(height: 2),
+                Text([e.position ?? 'Staff', if (e.onTeam) 'On the app'].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+                if (!wide) Text([if (phone != null) phone, formatShortDate(day)].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+              ]),
+            ),
+          ),
+          if (wide) ...[
+            SizedBox(width: _phoneWidth, child: Text(phone ?? '–', style: plain)),
+            SizedBox(width: _dayWidth, child: Text(formatShortDate(day), style: plain)),
+            if (month != null) SizedBox(width: _payWidth, child: month),
+          ] else if (month != null)
+            month,
+          listArrow(context, wide: wide),
+        ]),
       ),
     );
   }
@@ -365,7 +421,7 @@ class _EmployeeDialogState extends ConsumerState<EmployeeDialog> {
       subtitle: _old?.onTeam ?? false ? 'From your team: on the app.' : 'Someone who works here without the app.',
       width: 620,
       busy: _saving,
-      // Someone on the team leaves it on the Staff page, not here.
+      // Someone on the team leaves it on the App access page, not here.
       footerStart: _editing && !(_old!.onTeam && _old.leftOn == null)
           ? TextButton.icon(
               onPressed: _saving ? null : _delete,
@@ -378,7 +434,7 @@ class _EmployeeDialogState extends ConsumerState<EmployeeDialog> {
         key: _form,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (_old?.onTeam ?? false) ...[
-            const FormHint('Their sign-in and role are on Team & settings → Staff. Taken off there, the day they left is set '
+            const FormHint('Their sign-in and role are on Team & settings → App access. Taken off there, the day they left is set '
                 'here by itself. Add their position, CID and pay here.'),
             const SizedBox(height: 12),
           ],
@@ -604,14 +660,11 @@ class _AttendanceState extends ConsumerState<_Attendance> {
             PageActions(
               text: "Who worked each day. A day you don't mark counts as worked.",
               children: [
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Day'), icon: Icon(Icons.today_outlined, size: 18)),
-                    ButtonSegment(value: true, label: Text('Month'), icon: Icon(Icons.calendar_view_month_outlined, size: 18)),
-                  ],
-                  selected: {_grid},
-                  onSelectionChanged: (s) => setState(() => _grid = s.first),
+                ConsoleRangePicker<bool>(
+                  values: const [false, true],
+                  value: _grid,
+                  label: (grid) => grid ? 'Month' : 'Day',
+                  onChanged: (grid) => setState(() => _grid = grid),
                 ),
               ],
             ),
@@ -619,7 +672,7 @@ class _AttendanceState extends ConsumerState<_Attendance> {
               const EmptyState(
                 icon: Icons.badge_outlined,
                 title: 'No one on the staff list yet',
-                message: 'Your team (Team & settings → Staff) shows here by itself. Add anyone without the app under '
+                message: 'Your team (Team & settings → App access) shows here by itself. Add anyone without the app under '
                     'Staff list.',
               )
             else if (_grid)
@@ -674,26 +727,33 @@ class _AttendanceState extends ConsumerState<_Attendance> {
           if (working.isEmpty)
             EmptyNote(icon: Icons.event_busy_outlined, message: 'No one on the staff list worked here on ${formatDate(_day)}.')
           else
-            SectionCard(
-              padding: EdgeInsets.zero,
-              child: Column(children: [
-                for (var i = 0; i < working.length; i++) ...[
-                  if (i > 0) const Divider(height: 1),
-                  _RegisterRow(
-                    employee: working[i],
-                    branch: widget.scope.manyBranches ? widget.scope.branchName(working[i].venueId) : null,
-                    mark: markOf(working[i].id),
-                    changed: _changes.containsKey(working[i].id),
-                    onChanged: (s) => setState(() {
-                      if (s == saved[working[i].id]) {
-                        _changes.remove(working[i].id);
-                      } else {
-                        _changes[working[i].id] = s;
-                      }
-                    }),
-                  ),
-                ],
-              ]),
+            PosSection(
+              title: 'Register',
+              note: '${working.length - unmarked} of ${working.length} marked',
+              flush: true,
+              // Marks on another page are kept until they are saved.
+              child: PagedList(
+                items: working,
+                builder: (context, page) => Column(children: [
+                  for (final (i, e) in page.indexed) ...[
+                    if (i > 0) Divider(height: 1, thickness: 1, color: brand.glassBorder),
+                    _RegisterRow(
+                      key: ValueKey(e.id),
+                      employee: e,
+                      branch: widget.scope.manyBranches ? widget.scope.branchName(e.venueId) : null,
+                      mark: markOf(e.id),
+                      changed: _changes.containsKey(e.id),
+                      onChanged: (s) => setState(() {
+                        if (s == saved[e.id]) {
+                          _changes.remove(e.id);
+                        } else {
+                          _changes[e.id] = s;
+                        }
+                      }),
+                    ),
+                  ],
+                ]),
+              ),
             ),
           const SizedBox(height: 14),
           Wrap(alignment: WrapAlignment.end, spacing: 10, runSpacing: 8, children: [
@@ -773,35 +833,41 @@ class _AttendanceState extends ConsumerState<_Attendance> {
           if (working.isEmpty)
             EmptyNote(icon: Icons.event_busy_outlined, message: 'No one on the staff list worked here in ${formatMonth(_month)}.')
           else
-            SectionCard(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    head('Name', width: nameWidth),
-                    for (final d in days) head('${d.day}', color: d.weekday == DateTime.sunday ? brand.danger : null),
-                    for (final s in AttendanceStatus.values) head(s.letter, width: 34, color: brand.readable(attendanceColor(context, s))),
-                  ]),
-                  const SizedBox(height: 4),
-                  for (final e in working)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Row(children: [
-                        SizedBox(
-                          width: nameWidth,
-                          child: Text(e.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+            PosSection(
+              title: 'Register',
+              note: working.length == 1 ? '1 employee' : '${working.length} employees',
+              flush: true,
+              child: PagedList(
+                items: working,
+                builder: (context, page) => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+                  child: PinnedHeader(
+                    header: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+                      head('Name', width: nameWidth),
+                      for (final d in days) head('${d.day}', color: d.weekday == DateTime.sunday ? brand.danger : null),
+                      for (final s in AttendanceStatus.values) head(s.letter, width: 34, color: brand.readable(attendanceColor(context, s))),
+                    ])),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      for (final e in page)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(children: [
+                            SizedBox(
+                              width: nameWidth,
+                              child: Text(e.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            ),
+                            for (final d in days) _gridCell(context, e, d, month.of(e.id, d), cell, d.isAfter(last)),
+                            for (final s in AttendanceStatus.values)
+                              SizedBox(
+                                width: 34,
+                                child: Text('${month.countsOf(e.id)[s]}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+                              ),
+                          ]),
                         ),
-                        for (final d in days) _gridCell(context, e, d, month.of(e.id, d), cell, d.isAfter(last)),
-                        for (final s in AttendanceStatus.values)
-                          SizedBox(
-                            width: 34,
-                            child: Text('${month.countsOf(e.id)[s]}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          ),
-                      ]),
-                    ),
-                ]),
+                    ]),
+                  ),
+                ),
               ),
             ),
         ]);
@@ -848,7 +914,7 @@ class _RegisterRow extends StatelessWidget {
   final bool changed;
   final ValueChanged<AttendanceStatus?> onChanged;
 
-  const _RegisterRow({required this.employee, required this.mark, required this.changed, required this.onChanged, this.branch});
+  const _RegisterRow({super.key, required this.employee, required this.mark, required this.changed, required this.onChanged, this.branch});
 
   @override
   Widget build(BuildContext context) {
@@ -864,19 +930,21 @@ class _RegisterRow extends StatelessWidget {
           onSelected: (on) => onChanged(on ? s : null),
         ),
     ]);
+    final (:strong, plain: _, :small) = listType(context);
     final who = Row(children: [
-      PersonAvatar(name: employee.fullName, radius: 17),
-      const SizedBox(width: 10),
+      PersonAvatar(name: employee.fullName, radius: 18),
+      const SizedBox(width: 12),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(employee.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(employee.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: strong),
+          const SizedBox(height: 2),
           Text([employee.position ?? 'Staff', if (branch != null) branch!, if (changed) 'not saved'].join(' · '),
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: changed ? brand.readable(brand.warning) : brand.muted)),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: changed ? small.copyWith(color: brand.readable(brand.warning)) : small),
         ]),
       ),
     ]);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
       child: LayoutBuilder(builder: (context, c) {
         if (c.maxWidth >= 720) return Row(children: [Expanded(child: who), const SizedBox(width: 12), marks]);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [who, const SizedBox(height: 8), marks]);

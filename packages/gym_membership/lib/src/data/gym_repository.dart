@@ -72,12 +72,12 @@ final gymRecentCheckInsProvider =
       ),
 );
 
-/// A gym's check-ins since a Bhutan date (up to 5,000), for its reports.
+/// A gym's check-ins since a Bhutan date (up to 10,000), for its reports.
 final gymCheckInsSinceProvider =
     FutureProvider.family<List<GymCheckIn>, ({String venueId, DateTime since})>(
   (ref, q) => ref
       .watch(gymRepositoryProvider)
-      .venueCheckIns(q.venueId, since: bhutanMidnightUtc(q.since), limit: 5000),
+      .venueCheckIns(q.venueId, since: bhutanMidnightUtc(q.since)),
 );
 
 final gymDashboardProvider = FutureProvider.family<GymDashboard, String>(
@@ -365,27 +365,31 @@ class GymRepository {
       }) as String;
 
   Future<List<GymSubscription>> venueSubscriptions(String venueId) async {
-    final rows = await _client
+    final branches = await organisationBranches(venueId);
+    // All of them: a member whose package is left out would show as having none.
+    final rows = await everyRow((from, to) => _client
         .from('gym_subscriptions')
         .select(
             '*, member:profiles!gym_subscriptions_member_id_fkey($_memberFields), '
             'registered:gym_members!gym_subscriptions_gym_member_id_fkey($_registeredFields)')
-        .inFilter('venue_id', await organisationBranches(venueId))
+        .inFilter('venue_id', branches)
         .order('requested_at', ascending: false)
-        .limit(1000);
+        .order('id')
+        .range(from, to));
     return rows.map(GymSubscription.fromJson).toList();
   }
 
   Future<List<GymCheckIn>> venueCheckIns(String venueId,
-      {required DateTime since, int limit = 200}) async {
-    final rows = await _client
+      {required DateTime since, int limit = maxListRows}) async {
+    final rows = await everyRow((from, to) => _client
         .from('gym_check_ins')
         .select('*, member:profiles!gym_check_ins_member_id_fkey(full_name), '
             'registered:gym_members!gym_check_ins_gym_member_id_fkey(full_name)')
         .eq('venue_id', venueId)
         .gte('checked_in_at', since.toUtc().toIso8601String())
         .order('checked_in_at', ascending: false)
-        .limit(limit);
+        .order('id')
+        .range(from, to), most: limit);
     return rows.map(GymCheckIn.fromJson).toList();
   }
 
@@ -435,11 +439,14 @@ class GymRepository {
   // ─── Members registered at the front desk ─────────────────────────────
 
   Future<List<GymMember>> registeredMembers(String venueId) async {
-    final rows = await _client
+    final branches = await organisationBranches(venueId);
+    final rows = await everyRow((from, to) => _client
         .from('gym_members')
         .select(_gymMemberColumns)
-        .inFilter('venue_id', await organisationBranches(venueId))
-        .order('full_name');
+        .inFilter('venue_id', branches)
+        .order('full_name')
+        .order('id')
+        .range(from, to));
     return rows.map(GymMember.fromJson).toList();
   }
 
@@ -486,12 +493,13 @@ class GymRepository {
   }
 
   Future<List<GymCheckIn>> registeredMemberCheckIns(String gymMemberId) async {
-    final rows = await _client
+    final rows = await everyRow((from, to) => _client
         .from('gym_check_ins')
         .select()
         .eq('gym_member_id', gymMemberId)
         .order('checked_in_at', ascending: false)
-        .limit(120);
+        .order('id')
+        .range(from, to), most: maxListRows);
     return rows.map(GymCheckIn.fromJson).toList();
   }
 
@@ -538,12 +546,13 @@ class GymRepository {
 
   /// The gym's requests to join: waiting ones, then the latest answered.
   Future<List<JoinRequest>> joinRequests(String venueId) async {
-    final rows = await _client
+    final rows = await everyRow((from, to) => _client
         .from('gym_join_requests')
         .select(_requestColumns)
         .eq('venue_id', venueId)
         .order('created_at', ascending: false)
-        .limit(200);
+        .order('id')
+        .range(from, to), most: maxListRows);
     final list = rows.map(JoinRequest.fromJson).toList();
     return [
       ...list.where((r) => r.isPending).toList().reversed,
@@ -947,13 +956,14 @@ class GymRepository {
   static const _claimColumns = '*, member:gym_members(full_name, code)';
 
   Future<List<PaymentClaim>> paymentClaims(String venueId) async {
-    final rows = await _client
+    final rows = await everyRow((from, to) => _client
         .from('gym_payment_claims')
         .select(_claimColumns)
         .eq('venue_id', venueId)
         .neq('status', 'cancelled')
         .order('created_at', ascending: false)
-        .limit(200);
+        .order('id')
+        .range(from, to), most: maxListRows);
     final list = rows.map(PaymentClaim.fromJson).toList();
     return [
       ...list.where((c) => c.isPending).toList().reversed,
@@ -1078,12 +1088,15 @@ class GymRepository {
   /// The pauses running or planned in a gym's organisation, for its members
   /// list.
   Future<List<GymPause>> openPauses(String venueId) async {
-    final rows = await _client
+    final branches = await organisationBranches(venueId);
+    final rows = await everyRow((from, to) => _client
         .from('gym_membership_pauses')
         .select()
-        .inFilter('venue_id', await organisationBranches(venueId))
+        .inFilter('venue_id', branches)
         .gte('end_date', isoDate(BhutanTime.today()))
-        .order('start_date');
+        .order('start_date')
+        .order('id')
+        .range(from, to));
     return rows.map(GymPause.fromJson).toList();
   }
 

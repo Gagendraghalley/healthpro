@@ -23,6 +23,7 @@ import '../widgets/data_grid.dart';
 import '../widgets/details_dialog.dart';
 import '../widgets/feedback.dart';
 import '../widgets/motion.dart';
+import '../widgets/pos_list.dart';
 import '../widgets/page_actions.dart';
 import '../widgets/searchable_dropdown.dart';
 import 'subscription_income_screen.dart' show RecordSubscriptionPaymentDialog;
@@ -70,7 +71,14 @@ enum _Show {
 
 class _AdminBillingScreenState extends ConsumerState<AdminBillingScreen> {
   _Show _show = _Show.attention;
-  String _search = '';
+  final _find = TextEditingController();
+  String get _search => _find.text.trim();
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -129,36 +137,32 @@ class _AdminBillingScreenState extends ConsumerState<AdminBillingScreen> {
     void openOrg(OrganisationBilling o) => _openOrganisation(context, o, canEdit);
     void attention() => setState(() => _show = _Show.attention);
     final kpis = [
-      ConsoleKpi(
+      PosStat(
         icon: Icons.workspace_premium_rounded,
-        color: BrandColors.green,
         value: '${onPlan.length}',
         count: onPlan.length,
         label: 'On a plan',
         note: '${orgs.length - onPlan.length} without one',
         onTap: () => details(_OnPlanDetails(orgs: orgs, onOpen: openOrg, onShow: () => setState(() => _show = _Show.onPlan))),
       ),
-      ConsoleKpi(
+      PosStat(
         icon: Icons.hourglass_bottom_rounded,
-        color: BrandColors.amber,
         value: '$endsSoon',
         count: endsSoon,
         label: 'Ending soon',
         note: 'Within 14 days',
         onTap: () => details(_EndingSoonDetails(orgs: orgs, onOpen: openOrg, onShow: attention)),
       ),
-      ConsoleKpi(
+      PosStat(
         icon: Icons.error_outline_rounded,
-        color: brand.danger,
         value: '${lapsed + notPaid}',
         count: lapsed + notPaid,
         label: 'Lapsed or not paid',
         note: '$lapsed lapsed, $notPaid not paid yet',
         onTap: () => details(_LapsedDetails(orgs: orgs, onOpen: openOrg, onShow: attention)),
       ),
-      ConsoleKpi(
+      PosStat(
         icon: Icons.receipt_long_rounded,
-        color: BrandColors.blue,
         value: formatChetrum(owed),
         label: 'Open invoices',
         note: '${open.length} open${overdue == 0 ? '' : ', $overdue overdue'}',
@@ -193,20 +197,13 @@ class _AdminBillingScreenState extends ConsumerState<AdminBillingScreen> {
         ),
         ConsoleCells(columns: inner >= 900 ? 4 : 2, spacing: 14, children: staggered(kpis)),
         const SizedBox(height: 20),
-        Wrap(
-          spacing: 8,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
+        PosFinder(
+          search: _find,
+          hint: 'Organisation or invoice',
+          onSearch: () => setState(() {}),
+          tabs: [
             for (final s in _Show.values)
-              ChoiceChip(label: Text(s.label), selected: _show == s, onSelected: (_) => setState(() => _show = s)),
-            SizedBox(
-              width: 260,
-              child: TextField(
-                decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search_rounded, size: 18), hintText: 'Find an organisation or invoice'),
-                onChanged: (v) => setState(() => _search = v.trim()),
-              ),
-            ),
+              PosCategoryTab(label: s.label, count: orgs.where(s.test).length, selected: _show == s, onTap: () => setState(() => _show = s)),
           ],
         ),
         const SizedBox(height: 16),

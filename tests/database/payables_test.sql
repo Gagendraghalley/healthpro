@@ -110,4 +110,26 @@ select t.eq((select string_agg(p.payer_name || ' ' || a.account_name, ', ' order
 set role authenticated;
 select t.eq((select e ->> 'account' from jsonb_array_elements(public.gym_receivables(:'gym')) e), 'BNB · Gym Shop · 2222', 'a counter sale on credit too');
 
+-- ---- A payable paid bit by bit (20261231000016) ----------------------------------------------------
+select public.gym_save_expense(:'gym', null, jsonb_build_object('spent_on', public.bhutan_today(), 'category', 'rent', 'amount', 1000, 'method', 'credit',
+  'paid_to', 'Landlord', 'credit', jsonb_build_object('due_on', public.bhutan_today() + 5))) as rent \gset
+select t.fails(format($$select public.settle_expense_credit(%L, 'cash', null, 1001)$$, :'rent'), 'Nu. 1000 is owed');
+select public.settle_expense_credit(:'rent', 'bank', 'JRN 5', 400);
+select t.eq((select string_agg(concat_ws(' ', e ->> 'total', e ->> 'amount', e ->> 'whole_total', e ->> 'paid_reference', jsonb_array_length(e -> 'parts')), ', '
+                               order by (e ->> 'amount')::int)
+             from jsonb_array_elements(public.gym_payables(:'gym')) e where e ->> 'name' = 'Landlord'), '400 400 1000 JRN 5 0, 600 600 1000 0',
+            '400 paid, 600 still owed');
+reset role;
+select t.eq((select string_agg(action, ',' order by id) from public.gym_audit_log where venue_id = :'gym' and details like '%Landlord%' or venue_id = :'gym' and summary like '%Landlord%'),
+            'expense.added,expense.credit_paid', 'one line in the activity log for it, and no change');
+set role authenticated;
+select public.settle_expense_credit(:'rent', 'cash', null, 100, public.bhutan_today() + 15);
+select t.eq((select amount || ' ' || (due_on - public.bhutan_today()) from public.gym_expenses where id = :'rent'), '500 15', 'the rest has a new day');
+reset role;
+select t.eq((select count(*) from public.gym_audit_log where venue_id = :'gym' and action = 'expense.credit_paid' and details like '%the rest, Nu. 500, now due %')::int, 1, 'the activity log says so');
+set role authenticated;
+select public.settle_expense_credit(:'rent', 'cash');
+select public.gym_delete_expense(:'rent');
+select t.eq((select count(*) from public.gym_expenses where venue_id = :'gym' and paid_to = 'Landlord')::int, 0, 'removed, it goes whole');
+
 do $$ begin raise notice 'ALL PAYABLE CHECKS PASSED'; end $$;

@@ -4,7 +4,7 @@ part of 'check_in_screen.dart';
 // a tap opens the whole of it. Someone registered here opens their page.
 
 /// The page reads today's latest check-ins, this many at most.
-const _listed = 200;
+const _listed = maxListRows;
 
 String _plural(int n, String one, String many) => '$n ${n == 1 ? one : many}';
 

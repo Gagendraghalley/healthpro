@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../theme/brand.dart';
 import '../utils/bhutan_time.dart';
 import 'motion.dart';
-import 'welcome_band.dart';
 
 // The dashboard look every service shares: white (or dark) cards with an
 // icon and a title, numbers across the top that count up, a line chart
@@ -200,137 +199,14 @@ class ConsoleLink extends StatelessWidget {
   }
 }
 
-/// A number at the top: its icon on a bright square (in the theme's
-/// colours, [themeTone]), the value counting up, what it is and a note, a
-/// soft glow of its colour in the corner; [trailing] (a trend, a ring, a
-/// sparkline) across from the icon.
-class ConsoleKpi extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String value;
-  final String label;
-  final String note;
-  final VoidCallback? onTap;
-  final Widget? trailing;
-
-  /// The number behind [value], to count up to it; [format] writes it
-  /// (whole numbers unless given).
-  final num? count;
-  final String Function(num)? format;
-
-  const ConsoleKpi({
-    super.key,
-    required this.icon,
-    required this.color,
-    required this.value,
-    required this.label,
-    required this.note,
-    this.onTap,
-    this.trailing,
-    this.count,
-    this.format,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = ConsoleInk.of(context);
-    return StepIn(child: HoverLift(enabled: onTap != null, child: _card(context, ink)));
-  }
-
-  Widget _card(BuildContext context, ConsoleInk ink) {
-    final brand = context.brand;
-    final tone = themeTone(context, color);
-    final radius = BorderRadius.circular(20);
-    // Bold, drawn tight, figures all one width so a count doesn't jiggle.
-    final numberStyle = TextStyle(
-        fontFamily: displayFont,
-        fontSize: 30,
-        fontWeight: FontWeight.w700,
-        color: ink.heading,
-        height: 1.05,
-        letterSpacing: -0.45,
-        fontFeatures: const [FontFeature.tabularFigures()]);
-    return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: radius, boxShadow: ink.shadow),
-      child: Material(
-        color: ink.card,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            foregroundDecoration: BoxDecoration(borderRadius: radius, border: Border.all(color: brand.glassBorder)),
-            child: Stack(
-              children: [
-                // A soft glow of its colour in the corner, in the dark theme:
-                // on the light cards it read as a smudge.
-                if (ink.dark)
-                  Positioned(
-                    right: -46,
-                    top: -56,
-                    child: SoftGlow(color: tone, size: 150, strength: 0.22),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // The top line is one height, [trailing] or none, so the
-                      // numbers in a row of cells line up and the cells match.
-                      SizedBox(
-                        height: 44,
-                        child: Row(
-                          children: [
-                            ToneBadge(icon: icon, color: tone),
-                            const SizedBox(width: 8),
-                            // Shrinks, rather than spills, where there's little
-                            // room (a phone, large text).
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.centerRight,
-                                child: trailing == null
-                                    ? null
-                                    : FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: trailing),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: count == null
-                            ? Text(value, style: numberStyle)
-                            : AnimatedCount(value: count!, format: format ?? AnimatedCount.whole, style: numberStyle),
-                      ),
-                      const SizedBox(height: 6),
-                      // A small, spaced-out caption under the number.
-                      Text(
-                        label.toUpperCase(),
-                        semanticsLabel: label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: ink.heading),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        note,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: brand.muted),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+/// A faint wash of [tone] from a light card's top right corner, gone by its
+/// middle.
+LinearGradient cardWash(Color tone) => LinearGradient(
+      begin: Alignment.topRight,
+      end: Alignment.bottomLeft,
+      stops: const [0, 0.55],
+      colors: [tone.withValues(alpha: 0.09), tone.withValues(alpha: 0)],
     );
-  }
-}
 
 /// The [i]th colour of a chart of several parts (a package mix): the
 /// theme's main colour, its deep colour, a lighter step of each, then green
@@ -901,7 +777,9 @@ class _ConsoleBarChartState extends State<ConsoleBarChart> {
               return Motion.ease.transform(((t - start) / (1 - spread)).clamp(0.0, 1.0));
             }
 
-            return Row(
+            double tall(int i) => most == 0 ? 2 : math.max(points[i].value > 0 ? 3.0 : 2.0, area * points[i].value / most * grown(i));
+
+            final row = Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 for (var i = 0; i < n; i++)
@@ -919,19 +797,7 @@ class _ConsoleBarChartState extends State<ConsoleBarChart> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
-                              SizedBox(
-                                height: 20,
-                                child: (i == hover || (hover == null && i == marked)) && points[i].value > 0
-                                    ? FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Opacity(
-                                          opacity: grown(i),
-                                          child: Text(format(points[i].value),
-                                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: ink.heading)),
-                                        ),
-                                      )
-                                    : null,
-                              ),
+                              const SizedBox(height: 20),
                               // Lighter bars deepen under the mouse, over a
                               // hover's length.
                               TweenAnimationBuilder<double>(
@@ -939,8 +805,7 @@ class _ConsoleBarChartState extends State<ConsoleBarChart> {
                                 duration: Motion.of(context, Motion.hover),
                                 curve: Motion.ease,
                                 builder: (context, h, _) => Container(
-                                  height:
-                                      most == 0 ? 2 : math.max(points[i].value > 0 ? 3.0 : 2.0, area * points[i].value / most * grown(i)),
+                                  height: tall(i),
                                   decoration: BoxDecoration(
                                     borderRadius: const BorderRadius.vertical(top: Radius.circular(6), bottom: Radius.circular(2)),
                                     gradient: i == marked
@@ -977,6 +842,41 @@ class _ConsoleBarChartState extends State<ConsoleBarChart> {
                   ),
               ],
             );
+            // The figure of the bar under the mouse (or the marked one), over
+            // all the bars: wider than a thin one, it keeps its size and goes
+            // inwards at the ends of the chart.
+            final said = hover ?? marked;
+            if (said == null || said < 0 || said >= n || points[said].value <= 0) return row;
+            final slot = c.maxWidth / n;
+            final room = math.min(c.maxWidth, math.max(120.0, slot));
+            final left = (slot * (said + 0.5) - room / 2).clamp(0.0, c.maxWidth - room);
+            final middle = slot * (said + 0.5) - left;
+            return Stack(children: [
+              Positioned.fill(child: row),
+              Positioned(
+                left: left,
+                width: room,
+                bottom: 22 + tall(said) + 1,
+                height: 18,
+                child: IgnorePointer(
+                  child: Align(
+                    alignment: Alignment((middle / room * 2 - 1).clamp(-1.0, 1.0), 0),
+                    child: Opacity(
+                      opacity: grown(said),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        decoration: BoxDecoration(color: ink.card.withValues(alpha: 0.88), borderRadius: BorderRadius.circular(5)),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(format(points[said].value),
+                              maxLines: 1, style: TextStyle(fontSize: 11.5, height: 1.25, fontWeight: FontWeight.w800, color: ink.heading)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ]);
           },
         );
 

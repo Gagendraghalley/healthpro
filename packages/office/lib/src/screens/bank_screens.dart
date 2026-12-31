@@ -3,18 +3,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
+import '../data/books.dart';
 import '../data/office_models.dart';
 import '../data/office_repository.dart';
+import '../data/reconciliation.dart';
+import '../data/reconciliation_reports.dart';
 import '../office_permissions.dart';
 import '../office_routes.dart';
 import '../shell/office_navigation.dart';
+import '../widgets/office_form.dart';
 import '../widgets/office_widgets.dart';
 
 part 'bank_details.dart';
+part 'reconcile_details.dart';
+part 'reconcile_screen.dart';
 
 void _refreshBank(WidgetRef ref, String venueId) {
-  ref.invalidate(bankBalancesProvider(venueId));
-  ref.invalidate(bankBookProvider);
+  refreshBooks(ref);
   ref.invalidate(unfiledLinesProvider(venueId));
 }
 
@@ -57,7 +62,6 @@ class _Bank extends ConsumerWidget {
         value: ref.watch(bankBalancesProvider(id)),
         onRetry: () => ref.invalidate(bankBalancesProvider(id)),
         data: (balances) {
-          final brand = context.brand;
           final open = balances.open;
           final monthIn = open.fold(0, (s, a) => s + a.monthIn);
           final monthOut = open.fold(0, (s, a) => s + a.monthOut);
@@ -95,10 +99,10 @@ class _Bank extends ConsumerWidget {
                     onAction: () => _edit(context, ref),
                   )
                 else ...[
-                  KpiCells(children: [
-                    ConsoleKpi(
+                  LayoutBuilder(builder: (context, c) {
+                    final figures = [
+                    PosStat(
                       icon: Icons.account_balance_outlined,
-                      color: brand.accent,
                       value: formatBalance(balances.total),
                       count: balances.total,
                       format: (v) => formatBalance(v.round()),
@@ -106,9 +110,8 @@ class _Bank extends ConsumerWidget {
                       note: '${open.length} open ${open.length == 1 ? 'account' : 'accounts'}',
                       onTap: () => details(_InTheBankDetails(balances: balances, onOpen: openBook)),
                     ),
-                    ConsoleKpi(
+                    PosStat(
                       icon: Icons.south_west_rounded,
-                      color: brand.success,
                       value: formatNu(monthIn),
                       count: monthIn,
                       format: (v) => formatNu(v.round()),
@@ -116,9 +119,8 @@ class _Bank extends ConsumerWidget {
                       note: formatMonth(BhutanTime.today()),
                       onTap: () => details(_BankMonthDetails(incoming: true, balances: balances, onOpen: openBook)),
                     ),
-                    ConsoleKpi(
+                    PosStat(
                       icon: Icons.north_east_rounded,
-                      color: brand.danger,
                       value: formatNu(monthOut),
                       count: monthOut,
                       format: (v) => formatNu(v.round()),
@@ -126,20 +128,37 @@ class _Bank extends ConsumerWidget {
                       note: formatMonth(BhutanTime.today()),
                       onTap: () => details(_BankMonthDetails(incoming: false, balances: balances, onOpen: openBook)),
                     ),
-                  ]),
-                  const SizedBox(height: 22),
-                  const SectionTitle('Accounts'),
-                  LayoutBuilder(builder: (context, c) {
-                    final columns = c.maxWidth >= 900 ? 3 : (c.maxWidth >= 560 ? 2 : 1);
-                    return ConsoleCells(columns: columns, spacing: 16, children: [
-                      for (final a in balances.accounts)
-                        _AccountCard(
-                          summary: a,
-                          onOpen: () => context.go(OfficeRoutes.bankBookFor(id, a.account.id)),
-                          onEdit: () => _edit(context, ref, a.account),
-                        ),
+                  ];
+                    if (c.maxWidth >= 760) return ConsoleCells(columns: 3, spacing: 12, children: figures);
+                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      figures.first,
+                      const SizedBox(height: 12),
+                      ConsoleCells(columns: 2, spacing: 12, children: figures.sublist(1)),
                     ]);
                   }),
+                  const SizedBox(height: 20),
+                  PosTable<BankAccountSummary>(
+                    noun: 'account',
+                    rows: [...open, for (final a in balances.accounts) if (!a.account.isActive) a],
+                    band: (a) => a.account.isActive ? 'Open' : 'Closed',
+                    // What they hold together is the first figure.
+                    bandTotal: (_) => '',
+                    columns: const [
+                      PosColumn('Account'),
+                      PosColumn('Status', width: _statusWidth),
+                      PosColumn('Month in', width: _moneyWidth, right: true, fullOnly: true),
+                      PosColumn('Month out', width: _moneyWidth, right: true, fullOnly: true),
+                      PosColumn('Balance', width: _balanceWidth, right: true),
+                      PosColumn('', width: _editWidth),
+                    ],
+                    row: (a, wide, full) => _AccountRow(
+                      summary: a,
+                      wide: wide,
+                      full: full,
+                      onOpen: () => openBook(a.account),
+                      onEdit: () => _edit(context, ref, a.account),
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   const FormHint('Bank transfers go into the account marked for them (or your only account), and expenses paid by bank '
                       'come out the same way. Move any line to another account from its book.'),
@@ -153,58 +172,104 @@ class _Bank extends ConsumerWidget {
   }
 }
 
-class _AccountCard extends StatelessWidget {
+/// The widths of the columns at a computer, of the accounts and of a book.
+const _statusWidth = 160.0;
+const _dateWidth = 96.0;
+const _moneyWidth = 126.0;
+const _balanceWidth = 140.0;
+const _editWidth = 46.0;
+
+/// A bank account: its bank, name and number, what it takes by itself, this
+/// month's money in and out, and what it holds.
+class _AccountRow extends StatelessWidget {
   final BankAccountSummary summary;
+  final bool wide;
+
+  /// Room for the month's money in columns of their own.
+  final bool full;
   final VoidCallback onOpen;
   final VoidCallback onEdit;
 
-  const _AccountCard({required this.summary, required this.onOpen, required this.onEdit});
+  const _AccountRow({required this.summary, required this.wide, required this.full, required this.onOpen, required this.onEdit});
 
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
     final a = summary.account;
-    return Opacity(
-      opacity: a.isActive ? 1 : 0.6,
-      child: SectionCard(
-        onTap: onOpen,
-        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            BankBadge(account: a),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(a.bankLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, color: ink.heading)),
-                Text('${a.accountName} · ${a.masked}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: brand.muted)),
+    final on = a.isActive;
+    const figures = [FontFeature.tabularFigures()];
+    final small = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: brand.muted, fontFeatures: figures);
+    final strong = TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: on ? ink.heading : brand.muted, fontFeatures: figures);
+    final plain = strong.copyWith(fontWeight: FontWeight.w500, color: on ? ink.body : brand.muted);
+    final about = ['${a.accountName} · ${a.masked}', if (summary.lastOn != null) 'last ${formatShortDate(summary.lastOn!)}'].join(' · ');
+    final month = 'In ${formatNu(summary.monthIn)} · out ${formatNu(summary.monthOut)} this month';
+    final badge = Opacity(opacity: on ? 1 : 0.55, child: BankBadge(account: a, size: 36));
+    final status = !on
+        ? const PosQuietStatus('Closed', on: false)
+        : a.receivesTransfers
+            ? StatusChip(label: 'Takes transfers', color: brand.accent, icon: Icons.swap_horiz_rounded)
+            : const PosQuietStatus('Open');
+    final balance = Text(formatBalance(summary.balance),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.right,
+        style: summary.balance < 0 ? strong.copyWith(color: brand.readable(brand.danger)) : strong);
+    final edit = IconButton(
+        tooltip: 'Change the account',
+        visualDensity: VisualDensity.compact,
+        onPressed: onEdit,
+        icon: Icon(Icons.edit_outlined, size: 18, color: brand.muted));
+    final open = Icon(Icons.chevron_right_rounded, size: 20, color: brand.muted);
+    final name = Text(a.bankLabel, maxLines: wide ? 1 : 2, overflow: TextOverflow.ellipsis, style: strong);
+    return InkWell(
+      onTap: onOpen,
+      hoverColor: brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08),
+      child: wide
+          ? Padding(
+              padding: PosTable.rowPadding,
+              child: Row(children: [
+                badge,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      name,
+                      const SizedBox(height: 2),
+                      Text(about, maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+                      if (!full) Text(month, maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+                    ]),
+                  ),
+                ),
+                SizedBox(width: _statusWidth, child: Align(alignment: Alignment.centerLeft, child: status)),
+                if (full) ...[
+                  SizedBox(width: _moneyWidth, child: Text(formatNu(summary.monthIn), textAlign: TextAlign.right, style: plain)),
+                  SizedBox(width: _moneyWidth, child: Text(formatNu(summary.monthOut), textAlign: TextAlign.right, style: plain)),
+                ],
+                SizedBox(width: _balanceWidth, child: balance),
+                SizedBox(width: _editWidth, child: Align(alignment: Alignment.centerRight, child: edit)),
+                SizedBox(width: PosTable.openWidth, child: Align(alignment: Alignment.centerRight, child: open)),
+              ]),
+            )
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
+              child: Row(children: [
+                badge,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: name), const SizedBox(width: 12), balance]),
+                    const SizedBox(height: 3),
+                    Text(about, maxLines: 2, overflow: TextOverflow.ellipsis, style: small),
+                    Text(month, maxLines: 2, overflow: TextOverflow.ellipsis, style: small),
+                    Row(children: [Expanded(child: Align(alignment: Alignment.centerLeft, child: status)), edit]),
+                  ]),
+                ),
+                const SizedBox(width: 2),
+                open,
               ]),
             ),
-            IconButton(tooltip: 'Change the account', onPressed: onEdit, icon: Icon(Icons.edit_outlined, size: 19, color: brand.muted)),
-          ]),
-          const SizedBox(height: 12),
-          Text(formatBalance(summary.balance),
-              style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: summary.balance < 0 ? brand.danger : ink.heading,
-                  fontFeatures: const [FontFeature.tabularFigures()])),
-          const SizedBox(height: 4),
-          Text(
-            [
-              'In ${formatNu(summary.monthIn)} · out ${formatNu(summary.monthOut)} this month',
-              if (summary.lastOn != null) 'last ${formatShortDate(summary.lastOn!)}',
-            ].join(' · '),
-            style: TextStyle(fontSize: 12.5, color: brand.muted),
-          ),
-          const SizedBox(height: 10),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            if (!a.isActive) StatusChip(label: 'Closed', color: brand.muted, icon: Icons.block_rounded),
-            if (a.receivesTransfers) StatusChip(label: 'Takes transfers', color: brand.accent, icon: Icons.swap_horiz_rounded),
-          ]),
-        ]),
-      ),
     );
   }
 }
@@ -220,10 +285,18 @@ class _UnfiledNotice extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final brand = context.brand;
-    return SectionCard(
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+    return PosPanel(
+      padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
       child: Row(children: [
-        Icon(Icons.move_to_inbox_outlined, color: brand.warning),
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+              color: brand.warning.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: brand.warning.withValues(alpha: 0.3))),
+          child: Icon(Icons.move_to_inbox_outlined, size: 18, color: brand.readable(brand.warning)),
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
@@ -305,8 +378,9 @@ class _FileLinesDialogState extends ConsumerState<_FileLinesDialog> {
         onRetry: () => ref.invalidate(unfiledLinesProvider(widget.venueId)),
         data: (rows) => rows.isEmpty
             ? const Padding(padding: EdgeInsets.all(12), child: Text('Everything is filed.'))
-            : Column(mainAxisSize: MainAxisSize.min, children: [
-                for (final l in rows)
+            // What is chosen on another page is kept.
+            : PagedList(items: rows, builder: (context, page) => Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final l in page)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(children: [
@@ -326,6 +400,7 @@ class _FileLinesDialogState extends ConsumerState<_FileLinesDialog> {
                       SizedBox(
                         width: 170,
                         child: DropdownButtonFormField<String>(
+                          key: ValueKey(l.id),
                           initialValue: _chosen[l.id] ?? _guess(l),
                           isExpanded: true,
                           decoration: const InputDecoration(labelText: 'Into', isDense: true),
@@ -335,7 +410,7 @@ class _FileLinesDialogState extends ConsumerState<_FileLinesDialog> {
                       ),
                     ]),
                   ),
-              ]),
+              ])),
       ),
       actions: [
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
@@ -457,7 +532,15 @@ class _BankAccountDialogState extends ConsumerState<BankAccountDialog> {
           const FieldLabel('Bank *'),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final b in BhutanBank.values)
-              ChoiceChip(label: Text(b.label), selected: _bank == b, onSelected: (_) => setState(() => _bank = b)),
+              ChoiceChip(
+                label: Row(mainAxisSize: MainAxisSize.min, children: [
+                  BankLogo(b),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text(b.label, overflow: TextOverflow.ellipsis)),
+                ]),
+                selected: _bank == b,
+                onSelected: (_) => setState(() => _bank = b),
+              ),
           ]),
           if (_bank == BhutanBank.other) ...[
             const SizedBox(height: 12),
@@ -542,6 +625,16 @@ class BankBookScreen extends StatefulWidget {
 class _BankBookScreenState extends State<BankBookScreen> {
   late DateTime _from = monthOf(BhutanTime.today());
   late DateTime _to = BhutanTime.today();
+  final _search = TextEditingController();
+
+  /// Only money in (true) or out (false); null for every line.
+  bool? _incoming;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   bool get _isMonth => _from.day == 1 && (_to == monthEnd(_from) || (_to == BhutanTime.today() && monthOf(_to) == _from));
 
@@ -594,7 +687,16 @@ class _BankBookScreenState extends State<BankBookScreen> {
     Future<void> entry([BankLine? line]) async {
       final saved = await showAppDialog<bool>(
         context: context,
-        builder: (_) => _EntryDialog(account: account, others: [for (final a in open) if (a.id != account.id) a], line: line),
+        builder: (_) => _EntryDialog(
+            account: account, others: [for (final a in open) if (a.id != account.id) a], line: line, branches: scope.branches),
+      );
+      if (saved == true) _refreshBank(ref, widget.venueId);
+    }
+
+    Future<void> change() async {
+      final saved = await showAppDialog<bool>(
+        context: context,
+        builder: (_) => BankAccountDialog(venueId: widget.venueId, organisationName: scope.organisationName, account: account),
       );
       if (saved == true) _refreshBank(ref, widget.venueId);
     }
@@ -615,6 +717,15 @@ class _BankBookScreenState extends State<BankBookScreen> {
         onRetry: () => ref.invalidate(bankBookProvider(query)),
         data: (book) {
           final rows = book.balanced;
+          final q = _search.text.trim().toLowerCase();
+          final shown = [
+            for (final r in rows)
+              if ((_incoming == null || r.line.moneyIn > 0 == _incoming) &&
+                  (q.isEmpty || '${r.line.details} ${r.line.reference} ${r.line.branch ?? ''}'.toLowerCase().contains(q)))
+                r,
+          ];
+          // Where each month ended, whatever the tab and search leave out.
+          final ended = {for (final r in rows) monthOf(r.line.onDay): r.balance};
           return RefreshIndicator(
             onRefresh: () => ref.refresh(bankBookProvider(query).future),
             child: ListView(
@@ -623,37 +734,40 @@ class _BankBookScreenState extends State<BankBookScreen> {
                 PageActions(
                   text: '${account.bankLabel} · ${account.accountName} · A/c ${account.accountNumber}',
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final saved = await showAppDialog<bool>(
-                          context: context,
-                          builder: (_) =>
-                              BankAccountDialog(venueId: widget.venueId, organisationName: scope.organisationName, account: account),
-                        );
-                        if (saved == true) _refreshBank(ref, widget.venueId);
-                      },
-                      style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: Text(wide ? 'Account' : 'Edit'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => printOfficePage(context, () => _printHtml(scope, account, book, period)),
-                      style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                      icon: const Icon(Icons.print_outlined, size: 18),
-                      label: const Text('Print'),
-                    ),
+                    if (wide) ...[
+                      OutlinedButton.icon(
+                        onPressed: change,
+                        style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Account'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => printOfficePage(context, () => _bookPrint(scope, account, book, period, _from)),
+                        style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                        icon: const Icon(Icons.print_outlined, size: 18),
+                        label: const Text('Print'),
+                      ),
+                    ] else ...[
+                      IconButton(tooltip: 'Change the account', onPressed: change, icon: const Icon(Icons.edit_outlined)),
+                      IconButton(
+                          tooltip: 'Print',
+                          onPressed: () => printOfficePage(context, () => _bookPrint(scope, account, book, period, _from)),
+                          icon: const Icon(Icons.print_outlined)),
+                    ],
                     ExportButton(
                       compact: !wide,
                       fileName: '${account.bankShort} ${account.accountNumber} bank book ${isoDay(_from)} to ${isoDay(_to)}',
-                      load: () async => _sheet(account, book),
+                      load: () async => _bookSheet(account, book, _from, _to),
                     ),
-                    if (account.isActive)
+                    if (account.isActive && wide)
                       FilledButton.icon(
                         onPressed: entry,
                         style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
                         icon: const Icon(Icons.add_rounded, size: 18),
                         label: const Text('Add entry'),
-                      ),
+                      )
+                    else if (account.isActive)
+                      IconButton.filled(tooltip: 'Add entry', onPressed: entry, icon: const Icon(Icons.add_rounded)),
                   ],
                 ),
                 Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -677,26 +791,26 @@ class _BankBookScreenState extends State<BankBookScreen> {
                   ),
                 ]),
                 const SizedBox(height: 8),
-                KpiCells(children: [
-                  ConsoleKpi(
-                      icon: Icons.history_rounded, color: brand.muted, value: formatBalance(book.opening), label: 'Brought forward',
-                      note: 'At the start of ${formatDate(_from.isBefore(account.openingOn) ? account.openingOn : _from)}',
+                ConsoleCells(columns: MediaQuery.sizeOf(context).width >= 1000 ? 4 : 2, spacing: 12, children: [
+                  PosStat(
+                      icon: Icons.history_rounded, value: formatBalance(book.opening), label: 'Opening',
+                      note: 'From before ${formatShortDate(_from.isBefore(account.openingOn) ? account.openingOn : _from)}',
                       onTap: () => details(_BookBalanceDetails(
                           title: 'Brought forward', icon: Icons.history_rounded, color: brand.muted, account: account, book: book,
                           from: _from, to: _to, period: period))),
-                  ConsoleKpi(
-                      icon: Icons.south_west_rounded, color: brand.success, value: formatNu(book.moneyIn), label: 'Money in',
-                      note: '${rows.where((r) => r.line.moneyIn > 0).length} lines',
+                  PosStat(
+                      icon: Icons.south_west_rounded, value: formatNu(book.moneyIn), label: 'Money in',
+                      note: detailCount(rows.where((r) => r.line.moneyIn > 0).length, 'line'),
                       onTap: () => details(_BookFlowDetails(
                           incoming: true, account: account, book: book, from: _from, to: _to, period: period, scope: scope, onOpen: open_))),
-                  ConsoleKpi(
-                      icon: Icons.north_east_rounded, color: brand.danger, value: formatNu(book.moneyOut), label: 'Money out',
-                      note: '${rows.where((r) => r.line.moneyOut > 0).length} lines',
+                  PosStat(
+                      icon: Icons.north_east_rounded, value: formatNu(book.moneyOut), label: 'Money out',
+                      note: detailCount(rows.where((r) => r.line.moneyOut > 0).length, 'line'),
                       onTap: () => details(_BookFlowDetails(
                           incoming: false, account: account, book: book, from: _from, to: _to, period: period, scope: scope, onOpen: open_))),
-                  ConsoleKpi(
-                      icon: Icons.account_balance_outlined, color: brand.accent, value: formatBalance(book.closing), label: 'Balance',
-                      note: 'At the end of ${formatDate(_to)}',
+                  PosStat(
+                      icon: Icons.account_balance_outlined, value: formatBalance(book.closing), label: 'Balance',
+                      note: 'On ${formatDate(_to)}',
                       onTap: () => details(_BookBalanceDetails(
                           title: 'Balance', icon: Icons.account_balance_outlined, color: brand.accent, account: account, book: book,
                           from: _from, to: _to, period: period))),
@@ -709,81 +823,55 @@ class _BankBookScreenState extends State<BankBookScreen> {
                     actionLabel: account.isActive ? 'Add entry' : null,
                     onAction: account.isActive ? entry : null,
                   )
-                else
-                  DataGrid<BalancedLine>(
-                    noun: 'lines',
-                    pageSizes: const [25, 50, 100],
-                    rows: rows,
-                    onRowTap: (r) => open_(r.line),
-                    rowLabel: (r) => r.line.details,
-                    columns: [
-                      GridColumn(
-                          key: 'date',
-                          label: 'Date',
-                          width: 104,
-                          showFrom: 560,
-                          sortBy: (r) => r.line.onDay,
-                          cell: (_, r) => Text(formatShortDate(r.line.onDay))),
-                      // On a phone the date and the money in or out move under the particulars.
-                      GridColumn(
-                        key: 'details',
-                        label: 'Particulars',
-                        flex: wide ? 4 : 3,
-                        cell: (context, r) {
-                          final narrow = !DataGrid.shows(context, 'in');
-                          final sub = [
-                            if (narrow) formatShortDate(r.line.onDay),
-                            r.line.reference,
-                            if (scope.manyBranches && r.line.branch != null) r.line.branch!,
-                          ].where((s) => s.isNotEmpty).join(' · ');
-                          final money = r.line.moneyIn > 0 ? '+ ${formatNu(r.line.moneyIn)}' : '− ${formatNu(r.line.moneyOut)}';
-                          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(r.line.details, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                            if (sub.isNotEmpty)
-                              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: brand.muted)),
-                            if (narrow)
-                              Text(money,
-                                  style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: brand.readable(r.line.moneyIn > 0 ? brand.success : brand.danger))),
-                          ]);
-                        },
-                      ),
-                      GridColumn(
-                        key: 'in',
-                        label: 'In',
-                        flex: 2,
-                        alignEnd: true,
-                        showFrom: 560,
-                        cell: (_, r) => Text(r.line.moneyIn == 0 ? '' : formatNu(r.line.moneyIn),
-                            style: TextStyle(color: brand.readable(brand.success), fontWeight: FontWeight.w600)),
-                      ),
-                      GridColumn(
-                        key: 'out',
-                        label: 'Out',
-                        flex: 2,
-                        alignEnd: true,
-                        showFrom: 560,
-                        cell: (_, r) => Text(r.line.moneyOut == 0 ? '' : formatNu(r.line.moneyOut),
-                            style: TextStyle(color: brand.readable(brand.danger), fontWeight: FontWeight.w600)),
-                      ),
-                      GridColumn(
-                        key: 'balance',
-                        label: 'Balance',
-                        flex: 2,
-                        alignEnd: true,
-                        cell: (_, r) => Text(formatBalance(r.balance), style: const TextStyle(fontWeight: FontWeight.w700)),
-                      ),
-                      GridColumn.actions(
-                        cell: (_, r) => GridOpenButton(
-                          onPressed: () => open_(r.line),
-                          label: r.line.canMove ? 'Move' : 'Change',
-                          icon: r.line.canMove ? Icons.swap_horiz_rounded : Icons.edit_outlined,
+                else ...[
+                  PosFinder(
+                    search: _search,
+                    hint: 'Particulars, receipt or JRN',
+                    onSearch: () => setState(() {}),
+                    tabs: [
+                      for (final (incoming, label) in const [(null, 'All'), (true, 'Money in'), (false, 'Money out')])
+                        PosCategoryTab(
+                          label: label,
+                          count: incoming == null ? rows.length : rows.where((r) => r.line.moneyIn > 0 == incoming).length,
+                          selected: _incoming == incoming,
+                          onTap: () => setState(() => _incoming = incoming),
                         ),
-                      ),
                     ],
                   ),
+                  const SizedBox(height: 14),
+                  if (shown.isEmpty && q.isNotEmpty)
+                    EmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'No line found',
+                      message: 'Nothing here in $period matches "${_search.text.trim()}".',
+                      actionLabel: 'Clear the search',
+                      onAction: () => setState(_search.clear),
+                    )
+                  else if (shown.isEmpty)
+                    EmptyNote(icon: Icons.receipt_long_outlined, message: 'No money ${_incoming! ? 'in' : 'out'} in $period.')
+                  else
+                    PosTable<BalancedLine>(
+                      // A fresh list, from its first lines, for other days, another tab or search.
+                      key: ValueKey('$_from-$_to-$_incoming-$q'),
+                      noun: 'line',
+                      rows: shown,
+                      band: (r) => formatMonth(r.line.onDay),
+                      bandTotal: (list) => 'Ends at ${formatBalance(ended[monthOf(list.first.line.onDay)]!)}',
+                      columns: [
+                        PosColumn('Date', width: _dateWidth, sortBy: (r) => r.line.onDay),
+                        const PosColumn('Particulars'),
+                        const PosColumn('In', width: _moneyWidth, right: true),
+                        const PosColumn('Out', width: _moneyWidth, right: true),
+                        const PosColumn('Balance', width: _balanceWidth, right: true),
+                      ],
+                      row: (r, wide, full) => _LineRow(
+                        row: r,
+                        branch: scope.manyBranches ? r.line.branch : null,
+                        wide: wide,
+                        onTap: () => open_(r.line),
+                      ),
+                    ),
+                ],
               ],
             ),
           );
@@ -791,53 +879,125 @@ class _BankBookScreenState extends State<BankBookScreen> {
       ),
     );
   }
+}
 
-  Spreadsheet _sheet(BankAccount account, BankBook book) => Spreadsheet(
-        sheetName: '${account.bankShort} ${account.masked.replaceAll('·', '')}',
-        headings: const ['Date', 'Particulars', 'Reference', 'Branch', 'Money in', 'Money out', 'Balance'],
-        rows: [
-          [_from, 'Balance brought forward', null, null, null, null, book.opening],
-          for (final r in book.balanced)
-            [r.line.onDay, r.line.details, r.line.reference, r.line.branch, r.line.moneyIn == 0 ? null : r.line.moneyIn,
-              r.line.moneyOut == 0 ? null : r.line.moneyOut, r.balance],
-          [_to, 'Balance at the end', null, null, book.moneyIn, book.moneyOut, book.closing],
-        ],
-      );
+/// An account's book as an Excel sheet, and as a page to print (the Cash Book
+/// Statement of Reconciliation too).
+Spreadsheet _bookSheet(BankAccount account, BankBook book, DateTime from, DateTime to) => Spreadsheet(
+      sheetName: '${account.bankShort} ${account.masked.replaceAll('·', '')}',
+      headings: const ['Date', 'Particulars', 'Reference', 'Branch', 'Money in', 'Money out', 'Balance'],
+      rows: [
+        [from, 'Balance brought forward', null, null, null, null, book.opening],
+        for (final r in book.balanced)
+          [r.line.onDay, r.line.details, r.line.reference, r.line.branch, r.line.moneyIn == 0 ? null : r.line.moneyIn,
+            r.line.moneyOut == 0 ? null : r.line.moneyOut, r.balance],
+        [to, 'Balance at the end', null, null, book.moneyIn, book.moneyOut, book.closing],
+      ],
+    );
 
-  String _printHtml(OfficeScope scope, BankAccount account, BankBook book, String period) => officePrintHtml(
-        organisation: scope.organisationName,
-        title: 'Bank book',
-        subtitle: '${account.bankLabel}${account.branch == null ? '' : ', ${account.branch}'} · ${account.accountName} · '
-            'A/c ${account.accountNumber}',
-        details: [
-          ('Period', period),
-          ('Brought forward', formatBalance(book.opening)),
-          ('Money in', formatNu(book.moneyIn)),
-          ('Money out', formatNu(book.moneyOut)),
-          ('Balance', formatBalance(book.closing)),
-        ],
-        tables: [
-          (
-            heading: null,
-            columns: const ['Date', 'Particulars', 'Reference', 'In', 'Out', 'Balance'],
-            numeric: const {3, 4, 5},
-            footer: true,
-            rows: [
-              [formatShortDate(_from), 'Balance brought forward', '', '', '', formatBalance(book.opening)],
-              for (final r in book.balanced)
-                [
-                  formatShortDate(r.line.onDay),
-                  r.line.details,
-                  r.line.reference,
-                  r.line.moneyIn == 0 ? '' : formatNu(r.line.moneyIn),
-                  r.line.moneyOut == 0 ? '' : formatNu(r.line.moneyOut),
-                  formatBalance(r.balance),
-                ],
-              ['', 'Total', '', formatNu(book.moneyIn), formatNu(book.moneyOut), formatBalance(book.closing)],
-            ],
-          ),
-        ],
-      );
+String _bookPrint(OfficeScope scope, BankAccount account, BankBook book, String period, DateTime from) => officePrintHtml(
+      organisation: scope.organisationName,
+      title: 'Bank book',
+      subtitle: '${account.bankLabel}${account.branch == null ? '' : ', ${account.branch}'} · ${account.accountName} · '
+          'A/c ${account.accountNumber}',
+      details: [
+        ('Period', period),
+        ('Brought forward', formatBalance(book.opening)),
+        ('Money in', formatNu(book.moneyIn)),
+        ('Money out', formatNu(book.moneyOut)),
+        ('Balance', formatBalance(book.closing)),
+      ],
+      tables: [
+        (
+          heading: null,
+          columns: const ['Date', 'Particulars', 'Reference', 'In', 'Out', 'Balance'],
+          numeric: const {3, 4, 5},
+          footer: true,
+          rows: [
+            [formatShortDate(from), 'Balance brought forward', '', '', '', formatBalance(book.opening)],
+            for (final r in book.balanced)
+              [
+                formatShortDate(r.line.onDay),
+                r.line.details,
+                r.line.reference,
+                r.line.moneyIn == 0 ? '' : formatNu(r.line.moneyIn),
+                r.line.moneyOut == 0 ? '' : formatNu(r.line.moneyOut),
+                formatBalance(r.balance),
+              ],
+            ['', 'Total', '', formatNu(book.moneyIn), formatNu(book.moneyOut), formatBalance(book.closing)],
+          ],
+        ),
+      ],
+    );
+
+/// A line of a bank book: when, what it was, the money in or out, and the
+/// balance after it. A payment or expense moves to another account; an entry
+/// is changed.
+class _LineRow extends StatelessWidget {
+  final BalancedLine row;
+  final String? branch;
+  final bool wide;
+  final VoidCallback onTap;
+
+  const _LineRow({required this.row, this.branch, required this.wide, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    final line = row.line;
+    final isIn = line.moneyIn > 0;
+    const figures = [FontFeature.tabularFigures()];
+    final small = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: brand.muted, fontFeatures: figures);
+    final strong = TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: ink.heading, fontFeatures: figures);
+    final plain = strong.copyWith(fontWeight: FontWeight.w500, color: ink.body);
+    final green = strong.copyWith(fontWeight: FontWeight.w600, color: brand.readable(brand.success));
+    final about = [if (!wide) formatShortDate(line.onDay), if (line.reference.isNotEmpty) line.reference, if (branch != null) branch!].join(' · ');
+    final act = Tooltip(
+      message: line.canMove ? 'Move to another account' : 'Change the entry',
+      child: Icon(line.canMove ? Icons.swap_horiz_rounded : Icons.edit_outlined, size: 18, color: brand.muted),
+    );
+    final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(line.details, maxLines: 2, overflow: TextOverflow.ellipsis, style: strong),
+      if (about.isNotEmpty) ...[
+        const SizedBox(height: 2),
+        Text(about, maxLines: wide ? 1 : 2, overflow: TextOverflow.ellipsis, style: small),
+      ],
+    ]);
+    Widget money(int amount, TextStyle style) => SizedBox(
+        width: _moneyWidth,
+        child: Text(amount == 0 ? '' : formatNu(amount), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: style));
+    return InkWell(
+      onTap: onTap,
+      hoverColor: brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08),
+      child: Padding(
+        padding: wide ? PosTable.rowPadding : const EdgeInsets.fromLTRB(14, 11, 10, 11),
+        child: Row(children: [
+          if (wide)
+            SizedBox(width: _dateWidth, child: Text(formatShortDate(line.onDay), style: plain))
+          else ...[
+            PosIconMark(isIn ? Icons.south_west_rounded : Icons.north_east_rounded),
+            const SizedBox(width: 12),
+          ],
+          Expanded(child: Padding(padding: const EdgeInsets.only(right: 12), child: words)),
+          if (wide) ...[
+            money(line.moneyIn, green),
+            money(line.moneyOut, plain),
+            SizedBox(width: _balanceWidth, child: Text(formatBalance(row.balance), textAlign: TextAlign.right, style: strong)),
+            SizedBox(width: PosTable.openWidth, child: Align(alignment: Alignment.centerRight, child: act)),
+          ] else ...[
+            Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+              Text(isIn ? '+ ${formatNu(line.moneyIn)}' : '− ${formatNu(line.moneyOut)}', style: isIn ? green : strong),
+              const SizedBox(height: 3),
+              Text(formatBalance(row.balance), semanticsLabel: 'Balance ${formatBalance(row.balance)}', style: small),
+            ]),
+            const SizedBox(width: 8),
+            act,
+          ],
+        ]),
+      ),
+    );
+  }
 }
 
 /// A new entry in [account]'s book ([line] null) or changes to one: a
@@ -847,7 +1007,14 @@ class _EntryDialog extends ConsumerStatefulWidget {
   final List<BankAccount> others;
   final BankLine? line;
 
-  const _EntryDialog({required this.account, required this.others, this.line});
+  /// The branches whose cash can be deposited or withdrawn (one: it is not asked).
+  final List<Venue> branches;
+
+  /// A line of the bank's statement the book doesn't have: its day and money
+  /// are the bank's, and saving matches the two.
+  final BankStatementLine? statement;
+
+  const _EntryDialog({required this.account, required this.others, this.line, this.branches = const [], this.statement});
 
   @override
   ConsumerState<_EntryDialog> createState() => _EntryDialogState();
@@ -856,22 +1023,35 @@ class _EntryDialog extends ConsumerStatefulWidget {
 class _EntryDialogState extends ConsumerState<_EntryDialog> {
   final _form = GlobalKey<FormState>();
   late final BankLine? _old = widget.line;
-  late BankEntryKind? _kind = _old?.entryKind;
-  late DateTime _on = _old?.onDay ?? BhutanTime.today();
+  late final BankStatementLine? _said = widget.statement;
+  late BankEntryKind? _kind = _old?.entryKind ?? _said?.likelyEntry;
+  late DateTime _on = _old?.onDay ?? _said?.onDay ?? BhutanTime.today();
   late final _amount = TextEditingController(text: _old == null ? '' : '${_old.moneyIn + _old.moneyOut}');
-  late final _ref = TextEditingController(text: _old?.ref ?? '');
-  late final _text = TextEditingController(text: _old == null || _old.details == _old.entryKind?.label ? '' : _old.details);
+  late final _ref = TextEditingController(text: _old?.ref ?? _said?.reference ?? _said?.chequeNo ?? '');
+  late final _text = TextEditingController(
+      text: _old == null ? _said?.description ?? '' : (_old.details == _old.entryKind?.label ? '' : _old.details));
   late String? _to = widget.others.length == 1 ? widget.others.first.id : null;
 
   /// Other money out that was spending goes into Expenses, as [_spentOn].
   late bool _spending = _old == null || _old.expenseKind != null;
   late ExpenseKind? _spentOn = _old?.expenseKind;
+  late MoneyFor? _for = _old?.moneyFor;
+  late String? _cashBranch = _old?.cashBranchId;
   bool _saving = false;
   bool _pickKind = false;
   bool _pickSpentOn = false;
 
   bool get _editing => _old != null;
   bool get _transfer => _old?.transferId != null;
+  bool get _cash => _kind == BankEntryKind.deposit || _kind == BankEntryKind.withdrawal;
+
+  /// What money that is no expense can be for; none for the other kinds.
+  List<MoneyFor> get _reasons => _kind == BankEntryKind.moneyIn
+      ? MoneyFor.moneyIn
+      : _kind == BankEntryKind.moneyOut && !_spending
+          ? MoneyFor.moneyOut
+          : const [];
+
   bool get _intoExpenses => _kind == BankEntryKind.moneyOut && _spending;
 
   @override
@@ -890,19 +1070,20 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
     setState(() => _saving = true);
     final ok = await runAction(
       context,
-      () => ref.read(officeRepositoryProvider).saveBankEntry(
-        widget.account.id,
-        {
-          'entry_on': isoDay(_on),
+      () {
+        final repo = ref.read(officeRepositoryProvider);
+        final details = {
           'kind': _kind!.value,
-          'amount': amountOf(_amount),
           'reference': _ref.text.trim(),
           'description': _text.text.trim(),
           if (_kind == BankEntryKind.transferOut && !_transfer) 'to_account_id': _to,
           if (_intoExpenses) 'expense_category': _spentOn!.value,
-        },
-        entryId: _old?.id,
-      ),
+          if (_reasons.contains(_for)) 'against': _for!.value,
+          if (_cash && _cashBranch != null) 'cash_branch_id': _cashBranch,
+        };
+        if (_said != null) return repo.addToBook(_said.id, details);
+        return repo.saveBankEntry(widget.account.id, {'entry_on': isoDay(_on), 'amount': amountOf(_amount), ...details}, entryId: _old?.id);
+      },
       success: _editing ? 'Saved' : (_kind == BankEntryKind.charges || _intoExpenses ? 'Added to the book and Expenses' : 'Added to the book'),
     );
     if (!mounted) return;
@@ -930,7 +1111,7 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
     return AppDialog(
       scrollable: true,
       icon: Icons.edit_note_rounded,
-      title: Text(_editing ? (_transfer ? 'Transfer' : 'Entry') : 'New entry'),
+      title: Text(_editing ? (_transfer ? 'Transfer' : 'Entry') : (_said != null ? 'Add to the book' : 'New entry')),
       subtitle: 'In ${widget.account.title}: what the bank shows that the app doesn\'t know.',
       width: 540,
       busy: _saving,
@@ -951,7 +1132,7 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
             const FieldLabel('What it was *'),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final k in BankEntryKind.choosable)
-                if (k != BankEntryKind.transferOut || widget.others.isNotEmpty)
+                if ((k != BankEntryKind.transferOut || widget.others.isNotEmpty) && (_said == null || k.isIn == _said.moneyIn > 0))
                   ChoiceChip(
                     avatar: Icon(k.isIn ? Icons.south_west_rounded : Icons.north_east_rounded, size: 16),
                     label: Text(k.label),
@@ -979,6 +1160,10 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
             ),
           ],
           const SizedBox(height: 14),
+          if (_said != null)
+            Text('${formatDate(_said.onDay)} · ${_said.moneyIn > 0 ? 'in' : 'out'} ${formatChhetrum(_said.net.abs())}'
+                '${_said.net % 100 == 0 ? '' : ', in the book to the nearest Ngultrum'}', style: TextStyle(fontWeight: FontWeight.w700, color: brand.ink))
+          else
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: OfficeDateField(
@@ -1004,6 +1189,18 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
             maxLength: 200,
             decoration: InputDecoration(labelText: 'Particulars', hintText: _kind?.label ?? 'Cash from the counter, SMS charges...'),
           ),
+          if (_cash && widget.branches.length > 1) ...[
+            const SizedBox(height: 4),
+            DropdownButtonFormField<String?>(
+              initialValue: widget.branches.any((b) => b.id == _cashBranch) ? _cashBranch : null,
+              decoration: InputDecoration(labelText: _kind == BankEntryKind.deposit ? 'From the cash of' : 'Into the cash of'),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('The main branch')),
+                for (final b in widget.branches) DropdownMenuItem(value: b.id, child: Text(b.name)),
+              ],
+              onChanged: (v) => setState(() => _cashBranch = v),
+            ),
+          ],
           if (_kind == BankEntryKind.charges)
             const FormHint('Bank charges go into Expenses by themselves, at the main branch.'),
           if (_kind == BankEntryKind.moneyOut) ...[
@@ -1038,6 +1235,15 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
                   child: Text('Choose what it was spent on', style: TextStyle(color: brand.danger, fontSize: 12)),
                 ),
             ],
+          ],
+          if (_reasons.isNotEmpty) ...[
+            const FieldLabel('What for'),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final r in _reasons)
+                ChoiceChip(label: Text(r.label), selected: _for == r, onSelected: (on) => setState(() => _for = on ? r : null)),
+            ]),
+            const SizedBox(height: 6),
+            const FormHint('Puts it in the right place in Accounts. Left empty, it waits there under To be sorted.'),
           ],
         ]),
       ),

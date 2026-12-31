@@ -91,10 +91,9 @@ class BirthdaysCard extends StatelessWidget {
     final ink = ConsoleInk.of(context);
     final brand = context.brand;
     final todays = birthdays.where((b) => b.day == today).length;
-    return ConsoleCard(
-      icon: Icons.cake_outlined,
+    return PosSection(
       title: 'Birthdays',
-      trailing: Text(todays > 0 ? '$todays today' : 'Next 7 days', style: TextStyle(fontSize: 12.5, color: brand.muted)),
+      note: todays > 0 ? '$todays today' : 'Next 7 days',
       child: Column(
         children: [
           for (final b in birthdays.take(6))

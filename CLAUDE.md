@@ -10,9 +10,12 @@ Dart pub workspace (`flutter pub get` once, at the root):
 - `packages/health_pro_core`: the platform (auth, shell and menu, roles, venues, theme, widgets).
 - `packages/gym_membership`: the gym module. Imports only `health_pro_core`.
 - `packages/sales_counter`: Sales & counter (`/sales/:id...`). Imports only `health_pro_core`; never the gym module
-  (the gym Dashboard reads counter sales from `payments`, `module_key = 'sales_counter'`).
-- `packages/office`: Office (`/office/:id...`): bank book per bank account, assets, staff attendance and payroll, for
-  the whole organisation. Imports only `health_pro_core`. A trigger files mBoB/bank `payments` and `gym_expenses`
+  (the gym Dashboard reads counter sales from `payments`, `module_key = 'sales_counter'`). Its Stock page (`/sales/:id/stock`,
+  what is sold) is `packages/office`'s `StockScreen(goods: true)`; what is used up is Office → Supplies stock.
+- `packages/office`: Office (`/office/:id...`): bank book per bank account, its reconciliation with the bank's
+  statement (statement money is in chhetrum), cash book, accounts (double entry, worked out by
+  `office_journal` in SQL from everything recorded), assets, purchases from suppliers, each branch's stock, staff attendance
+  and payroll, for the whole organisation. Imports only `health_pro_core`. A trigger files mBoB/bank `payments` and `gym_expenses`
   into a bank account (`bank_account_id`).
 
 ## Keep token use low
@@ -58,7 +61,7 @@ packages/health_pro_core/lib/src/
   sound/          UiSounds (UiSound: tap, toggleOn/Off, select, loading/refresh/loaded, success, error, checkIn, refused,
                   sale, notify), TapSounds (picks the press's sound), LoadingSound; WAVs made by tool/ui_sounds.dart
   widgets/        dashboard_kit, motion (Motion, reduceMotion), common (AsyncValueView), feedback (runAction),
-                  data_grid, export_button (Export to Excel), app_page, form_fields, searchable_dropdown,
+                  data_grid, paging (PagedList, ListPager: ten at a time; read rows with utils/every_row), pinned_header, export_button (Export to Excel), import_dialog (Import from Excel; utils/import_template), app_page, form_fields, searchable_dropdown,
                   art3d (Art3D: 3D icons for search, shortcuts and cards, assets/icons3d/, Fluent Emoji 3D, MIT; every
                   menu entry, space, ServiceAction and SearchHit gets an `art:`; the side menu draws it, the top bar the flat `icon`)
   app_reviews/    Health Pro reviews (members review Health Pro; the team shows them on the Welcome page)
@@ -71,13 +74,12 @@ packages/health_pro_core/lib/src/
 packages/gym_membership/lib/src/
   gym_routes.dart (every /gyms path), gym_module.dart, gym_permissions.dart
   data/           gym_repository (all Supabase calls), gym_models, member_qr, registered_member (packageEnd,
-                  renewalStart), joining, online_payments, trainers, suppliers, reports/dashboard/ask data,
+                  renewalStart), joining, online_payments, trainers, reports/dashboard/ask data,
                   coaching (measurements, readings, plans), nutrition (goals, daily calories, meals, foods, templates)
   screens/        members_screens (Members, RegisterMember, GymMember), check_in, staff_screens (Plans, Income),
                   payment_screens, join_screens (JoinRequests, GymQr), my_gyms_screen (MyGym), trainer_screens,
                   gym_trainer_screens, public_screens (GymList = Find services: type first, then places; GymDetails),
-                  reports, ask_screen, supplier_screens (shown only, bought in the supplier's own system; the gym's
-                  own inventory was removed, its tables kept)
+                  reports, ask_screen
   shell/          gym_navigation (the gym's menu section), current_gym
   dashboard/ widgets/
   welcome/        gym_welcome_page (+ parts welcome_map, welcome_places, welcome_polish), bhutan_map_data, town_map
@@ -85,8 +87,7 @@ docs/HEALTH_PRO.md      the whole project in one file (checked against the code)
 supabase/migrations/    YYYYMMDDNNNNNN_name.sql, one per change
 supabase/remove_test_services.sql  removes the 39 "(Test)" places of migration 20261128000002 (live for testing), by hand
 supabase/remove_sample_reviews.sql  removes the 3 "(Test)" Health Pro reviews of migration 20261202000002 (demo), by hand
-supabase/functions/     admin-users, ask-ai, ask-health-pro, delete-account, draft-plan, send-email (class emails, SMTP), send-push,
-                        supplier-catalog, _shared/
+supabase/functions/     admin-users, ask-ai, ask-health-pro, delete-account, draft-plan, send-email (class emails, SMTP), send-push, _shared/
 tests/database/         *_test.sql, run by scripts/test_database.sh
 tests/functions/        Deno tests for the Edge Functions
 ```
@@ -96,6 +97,8 @@ tests/functions/        Deno tests for the Edge Functions
   (~120-150 columns); match the surrounding style by hand. Lints: single quotes, declared return types, no `print`.
 - Never edit an applied migration; add a new one with the next timestamp. Migrations must be safe to re-run.
   Cover DB changes in `tests/database/*_test.sql` (a new test file also goes into `scripts/test_database.sh`).
+- Anything new that moves money or stock must also post in `office_journal` (newest migration that defines it), and stock
+  changes only through `office_stock_move`; `tests/database/accounts_test.sql` checks the books agree.
 - Membership expiry is the same date N months later. Keep `packageEnd`/`renewalStart` (Dart) in step with
   `gym_add_membership`/`gym_renew_member` (SQL).
 - Kept as "sportshub" on purpose, never rename: the `sportshub:` QR prefixes (member_qr.dart; cards are printed),
@@ -107,7 +110,8 @@ tests/functions/        Deno tests for the Edge Functions
   (every branch); payments, visits and receipt numbers are the branch's.
 - Never tie gym-module code to the 'gym' type: use `gymModuleRuns(venue)` in Dart and `venues.module_key =
   'gym_membership'` in SQL, so every organisation type works. New types come from the master, not code.
-- The menu is service-driven: gym pages go in `gym_navigation.dart`, never straight into the core sidebar.
+- The menu is service-driven: gym pages go in `gym_navigation.dart`, never straight into the core sidebar. Keep it short: a page that
+  belongs with others is a tab of their entry (`NavDestination.tabbed`; `AppPage` draws the tabs). Use standard POS and inventory terms.
   Gate pages and actions with `access.can(...)`.
 - Keep the top bar clear: a page's own buttons go in `PageActions` at the top of its content, never
   `AppPage(actions:)`. The gym's New menu shows only on Members and Check-in (`ServiceNav.actionsInBar`).

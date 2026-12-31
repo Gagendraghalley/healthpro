@@ -54,7 +54,8 @@ class EnquiriesScreen extends ConsumerStatefulWidget {
 
 class _EnquiriesScreenState extends ConsumerState<EnquiriesScreen> {
   _View _view = _View.open;
-  String _search = '';
+  final _find = TextEditingController();
+  String get _search => _find.text.trim().toLowerCase();
 
   Future<void> _edit([GymEnquiry? enquiry]) => showAppDialog<bool>(
         context: context,
@@ -77,6 +78,12 @@ class _EnquiriesScreenState extends ConsumerState<EnquiriesScreen> {
     if (x != null && y == null) return -1;
     if (x == null && y != null) return 1;
     return b.createdAt.compareTo(a.createdAt);
+  }
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
   }
 
   @override
@@ -134,30 +141,14 @@ class _EnquiriesScreenState extends ConsumerState<EnquiriesScreen> {
                         onAction: _edit,
                       )
                     else ...[
-                      TextField(
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.search_rounded),
-                          hintText: 'Search by name, phone or what they\'re after',
-                        ),
-                        onChanged: (v) => setState(() => _search = v.trim().toLowerCase()),
-                      ),
-                      const SizedBox(height: 14),
-                      SizedBox(
-                        height: 40,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          children: [
-                            for (final v in _View.values)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: ChoiceChip(
-                                  label: Text('${v.label}  ${counts[v]}'),
-                                  selected: _view == v,
-                                  onSelected: (_) => setState(() => _view = v),
-                                ),
-                              ),
-                          ],
-                        ),
+                      PosFinder(
+                        search: _find,
+                        hint: 'Name, phone or what they\'re after',
+                        onSearch: () => setState(() {}),
+                        tabs: [
+                          for (final v in _View.values)
+                            PosCategoryTab(label: v.label, count: counts[v], selected: _view == v, onTap: () => setState(() => _view = v)),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       if (rows.isEmpty)
@@ -252,7 +243,6 @@ class _EnquiriesTable extends StatelessWidget {
     return DataGrid<GymEnquiry>(
       rows: rows,
       noun: 'enquiries',
-      pageSizes: const [25, 50, 100],
       rowLabel: (e) => 'Open ${e.fullName}',
       onRowTap: onEdit,
       columns: [

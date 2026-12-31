@@ -42,7 +42,7 @@ class JoinRequestsScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(gymJoinRequestsProvider(venueId)),
             data: (list) {
               final waiting = list.where((r) => r.isPending).toList();
-              final answered = list.where((r) => !r.isPending).take(30).toList();
+              final answered = list.where((r) => !r.isPending).toList();
               return RefreshIndicator(
                 onRefresh: () => ref.refresh(gymJoinRequestsProvider(venueId).future),
                 child: ListView(

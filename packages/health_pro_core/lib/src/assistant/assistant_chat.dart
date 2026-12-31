@@ -13,6 +13,7 @@ import '../utils/launch.dart';
 import '../widgets/app_page.dart';
 import '../widgets/dashboard_kit.dart';
 import '../widgets/motion.dart';
+import '../widgets/pos_list.dart';
 import 'public_assistant.dart';
 
 // Ask AI, the platform's part: the floating button on every page, the panel
@@ -268,15 +269,13 @@ class _AssistantConversationViewState<R> extends State<AssistantConversationView
 
   Widget _answerTo(BuildContext context, AssistantTurn<R> t) {
     if (t.waiting) {
-      return const ConsoleCard(
-        icon: Icons.auto_awesome_rounded,
+      return const PosSection(
         title: 'Thinking…',
         child: LoadingSkeleton.rows(semanticsLabel: 'Working out the answer'),
       );
     }
     if (t.problem != null) {
-      return ConsoleCard(
-        icon: Icons.error_outline_rounded,
+      return PosSection(
         title: "Couldn't answer",
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -440,59 +439,56 @@ class AssistantWelcome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final blue = context.colors.tertiary;
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: LinearGradient(colors: [blue.withValues(alpha: 0.10), context.brand.highlight.withValues(alpha: 0.06)]),
-            border: Border.all(color: blue.withValues(alpha: 0.2)),
-          ),
+        PosSection(
+          title: title,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.auto_awesome_rounded, color: blue, size: 26),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(title, style: context.text.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(intro, style: const TextStyle(height: 1.45)),
+              Text(intro, style: TextStyle(fontSize: 14, height: 1.45, color: ink.body)),
               for (final (icon, text) in points) ...[
                 const SizedBox(height: 10),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(icon, size: 18, color: context.brand.muted),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(text, style: TextStyle(color: context.brand.muted, height: 1.4))),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(icon, size: 16, color: brand.isLight ? brand.accentText : brand.accent),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(text, style: TextStyle(fontSize: 13.5, color: brand.muted, height: 1.4))),
                   ],
                 ),
               ],
             ],
           ),
         ),
-        if (suggestions.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          Text('Try', style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final s in suggestions)
-                ActionChip(avatar: const Icon(Icons.bolt_rounded, size: 18), label: Text(s.label), onPressed: s.onTap),
-            ],
-          ),
-        ],
-        if (examples != null) ...[
+        if (suggestions.isNotEmpty || examples != null) ...[
           const SizedBox(height: 16),
-          Text(examples!, style: TextStyle(color: context.brand.muted, height: 1.45)),
+          PosSection(
+            title: 'Try',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (suggestions.isNotEmpty)
+                  Wrap(
+                    spacing: 8,
+                    // The chips' own tap room parts the rows.
+                    runSpacing: 0,
+                    children: [
+                      for (final s in suggestions)
+                        ActionChip(avatar: const Icon(Icons.bolt_rounded, size: 16), label: Text(s.label), onPressed: s.onTap),
+                    ],
+                  ),
+                if (suggestions.isNotEmpty && examples != null) const SizedBox(height: 14),
+                if (examples != null) Text(examples!, style: TextStyle(fontSize: 13.5, color: brand.muted, height: 1.45)),
+              ],
+            ),
+          ),
         ],
       ],
     );
@@ -538,27 +534,20 @@ class AssistantPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inPanel = AssistantPanelScope.inPanel(context);
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
     return Column(
       children: [
+        // As a card's title on the pages: plain, with a line under it.
         Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(colors: [BrandColors.navy, Color(0xFF1B3A7A)]),
-          ),
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.fromLTRB(18, 8, 8, 8),
+          decoration: BoxDecoration(color: ink.card, border: Border(bottom: BorderSide(color: brand.glassBorder))),
           child: IconButtonTheme(
-            data: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: Colors.white)),
+            data: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: brand.muted, iconSize: 20)),
             child: Row(
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                        colors: [context.brand.highlight, context.brand.themedShade(const Color(0xFFFFA24D))]),
-                  ),
-                  child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 20),
-                ),
+                Icon(Icons.auto_awesome_rounded, size: 18, color: brand.isLight ? brand.accentText : brand.accent),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -567,12 +556,10 @@ class AssistantPanel extends StatelessWidget {
                       Text(title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.1, color: ink.heading)),
                       if (subtitle != null)
                         Text(subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 12.5)),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: brand.muted)),
                     ],
                   ),
                 ),

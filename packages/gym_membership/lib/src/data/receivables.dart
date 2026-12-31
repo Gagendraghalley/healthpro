@@ -30,6 +30,9 @@ enum CreditSide {
 /// reference and its own receipt or voucher number.
 typedef CreditPart = ({PaymentMethod method, int amount, String? reference, int? receiptNo});
 
+/// Some of a credit paid later, while the rest stayed owed.
+typedef CreditSince = ({PaymentMethod method, int amount, String? reference, int? receiptNo, DateTime paidAt});
+
 /// One thing sold on a counter sale.
 typedef CreditItem = ({String name, int quantity, int unitPrice, int amount});
 
@@ -48,9 +51,21 @@ class CreditEntry {
   final int? receiptNo;
   final DateTime soldAt;
 
-  /// What was left on credit, of the sale's whole [total].
+  /// What this line is: still owed, or paid. A credit paid bit by bit has a
+  /// line for each part paid ([isPart]) and one for the rest. [total] is
+  /// this line's share of the sale, so that lines add up.
   final int amount;
   final int total;
+
+  /// The whole sale, and what of it was put on credit.
+  final int wholeTotal;
+  final int creditTotal;
+
+  /// A part of a credit, paid while the rest stayed owed.
+  final bool isPart;
+
+  /// The parts paid off this credit before now.
+  final List<CreditSince> since;
   final DateTime? dueOn;
   final String? note;
   final DateTime? paidAt;
@@ -99,6 +114,10 @@ class CreditEntry {
     required this.soldAt,
     required this.amount,
     required this.total,
+    int? wholeTotal,
+    int? creditTotal,
+    this.isPart = false,
+    this.since = const [],
     this.memberId,
     this.phone,
     this.receiptNo,
@@ -121,7 +140,8 @@ class CreditEntry {
     this.bankAccount,
     this.accountId,
     this.account,
-  });
+  })  : wholeTotal = wholeTotal ?? total,
+        creditTotal = creditTotal ?? amount;
 
   bool get isOwed => paidAt == null;
   bool isOverdueOn(DateTime today) => isOwed && dueOn != null && dueOn!.isBefore(today);
@@ -131,7 +151,7 @@ class CreditEntry {
 
   /// How much was paid when it was sold, and how much was taken off its price.
   int get paidThen => total > amount ? total - amount : 0;
-  int get discount => fullPrice != null && fullPrice! > total ? fullPrice! - total : 0;
+  int get discount => fullPrice != null && fullPrice! > wholeTotal ? fullPrice! - wholeTotal : 0;
 
   /// How many days past its due day it is; 0 when it isn't.
   int daysLateOn(DateTime today) => isOverdueOn(today) ? _daysBetween(dueOn!, today) : 0;
@@ -156,6 +176,15 @@ class CreditEntry {
   String? get paidThenText => parts.isEmpty
       ? (paidThen > 0 ? formatNu(paidThen) : null)
       : [for (final p in parts) '${formatNu(p.amount)} by ${p.method.label}${p.reference == null ? '' : ' (${p.reference})'}'].join(', ');
+
+  /// 'Part of Nu. 1,500 on credit'; 'Nu. 700 of Nu. 1,500 on credit paid
+  /// since: Nu. 700 on 31 Dec 2026 by Cash'. Null for one never paid in parts.
+  String? get sinceText => isPart
+      ? 'Part of ${formatNu(creditTotal)} on credit'
+      : since.isEmpty
+          ? null
+          : '${formatNu(since.fold(0, (n, p) => n + p.amount))} of ${formatNu(creditTotal)} on credit paid before: '
+              '${[for (final p in since) '${formatNu(p.amount)} on ${formatDate(BhutanTime.toBhutan(p.paidAt))} by ${p.method.label}'].join(', ')}';
 
   /// The Bhutan day it was sold.
   DateTime get soldOn => BhutanTime.dateOnly(BhutanTime.toBhutan(soldAt));
@@ -183,6 +212,19 @@ class CreditEntry {
         soldAt: DateTime.parse(json['sold_at'] as String),
         amount: (json['amount'] as num).toInt(),
         total: (json['total'] as num).toInt(),
+        wholeTotal: (json['whole_total'] as num?)?.toInt(),
+        creditTotal: (json['credit_total'] as num?)?.toInt(),
+        isPart: json['part_of'] != null,
+        since: [
+          for (final p in (json['paid_since'] as List? ?? const []).cast<Map>())
+            (
+              method: PaymentMethod.from(p['method'] as String),
+              amount: (p['amount'] as num).toInt(),
+              reference: p['reference'] as String?,
+              receiptNo: (p['receipt_no'] as num?)?.toInt(),
+              paidAt: DateTime.parse(p['paid_at'] as String),
+            ),
+        ],
         dueOn: json['due_on'] == null ? null : BhutanTime.parseDate(json['due_on'] as String),
         note: json['note'] as String?,
         paidAt: json['paid_at'] == null ? null : DateTime.parse(json['paid_at'] as String),
@@ -371,6 +413,7 @@ String clientReportHtml(String place, ClientCredit client, DateTime today, Strin
       [c.kindLabel, c.branch, if (c.packageDays != null) c.packageDays!].join(' · '),
       if (c.account != null) 'Bank account: ${c.account}',
       if (c.parts.isNotEmpty) 'Paid at the time: ${c.paidThenText}',
+      if (c.sinceText != null) c.sinceText!,
       if (c.paidReference != null) 'Payment reference: ${c.paidReference}',
       if ((c.note ?? '').isNotEmpty) c.note!,
     ];
@@ -421,8 +464,9 @@ PrintedReceipt creditVoucher(String place, CreditEntry c, CreditSide side) {
       if (c.packageDays != null) ('Package days', c.packageDays!),
       ('Branch', c.branch),
       if (c.paidAt != null) (receivable ? 'Sold on' : 'Bought on', formatDate(c.soldOn)),
-      if (c.total > c.amount) ('Out of', formatNu(c.total)),
+      if (c.wholeTotal > c.amount) ('Out of', formatNu(c.wholeTotal)),
       if (c.paidThenText != null) ('Paid at the time', c.paidThenText!),
+      if (c.sinceText != null) ('Credit', c.sinceText!),
       if ((c.note ?? '').isNotEmpty) ('Note', c.note!),
     ],
     totalLabel: 'Amount',

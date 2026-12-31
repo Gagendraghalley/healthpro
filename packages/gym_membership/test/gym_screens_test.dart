@@ -183,13 +183,13 @@ void main() {
         await show(tester, const IncomeScreen(venueId: 'g1'), size: size, dark: dark);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('RECEIVED'), findsOneWidget);
+        expect(find.descendant(of: find.byType(PosStat), matching: find.text('Received')), findsOneWidget);
       });
       testWidgets('Reports fit a $look', (tester) async {
         await show(tester, const ReportsScreen(venueId: 'g1'), size: size, dark: dark);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.text('NEW MEMBERS'), findsOneWidget);
+        expect(find.descendant(of: find.byType(PosStat), matching: find.text('Joined')), findsOneWidget);
       });
     }
   }
@@ -198,7 +198,7 @@ void main() {
     testWidgets("each Reports card opens all that's behind it ($name)", (tester) async {
       Future<void> open(String card, List<String> shows) async {
         // Centred, clear of the frosted top bar.
-        final tile = find.text(card);
+        final tile = find.descendant(of: find.byType(PosStat), matching: find.text(card));
         await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
         await tester.pumpAndSettle();
         await tester.tap(tile);
@@ -215,21 +215,25 @@ void main() {
 
       await show(tester, const ReportsScreen(venueId: 'g1'), size: size);
       await tester.pumpAndSettle();
-      await open('NEW MEMBERS', ['WEEK BY WEEK']);
-      await open('CHECK-INS', ['BUSIEST DAYS', 'Member a', '3 visits']);
+      // What the figures say, and a chart with nothing to draw says so.
+      // (a phone builds it only once scrolled to).
+      if (name == 'computer') expect(find.text('Nobody joined in the last 30 days.', skipOffstage: false), findsOneWidget);
+      expect(find.widgetWithText(PosSection, 'What this says', skipOffstage: false), findsOneWidget);
+      await open('Joined', ['WEEK BY WEEK']);
+      await open('Check-ins', ['BUSIEST DAYS', 'Member a', '3 visits']);
       // In the last 30 days only b's package ended (c's a day before), and b renewed.
-      await open('RENEWAL RATE', ['PACKAGE BY PACKAGE', 'RENEWED', 'Gym → Gym']);
-      await open('REVENUE', ['HOW IT WAS PAID', 'WHO PAID MOST', 'Cash  ·  3 payments']);
+      await open('Renewal rate', ['PACKAGE BY PACKAGE', 'RENEWED', 'Gym → Gym']);
+      await open('Revenue', ['HOW IT WAS PAID', 'WHO PAID MOST', 'Cash  ·  3 payments']);
       // The desk sees what is ending in place of revenue.
       await show(tester, const ReportsScreen(venueId: 'g1'), size: size, with_: overrides(role: VenueRole.staff, rights: {GymPermission.members}));
       await tester.pumpAndSettle();
-      await open('ENDING THIS WEEK', ['DAY BY DAY']);
+      await open('Ending', ['DAY BY DAY']);
     });
 
     testWidgets("each Income card opens all that's behind it ($name)", (tester) async {
       Future<void> open(String card, List<String> shows, {bool close = true}) async {
         // Centred, clear of the frosted top bar.
-        final tile = find.text(card);
+        final tile = find.descendant(of: find.byType(PosStat), matching: find.text(card));
         await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
         await tester.pumpAndSettle();
         await tester.tap(tile);
@@ -249,10 +253,10 @@ void main() {
       final before = DateTime(today.year, today.month - 1);
       await show(tester, const IncomeScreen(venueId: 'g1'), size: size);
       await tester.pumpAndSettle();
-      await open('RECEIVED', ['DAY BY DAY', 'HOW IT WAS PAID', 'EVERY PAYMENT']);
-      await open('PAYMENTS', ['BY SIZE', 'THE LARGEST']);
-      await open('THIS YEAR SO FAR', ['MONTH BY MONTH', 'EACH MONTH']);
-      await open('MONTH BEFORE', ['THE LAST 12 MONTHS'], close: false);
+      await open('Received', ['DAY BY DAY', 'HOW IT WAS PAID', 'EVERY PAYMENT']);
+      await open('Payments', ['BY SIZE', 'THE LARGEST']);
+      await open('This year so far', ['MONTH BY MONTH', 'EACH MONTH']);
+      await open('Month before', ['THE LAST 12 MONTHS'], close: false);
       // Its button shows the month before on the page.
       await tester.tap(find.text('Show ${formatMonth(before)}'));
       await tester.pumpAndSettle();
@@ -265,15 +269,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Daily'));
       await tester.pumpAndSettle();
-      await open('BANK TRANSFER', []);
-      await open('CASH RECEIVED', ['HOUR BY HOUR', 'EACH ONE']);
+      await open('Bank transfer', []);
+      await open('Cash received', ['HOUR BY HOUR', 'EACH ONE']);
     });
 
     testWidgets("each Packages card opens all that's behind it ($name)", (tester) async {
       await show(tester, const PlansScreen(venueId: 'g1'), size: size);
       await tester.pumpAndSettle();
       Future<void> open(String card, List<String> shows) async {
-        final tile = find.text(card).first;
+        final tile = find.descendant(of: find.byType(PosStat), matching: find.text(card)).first;
         await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
         await tester.pumpAndSettle();
         await tester.tap(tile);
@@ -288,10 +292,10 @@ void main() {
         expect(find.byType(DetailsDialog), findsNothing, reason: card);
       }
 
-      await open('ON SALE', ['HIDDEN', 'Old plan']);
-      await open('MEMBERS ON A PACKAGE', ['BY PACKAGE', 'EVERYONE COVERED TODAY']);
-      await open('BEST SELLER', ['EVERY PACKAGE, BY TIMES SOLD', 'ITS LATEST SALES']);
-      await open('PACKAGE SALES', ['MONTH BY MONTH', 'BY PACKAGE', 'THE LATEST SALES']);
+      await open('On sale', ['HIDDEN', 'Old plan']);
+      await open('Members on a package', ['BY PACKAGE', 'EVERYONE COVERED TODAY']);
+      await open('Best seller', ['EVERY PACKAGE, BY TIMES SOLD', 'ITS LATEST SALES']);
+      await open('Package sales', ['MONTH BY MONTH', 'BY PACKAGE', 'THE LATEST SALES']);
     });
   }
 
@@ -302,11 +306,65 @@ void main() {
     expect(find.text('2 now'), findsOneWidget);
     expect(find.text('3 sold'), findsWidgets, reason: 'on its card, and as the best seller');
     expect(find.text('Hidden'), findsWidgets);
-    await tester.tap(find.text('Hidden 1'));
+    await tester.tap(find.byWidgetPredicate((w) => w is PosCategoryTab && w.label == 'Hidden' && w.count == 1));
     await tester.pumpAndSettle();
     expect(find.text('Old plan'), findsOneWidget);
     expect(find.text('Gym + Aerobics'), findsNothing);
   });
+
+  for (final (name, size, dark) in [('computer', const Size(1440, 1000), false), ('laptop', const Size(1100, 900), true), ('phone', const Size(390, 1200), false), ('phone, dark', const Size(390, 1201), true)]) {
+    testWidgets('Members: cards with their details, tabs and search ($name)', (tester) async {
+      GymMember member(String id, String who, int joined) => GymMember.fromJson({
+            'id': id, 'venue_id': 'g1', 'code': 'ABC23$id', 'qr_token': 't$id', 'full_name': who, 'phone': '+9751750000${id.codeUnitAt(0) % 10}',
+            'joined_on': isoDate(day(joined)), 'created_at': '2026-01-01T00:00:00Z',
+          });
+      await show(tester, const MembersScreen(venueId: 'g1'), size: size, dark: dark, with_: [
+        ...overrides(),
+        gymMembersProvider.overrideWith((ref, id) async =>
+            [member('a', 'Dorji Wangdi', 0), member('b', 'Pema Lhamo', -200), member('c', 'Sonam Tobgay', -300), member('d', 'Karma Yangzom', -400)]),
+        gymSubscriptionsProvider.overrideWith((ref, id) async =>
+            [sub('a', 'Gym', -20, 10), sub('b', 'Gym', -28, 3), sub('c', 'Gym + Aerobics', -60, -30, status: SubscriptionStatus.expired, price: 2200)]),
+        gymOpenPausesProvider.overrideWith((ref, id) async => const <GymPause>[]),
+      ]);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      Finder stat(String label, int n) => find.byWidgetPredicate((w) => w is PosStat && w.label == label && w.count == n);
+      for (final (label, n, title, who) in [
+        ('Active', 2, 'Active members', 'Every active member'),
+        ('Ending', 1, 'Ending this week', 'Who to remind'),
+        ('Ended', 1, 'Packages ended', 'Who to win back'),
+        ('Joined', 1, 'Joined this month', 'Everyone who joined'),
+      ]) {
+        await tester.tap(stat(label, n));
+        await tester.pumpAndSettle();
+        final dialog = find.byType(DetailsDialog);
+        expect(find.descendant(of: dialog, matching: find.text(title)), findsWidgets);
+        expect(find.descendant(of: dialog, matching: find.textContaining(RegExp(who, caseSensitive: false))), findsOneWidget);
+        expect(find.text('Open the register'), findsNothing, reason: 'it is behind the dialog');
+        expect(tester.takeException(), isNull);
+        Navigator.of(tester.element(dialog)).pop();
+        await tester.pumpAndSettle();
+      }
+      await tester.enterText(find.byType(TextField), 'pema');
+      await tester.pumpAndSettle();
+      expect(find.text('Pema Lhamo'), findsOneWidget);
+      expect(find.text('Dorji Wangdi'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear the search'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Sort'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.ancestor(of: find.text('Newest first'), matching: find.byWidgetPredicate((w) => w is PopupMenuItem)));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('Pema Lhamo')).dy, lessThan(tester.getTopLeft(find.text('Karma Yangzom')).dy), reason: 'by name Karma comes first');
+      await tester.tap(find.byWidgetPredicate((w) => w is PosCategoryTab && w.label == 'Active' && w.count == 2));
+      await tester.pumpAndSettle();
+      expect(find.text('Sonam Tobgay'), findsNothing);
+      expect(find.byTooltip('Export members').evaluate().length + find.text('Export members').evaluate().length, greaterThan(0));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('Income: twelve months as bars; tapping a month opens it', (tester) async {
     await show(tester, const IncomeScreen(venueId: 'g1'), size: const Size(1440, 1400));
@@ -393,14 +451,15 @@ void main() {
 
   for (final (name, size) in [('computer', const Size(1440, 1000)), ('phone', const Size(390, 844))]) {
     testWidgets("Check-in: each number opens all that's behind it ($name)", (tester) async {
-      // a twice (a second scan?) and b once, newest first.
-      await show(tester, const CheckInScreen(venueId: 'g1'), size: size, with_: overrides(todays: [visit('a', 0, 18), visit('b', 0, 9), visit('a', 0, 7)]));
+      // a three times (scanned again?) and b once, newest first.
+      await show(tester, const CheckInScreen(venueId: 'g1'), size: size, with_: overrides(todays: [visit('a', 0, 18), visit('b', 0, 9), visit('a', 0, 8), visit('a', 0, 7)]));
       // The scan line sweeps for ever: pump, don't settle.
       await tester.pump(const Duration(milliseconds: 500));
       Future<void> open(String number, List<String> shows) async {
-        await Scrollable.ensureVisible(tester.element(find.text(number)), alignment: 0.5);
+        final card = find.byWidgetPredicate((w) => w is PosStat && w.label == number);
+        await Scrollable.ensureVisible(tester.element(card), alignment: 0.5);
         await tester.pump(const Duration(milliseconds: 500));
-        await tester.tap(find.text(number));
+        await tester.tap(card);
         await tester.pump(const Duration(milliseconds: 600));
         // Members today reads the packages as it opens.
         await tester.pump(const Duration(milliseconds: 100));
@@ -415,8 +474,14 @@ void main() {
         expect(find.byType(DetailsDialog), findsNothing, reason: number);
       }
 
-      await open('Check-ins today', ['HOUR BY HOUR', 'CHECKED IN MORE THAN ONCE', '2 times', 'EVERY CHECK-IN TODAY']);
-      await open('Members today', ['THE PACKAGES THEY ARE ON', 'EVERYONE HERE TODAY', 'Member a']);
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 700));
+      // The latest first, by the hour.
+      expect(find.text('6 PM to 7 PM'), findsOneWidget);
+      expect(find.text('1 check-in'), findsNWidgets(4));
+      expect(find.text('Here today, 1 came again'), findsOneWidget);
+      await open('Check-ins', ['HOUR BY HOUR', 'CHECKED IN MORE THAN ONCE', '3 times', 'EVERY CHECK-IN TODAY']);
+      await open('Members', ['THE PACKAGES THEY ARE ON', 'EVERYONE HERE TODAY', 'Member a']);
     });
   }
 }

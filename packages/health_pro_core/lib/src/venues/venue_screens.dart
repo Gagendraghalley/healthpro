@@ -1008,7 +1008,7 @@ class VenueManageScreen extends ConsumerWidget {
                   ),
                 MenuTile(
                   icon: Icons.badge_outlined,
-                  title: 'Staff',
+                  title: 'App access',
                   subtitle: a.can(VenuePermission.staff) ? 'Add staff, make their accounts, choose their roles' : 'Who runs this organisation',
                   onTap: () => context.push(CoreRoutes.venueStaffFor(venue.id)),
                 ),

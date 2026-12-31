@@ -74,7 +74,7 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       expect(find.text('1 new report'), findsOneWidget);
-      await tester.tap(find.text('New  1'));
+      await tester.tap(find.byWidgetPredicate((w) => w is PosCategoryTab && w.label == 'New' && w.count == 1));
       await tester.pumpAndSettle();
       expect(find.text('Shouted at a member'), findsNothing);
       await tester.tap(find.text('The treadmill cable is torn'));

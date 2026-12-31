@@ -13,19 +13,31 @@ class Spreadsheet {
   final List<String> headings;
   final List<List<Object?>> rows;
 
-  const Spreadsheet({required this.sheetName, required this.headings, required this.rows});
+  /// Columns (from 0) whose empty cells are text too: what is typed there
+  /// stays as typed ('7-11' doesn't become a date).
+  final Set<int> textColumns;
+
+  /// Not shown when the file is opened (in a workbook of several sheets).
+  final bool hidden;
+
+  const Spreadsheet({required this.sheetName, required this.headings, required this.rows, this.textColumns = const {}, this.hidden = false});
 
   static const mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
   /// The .xlsx file's bytes.
-  Uint8List toXlsx() {
+  Uint8List toXlsx() => workbook([this]);
+
+  /// One .xlsx file with [sheets] as its tabs, in order.
+  static Uint8List workbook(List<Spreadsheet> sheets) {
     final archive = Archive()
-      ..addFile(ArchiveFile.string('[Content_Types].xml', _contentTypes))
+      ..addFile(ArchiveFile.string('[Content_Types].xml', _contentTypes(sheets.length)))
       ..addFile(ArchiveFile.string('_rels/.rels', _rootRels))
-      ..addFile(ArchiveFile.string('xl/workbook.xml', _workbook))
-      ..addFile(ArchiveFile.string('xl/_rels/workbook.xml.rels', _workbookRels))
-      ..addFile(ArchiveFile.string('xl/styles.xml', _styles))
-      ..addFile(ArchiveFile.string('xl/worksheets/sheet1.xml', sheetXml()));
+      ..addFile(ArchiveFile.string('xl/workbook.xml', _workbook(sheets)))
+      ..addFile(ArchiveFile.string('xl/_rels/workbook.xml.rels', _workbookRels(sheets.length)))
+      ..addFile(ArchiveFile.string('xl/styles.xml', _styles));
+    for (final (i, sheet) in sheets.indexed) {
+      archive.addFile(ArchiveFile.string('xl/worksheets/sheet${i + 1}.xml', sheet.sheetXml()));
+    }
     return ZipEncoder().encodeBytes(archive);
   }
 
@@ -39,7 +51,7 @@ class Spreadsheet {
           '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>')
       ..write('<cols>');
     for (var c = 0; c < columns; c++) {
-      out.write('<col min="${c + 1}" max="${c + 1}" width="${_width(c)}" customWidth="1"/>');
+      out.write('<col min="${c + 1}" max="${c + 1}" width="${_width(c)}" customWidth="1"${textColumns.contains(c) ? ' style="4"' : ''}/>');
     }
     out
       ..write('</cols><sheetData>')
@@ -128,14 +140,14 @@ class Spreadsheet {
   static const _main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   static const _rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
-  static const _contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+  static String _contentTypes(int sheets) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
       '<Default Extension="xml" ContentType="application/xml"/>'
       '<Override PartName="/xl/workbook.xml" '
       'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-      '<Override PartName="/xl/worksheets/sheet1.xml" '
-      'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      '${[for (var i = 1; i <= sheets; i++) '<Override PartName="/xl/worksheets/sheet$i.xml" '
+          'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'].join()}'
       '<Override PartName="/xl/styles.xml" '
       'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
       '</Types>';
@@ -147,21 +159,22 @@ class Spreadsheet {
       'Target="xl/workbook.xml"/>'
       '</Relationships>';
 
-  String get _workbook => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+  static String _workbook(List<Spreadsheet> sheets) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<workbook xmlns="$_main" xmlns:r="$_rel"><sheets>'
-      '<sheet name="$_safeSheetName" sheetId="1" r:id="rId1"/>'
+      '${[for (final (i, s) in sheets.indexed) '<sheet name="${s._safeSheetName}" sheetId="${i + 1}"'
+          '${s.hidden ? ' state="hidden"' : ''} r:id="rId${i + 1}"/>'].join()}'
       '</sheets></workbook>';
 
-  static const _workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+  static String _workbookRels(int sheets) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      '<Relationship Id="rId1" '
-      'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
-      'Target="worksheets/sheet1.xml"/>'
-      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" '
+      '${[for (var i = 1; i <= sheets; i++) '<Relationship Id="rId$i" '
+          'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+          'Target="worksheets/sheet$i.xml"/>'].join()}'
+      '<Relationship Id="rId${sheets + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" '
       'Target="styles.xml"/>'
       '</Relationships>';
 
-  /// Styles: 0 plain, 1 bold (headings), 2 a date, 3 a date and time.
+  /// Styles: 0 plain, 1 bold (headings), 2 a date, 3 a date and time, 4 text.
   static const _styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<styleSheet xmlns="$_main">'
       '<numFmts count="2"><numFmt numFmtId="164" formatCode="d mmm yyyy"/>'
@@ -172,11 +185,12 @@ class Spreadsheet {
       '<fill><patternFill patternType="gray125"/></fill></fills>'
       '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
       '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-      '<cellXfs count="4">'
+      '<cellXfs count="5">'
       '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
       '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
       '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
       '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+      '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
       '</cellXfs>'
       '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
       '</styleSheet>';

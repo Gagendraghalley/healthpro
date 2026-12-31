@@ -234,13 +234,16 @@ class AnimatedCount extends StatelessWidget {
 
 /// [child] rises a little under the mouse, its shadow deepening: something
 /// that opens. [radius] is the child's corners, for the shadow.
+/// With a [tone] its edge and shadow take that colour too, and a [HoverPop]
+/// inside it answers.
 class HoverLift extends StatefulWidget {
   final Widget child;
   final double lift;
   final double radius;
   final bool enabled;
+  final Color? tone;
 
-  const HoverLift({super.key, required this.child, this.lift = 6, this.radius = 20, this.enabled = true});
+  const HoverLift({super.key, required this.child, this.lift = 6, this.radius = 20, this.enabled = true, this.tone});
 
   @override
   State<HoverLift> createState() => _HoverLiftState();
@@ -258,6 +261,7 @@ class _HoverLiftState extends State<HoverLift> {
     final pressed = _pressed && motion;
     final scale = pressed ? 0.985 : up ? 1.015 : 1.0;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final tone = widget.tone;
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
@@ -271,21 +275,154 @@ class _HoverLiftState extends State<HoverLift> {
           transform: Matrix4.translationValues(0, up ? -widget.lift : pressed ? 1.0 : 0.0, 0)
             ..multiply(Matrix4.diagonal3Values(scale, scale, 1)),
           transformAlignment: Alignment.center,
+          foregroundDecoration: tone == null
+              ? null
+              : BoxDecoration(
+                  borderRadius: BorderRadius.circular(widget.radius),
+                  border: Border.all(color: tone.withValues(alpha: _hover ? 0.55 : 0), width: 1.4),
+                ),
           // The light theme's shadow is a soft navy haze, not a dark smudge.
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(widget.radius),
             boxShadow: [
               BoxShadow(
-                color: (dark ? Colors.black : LightColors.navy).withValues(alpha: up ? (dark ? 0.38 : 0.12) : 0),
+                color: (tone ?? (dark ? Colors.black : LightColors.navy)).withValues(alpha: up ? (tone != null ? 0.26 : dark ? 0.38 : 0.12) : 0),
                 blurRadius: up ? (dark ? 30 : 24) : 0,
                 offset: Offset(0, dark ? 12 : 10),
                 spreadRadius: dark ? 0 : -4,
               ),
             ],
           ),
-          child: widget.child,
+          child: HoverScope(hovered: _hover, child: widget.child),
         ),
       ),
+    );
+  }
+}
+
+/// Tells what's inside a card ([HoverLift] puts one in) whether the mouse is
+/// over it.
+class HoverScope extends InheritedWidget {
+  final bool hovered;
+
+  const HoverScope({super.key, required this.hovered, required super.child});
+
+  @override
+  bool updateShouldNotify(HoverScope old) => hovered != old.hovered;
+}
+
+/// [child] comes in again, rising and fading, each time the mouse arrives on
+/// the card around it; [order] is its turn among the card's lines. It keeps
+/// its place, so nothing else moves.
+class HoverReplay extends StatefulWidget {
+  final int order;
+  final Widget child;
+
+  const HoverReplay({super.key, this.order = 0, required this.child});
+
+  @override
+  State<HoverReplay> createState() => _HoverReplayState();
+}
+
+class _HoverReplayState extends State<HoverReplay> with SingleTickerProviderStateMixin {
+  // Its wait is part of the run, so leaving and coming back starts clean.
+  late final Duration _wait = Motion.stagger * (1.4 * widget.order);
+  late final AnimationController _run = AnimationController(vsync: this, duration: Motion.card + _wait, value: 1);
+  late final Animation<double> _in = CurvedAnimation(
+    parent: _run,
+    curve: Interval(_wait.inMilliseconds / (Motion.card + _wait).inMilliseconds, 1, curve: Motion.ease),
+  );
+  bool _hovered = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final hovered = context.dependOnInheritedWidgetOfExactType<HoverScope>()?.hovered ?? false;
+    if (hovered && !_hovered && !reduceMotion(context)) _run.forward(from: 0);
+    _hovered = hovered;
+  }
+
+  @override
+  void dispose() {
+    _run.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+        opacity: _in,
+        child: AnimatedBuilder(
+          animation: _in,
+          builder: (_, child) => Transform.translate(offset: Offset(0, 12 * (1 - _in.value)), child: child),
+          child: widget.child,
+        ),
+      );
+}
+
+/// The small arrow in the corner of a card that opens: faint, then in
+/// [color] and stepping up and out while the mouse is over the card.
+class HoverArrow extends StatelessWidget {
+  final Color color;
+
+  const HoverArrow({super.key, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final hovered = context.dependOnInheritedWidgetOfExactType<HoverScope>()?.hovered ?? false;
+    final up = hovered && !reduceMotion(context);
+    return AnimatedContainer(
+      duration: Motion.dropdown,
+      curve: Motion.ease,
+      width: 24,
+      height: 24,
+      transform: Matrix4.translationValues(up ? 1.5 : 0, up ? -1.5 : 0, 0),
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: hovered ? 0.14 : 0)),
+      child: Icon(Icons.arrow_outward_rounded, size: 14, color: hovered ? color : context.brand.muted.withValues(alpha: 0.55)),
+    );
+  }
+}
+
+/// A fine line of [color] that draws itself along a card's foot while the
+/// mouse is over it.
+class HoverLine extends StatelessWidget {
+  final Color color;
+
+  const HoverLine({super.key, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final hovered = context.dependOnInheritedWidgetOfExactType<HoverScope>()?.hovered ?? false;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: AnimatedFractionallySizedBox(
+        duration: reduceMotion(context) ? Duration.zero : Motion.modal,
+        curve: Motion.ease,
+        alignment: Alignment.centerLeft,
+        widthFactor: hovered ? 1 : 0,
+        child: DecoratedBox(
+          decoration: BoxDecoration(gradient: LinearGradient(colors: [color, color.withValues(alpha: 0.1)])),
+          child: const SizedBox(height: 2.5, width: double.infinity),
+        ),
+      ),
+    );
+  }
+}
+
+/// [child] (a card's icon) grows and tips a little while the mouse is over
+/// the [HoverLift] around it.
+class HoverPop extends StatelessWidget {
+  final Widget child;
+
+  const HoverPop({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final up = (context.dependOnInheritedWidgetOfExactType<HoverScope>()?.hovered ?? false) && !reduceMotion(context);
+    return AnimatedRotation(
+      turns: up ? -0.02 : 0,
+      duration: Motion.dropdown,
+      curve: Motion.pop,
+      child: AnimatedScale(scale: up ? 1.12 : 1, duration: Motion.dropdown, curve: Motion.pop, child: child),
     );
   }
 }

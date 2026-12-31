@@ -153,8 +153,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Waiting (1)'), findsOneWidget);
       expect(find.text('Sonam Choden'), findsOneWidget);
-      expect(find.text('Open'), findsOneWidget, reason: 'the waiting one opens from the Action column');
-      await tester.tap(find.text('Open'));
+      expect(find.byTooltip('Open'), findsOneWidget, reason: 'the waiting one opens from its arrow');
+      await tester.tap(find.byTooltip('Open'));
       await tester.pumpAndSettle();
       expect(inDialog(find.text('Would like Gym (Nu. 1,500)')), findsOneWidget);
       expect(inDialog(find.text('Add to service')), findsOneWidget);
@@ -233,7 +233,7 @@ void main() {
         myMembershipsProvider.overrideWith((ref) async => _mine(member: true, waiting: true)),
       ]);
       await tester.pumpAndSettle();
-      for (final label in ['My services', 'ACTIVE PACKAGES', 'DAYS LEFT', 'VISITS IN 7 DAYS']) {
+      for (final label in ['My services', 'Active packages', 'Days left', 'Visits in 7 days']) {
         expect(find.text(label), findsWidgets, reason: label);
       }
       expect(find.text('1 request waiting'), findsOneWidget);
@@ -250,7 +250,7 @@ void main() {
         ['THIS PACKAGE', 'Left'],
         ['DAY BY DAY', 'EVERY VISIT'],
       ].indexed) {
-        final tile = find.byType(ConsoleKpi).at(i);
+        final tile = find.byType(PosStat).at(i);
         await Scrollable.ensureVisible(tester.element(tile), alignment: 0.5);
         await tester.pumpAndSettle();
         await tester.tap(tile);

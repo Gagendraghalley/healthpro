@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/feedback.dart';
 import '../widgets/motion.dart';
 import '../widgets/page_actions.dart';
+import '../widgets/paging.dart';
 import 'app_notification.dart';
 import 'notification_repository.dart';
 
@@ -51,10 +52,15 @@ class NotificationsScreen extends ConsumerWidget {
                 message: "We'll tell you here when something happens, like your membership being activated.",
               )
             else
-              for (final (i, item) in items.indexed) ...[
-                if (i > 0) const SizedBox(height: 8),
-                _NotificationTile(item: item),
-              ],
+              PagedList(
+                items: items,
+                builder: (context, page) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final (i, item) in page.indexed) ...[
+                    if (i > 0) const SizedBox(height: 8),
+                    _NotificationTile(item: item),
+                  ],
+                ]),
+              ),
           ],
         ),
       ),

@@ -79,7 +79,8 @@ class _ReceivablesScreenState extends ConsumerState<ReceivablesScreen> {
   /// The period picked; null once dates were chosen by hand.
   _Period? _period = _Period.all;
   DateTimeRange? _range;
-  String _search = '';
+  final _find = TextEditingController();
+  String get _search => _find.text.trim();
 
   void _pick(_Period p) {
     final today = BhutanTime.today();
@@ -107,6 +108,12 @@ class _ReceivablesScreenState extends ConsumerState<ReceivablesScreen> {
   }
 
   String get _rangeText => _rangeLabel(_range);
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -160,9 +167,8 @@ class _ReceivablesScreenState extends ConsumerState<ReceivablesScreen> {
             final owed = clients.fold(0, (n, c) => n + c.owed);
             final overdue = clients.fold(0, (n, c) => n + c.overdueOn(today));
             final paid = clients.fold(0, (n, c) => n + c.paid);
-            Widget kpi(IconData icon, Color color, int value, String label, String note, CreditShow show, {bool money = true}) => ConsoleKpi(
+            Widget kpi(IconData icon, int value, String label, String note, CreditShow show, {bool money = true}) => PosStat(
                   icon: icon,
-                  color: color,
                   value: money ? formatNu(value) : '$value',
                   count: value,
                   format: money ? (v) => formatNu(v.round()) : null,
@@ -211,72 +217,50 @@ class _ReceivablesScreenState extends ConsumerState<ReceivablesScreen> {
                   if (separate && allAccounts.length > 1)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 14),
-                      child: Wrap(spacing: 8, runSpacing: 8, children: [
+                      child: Wrap(runSpacing: 8, children: [
                         for (final (id, label) in [(null, 'All bank accounts'), for (final a in allAccounts) (a.id, a.label)])
-                          ChoiceChip(
-                              avatar: const Icon(Icons.account_balance_outlined, size: 18),
-                              showCheckmark: false,
-                              label: Text(label),
-                              selected: account == id,
-                              onSelected: (_) => setState(() => _account = id)),
+                          PosCategoryTab(label: label, selected: account == id, onTap: () => setState(() => _account = id)),
                       ]),
                     ),
                   LayoutBuilder(
                     builder: (context, c) => ConsoleCells(columns: c.maxWidth >= 900 ? 4 : 2, children: [
-                      kpi(Icons.account_balance_wallet_rounded, BrandColors.red, owed, 'Outstanding', _payable ? 'You still owe' : 'Still to be paid', CreditShow.owing),
-                      kpi(Icons.event_busy_rounded, BrandColors.orange, overdue, 'Overdue', 'Past the date agreed', CreditShow.overdue),
-                      kpi(Icons.price_check_rounded, BrandColors.green, paid, _payable ? 'Paid off' : 'Paid back', 'Of what was on credit', CreditShow.settled),
-                      kpi(Icons.groups_rounded, BrandColors.blue, clients.length, _payable ? 'Suppliers' : 'Clients', 'Bought on credit', CreditShow.all, money: false),
+                      kpi(Icons.account_balance_wallet_rounded, owed, 'Outstanding', _payable ? 'You still owe' : 'Still to be paid', CreditShow.owing),
+                      kpi(Icons.event_busy_rounded, overdue, 'Overdue', 'Past the date agreed', CreditShow.overdue),
+                      kpi(Icons.price_check_rounded, paid, _payable ? 'Paid off' : 'Paid back', 'Of what was on credit', CreditShow.settled),
+                      kpi(Icons.groups_rounded, clients.length, _payable ? 'Suppliers' : 'Clients', 'Bought on credit', CreditShow.all, money: false),
                     ]),
                   ),
                   const SizedBox(height: 18),
                   Wrap(
-                    spacing: 8,
+                    spacing: 12,
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      for (final (show, label) in [
-                        (CreditShow.all, _every ? 'All credits' : 'All ${_side.parties}'), (CreditShow.owing, 'Owing'), (CreditShow.overdue, 'Overdue'), (CreditShow.settled, 'Settled'),
-                      ])
-                        ChoiceChip(
-                            label: Text('$label (${count(show)})'), selected: _show == show, onSelected: (_) => setState(() => _show = show)),
-                      SizedBox(
-                        width: 280,
-                        child: TextField(
-                          decoration: InputDecoration(
-                              isDense: true, prefixIcon: const Icon(Icons.search_rounded), hintText: _every ? 'Name, item, note or number' : _payable ? 'Name' : 'Name or mobile'),
-                          onChanged: (v) => setState(() => _search = v.trim()),
-                        ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: ConsoleRangePicker<_Period?>(values: _Period.values, value: _period, label: (p) => p!.label, onChanged: (p) => _pick(p!)),
+                      ),
+                      TextButton.icon(onPressed: _pickDates, icon: const Icon(Icons.date_range_outlined, size: 18), label: Text(_rangeText)),
+                      ConsoleRangePicker<bool>(
+                        values: const [false, true],
+                        value: _every,
+                        label: (every) => every ? 'Every credit' : 'By ${_side.party.toLowerCase()}',
+                        onChanged: (every) => setState(() => _every = every),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      for (final p in _Period.values)
-                        ChoiceChip(label: Text(p.label), selected: _period == p, onSelected: (_) => _pick(p)),
-                      OutlinedButton.icon(
-                          onPressed: _pickDates, icon: const Icon(Icons.date_range_rounded, size: 18), label: Text(_rangeText)),
+                  const SizedBox(height: 14),
+                  PosFinder(
+                    search: _find,
+                    hint: _every ? 'Name, item, note or number' : _payable ? 'Name' : 'Name or mobile',
+                    onSearch: () => setState(() {}),
+                    tabs: [
+                      for (final (show, label) in [
+                        (CreditShow.all, _every ? 'All credits' : 'All ${_side.parties}'), (CreditShow.owing, 'Owing'), (CreditShow.overdue, 'Overdue'), (CreditShow.settled, 'Settled'),
+                      ])
+                        PosCategoryTab(label: label, count: count(show), selected: _show == show, onTap: () => setState(() => _show = show)),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    ChoiceChip(
-                        avatar: const Icon(Icons.groups_outlined, size: 18),
-                        showCheckmark: false,
-                        label: Text('By ${_side.party.toLowerCase()}'),
-                        selected: !_every,
-                        onSelected: (_) => setState(() => _every = false)),
-                    ChoiceChip(
-                        avatar: const Icon(Icons.list_alt_rounded, size: 18),
-                        showCheckmark: false,
-                        label: const Text('Every credit'),
-                        selected: _every,
-                        onSelected: (_) => setState(() => _every = true)),
-                  ]),
                   const SizedBox(height: 14),
                   if (filled.isEmpty)
                     EmptyState(

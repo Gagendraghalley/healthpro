@@ -505,27 +505,24 @@ class _MyGymsBody extends StatelessWidget {
     // Each number is a summary; a tap shows all that's behind it.
     void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
     final kpis = [
-      ConsoleKpi(
+      PosStat(
         icon: Icons.fitness_center_rounded,
-        color: BrandColors.blue,
         value: '${mine.gyms.length}',
         count: mine.gyms.length,
         label: 'My services',
         note: waiting == 0 ? "Services you've joined" : '$waiting ${waiting == 1 ? 'request' : 'requests'} waiting',
         onTap: () => details(_MyServicesDetails(mine: mine, today: today)),
       ),
-      ConsoleKpi(
+      PosStat(
         icon: Icons.verified_rounded,
-        color: BrandColors.green,
         value: '${active.length}',
         count: active.length,
         label: 'Active packages',
         note: next == null ? 'None running now' : 'Next ends ${formatDate(next.endDate!)}',
         onTap: () => details(_ActivePackagesDetails(active: active, all: mine.gyms, today: today)),
       ),
-      ConsoleKpi(
+      PosStat(
         icon: Icons.hourglass_bottom_rounded,
-        color: brand.warning,
         value: next == null ? '–' : '$left',
         count: next == null ? null : left,
         label: 'Days left',
@@ -534,9 +531,8 @@ class _MyGymsBody extends StatelessWidget {
         trailing: length <= 0 ? null : _Ring(share: (left / length).clamp(0.0, 1.0), color: brand.warning),
         onTap: () => details(_DaysLeftDetails(next: next, active: active, today: today)),
       ),
-      ConsoleKpi(
+      PosStat(
         icon: Icons.login_rounded,
-        color: brand.accent,
         value: '$thisWeek',
         count: thisWeek,
         label: 'Visits in 7 days',
@@ -1410,22 +1406,25 @@ class _MyReceipts extends StatelessWidget {
     final brand = context.brand;
     return SectionCard(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(
-        children: [
-          for (final r in receipts)
-            ListTile(
-              leading: Icon(Icons.receipt_long_outlined, color: brand.muted),
-              title: Text('No. ${receiptNumber(r.receiptNo)}${r.planName == null ? '' : ' · ${r.planName}'}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text([
-                formatDate(BhutanTime.toBhutan(r.paidAt)),
-                r.method.label,
-                if (r.isRefunded) 'Refunded',
-              ].join(' · ')),
-              trailing: Text(formatNu(r.amount), style: TextStyle(fontWeight: FontWeight.w800, color: brand.ink)),
-              onTap: () => showReceipt(context, r.paymentId, forMember: true),
-            ),
-        ],
+      child: PagedList(
+        items: receipts,
+        builder: (context, page) => Column(
+          children: [
+            for (final r in page)
+              ListTile(
+                leading: Icon(Icons.receipt_long_outlined, color: brand.muted),
+                title: Text('No. ${receiptNumber(r.receiptNo)}${r.planName == null ? '' : ' · ${r.planName}'}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text([
+                  formatDate(BhutanTime.toBhutan(r.paidAt)),
+                  r.method.label,
+                  if (r.isRefunded) 'Refunded',
+                ].join(' · ')),
+                trailing: Text(formatNu(r.amount), style: TextStyle(fontWeight: FontWeight.w800, color: brand.ink)),
+                onTap: () => showReceipt(context, r.paymentId, forMember: true),
+              ),
+          ],
+        ),
       ),
     );
   }

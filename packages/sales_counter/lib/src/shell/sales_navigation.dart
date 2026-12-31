@@ -15,7 +15,7 @@ import '../screens/sales_widgets.dart' show showSale;
 final mySalesVenuesProvider = Provider<AsyncValue<List<MyVenue>>>(
   (ref) => ref.watch(myVenuesProvider).whenData((all) => [
         for (final v in all)
-          if (v.access.can(SalesPermission.counter) || v.access.can(SalesPermission.manage)) v,
+          if (v.access.can(SalesPermission.counter) || v.access.can(SalesPermission.manage) || v.access.can(SalesPermission.stock)) v,
       ]),
 );
 
@@ -37,7 +37,11 @@ MyVenue? currentSalesVenue(List<MyVenue> venues, {String? pathId, String? rememb
 /// Where someone lands in Sales, as at a till: the counter for anyone who
 /// sells there, else (a manager who doesn't) the overview.
 String salesHomeFor(VenueAccess access) =>
-    access.can(SalesPermission.counter) ? SalesRoutes.counterFor(access.venue.id) : SalesRoutes.overviewFor(access.venue.id);
+    access.can(SalesPermission.counter)
+        ? SalesRoutes.counterFor(access.venue.id)
+        : access.can(SalesPermission.manage) || !access.can(SalesPermission.stock)
+            ? SalesRoutes.overviewFor(access.venue.id)
+            : SalesRoutes.stockFor(access.venue.id);
 
 /// Sales & counter's section of the side menu: the organisation (a switcher
 /// for someone at several), its pages as their role allows, and shortcuts.
@@ -51,33 +55,39 @@ ServiceNav? salesNavigation(WidgetRef ref, String location,
   final a = v.access;
   final manage = a.can(SalesPermission.manage);
   final counter = a.can(SalesPermission.counter);
+  final stock = SalesPermission.canStock(a);
   // Their own cash drawer, Open or Closed, for someone who sells; nothing
   // while it loads.
   final drawer = counter ? ref.watch(myOpenShiftProvider(id)) : null;
   final drawerStatus = drawer == null || !drawer.hasValue
       ? null
       : (drawer.value == null ? const NavStatus('Closed') : const NavStatus('Open', on: true));
-  // Laid out like a till: the cashier's day always in sight (sell, the cash
-  // drawer, the receipts), the manager's back office in its own group.
+  // A POS menu, in the order of the day: sell, the drawer, what was sold,
+  // the goods, the tax. Pages that belong together are one entry with tabs.
   final sections = [
     NavSection(items: [
       if (counter)
-        NavDestination(label: 'Counter', icon: Icons.point_of_sale_rounded, art: Art3D.coin, route: SalesRoutes.counterFor(id)),
-      NavDestination(
-          label: 'Cash drawer',
-          icon: Icons.account_balance_wallet_outlined,
-          art: Art3D.moneyBag,
-          route: SalesRoutes.shiftsFor(id),
-          status: drawerStatus),
-      NavDestination(label: 'Receipts', icon: Icons.receipt_long_outlined, art: Art3D.receipt, route: SalesRoutes.historyFor(id)),
-    ]),
-    if (manage)
-      NavSection(title: 'Back office', icon: Icons.storefront_rounded, art: Art3D.officeBuilding, color: BrandColors.green, items: [
+        NavDestination(label: 'Point of sale', icon: Icons.point_of_sale_rounded, art: Art3D.coin, route: SalesRoutes.counterFor(id)),
+      if (counter || manage)
         NavDestination(
-            label: 'Sales overview', icon: Icons.insights_rounded, art: Art3D.chartIncreasing, route: SalesRoutes.overviewFor(id), exact: true),
-        NavDestination(label: 'Price list', icon: Icons.sell_outlined, art: Art3D.priceTag, route: SalesRoutes.itemsFor(id)),
-        NavDestination(label: 'GST settings', icon: Icons.percent_rounded, art: Art3D.gear, route: SalesRoutes.settingsFor(id)),
+            label: 'Cash drawer',
+            icon: Icons.account_balance_wallet_outlined,
+            art: Art3D.moneyBag,
+            route: SalesRoutes.shiftsFor(id),
+            status: drawerStatus),
+      ...NavDestination.tabbed(label: 'Sales', icon: Icons.receipt_long_outlined, art: Art3D.receipt, tabs: [
+        if (counter || manage)
+          NavDestination(label: 'Receipts', icon: Icons.receipt_long_outlined, art: Art3D.receipt, route: SalesRoutes.historyFor(id)),
+        if (manage)
+          NavDestination(
+              label: 'Sales reports', icon: Icons.insights_rounded, art: Art3D.chartIncreasing, route: SalesRoutes.overviewFor(id), exact: true),
       ]),
+      ...NavDestination.tabbed(label: 'Inventory', icon: Icons.inventory_2_outlined, art: Art3D.package, tabs: [
+        if (manage) NavDestination(label: 'Items & prices', icon: Icons.sell_outlined, art: Art3D.priceTag, route: SalesRoutes.itemsFor(id)),
+        if (stock) NavDestination(label: 'Stock', icon: Icons.inventory_outlined, art: Art3D.package, route: SalesRoutes.stockFor(id)),
+      ]),
+      if (manage) NavDestination(label: 'GST settings', icon: Icons.percent_rounded, art: Art3D.gear, route: SalesRoutes.settingsFor(id)),
+    ]),
   ];
   return ServiceNav(
     key: salesModuleKey,
@@ -107,7 +117,7 @@ ServiceNav? salesNavigation(WidgetRef ref, String location,
             label: 'New sale', icon: Icons.point_of_sale_rounded, art: Art3D.coin, route: SalesRoutes.counterFor(id), hint: 'Ring it up at the counter'),
       if (manage)
         ServiceAction(
-            label: 'Add to the price list',
+            label: 'Add an item',
             icon: Icons.add_shopping_cart_rounded,
             art: Art3D.priceTag,
             route: SalesRoutes.itemsFor(id, add: true),
@@ -211,14 +221,14 @@ class SalesOverviewCard extends ConsumerWidget {
             onPressed: () => context.go(SalesRoutes.counterFor(id)),
             style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
             icon: const Icon(Icons.point_of_sale_rounded, size: 18),
-            label: const Text('Open the counter'),
+            label: const Text('Open point of sale'),
           ),
         if (a.can(SalesPermission.manage))
           OutlinedButton.icon(
             onPressed: () => context.go(SalesRoutes.overviewFor(id)),
             style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
             icon: const Icon(Icons.insights_rounded, size: 18),
-            label: const Text('Sales overview'),
+            label: const Text('Sales reports'),
           ),
       ],
       child: summary == null

@@ -16,7 +16,6 @@ import 'screens/expenses_screen.dart';
 import 'screens/offers_screen.dart';
 import 'screens/check_in_screen.dart';
 import 'screens/gym_trainer_screens.dart';
-import 'screens/supplier_screens.dart';
 import 'screens/join_screens.dart';
 import 'screens/member_registered_screen.dart';
 import 'screens/members_screens.dart';
@@ -153,7 +152,6 @@ class GymModule extends HealthProModule {
         GoRoute(path: GymRoutes.addTrainer, builder: (_, s) => AddTrainerScreen(venueId: s.pathParameters['id']!)),
         GoRoute(path: GymRoutes.gymTrainers, builder: (_, s) => GymTrainersScreen(venueId: s.pathParameters['id']!, openId: s.uri.queryParameters[openParam])),
         GoRoute(path: GymRoutes.settings, builder: (_, s) => MembershipSettingsScreen(venueId: s.pathParameters['id']!)),
-        GoRoute(path: GymRoutes.suppliers, builder: (_, s) => SuppliersScreen(venueId: s.pathParameters['id']!, openId: s.uri.queryParameters[openParam])),
         GoRoute(path: GymRoutes.enquiries, builder: (_, s) => EnquiriesScreen(venueId: s.pathParameters['id']!, openId: s.uri.queryParameters[openParam])),
         GoRoute(path: GymRoutes.activity, builder: (_, s) => ActivityLogScreen(venueId: s.pathParameters['id']!)),
         GoRoute(path: GymRoutes.offers, builder: (_, s) => OffersScreen(venueId: s.pathParameters['id']!, openId: s.uri.queryParameters[openParam])),
@@ -324,13 +322,6 @@ class GymModule extends HealthProModule {
             subtitle: 'Add or verify trainers, their times and attendance',
             icon: Icons.sports_rounded,
             route: GymRoutes.gymTrainersFor(venue.id),
-          ),
-        if (access.can(GymPermission.inventory))
-          ModuleMenuItem(
-            title: 'Suppliers',
-            subtitle: 'Items, stock and prices from connected suppliers',
-            icon: Icons.storefront_outlined,
-            route: GymRoutes.suppliersFor(venue.id),
           ),
         if (access.can(GymPermission.register))
           ModuleMenuItem(

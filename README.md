@@ -18,7 +18,7 @@ packages/health_pro_core/      accounts, profiles, venues and staff, payments, n
 packages/gym_membership/      the gym module: gym plans, memberships, check-in, staff and owner pages
 supabase/migrations/          core, then one migration per module
 supabase/functions/           Edge Functions (admin-users, ask-ai, ask-health-pro, delete-account, draft-plan, send-email,
-                              send-push, supplier-catalog; _shared)
+                              send-push; _shared)
 supabase/config.toml          auth settings (email codes) and function settings
 supabase/templates/code.html  the sign-in email, showing the 6-digit code
 supabase/test_users.sql       test accounts, one per role (test_users_remove.sql removes them)
@@ -243,7 +243,7 @@ The database works out what a role allows at a venue (`has_venue_permission`, `r
 - **Super admins** (`profiles.role = 'admin'`) can do everything. Only another super admin makes or unmakes one, and nobody can unmake themselves.
 - **Nobody can give a permission they don't have.** Team roles and venue roles can only be given, changed or taken away by someone holding every permission in them. Only super admins and user managers make someone a venue's Owner, and a venue always keeps one.
 - **Turning things off.** A role that is turned off gives nobody anything. An account that is turned off (Admin → Users) loses every role, and the `admin-users` Edge Function blocks its sign-in until it's turned on again. Memberships and history stay.
-- **Making accounts.** Admin → Users → New user, or a venue's Staff → Add staff → Make their account. They sign in with their email and the emailed code. The `admin-users` Edge Function makes the account; the role changes run as the person asking, so the database rules above still decide.
+- **Making accounts.** Admin → Users → New user, or a venue's App access → Add staff → Make their account. They sign in with their email and the emailed code. The `admin-users` Edge Function makes the account; the role changes run as the person asking, so the database rules above still decide.
 - One person can own a gym and be a member at another.
 
 ### Master data
@@ -325,21 +325,9 @@ Migration `20261115000004_trainers.sql`, checks in `tests/database/trainers_test
 - **Members and trainers** (`trainer_links`, with history): a member chooses a trainer at each of their gyms (My dashboard → My gyms → Choose / Change), or the front desk assigns one (under a member's check-in, or on their page). The old and the new trainer are told (Trainer changed / New member), and the member when the desk chose.
 - **Reviews** (`trainer_reviews`): only members who have had them as their trainer review a trainer (stars and a comment), on the trainer's profile; the trainer is told; no replies.
 
-### Suppliers
+### Suppliers and purchases
 
-Migration `20261118000009_gym_inventory.sql`, the `supplier-catalog` Edge Function, checks in `tests/database/inventory_test.sql` and `tests/functions/supplier_catalog_test.ts`.
-
-- **Who**: staff with `gym.inventory` (the Owner and Manager roles have it; in Roles & permissions the right is called Suppliers). The page is under **Stock** in the gym's menu.
-- **The gym's own inventory was taken out**: its pages are gone, its tables (`gym_inventory_items`, `gym_inventory_moves`) are kept.
-- **Suppliers** (`/gyms/<id>/manage/inventory/suppliers`): items and live stock from systems connected to Health Pro (`inventory_suppliers`). Health Pro only shows them: **View in <supplier>** opens the item in the supplier's own system, where it's ordered and paid for. Nothing is bought or paid here.
-- **For now** the one connected supplier is a test: the public DummyJSON API (its sports-accessories items, prices in USD).
-
-**Connecting the real supplier** (when their API is ready):
-
-1. Add an adapter for their API in `supabase/functions/supplier-catalog/catalog.ts` (`catalogUrl` and `read`, into the same item shape), with tests in `tests/functions/supplier_catalog_test.ts`, and allow its `api_kind` in a new migration.
-2. In that migration, add their row to `inventory_suppliers` (name, website, API address, kind) and set the test one's `is_active` to false.
-3. If their API needs a key, store it as the secret `SUPPLIER_<KEY>_TOKEN` (e.g. `supabase secrets set SUPPLIER_SPORTS_BT_TOKEN=...`); it is sent as a Bearer token and never reaches the app.
-4. Deploy (`scripts/deploy_supabase.sh`). The app doesn't change.
+The connected-supplier page (a test API) was removed on 31 Dec 2026. Buying from suppliers is in Office → Assets → Purchases: see `docs/HEALTH_PRO.md`, 8.15.
 
 ### Push notifications
 

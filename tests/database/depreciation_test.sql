@@ -50,7 +50,7 @@ select public.office_save_asset_rated(:'gym', :'mill', jsonb_build_object('name'
 select t.eq(pg_temp.worn(:'gym', :'three'), '1250', '12.5%');
 select public.office_save_asset_rated(:'gym', :'mill', jsonb_build_object('name', 'Mill', 'category', 'machine', 'unit_cost', 120000,
   'bought_on', :'three'::date + 9, 'depreciation_rate', ''));
-select t.eq(public.gym_depreciation(:'gym', :'three'), '{"months": [], "bought": []}'::jsonb, 'no rate: nothing, and its purchase counts whole');
+select t.eq(public.gym_depreciation(:'gym', :'three'), '{"months": [], "bought": [], "purchases": []}'::jsonb, 'no rate: nothing, and its purchase counts whole');
 select public.office_delete_asset(:'mill');
 
 -- ---- Never more than it cost, to the last Ngultrum --------------------------------------------------
@@ -83,6 +83,22 @@ select t.eq(pg_temp.worn(:'gym', :'last'), '20,80', 'found again, they go on by 
 select public.office_record_asset_event_rated(:'two', '{"kind":"disposed","amount":2000}');
 select t.eq(pg_temp.worn(:'gym', :'this'), '80,340 gone', '2,400 less 60, sold for 2,000');
 
+-- ---- From Excel (20261231000020): all of the rows or none, by the form's rules, never into Expenses -------
+select count(*) as spent from public.gym_expenses where venue_id = :'gym' \gset
+select t.eq(public.office_import_assets(:'gym', jsonb_build_array(
+  jsonb_build_object('row', 2, 'branch_id', :'gym', 'name', 'Xl Rower', 'category', 'machine', 'quantity', 2, 'unit_cost', 60000,
+                     'bought_on', :'this', 'depreciation_rate', '12.5', 'asset_code', 'RW-1', 'record_expense', true, 'method', 'cash'),
+  jsonb_build_object('row', 3, 'name', 'Xl Bench', 'category', 'furniture'))), 2, 'two assets');
+select t.eq((select string_agg(concat_ws(' ', name, category, quantity, unit_cost, depreciation_rate, asset_code, status), ', ' order by name)
+             from public.office_assets where venue_id = :'gym' and name like 'Xl %'),
+            'Xl Bench furniture 1 0 in_use, Xl Rower machine 2 60000 12.50 RW-1 in_use', 'as typed');
+select t.eq((select count(*) from public.gym_expenses where venue_id = :'gym'), :'spent'::bigint, 'nothing into Expenses');
+select t.fails(format($$select public.office_import_assets(%L, '[{"row":2,"name":"Xl New","category":"other"},{"row":7,"name":"Xl Odd","category":"boat"}]')$$, :'gym'),
+               'Row 7: Choose what kind');
+select t.eq((select count(*) from public.office_assets where name = 'Xl New'), 0::bigint, 'nothing of a file with a wrong row');
+select t.fails(format($$select public.office_import_assets(%L, '[]')$$, :'gym'), '1 to 500');
+select t.fails(format($$select public.office_import_assets(%L, null)$$, :'gym'), '1 to 500');
+
 -- ---- Who sees it -------------------------------------------------------------------------------------
 select t.as_user('00000000-0000-0000-0000-0000000d0a02');
 select t.fails(format($$select public.gym_depreciation(%L, '2026-01-01')$$, :'gym'), 'payments and income');
@@ -90,6 +106,7 @@ select t.fails(format($$select public.office_record_asset_event_rated(%L, '{"kin
 select t.as_user('00000000-0000-0000-0000-0000000d0a03');
 select t.fails(format($$select public.gym_depreciation(%L, '2026-01-01')$$, :'gym'), 'payments and income');
 select t.fails(format($$select public.office_save_asset_rated(%L, null, '{"name":"Mill","category":"machine"}')$$, :'gym'), '');
+select t.fails(format($$select public.office_import_assets(%L, '[{"row":2,"name":"Mine","category":"machine"}]')$$, :'gym'), '');
 
 reset role;
 do $$ begin raise notice 'ALL DEPRECIATION CHECKS PASSED'; end $$;
