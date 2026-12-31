@@ -77,7 +77,7 @@ class _InTheBankDetails extends StatelessWidget {
         if (balances.unfiled > 0)
           DetailNote(
             icon: Icons.move_to_inbox_outlined,
-            text: '${detailCount(balances.unfiled, 'mBoB or bank line')} in no account yet, so not counted here.',
+            text: '${detailCount(balances.unfiled, 'bank line')} in no account yet, so not counted here.',
           ),
         if (closed > 0)
           DetailNote(icon: Icons.block_rounded, text: '${detailCount(closed, 'closed account')} left out.', color: brand.muted),

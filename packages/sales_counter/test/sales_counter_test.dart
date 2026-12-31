@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health_pro_core/health_pro_core.dart';
@@ -41,15 +42,18 @@ class _FakeRepo implements SalesRepository {
     return 's9';
   }
 
+  CreditTerms? credit;
+
   @override
   Future<String> recordSale(String venueId, Cart cart,
-      {required PaymentMethod method, String? reference, String? customerName, String? customerPhone, String? memberId}) async {
+      {required PaymentMethod method, String? reference, String? customerName, String? customerPhone, String? memberId, CreditTerms? credit}) async {
     this.cart = cart;
     this.method = method;
     this.reference = reference;
     this.customerName = customerName;
     this.customerPhone = customerPhone;
     this.memberId = memberId;
+    this.credit = credit;
     return 'new';
   }
 
@@ -127,6 +131,16 @@ void main() {
       final cart = Cart.empty.add(water).addCustom('Locker', 50);
       expect(cart.lines.first.toJson(), {'item_id': 'i1', 'quantity': 1});
       expect(cart.lines.last.toJson(), {'name': 'Locker', 'price': 50, 'quantity': 1});
+    });
+
+    test('a percentage off follows the subtotal', () {
+      var cart = Cart.empty.add(water).withDiscountPercent(10);
+      final one = cart.discount;
+      expect(one, (water.price / 10).round());
+      cart = cart.add(water).withGstRate(5);
+      expect((cart.discountPercent, cart.discount), (10, (water.price * 2 / 10).round()));
+      expect(cart.withDiscountPercent(100).discountFits, isFalse);
+      expect(cart.withDiscount(5).discountPercent, 0);
     });
 
     test('a quantity of 0 takes the line out; an empty cart drops its discount', () {
@@ -280,15 +294,54 @@ void main() {
   test('takings leave voided sales out, and count them apart', () {
     final s = summarizeSales([
       sale('a', 300),
-      sale('b', 120, method: PaymentMethod.mbob),
+      sale('b', 120, method: PaymentMethod.bank),
       sale('c', 999, voided: true),
     ]);
     expect(s.total, 420);
     expect(s.count, 2);
     expect(s.voided, 1);
     expect(s.average, 210);
-    expect(s.byMethod, {PaymentMethod.cash: 300, PaymentMethod.mbob: 120});
+    expect(s.byMethod, {PaymentMethod.cash: 300, PaymentMethod.bank: 120});
     expect(s.items.single.name, 'Day pass');
+  });
+
+  test('a split sale: each part by its method, only the cash part in the drawer', () {
+    final s = Sale.fromJson({
+      'id': 'c3', 'venue_id': _venueId, 'shift_id': 's1', 'subtotal': 80, 'total': 80, 'method': 'credit', 'status': 'completed',
+      'created_at': '2026-12-10T03:00:00Z', 'due_on': '2099-01-15', 'paid_now': 50,
+      'paid_parts': [{'method': 'cash', 'amount': 50, 'reference': null, 'payment_id': 'x'}],
+    });
+    final sum = summarizeSales([s]);
+    expect((sum.total, sum.owed), (80, 30));
+    expect(sum.byMethod, {PaymentMethod.cash: 50, PaymentMethod.credit: 30});
+    expect((s.methodText, s.toPayLine), ('Split · due 15 Jan', 'Nu. 30 by 15 Jan 2099'));
+    final shift = SalesShift.fromJson({'id': 's1', 'venue_id': _venueId, 'opened_at': '2026-12-10T03:00:00Z', 'opening_cash': 500});
+    expect(expectedCash(shift, [s]), 550);
+  });
+
+  test('a discount by percentage says so on the receipts; one by amount does not', () {
+    Sale sold(int? percent) => Sale.fromJson({
+          'id': 'd', 'venue_id': _venueId, 'shift_id': 's1', 'subtotal': 250, 'discount': 25, 'discount_percent': percent, 'total': 225,
+          'method': 'cash', 'status': 'completed', 'created_at': '2026-12-10T03:00:00Z',
+        });
+    expect(saleMessage('Peak', sold(10)), contains('Discount (10%): -Nu. 25'));
+    expect(salePrinted('Peak', sold(10)).sums, contains(('Discount (10%)', '- Nu. 25')));
+    expect(saleMessage('Peak', sold(null)), contains('Discount: -Nu. 25'));
+  });
+
+  test('a sale paid two ways: each by its method, nothing owed, only the cash in the drawer', () {
+    final s = Sale.fromJson({
+      'id': 'c4', 'venue_id': _venueId, 'shift_id': 's1', 'subtotal': 1500, 'total': 1500, 'method': 'cash', 'status': 'completed',
+      'created_at': '2026-12-10T03:00:00Z', 'paid_now': 0,
+      'paid_parts': [{'method': 'cash', 'amount': 1400}, {'method': 'bank', 'amount': 100, 'reference': 'J1'}],
+    });
+    final sum = summarizeSales([s]);
+    expect((sum.total, sum.owed, s.isOwed), (1500, 0, false));
+    expect(sum.byMethod, {PaymentMethod.cash: 1400, PaymentMethod.bank: 100});
+    expect(s.methodText, 'Cash + Bank transfer');
+    expect(saleMessage('Peak', s), allOf(contains('Paid: Nu. 1,400 by Cash'), contains('Paid: Nu. 100 by Bank transfer (Ref. J1)')));
+    final shift = SalesShift.fromJson({'id': 's1', 'venue_id': _venueId, 'opened_at': '2026-12-10T03:00:00Z', 'opening_cash': 500});
+    expect(expectedCash(shift, [s]), 1900);
   });
 
   test('a sale on credit: owed until paid; its cash counts in the drawer it was paid into', () {
@@ -315,7 +368,7 @@ void main() {
     final shift = SalesShift(id: 's1', venueId: _venueId, openedAt: DateTime.now(), openingCash: 500);
     final sales = [
       sale('a', 300),
-      sale('b', 120, method: PaymentMethod.mbob),
+      sale('b', 120, method: PaymentMethod.bank),
       sale('c', 50, voided: true),
       sale('d', 70, shift: 'other'),
     ];
@@ -380,7 +433,7 @@ void main() {
         Set<String>? rights}) {
       final permissions = rights ?? (role == VenueRole.staff ? const {SalesPermission.counter} : const <String>{});
       final shift = SalesShift(id: 's1', venueId: _venueId, openedBy: 'u1', openerName: 'Dawa Desk', openedAt: DateTime.now().toUtc(), openingCash: 500);
-      final sales = [sale('a', 300), sale('b', 120, method: PaymentMethod.mbob), sale('c', 250, daysAgo: 3)];
+      final sales = [sale('a', 300), sale('b', 120, method: PaymentMethod.bank), sale('c', 250, daysAgo: 3)];
       return [
         currentUserIdProvider.overrideWithValue('u1'),
         venueAccessProvider.overrideWith((ref, id) async => VenueAccess(venue, role, permissions: permissions)),
@@ -503,13 +556,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Charge Nu. 250'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('mBoB'));
+      await tester.tap(find.text('Bank transfer'));
       await tester.pumpAndSettle();
       expect(find.text('Scan, then type this amount in the bank app'), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextField, 'Journal number'), '554433');
       await tester.tap(find.text('Complete sale'));
       await tester.pumpAndSettle();
-      expect(repo.method, PaymentMethod.mbob);
+      expect(repo.method, PaymentMethod.bank);
       expect(repo.reference, '554433');
       expect(find.text('Sale recorded'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -545,9 +598,131 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('Tashi pays Nu. 250 later'), findsOneWidget);
         await tester.enterText(find.widgetWithText(TextField, 'Note (optional)'), 'Pays on Friday');
+        await tester.ensureVisible(find.text('In a week'));
+        await tester.tap(find.text('In a week'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Complete sale on credit'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Complete sale on credit'));
         await tester.pumpAndSettle();
         expect((repo.method, repo.reference, repo.customerName), (PaymentMethod.credit, 'Pays on Friday', 'Tashi'));
+        expect((repo.credit?.dueOn, repo.credit?.paidNow), (BhutanTime.today().add(const Duration(days: 7)), 0));
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('split payment: part now, the rest by a date', (tester) async {
+      for (final size in [const Size(1440, 1000), const Size(390, 844)]) {
+        final repo = _FakeRepo();
+        await show(tester, const CounterScreen(venueId: _venueId), size, repo: repo);
+        await tester.tap(find.text('Day pass').first);
+        await tester.pumpAndSettle();
+        if (size.width < 760) {
+          await tester.tap(find.text('See the sale'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Add customer'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.widgetWithText(TextField, 'Name (optional)'), 'Tashi');
+        await tester.tap(find.text('Charge Nu. 250').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Split payment'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const ValueKey('part-cash')), '100');
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Tashi pays Nu. 150 later'), findsOneWidget);
+        await tester.ensureVisible(find.text('In a week'));
+        await tester.tap(find.text('In a week'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Complete sale'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Complete sale'));
+        await tester.pumpAndSettle();
+        expect((repo.method, repo.credit?.paidNow, repo.credit?.paid.single.method), (PaymentMethod.credit, 100, PaymentMethod.cash));
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('the customer and a percentage off, forgotten on the ticket, are given while paying', (tester) async {
+      for (final size in [const Size(1440, 1000), const Size(390, 844)]) {
+        final repo = _FakeRepo();
+        await show(tester, const CounterScreen(venueId: _venueId), size, repo: repo);
+        await tester.tap(find.text('Day pass').first);
+        await tester.pumpAndSettle();
+        if (size.width < 760) {
+          await tester.tap(find.text('See the sale'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Charge Nu. 250').last);
+        await tester.pumpAndSettle();
+        final dialog = find.byType(Dialog);
+        Finder inDialog(Finder f) => find.descendant(of: dialog, matching: f);
+        Future<void> tap(Finder f) async {
+          await tester.ensureVisible(f);
+          await tester.pumpAndSettle();
+          await tester.tap(f);
+          await tester.pumpAndSettle();
+        }
+
+        await tap(inDialog(find.text('Add discount')));
+        await tap(inDialog(find.byTooltip('Discount by percentage')));
+        // Digits typed in the discount are its own, not cash on the till.
+        await tap(inDialog(find.byKey(const ValueKey('discount'))));
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit5, character: '5');
+        await tester.pumpAndSettle();
+        expect(inDialog(find.text('Still to pay')), findsNothing);
+        await tester.enterText(inDialog(find.byKey(const ValueKey('discount'))), '100');
+        await tester.pumpAndSettle();
+        expect(find.text("A discount can't take the whole price"), findsWidgets);
+        await tester.enterText(inDialog(find.byKey(const ValueKey('discount'))), '10');
+        await tester.pumpAndSettle();
+        expect(inDialog(find.text('Nu. 225')), findsWidgets);
+        await tap(inDialog(find.text('Credit')));
+        await tap(find.text('In a week'));
+        await tester.enterText(inDialog(find.widgetWithText(TextField, 'Name *')), 'Tashi');
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Tashi pays Nu. 225 later'), findsOneWidget);
+        await tester.enterText(inDialog(find.widgetWithText(TextField, 'Phone (optional)')), '17');
+        await tester.pumpAndSettle();
+        await tap(find.text('Complete sale on credit'));
+        expect(repo.cart, isNull, reason: 'the phone is not one');
+        await tester.enterText(inDialog(find.widgetWithText(TextField, 'Phone (optional)')), '17123456');
+        await tester.pumpAndSettle();
+        await tap(find.text('Complete sale on credit'));
+        expect((repo.customerName, repo.cart?.discount, repo.cart?.total), ('Tashi', 25, 225));
+        expect(tester.takeException(), isNull);
+      }
+    });
+
+    testWidgets('split payment: some by bank, the rest in cash, with no customer', (tester) async {
+      for (final size in [const Size(1440, 1000), const Size(390, 844)]) {
+        final repo = _FakeRepo();
+        await show(tester, const CounterScreen(venueId: _venueId), size, repo: repo);
+        await tester.tap(find.text('Day pass').first);
+        await tester.pumpAndSettle();
+        if (size.width < 760) {
+          await tester.tap(find.text('See the sale'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.text('Charge Nu. 250').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Split payment'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const ValueKey('part-bank')), '100');
+        await tester.pumpAndSettle();
+        expect(find.textContaining('needs who owes it'), findsOneWidget);
+        await tester.ensureVisible(find.byKey(const ValueKey('rest-cash')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('rest-cash')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Nothing goes on credit'), findsOneWidget);
+        expect(find.textContaining('needs who owes it'), findsNothing);
+        await tester.ensureVisible(find.text('Complete sale'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Complete sale'));
+        await tester.pumpAndSettle();
+        expect({for (final p in repo.credit!.paid) p.method: p.amount}, {PaymentMethod.cash: 150, PaymentMethod.bank: 100});
+        expect(CreditTerms.wireMethod(repo.method, repo.credit), 'split');
         expect(tester.takeException(), isNull);
       }
     });

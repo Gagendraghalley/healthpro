@@ -111,7 +111,7 @@ const _whatIsIt = PublicReply.help(
 const _joinGym = PublicReply.help(
   "Scan the service's QR code (or open its page) and tap Ask to join: the front desk gets your details and lets "
   'you know. Or just go to the front desk: they register you, sell you a package for 1 to 24 months and take '
-  'your payment (cash, mBoB or bank transfer). Either way you get one Health Pro QR code for every service.',
+  'your payment (cash or bank transfer). Either way you get one Health Pro QR code for every service.',
   page: 'gyms',
 );
 const _checkIn = PublicReply.help(

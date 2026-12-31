@@ -89,7 +89,7 @@ class _Bank extends ConsumerWidget {
                     icon: Icons.account_balance_outlined,
                     art: Art3D.classicalBuilding,
                     title: 'No bank accounts yet',
-                    message: 'Add your Bank of Bhutan, BNB or T Bank account with its balance today. mBoB payments, bank transfers '
+                    message: 'Add your Bank of Bhutan, BNB or T Bank account with its balance today. Bank transfers '
                         'and expenses paid by bank then go into its book by themselves.',
                     actionLabel: 'Add bank account',
                     onAction: () => _edit(context, ref),
@@ -141,8 +141,7 @@ class _Bank extends ConsumerWidget {
                     ]);
                   }),
                   const SizedBox(height: 16),
-                  const FormHint('mBoB payments go into the account marked for mBoB (or your only Bank of Bhutan account), bank '
-                      'transfers into the one marked for transfers (or your only account), and expenses paid by mBoB or bank '
+                  const FormHint('Bank transfers go into the account marked for them (or your only account), and expenses paid by bank '
                       'come out the same way. Move any line to another account from its book.'),
                 ],
               ],
@@ -202,7 +201,6 @@ class _AccountCard extends StatelessWidget {
           const SizedBox(height: 10),
           Wrap(spacing: 6, runSpacing: 6, children: [
             if (!a.isActive) StatusChip(label: 'Closed', color: brand.muted, icon: Icons.block_rounded),
-            if (a.receivesMbob) StatusChip(label: 'Takes mBoB', color: brand.accent, icon: Icons.phone_iphone_rounded),
             if (a.receivesTransfers) StatusChip(label: 'Takes transfers', color: brand.accent, icon: Icons.swap_horiz_rounded),
           ]),
         ]),
@@ -211,7 +209,7 @@ class _AccountCard extends StatelessWidget {
   }
 }
 
-/// mBoB or bank lines from before any account was marked for them.
+/// Bank lines from before any account was marked for them.
 class _UnfiledNotice extends ConsumerWidget {
   final int count;
   final OfficeScope scope;
@@ -230,8 +228,8 @@ class _UnfiledNotice extends ConsumerWidget {
         Expanded(
           child: Text(
             count == 1
-                ? '1 mBoB or bank payment or expense is in no bank book yet.'
-                : '$count mBoB or bank payments and expenses are in no bank book yet.',
+                ? '1 bank payment or expense is in no bank book yet.'
+                : '$count bank payments and expenses are in no bank book yet.',
             style: TextStyle(color: brand.ink, fontWeight: FontWeight.w600),
           ),
         ),
@@ -316,7 +314,7 @@ class _FileLinesDialogState extends ConsumerState<_FileLinesDialog> {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(l.details, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                           Text(
-                              [formatDate(l.onDay), l.method == 'mbob' ? 'mBoB' : 'Bank transfer', if (l.reference.isNotEmpty) l.reference]
+                              [formatDate(l.onDay), 'Bank transfer', if (l.reference.isNotEmpty) l.reference]
                                   .join(' · '),
                               style: TextStyle(fontSize: 12, color: brand.muted)),
                         ]),
@@ -372,7 +370,6 @@ class _BankAccountDialogState extends ConsumerState<BankAccountDialog> {
   late final _opening = TextEditingController(text: _old == null ? '' : '${_old.openingBalance}');
   late final _note = TextEditingController(text: _old?.note ?? '');
   late DateTime _openingOn = _old?.openingOn ?? BhutanTime.today();
-  late bool _mbob = _old?.receivesMbob ?? false;
   late bool _transfers = _old?.receivesTransfers ?? false;
   late bool _active = _old?.isActive ?? true;
   bool _saving = false;
@@ -402,7 +399,6 @@ class _BankAccountDialogState extends ConsumerState<BankAccountDialog> {
               branch: _branch.text,
               openingBalance: amountOf(_opening),
               openingOn: _openingOn,
-              receivesMbob: _mbob,
               receivesTransfers: _transfers,
               isActive: _active,
               note: _note.text,
@@ -512,14 +508,12 @@ class _BankAccountDialogState extends ConsumerState<BankAccountDialog> {
             child: FormHint('The balance as the bank shows it on that day. The book counts from there.'),
           ),
           const SizedBox(height: 8),
-          toggle('Takes mBoB payments', 'mBoB money comes into this account by itself', _mbob,
-              _active ? (v) => setState(() => _mbob = v) : null),
           toggle('Takes bank transfers', 'Bank transfers and online payments come in here', _transfers,
               _active ? (v) => setState(() => _transfers = v) : null),
           if (_editing)
             toggle('Open', 'A closed account keeps its book but takes nothing new', _active, (v) => setState(() {
                   _active = v;
-                  if (!v) _mbob = _transfers = false;
+                  if (!v) _transfers = false;
                 })),
           TextFormField(controller: _note, maxLength: 300, decoration: const InputDecoration(labelText: 'Note')),
         ]),

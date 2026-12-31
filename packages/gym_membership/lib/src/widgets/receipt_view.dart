@@ -5,6 +5,7 @@ import 'package:health_pro_core/health_pro_core.dart';
 
 import '../data/gym_repository.dart';
 import '../data/receipts.dart';
+import '../data/receivables.dart';
 import '../gym_permissions.dart';
 import 'member_card.dart' show cardPicture;
 
@@ -52,6 +53,7 @@ class _ReceiptDialogState extends ConsumerState<ReceiptDialog> {
     if (!paid || !mounted) return;
     ref.invalidate(gymReceiptProvider(r.paymentId));
     ref.invalidate(venuePaymentsProvider);
+    ref.invalidate(gymReceivablesProvider);
   }
 
   @override

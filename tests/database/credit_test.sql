@@ -25,7 +25,7 @@ select public.sales_set_pin(:'gym', '00000000-0000-0000-0000-0000000a7c02', '482
 
 -- ---- A package on credit -------------------------------------------------------------------
 select t.as_user('00000000-0000-0000-0000-0000000a7c02');
-select public.gym_renew_member(:'deki', :'plan', 1, 1500, 'credit') ->> 'payment_id' as owed \gset
+select public.gym_renew_member(:'deki', :'plan', 1, 1500, 'credit', credit => jsonb_build_object('due_on', public.bhutan_today() + 10)) ->> 'payment_id' as owed \gset
 reset role;
 select t.eq((select method || ' ' || amount || ' ' || coalesce(credit_paid_at::text, 'owed') from public.payments where id = :'owed'),
             'credit 1500 owed', 'the package is sold on credit, and owed');
@@ -60,10 +60,10 @@ select public.sales_open_shift(:'gym', 100, '4826') ->> 'shift_id' as shift \gse
 select t.fails(format($$select public.sales_record_sale(%L, '{"lines":[{"item_id":"%s","quantity":1}],"method":"credit"}')$$,
                       :'gym', :'water'), 'needs the customer');
 select public.sales_record_sale(:'gym', format(
-  '{"lines":[{"item_id":"%s","quantity":1}],"method":"credit","customer_name":"Pema"}', :'water')::jsonb) as tab \gset
+  '{"lines":[{"item_id":"%s","quantity":1}],"method":"credit","credit":{"due_on":"%s"},"customer_name":"Pema"}', :'water', public.bhutan_today() + 10)::jsonb) as tab \gset
 select payment_id as tab_payment from public.sales where id = :'tab' \gset
 select public.sales_record_sale(:'gym', format(
-  '{"lines":[{"item_id":"%s","quantity":1}],"method":"credit","member_id":"%s"}', :'water', :'deki')::jsonb) as tab2 \gset
+  '{"lines":[{"item_id":"%s","quantity":1}],"method":"credit","credit":{"due_on":"%s"},"member_id":"%s"}', :'water', public.bhutan_today() + 10, :'deki')::jsonb) as tab2 \gset
 select payment_id as tab2_payment from public.sales where id = :'tab2' \gset
 reset role;
 select t.eq(public.sales_expected_cash(:'shift'), 100, 'a sale on credit puts no cash in the drawer');
@@ -92,7 +92,7 @@ set role authenticated;
 -- A voided sale on credit is owed no more.
 select public.sales_open_shift(:'gym', 0, '4826');
 select public.sales_record_sale(:'gym', format(
-  '{"lines":[{"item_id":"%s","quantity":1}],"method":"credit","customer_name":"Sonam"}', :'water')::jsonb) as tab3 \gset
+  '{"lines":[{"item_id":"%s","quantity":1}],"method":"credit","credit":{"due_on":"%s"},"customer_name":"Sonam"}', :'water', public.bhutan_today() + 10)::jsonb) as tab3 \gset
 select payment_id as tab3_payment from public.sales where id = :'tab3' \gset
 select t.as_user('00000000-0000-0000-0000-0000000a7c01');
 select public.sales_void_sale(:'tab3', 'Rang up by mistake');
@@ -100,5 +100,138 @@ select t.as_user('00000000-0000-0000-0000-0000000a7c02');
 select t.fails(format($$select public.settle_credit(%L, 'cash')$$, :'tab3_payment'), 'voided');
 select t.as_user('00000000-0000-0000-0000-0000000a7c03');
 select t.fails(format($$select public.settle_credit(%L, 'cash')$$, :'tab3_payment'), 'sales counter');
+
+-- ---- Split: part now, the rest on credit by a date (20261231000001) ------------------------------
+select t.as_user('00000000-0000-0000-0000-0000000a7c02');
+select t.fails(format($$select public.gym_renew_member(%L, %L, 1, 1500, 'credit')$$, :'deki', :'plan'), 'to be paid by');
+select t.fails(format($$select public.gym_renew_member(%L, %L, 1, 1500, 'credit', credit => jsonb_build_object('due_on', public.bhutan_today() - 1))$$,
+                      :'deki', :'plan'), 'before today');
+select t.fails(format($$select public.gym_renew_member(%L, %L, 1, 1500, 'credit',
+                        credit => jsonb_build_object('due_on', public.bhutan_today(), 'paid_now', 1500, 'paid_now_method', 'cash'))$$,
+                      :'deki', :'plan'), 'less than the total');
+select t.fails(format($$select public.gym_renew_member(%L, %L, 1, 1500, 'credit',
+                        credit => jsonb_build_object('due_on', public.bhutan_today(), 'paid_now', 1000, 'paid_now_method', 'credit'))$$,
+                      :'deki', :'plan'), 'part they pay now');
+select public.gym_renew_member(:'deki', :'plan', 10, 15000, 'credit', 'Pays on salary day', credit => jsonb_build_object(
+  'due_on', public.bhutan_today() + 15, 'paid_now', 10000, 'paid_now_method', 'bank', 'paid_now_reference', 'JRN 77')) as split \gset
+reset role;
+select t.eq((select string_agg(method || ' ' || amount || ' ' || coalesce((due_on - public.bhutan_today())::text, '-') || ' ' || reference, ', ' order by amount desc)
+             from public.payments where reference_id = (:'split'::jsonb ->> 'subscription_id')::uuid),
+            'bank 10000 - JRN 77, credit 5000 15 Pays on salary day', '15,000: 10,000 received now, 5,000 on credit with its date');
+select t.eq((select price from public.gym_subscriptions where id = (:'split'::jsonb ->> 'subscription_id')::uuid), 15000,
+            'the package keeps its whole price');
+select t.eq((select count(*) from public.gym_audit_log where venue_id = :'gym' and details like '%Nu. 5,000 on credit, to pay by%')::int,
+            1, 'the activity log says by when');
+set role authenticated;
+select t.eq((select (r ->> 'amount') || ' ' || (r -> 'other_part' ->> 'amount') || ' ' || (r -> 'other_part' ->> 'method')
+             from public.gym_payment_receipt((:'split'::jsonb ->> 'payment_id')::uuid) r), '5000 10000 bank',
+            'the receipt of what is owed says what was paid');
+select public.settle_credit((:'split'::jsonb ->> 'payment_id')::uuid, 'cash');
+
+-- A new member, registered on a split.
+select public.gym_register_member(:'gym', jsonb_build_object('full_name', 'Karma Split', 'phone', '17320012', 'joined_on', public.bhutan_today(),
+  'credit', jsonb_build_object('due_on', public.bhutan_today() + 5, 'paid_now', 500, 'paid_now_method', 'cash')),
+  :'plan', 1, 1500, 'credit') -> 'membership' ->> 'subscription_id' as reg \gset
+reset role;
+select t.eq((select string_agg(method || ' ' || amount, ', ' order by method) from public.payments where reference_id = :'reg'),
+            'cash 500, credit 1000', 'registering takes a split too');
+set role authenticated;
+
+-- At the counter, in the drawer opened above with nothing in it.
+select id as shift2 from public.sales_shifts where venue_id = :'gym' and closed_at is null \gset
+select t.fails(format($$select public.sales_record_sale(%L, '{"lines":[{"item_id":"%s","quantity":1}],"method":"credit","customer_name":"Pema"}')$$,
+                      :'gym', :'water'), 'to be paid by');
+select public.sales_record_sale(:'gym', format(
+  '{"lines":[{"item_id":"%s","quantity":1}],"method":"credit","customer_name":"Pema","credit":{"due_on":"%s","paid_now":50,"paid_now_method":"cash"}}',
+  :'water', public.bhutan_today() + 3)::jsonb) as part \gset
+select payment_id as part_payment, paid_now_payment_id as part_now from public.sales where id = :'part' \gset
+reset role;
+select t.eq((select total || ' ' || paid_now || ' ' || paid_now_method from public.sales where id = :'part'), '80 50 cash', 'one sale, part paid');
+select t.eq((select string_agg(method || ' ' || amount, ', ' order by method) from public.payments where reference_id = :'part'),
+            'cash 50, credit 30', 'its two payments');
+select t.eq(public.sales_expected_cash(:'shift2'), 50, 'the cash paid now is in the drawer');
+set role authenticated;
+select public.settle_credit(:'part_payment', 'cash');
+select t.eq((select public.credit_cash(s) from public.sales_shifts s where s.id = :'shift2'), 30, 'only the rest is credit paid in cash');
+reset role;
+select t.eq(public.sales_expected_cash(:'shift2'), 80, 'and the drawer holds the whole price');
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000a7c01');
+select public.sales_void_sale(:'part', 'Returned the water');
+reset role;
+select t.eq((select count(*) from public.payments where id in (:'part_payment', :'part_now') and status = 'refunded')::int, 2,
+            'voiding gives both parts back');
+select t.eq(public.sales_expected_cash(:'shift2'), 0, 'and the drawer its cash');
+set role authenticated;
+
+-- ---- Split by method: 100 by bank, the rest in cash (20261231000003) ---------------------------
+select t.as_user('00000000-0000-0000-0000-0000000a7c02');
+select t.fails(format($$select public.gym_renew_member(%L, %L, 1, 1500, 'split')$$, :'deki', :'plan'), 'by each method');
+select t.fails(format($$select public.gym_renew_member(%L, %L, 1, 1500, 'split', credit => '{"paid":[{"method":"cash","amount":1400},{"method":"bank","amount":200}]}')$$,
+                      :'deki', :'plan'), 'more than the total');
+select t.fails(format($$select public.gym_renew_member(%L, %L, 1, 1500, 'split', credit => '{"paid":[{"method":"cash","amount":1400}]}')$$,
+                      :'deki', :'plan'), 'to be paid by');
+select public.gym_renew_member(:'deki', :'plan', 1, 1500, 'split',
+  credit => '{"paid":[{"method":"bank","amount":100,"reference":"JRN 5"},{"method":"cash","amount":1400}]}') as two \gset
+reset role;
+select t.eq((select string_agg(method || ' ' || amount || coalesce(' ' || reference, ''), ', ' order by amount) from public.payments
+             where reference_id = (:'two'::jsonb ->> 'subscription_id')::uuid), 'bank 100 JRN 5, cash 1400', 'paid two ways, nothing on credit');
+set role authenticated;
+select t.eq((select (r ->> 'amount') || ' + ' || (r -> 'other_parts' -> 0 ->> 'amount') from public.gym_payment_receipt((:'two'::jsonb ->> 'payment_id')::uuid) r),
+            '1400 + 100', 'its receipt lists the other part');
+select public.gym_renew_member(:'deki', :'plan', 1, 1500, 'split', credit => jsonb_build_object('due_on', public.bhutan_today() + 4,
+  'paid', '[{"method":"bank","amount":100},{"method":"cash","amount":900}]'::jsonb)) as three \gset
+reset role;
+select t.eq((select string_agg(method || ' ' || amount, ', ' order by amount) from public.payments
+             where reference_id = (:'three'::jsonb ->> 'subscription_id')::uuid), 'bank 100, credit 500, cash 900', 'two ways and the rest on credit');
+select public.sales_expected_cash(:'shift2') as before \gset
+set role authenticated;
+select public.sales_record_sale(:'gym', format(
+  '{"lines":[{"item_id":"%s","quantity":1}],"method":"split","credit":{"paid":[{"method":"cash","amount":60},{"method":"bank","amount":20,"reference":"J8"}]}}',
+  :'water')::jsonb) as both \gset
+select public.sales_record_sale(:'gym', format(
+  '{"lines":[{"item_id":"%s","quantity":1}],"method":"split","credit":{"paid":[{"method":"bank","amount":80,"reference":"J9"}]}}', :'water')::jsonb) as one \gset
+reset role;
+select t.eq((select method || ' ' || total || ' ' || paid_now || ' ' || jsonb_array_length(paid_parts) from public.sales where id = :'both'),
+            'cash 80 0 2', 'a counter sale paid two ways, with no customer needed');
+select t.eq((select method || ' ' || reference || ' ' || jsonb_array_length(paid_parts) from public.sales where id = :'one'), 'bank J9 0',
+            'one part that is all of it is a plain payment');
+select t.eq(public.sales_expected_cash(:'shift2') - :'before'::int, 60, 'only its cash is in the drawer');
+set role authenticated;
+select t.as_user('00000000-0000-0000-0000-0000000a7c01');
+select public.sales_void_sale(:'both', 'Returned it');
+reset role;
+select t.eq((select count(*) from public.payments where reference_id = :'both' and status = 'refunded')::int, 2, 'voiding gives every part back');
+set role authenticated;
+
+-- ---- A discount by percentage (20261231000005) ---------------------------------------------------
+select t.as_user('00000000-0000-0000-0000-0000000a7c02');
+select t.fails(format($$select public.sales_record_sale(%L, '{"lines":[{"item_id":"%s","quantity":1}],"method":"cash","discount_percent":100}')$$,
+                      :'gym', :'water'), '1 to 99');
+select public.sales_record_sale(:'gym', format('{"lines":[{"item_id":"%s","quantity":1}],"method":"cash","discount":8,"discount_percent":10,"expected_total":72}',
+  :'water')::jsonb) as tenth \gset
+select public.sales_record_sale(:'gym', format('{"lines":[{"item_id":"%s","quantity":1}],"method":"cash","discount":8,"discount_percent":0}',
+  :'water')::jsonb) as eight \gset
+reset role;
+select t.eq((select string_agg(discount || ' ' || coalesce(discount_percent::text, '-') || ' ' || total, ', ' order by discount_percent nulls last)
+             from public.sales where id in (:'tenth', :'eight')), '8 10 72, 8 - 72', 'the percentage is kept, for its receipt; an amount has none');
+set role authenticated;
+
+-- ---- Receivables: each client's credit (20261231000002) -----------------------------------------
+select t.as_user('00000000-0000-0000-0000-0000000a7c01');
+select t.eq((select sum((e ->> 'amount')::int) || ' of ' || max((e ->> 'total')::int) from jsonb_array_elements(public.gym_receivables(:'gym')) e
+             where e ->> 'name' = 'Karma Split' and e ->> 'paid_at' is null), '1000 of 1500', 'what Karma still owes, of the whole package');
+select t.eq((select count(distinct e ->> 'client_key') || ' ' || string_agg(distinct e ->> 'module_key', ',')
+             from jsonb_array_elements(public.gym_receivables(:'gym')) e where e ->> 'name' = 'Deki Credit'),
+            '1 gym_membership,sales_counter', 'a member''s packages and counter sales are one client''s');
+select t.eq((select count(*) from jsonb_array_elements(public.gym_receivables(:'gym')) e where e ->> 'name' = 'Sonam')::int, 0,
+            'a voided sale is nobody''s debt');
+select t.eq((select concat_ws('|', e ->> 'kind', (e -> 'parts' -> 0 ->> 'amount'), (e ->> 'start_date') is not null, (e ->> 'recorded_by') is not null)
+             from jsonb_array_elements(public.gym_receivables(:'gym')) e where e ->> 'name' = 'Karma Split' and e ->> 'paid_at' is null limit 1),
+            'package|500|t|t', 'a receivable says what was paid then, the package''s days and who sold it');
+select t.eq((select bool_and((select sum((i ->> 'amount')::int) from jsonb_array_elements(e -> 'items') i) = (e ->> 'full_price')::int)
+             from jsonb_array_elements(public.gym_receivables(:'gym')) e where e ->> 'kind' = 'sale'), true, 'a sale lists every item, coming to its full price');
+select t.as_user('00000000-0000-0000-0000-0000000a7c03');
+select t.fails(format('select public.gym_receivables(%L)', :'gym'), 'payments and income');
 
 do $$ begin raise notice 'ALL CREDIT CHECKS PASSED'; end $$;

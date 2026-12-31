@@ -23,7 +23,7 @@ String _seller(Sale s) => (s.sellerName ?? '').trim().isEmpty ? 'Not recorded' :
 DateTime _at(Sale s) => BhutanTime.toBhutan(s.createdAt);
 
 /// [sales] added up by [key]: (key, amount, how many), the largest first.
-List<(K, int, int)> _totalsBy<K>(Iterable<Sale> sales, K Function(Sale) key, int Function(Sale) amount) {
+List<(K, int, int)> _totalsBy<T, K>(Iterable<T> sales, K Function(T) key, int Function(T) amount) {
   final sums = <K, (int, int)>{};
   for (final s in sales) {
     final (sum, count) = sums[key(s)] ?? (0, 0);
@@ -91,7 +91,7 @@ class _TakingsDetails extends StatelessWidget {
     final live = [for (final s in sales) if (!s.isVoided) s];
     final total = summary.total;
     final listPrice = live.fold(0, (sum, s) => sum + s.subtotal);
-    final methods = _totalsBy(live, (s) => s.method, (s) => s.total);
+    final methods = _totalsBy([for (final s in live) ...s.parts], (p) => p.$1, (p) => p.$2);
     final sellers = _totalsBy(live, _seller, (s) => s.total);
     final from = period.from(today);
     final span = BhutanTime.daysBetween(from, today) + 1;

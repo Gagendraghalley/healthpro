@@ -567,8 +567,8 @@ String payslipHtml(OfficeScope scope, Payslip p) => officePrintHtml(
       note: p.paid ? p.note : 'Draft: not paid yet.${p.note == null ? '' : ' ${p.note}'}',
     );
 
-/// Pays [payslips]: the day, how (cash, mBoB, bank transfer), the account
-/// it left for mBoB or bank, the reference. True once paid.
+/// Pays [payslips]: the day, how (cash, bank transfer), the account
+/// it left for bank, the reference. True once paid.
 class PayDialog extends ConsumerStatefulWidget {
   final OfficeScope scope;
   final List<Payslip> payslips;
@@ -607,7 +607,7 @@ class _PayDialogState extends ConsumerState<PayDialog> {
             paidOn: _on,
             method: _method,
             reference: _ref.text,
-            bankAccountId: _method == PaymentMethod.mbob || _method == PaymentMethod.bank ? _account : null,
+            bankAccountId: _method == PaymentMethod.bank ? _account : null,
           );
     });
     if (!mounted) return;
@@ -622,7 +622,7 @@ class _PayDialogState extends ConsumerState<PayDialog> {
     final brand = context.brand;
     final today = BhutanTime.today();
     final total = widget.netOverride ?? widget.payslips.fold<int>(0, (s, p) => s + p.net);
-    final byBank = _method == PaymentMethod.mbob || _method == PaymentMethod.bank;
+    final byBank = _method == PaymentMethod.bank;
     final accounts = _bankBook && byBank
         ? [for (final a in ref.watch(bankBalancesProvider(widget.scope.venueId)).valueOrNull?.open ?? const <BankAccountSummary>[]) a.account]
         : const <BankAccount>[];

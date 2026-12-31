@@ -211,10 +211,18 @@ List<GymActivity> recentActivity({
   Iterable<Payment>? payments,
   int limit = 8,
 }) {
-  final paidFor = {
-    for (final p in payments ?? const <Payment>[])
-      if (p.referenceId != null) p.referenceId!: p
-  };
+  // A package split between now and later has two.
+  final paidFor = <String, List<Payment>>{};
+  for (final p in payments ?? const <Payment>[]) {
+    if (p.referenceId != null) (paidFor[p.referenceId!] ??= []).add(p);
+  }
+  String paidText(List<Payment>? parts) {
+    if (parts == null) return '';
+    if (parts.length == 1) return ' · ${formatNu(parts.first.amount)} by ${parts.first.method.label}';
+    final credit = parts.where((p) => p.method == PaymentMethod.credit).fold(0, (sum, p) => sum + p.amount);
+    return ' · ${formatNu(parts.fold(0, (sum, p) => sum + p.amount))}, ${formatNu(credit)} of it on credit';
+  }
+
   final firstStart = <String, DateTime>{};
   for (final s in subs) {
     final at = s.activatedAt;
@@ -235,13 +243,12 @@ List<GymActivity> recentActivity({
       if (s.activatedAt != null)
         () {
           final renewed = firstStart[s.memberId] != null && firstStart[s.memberId]!.isBefore(s.activatedAt!);
-          final paid = paidFor[s.id];
           final what = renewed ? 'renewed ${s.planName}' : 'started ${s.planName}';
           return GymActivity(
             at: s.activatedAt!,
             kind: renewed ? GymActivityKind.renewed : GymActivityKind.joined,
             text:
-                '${s.memberDisplayName} $what${paid == null ? '' : ' · ${formatNu(paid.amount)} by ${paid.method.label}'}',
+                '${s.memberDisplayName} $what${paidText(paidFor[s.id])}',
           );
         }(),
     ],

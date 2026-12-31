@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_membership/gym_membership.dart';
 import 'package:gym_membership/src/data/money.dart';
+import 'package:gym_membership/src/data/online_payments.dart' show GymSettings;
 import 'package:gym_membership/src/data/receipts.dart';
 import 'package:gym_membership/src/screens/expenses_screen.dart';
 import 'package:gym_membership/src/screens/offers_screen.dart';
@@ -49,6 +52,17 @@ GymSubscription sold(String id, int price, int? list, {String? offer, String? re
       offerName: offer,
       discountReason: reason,
     );
+
+/// Remembers the expense it was asked to save.
+class _MoneyRepo extends Fake implements GymMoneyRepository {
+  ExpenseDetails? saved;
+
+  @override
+  Future<String> saveExpense(String venueId, ExpenseDetails details, {String? expenseId}) async {
+    saved = details;
+    return 'e1';
+  }
+}
 
 void main() {
   group('offers and discounts', () {
@@ -127,7 +141,7 @@ void main() {
       expect(owed.printed.note, 'On credit: to pay');
       final paid = Receipt.fromJson(json(paidAt: '2026-12-05T04:00:00Z'));
       expect(paid.isOwed, isFalse);
-      expect(paid.lines, contains(('Credit paid', '5 Dec 2026, by mBoB (JRN 123)')));
+      expect(paid.lines, contains(('Credit paid', '5 Dec 2026, by Bank transfer (JRN 123)')));
       expect(paid.message, contains('Status: Paid'));
     });
 
@@ -172,7 +186,82 @@ void main() {
       expect(find.text('Amount on credit'), findsOneWidget);
       expect(find.textContaining('They pay Nu. 1,500 later'), findsOneWidget);
       expect(find.text('Note (optional)'), findsOneWidget);
+      expect(sale?.credit, isNull, reason: 'no date yet');
+      await tester.tap(find.text('In a week'));
+      await tester.pumpAndSettle();
+      expect(sale?.credit?.dueOn, BhutanTime.today().add(const Duration(days: 7)));
+      expect(find.text('mBoB'), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('split payment: 1,000 now by bank, the rest on credit by a date', (tester) async {
+      final form = GlobalKey<FormState>();
+      PackageSale? sale;
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          gymPlansProvider.overrideWith((ref, q) async => plans),
+          gymOffersProvider.overrideWith((ref, id) async => const <GymOffer>[]),
+          gymSettingsProvider.overrideWith((ref, id) => Completer<GymSettings>().future),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Form(
+                  key: form, child: PackageFields(venueId: 'g1', start: day(0), initialPlanId: 'p1', onChanged: (s) => sale = s)),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Split payment'));
+      await tester.pumpAndSettle();
+      expect(form.currentState!.validate(), isFalse, reason: 'nothing entered');
+      // 100 by bank and the rest in cash: all paid, no date asked for.
+      await tester.enterText(find.byKey(const ValueKey('part-bank')), '100');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('rest-cash')));
+      await tester.tap(find.byKey(const ValueKey('rest-cash')));
+      await tester.pumpAndSettle();
+      expect(find.text('Rest to be paid by *'), findsNothing);
+      expect(form.currentState!.validate(), isTrue);
+      expect((sale?.method, sale?.onCredit, sale?.paidText), (PaymentMethod.cash, 0, 'Cash + Bank transfer'));
+      expect(CreditTerms.wireMethod(sale!.method, sale!.credit), 'split');
+      // Too much, then less than the total: what is left goes on credit.
+      await tester.enterText(find.byKey(const ValueKey('part-cash')), '1500');
+      await tester.pumpAndSettle();
+      expect(form.currentState!.validate(), isFalse);
+      expect(find.textContaining('Nu. 100 more than the total'), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('part-cash')), '');
+      await tester.enterText(find.byKey(const ValueKey('part-bank')), '1000');
+      await tester.pumpAndSettle();
+      expect(form.currentState!.validate(), isFalse);
+      await tester.pumpAndSettle();
+      expect(find.text('Choose the date it is to be paid by'), findsOneWidget);
+      expect(find.textContaining('Nu. 500 goes on credit'), findsOneWidget);
+      await tester.ensureVisible(find.text('In 2 weeks'));
+      await tester.tap(find.text('In 2 weeks'));
+      await tester.pumpAndSettle();
+      expect(form.currentState!.validate(), isTrue);
+      expect((sale?.amount, sale?.method), (1500, PaymentMethod.credit));
+      final terms = sale!.credit!.toJson();
+      expect(terms['paid'], [{'method': 'bank', 'amount': 1000, 'reference': ''}]);
+      expect(sale!.paidText, 'Nu. 1,000 now');
+      expect(tester.takeException(), isNull);
+    });
+
+    test('a split package on its receipts: the total, what was paid and what is left', () {
+      final r = Receipt.fromJson({
+        'payment_id': 'p', 'receipt_no': 13, 'paid_at': '2026-12-01T04:00:00Z', 'amount': 5000, 'method': 'credit',
+        'gym_name': 'G', 'member_name': 'Deki', 'plan_name': 'Year', 'list_price': 16000, 'due_on': '2027-01-15',
+        'other_part': {'receipt_no': 12, 'amount': 10000, 'method': 'mbob'},
+      });
+      expect(r.packageTotal, 15000);
+      expect(r.discountLine, '- Nu. 1,000');
+      expect(r.lines, containsAll([
+        ('Package total', 'Nu. 15,000'), ('Also paid', 'Nu. 10,000 by Bank transfer (No. 000012)'), ('To be paid by', '15 Jan 2027'),
+      ]));
+      expect(r.statusLabel, 'On credit: to pay by 15 Jan 2027');
     });
 
     testWidgets('picking an offer sets the amount; less without one needs a reason', (tester) async {
@@ -330,8 +419,47 @@ void main() {
       }
 
       await open('PAYMENTS IN', ['WHERE IT CAME FROM', 'HOW IT WAS PAID', 'EVERY PAYMENT']);
-      await open('EXPENSES', ['WHAT IT WENT ON', 'EVERY EXPENSE']);
+      await open('EXPENSES', ['INDIRECT EXPENSES', 'EVERY EXPENSE']);
       await open('PROFIT', ['HOW IT ADDS UP', 'THE LAST 12 MONTHS']);
+    });
+
+    testWidgets('an expense split two ways, with the rest owed to someone named', (tester) async {
+      final repo = _MoneyRepo();
+      await show(tester, const ExpensesScreen(venueId: 'g1'), with_: [
+        ...overrides(),
+        gymMoneyRepositoryProvider.overrideWithValue(repo),
+        gymExpensesProvider.overrideWith((ref, id) async => const <GymExpense>[]),
+        venuePaymentsProvider.overrideWith((ref, q) async => const <Payment>[]),
+      ]);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add expense'));
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.widgetWithText(ChoiceChip, ExpenseCategory.supplies.label));
+      await tester.enterText(find.widgetWithText(TextFormField, 'Amount *'), '1500');
+      await tap(find.widgetWithText(ChoiceChip, 'Split payment'));
+      await tester.enterText(find.byKey(const ValueKey('part-bank')), '100');
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('part-cash')), '900');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nu. 500 is still to pay'), findsOneWidget);
+      await tap(find.text('In a week'));
+      await tap(find.widgetWithText(FilledButton, 'Add'));
+      expect(find.text('Say who is to be paid'), findsOneWidget);
+      expect(repo.saved, isNull);
+      await tester.enterText(find.widgetWithText(TextFormField, 'Owed to *'), 'Druk Sports');
+      await tap(find.widgetWithText(FilledButton, 'Add'));
+      final json = repo.saved!.toJson();
+      expect(json['method'], 'split');
+      expect([for (final p in (json['credit'] as Map)['paid'] as List) ((p as Map)['method'], p['amount'])], [('cash', 900), ('bank', 100)]);
+      expect((json['credit'] as Map)['due_on'], isNotNull);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('the front desk, who doesn\'t see income, can\'t open it', (tester) async {

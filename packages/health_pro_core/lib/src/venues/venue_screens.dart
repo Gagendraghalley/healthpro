@@ -509,7 +509,7 @@ class _VenueFormScreenState extends ConsumerState<VenueFormScreen> {
               maxLength: 500,
               decoration: const InputDecoration(
                 labelText: 'How to pay',
-                hintText: 'e.g. mBoB account 200xxxxxx (Pema Wangmo), or cash at the front desk',
+                hintText: 'e.g. bank account 200xxxxxx (Pema Wangmo), or cash at the front desk',
               ),
             ),
             const SizedBox(height: 6),

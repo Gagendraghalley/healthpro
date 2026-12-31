@@ -207,7 +207,7 @@ void main() {
       expect(row[1], DateTime(2026, 11, 18, 10, 30), reason: '04:30 UTC is 10:30 in Bhutan');
       expect(row.sublist(2, 5), ['Karma Wangmo', 'K7P9QA', 'Monthly']);
       expect(row[7], 4500);
-      expect(row.sublist(8), ['mBoB', '123456789', 'Received']);
+      expect(row.sublist(8), ['Bank transfer', '123456789', 'Received']);
     });
 
     test('payments: a counter sale says so; a walk-in, a voided one', () {

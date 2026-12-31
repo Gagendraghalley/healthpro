@@ -43,6 +43,17 @@ class _PackageFieldsState extends ConsumerState<PackageFields> {
   final _reference = TextEditingController();
   PaymentMethod _method = PaymentMethod.cash;
 
+  /// Split payment: how much by each method; what is left on credit.
+  bool _split = false;
+  CreditTerms _terms = const CreditTerms();
+
+  /// All on credit: by when. And a note, for a split's rest too.
+  DateTime? _dueOn;
+  final _note = TextEditingController();
+
+  int get _total => int.tryParse(_amount.text.trim()) ?? 0;
+  bool get _onCredit => _split ? _terms.paid.isNotEmpty && _terms.restOf(_total) > 0 : _method == PaymentMethod.credit;
+
   /// The gym's offer picked, if any, and why they pay less.
   GymOffer? _offer;
   final _reason = TextEditingController();
@@ -57,6 +68,7 @@ class _PackageFieldsState extends ConsumerState<PackageFields> {
   void dispose() {
     _amount.dispose();
     _reference.dispose();
+    _note.dispose();
     _reason.dispose();
     super.dispose();
   }
@@ -69,8 +81,9 @@ class _PackageFieldsState extends ConsumerState<PackageFields> {
             plan: plan,
             months: _months,
             amount: int.tryParse(_amount.text.trim()) ?? 0,
-            method: _method,
-            reference: _reference.text,
+            method: _split ? _terms.methodOf(_total) : _method,
+            reference: _onCredit ? _note.text : _split ? null : _reference.text,
+            credit: _split ? _terms : _onCredit && _dueOn != null ? CreditTerms(dueOn: _dueOn) : null,
             offer: _offer,
             discountReason: _reason.text,
           ));
@@ -208,9 +221,11 @@ class _PackageFieldsState extends ConsumerState<PackageFields> {
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(
-            labelText: _method == PaymentMethod.credit
-                ? 'Amount on credit'
-                : 'Amount received',
+            labelText: _split
+                ? 'Total amount'
+                : _method == PaymentMethod.credit
+                    ? 'Amount on credit'
+                    : 'Amount received',
             prefixText: 'Nu. ',
             helperText: plan == null
                 ? null
@@ -256,42 +271,78 @@ class _PackageFieldsState extends ConsumerState<PackageFields> {
               for (final m in PaymentMethod.values)
                 ChoiceChip(
                   label: Text(m.label),
-                  selected: _method == m,
+                  selected: !_split && _method == m,
                   onSelected: (_) {
-                    setState(() => _method = m);
+                    setState(() {
+                      _split = false;
+                      _terms = const CreditTerms();
+                      _method = m;
+                    });
                     _emit();
                   },
                 ),
+              ChoiceChip(
+                label: const Text('Split payment'),
+                selected: _split,
+                onSelected: (_) {
+                  setState(() {
+                    _split = true;
+                  });
+                  _emit();
+                },
+              ),
             ],
           ),
-          if (_method == PaymentMethod.credit)
+          if (_split) ...[
+            const SizedBox(height: 14),
+            SplitPaymentFields(
+              total: amount,
+              bankQr: (part) => _DeskPaymentQr(venueId: widget.venueId, amount: part, plan: plan),
+              restText: (rest) => '${formatNu(rest)} goes on credit. It shows as owed in Payments & income until you open its receipt '
+                  'and mark it paid.',
+              onChanged: (terms) {
+                setState(() => _terms = terms);
+                _emit();
+              },
+            ),
+          ] else if (_method != PaymentMethod.credit) ...[
+            if (_method != PaymentMethod.cash) _DeskPaymentQr(venueId: widget.venueId, amount: amount, plan: plan),
+            const SizedBox(height: 14),
+            TextFormField(
+              key: const ValueKey('reference'),
+              controller: _reference,
+              maxLength: 100,
+              decoration: InputDecoration(
+                labelText: _method == PaymentMethod.bank ? 'Journal number (optional)' : 'Reference (optional)',
+                counterText: '',
+              ),
+              onChanged: (_) => _emit(),
+            ),
+          ] else ...[
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: FormHint(
-                  'They pay ${formatNu(amount)} later. It shows as owed in Payments & income '
-                  'until you open its receipt and mark it paid.'),
-            )
-          else if (_method != PaymentMethod.cash)
-            _DeskPaymentQr(venueId: widget.venueId, amount: amount, plan: plan),
-          const SizedBox(height: 14),
-          TextFormField(
-            controller: _reference,
-            decoration: InputDecoration(
-              labelText: switch (_method) {
-                PaymentMethod.mbob => 'mBoB journal number',
-                PaymentMethod.credit => 'Note (optional)',
-                _ => 'Reference (optional)',
-              },
-              hintText: _method == PaymentMethod.credit
-                  ? 'e.g. Pays on the 1st'
-                  : null,
+              child: FormHint('They pay ${formatNu(amount)} later. '
+                  'It shows as owed in Payments & income until you open its receipt and mark it paid.'),
             ),
-            onChanged: (_) => _emit(),
-            validator: (v) =>
-                _method == PaymentMethod.mbob && (v ?? '').trim().isEmpty
-                    ? 'Enter the journal number from the mBoB message'
-                    : null,
-          ),
+            const SizedBox(height: 14),
+            CreditDueField(
+              value: _dueOn,
+              onChanged: (d) {
+                setState(() => _dueOn = d);
+                _emit();
+              },
+            ),
+          ],
+          if (_onCredit) ...[
+            const SizedBox(height: 14),
+            TextFormField(
+              key: const ValueKey('note'),
+              controller: _note,
+              maxLength: 100,
+              decoration: const InputDecoration(labelText: 'Note (optional)', hintText: 'e.g. Pays on salary day', counterText: ''),
+              onChanged: (_) => _emit(),
+            ),
+          ],
         ],
       ],
     );

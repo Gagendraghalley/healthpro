@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'gym_models.dart';
 import 'gym_repository.dart';
+import 'receipts.dart' show receiptNumber;
 
 // ─── Offers and discounts (20261118000010_gym_discounts.sql) ───────────────
 
@@ -95,6 +96,18 @@ String discountWhy(GymSubscription s) {
 
 // ─── Expenses (20261118000011_gym_expenses.sql) ─────────────────────────────
 
+/// The two kinds of spending: direct, for running the service itself (its
+/// trainers, equipment and supplies), and indirect, for keeping the business
+/// going whoever comes in (rent, bills, advertising, depreciation).
+enum ExpenseKind {
+  direct('Direct expenses', 'Direct'),
+  indirect('Indirect expenses', 'Indirect');
+
+  const ExpenseKind(this.label, this.short);
+  final String label;
+  final String short;
+}
+
 enum ExpenseCategory {
   rent('rent', 'Rent'),
   salaries('salaries', 'Salaries'),
@@ -105,13 +118,24 @@ enum ExpenseCategory {
   marketing('marketing', 'Marketing'),
   bankCharges('bank_charges', 'Bank charges'),
   fees('fees', 'Fees & subscriptions'),
-  other('other', 'Other');
+  other('other', 'Other'),
+
+  /// Worked out from the assets' rates (20261231000009), never typed in.
+  depreciation('depreciation', 'Depreciation');
 
   const ExpenseCategory(this.value, this.label);
   final String value;
   final String label;
 
   static ExpenseCategory from(String? value) => values.firstWhere((c) => c.value == value, orElse: () => other);
+
+  /// What an expense typed in can be for.
+  static final typed = [for (final c in values) if (c != depreciation) c];
+
+  ExpenseKind get kind => switch (this) {
+        salaries || equipment || maintenance || supplies => ExpenseKind.direct,
+        rent || utilities || marketing || bankCharges || fees || other || depreciation => ExpenseKind.indirect,
+      };
 }
 
 /// Where an expense came from when it wasn't typed in Expenses
@@ -122,7 +146,9 @@ enum ExpenseSource {
   asset('asset', 'From Assets', null),
   bank('bank', 'From the bank book', 'This came from the bank book: change or remove the entry there.'),
   healthPro('health_pro', 'Health Pro plan',
-      'This is what was paid to Health Pro for the plan: it goes only if Health Pro voids the payment.');
+      'This is what was paid to Health Pro for the plan: it goes only if Health Pro voids the payment.'),
+  depreciation('depreciation', 'From Assets',
+      'Worked out from each asset\'s depreciation: change the % a year in Office → Asset register. No money leaves the bank for it.');
 
   const ExpenseSource(this.value, this.label, this.keptBy);
   final String value;
@@ -133,6 +159,58 @@ enum ExpenseSource {
   final String? keptBy;
 
   static ExpenseSource? from(String? value) => values.where((s) => s.value == value).firstOrNull;
+}
+
+/// What one asset lost in value in a month (gym_depreciation).
+class AssetDepreciation {
+  final DateTime month;
+  final String asset;
+  final int quantity;
+  final double rate;
+  final int amount;
+
+  /// Lost or written off that month: the amount is all that was left of it.
+  final bool gone;
+
+  const AssetDepreciation(
+      {required this.month, required this.asset, this.quantity = 1, required this.rate, required this.amount, this.gone = false});
+
+  factory AssetDepreciation.fromJson(Map<String, dynamic> json) => AssetDepreciation(
+        month: BhutanTime.parseDate(json['month'] as String),
+        asset: json['asset'] as String,
+        quantity: (json['quantity'] as num).toInt(),
+        rate: (json['rate'] as num).toDouble(),
+        amount: (json['amount'] as num).toInt(),
+        gone: json['gone'] as bool? ?? false,
+      );
+}
+
+/// [typed] with the assets' [depreciation]: one line a month, on its last day
+/// (today in this month), and the purchases of those assets ([bought])
+/// marked as spread over it. The latest first.
+List<GymExpense> withDepreciation(
+    String venueId, List<GymExpense> typed, List<AssetDepreciation> depreciation, Set<String> bought, DateTime today) {
+  final months = <DateTime, List<AssetDepreciation>>{};
+  for (final d in depreciation) {
+    (months[d.month] ??= []).add(d);
+  }
+  final lines = [
+    for (final MapEntry(key: m, value: assets) in months.entries)
+      GymExpense(
+        id: 'depreciation-${m.year}-${m.month}',
+        venueId: venueId,
+        spentOn: m.year == today.year && m.month == today.month ? today : DateTime(m.year, m.month + 1, 0),
+        category: ExpenseCategory.depreciation,
+        amount: assets.fold(0, (sum, a) => sum + a.amount),
+        method: PaymentMethod.other,
+        note: assets.length == 1 ? assets.single.asset : '${assets.length} assets',
+        source: ExpenseSource.depreciation,
+        assets: assets,
+      ),
+  ];
+  final all = [...lines, for (final e in typed) bought.contains(e.id) ? e.asSpread() : e].indexed.toList()
+    ..sort((a, b) => switch (b.$2.spentOn.compareTo(a.$2.spentOn)) { 0 => a.$1.compareTo(b.$1), final c => c });
+  return [for (final (_, e) in all) e];
 }
 
 /// What the gym spent: on what, when, how much, how and to whom.
@@ -149,6 +227,28 @@ class GymExpense {
   /// Null: typed in Expenses.
   final ExpenseSource? source;
 
+  /// Its voucher's number, 1, 2, 3... per branch.
+  final int? voucherNo;
+
+  /// On credit: the day it is to be paid by, and when and how it was paid.
+  final DateTime? dueOn;
+  final DateTime? creditPaidAt;
+  final PaymentMethod? creditPaidMethod;
+  final String? creditPaidReference;
+
+  /// On credit: the bank account chosen to pay it from; null for the expenses' own.
+  final String? creditAccountId;
+
+  /// One part of a split payment: the others have the same one.
+  final String? splitId;
+
+  /// The purchase of an asset with a depreciation rate: its cost is counted
+  /// month by month as depreciation, so not here as well.
+  final bool spread;
+
+  /// Depreciation: each asset's part of it.
+  final List<AssetDepreciation> assets;
+
   const GymExpense({
     required this.id,
     required this.venueId,
@@ -159,7 +259,31 @@ class GymExpense {
     this.paidTo,
     this.note,
     this.source,
+    this.voucherNo,
+    this.dueOn,
+    this.creditPaidAt,
+    this.creditPaidMethod,
+    this.creditPaidReference,
+    this.creditAccountId,
+    this.splitId,
+    this.spread = false,
+    this.assets = const [],
   });
+
+  GymExpense asSpread() => GymExpense(
+        id: id, venueId: venueId, spentOn: spentOn, category: category, amount: amount, method: method, paidTo: paidTo, note: note,
+        source: source, voucherNo: voucherNo, dueOn: dueOn, creditPaidAt: creditPaidAt, creditPaidMethod: creditPaidMethod,
+        creditPaidReference: creditPaidReference, creditAccountId: creditAccountId, splitId: splitId, spread: true, assets: assets,
+      );
+
+  /// Depreciation moves no money: no voucher, and not paid with anything.
+  bool get isMoney => category != ExpenseCategory.depreciation;
+
+  /// On credit and not paid yet: a payable.
+  bool get isOwed => method == PaymentMethod.credit && creditPaidAt == null;
+
+  /// How it was paid, in a list: 'Cash', 'Credit · due 15 Jan', 'Credit · paid'.
+  String get methodText => !isMoney ? 'No money out' : method != PaymentMethod.credit ? method.label : 'Credit · ${isOwed ? creditDueText(dueOn) : 'paid'}';
 
   /// Changed only where it came from (Payroll, the bank book, Health Pro).
   bool get locked => source?.keptBy != null;
@@ -177,6 +301,13 @@ class GymExpense {
         paidTo: json['paid_to'] as String?,
         note: json['note'] as String?,
         source: ExpenseSource.from(json['source'] as String?),
+        voucherNo: (json['voucher_no'] as num?)?.toInt(),
+        dueOn: json['due_on'] == null ? null : BhutanTime.parseDate(json['due_on'] as String),
+        creditPaidAt: json['credit_paid_at'] == null ? null : DateTime.parse(json['credit_paid_at'] as String),
+        creditPaidMethod: json['credit_paid_method'] == null ? null : PaymentMethod.from(json['credit_paid_method'] as String),
+        creditPaidReference: json['credit_paid_reference'] as String?,
+        creditAccountId: json['credit_account_id'] as String?,
+        splitId: json['split_id'] as String?,
       );
 }
 
@@ -189,6 +320,9 @@ class ExpenseDetails {
   final String? paidTo;
   final String? note;
 
+  /// On credit, or split: how much by each method, and by when the rest.
+  final CreditTerms? credit;
+
   const ExpenseDetails({
     required this.spentOn,
     required this.category,
@@ -196,6 +330,7 @@ class ExpenseDetails {
     this.method = PaymentMethod.cash,
     this.paidTo,
     this.note,
+    this.credit,
   });
 
   static String? _clean(String? v) => v == null || v.trim().isEmpty ? null : v.trim();
@@ -205,7 +340,8 @@ class ExpenseDetails {
             '${spentOn.day.toString().padLeft(2, '0')}',
         'category': category.value,
         'amount': amount,
-        'method': method.value,
+        'method': CreditTerms.wireMethod(method, credit),
+        if (credit != null) 'credit': credit!.toJson(),
         'paid_to': _clean(paidTo),
         'note': _clean(note),
       };
@@ -225,7 +361,8 @@ class MonthMoney {
 }
 
 /// The [months] months to [today]'s, oldest first: payments in (refunds
-/// left out) and expenses out.
+/// left out) and expenses out (depreciation in; what was bought to be spread
+/// over it left out).
 List<MonthMoney> moneyByMonth(Iterable<Payment> payments, Iterable<GymExpense> expenses, DateTime today, {int months = 12}) {
   final first = DateTime(today.year, today.month - months + 1);
   final income = <DateTime, int>{};
@@ -236,6 +373,7 @@ List<MonthMoney> moneyByMonth(Iterable<Payment> payments, Iterable<GymExpense> e
     income[m] = (income[m] ?? 0) + p.amount;
   }
   for (final e in expenses) {
+    if (e.spread) continue;
     final m = DateTime(e.spentOn.year, e.spentOn.month);
     spent[m] = (spent[m] ?? 0) + e.amount;
   }
@@ -254,24 +392,64 @@ List<Payment> paymentsIn(Iterable<Payment> payments, DateTime month) =>
     [for (final p in payments) if (p.status != 'refunded' && _monthOf(p.createdAt) == month) p]
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-/// [expenses] in [month], by category, the largest first.
+/// [expenses] in [month] that count in its profit, by category, the largest first.
 List<(ExpenseCategory, int)> spentByCategory(Iterable<GymExpense> expenses, DateTime month) {
   final totals = <ExpenseCategory, int>{};
   for (final e in expenses) {
-    if (e.spentOn.year == month.year && e.spentOn.month == month.month) totals[e.category] = (totals[e.category] ?? 0) + e.amount;
+    if (!e.spread && e.spentOn.year == month.year && e.spentOn.month == month.month) totals[e.category] = (totals[e.category] ?? 0) + e.amount;
   }
   return [for (final t in totals.entries) (t.key, t.value)]..sort((a, b) => b.$2.compareTo(a.$2));
+}
+
+/// The part of [spent] ([spentByCategory]) that is [kind], and its total.
+(List<(ExpenseCategory, int)>, int) spentOfKind(List<(ExpenseCategory, int)> spent, ExpenseKind kind) {
+  final part = [for (final s in spent) if (s.$1.kind == kind) s];
+  return (part, part.fold(0, (sum, s) => sum + s.$2));
 }
 
 /// Expenses for Excel: every one in [expenses], with its month's totals as
 /// they are.
 Spreadsheet expensesSheet(Iterable<GymExpense> expenses) => Spreadsheet(
       sheetName: 'Expenses',
-      headings: const ['Date', 'For', 'Amount (Nu.)', 'Paid with', 'Paid to', 'Note', 'From'],
+      headings: const ['Date', 'For', 'Direct or indirect', 'Amount (Nu.)', 'Paid with', 'Paid to', 'Note', 'Voucher', 'From'],
       rows: [
-        for (final e in expenses) [e.spentOn, e.category.label, e.amount, e.method.label, e.paidTo, e.note, e.source?.label ?? 'Typed in'],
+        for (final e in expenses) [
+            e.spentOn, e.category.label, e.spread ? 'Spread as depreciation' : e.category.kind.short, e.amount, e.methodText, e.paidTo, e.note,
+            e.voucherNo == null ? null : receiptNumber(e.voucherNo!), e.source?.label ?? 'Typed in',
+          ],
       ],
     );
+
+/// [e]'s voucher from [place], to print and sign: a payment voucher, or a
+/// payable voucher while it is owed.
+PrintedReceipt expenseVoucher(String place, GymExpense e) => PrintedReceipt(
+      place: place,
+      title: e.isOwed ? 'Payable voucher' : 'Payment voucher',
+      numberLabel: 'Voucher No.',
+      number: e.voucherNo == null ? '-' : receiptNumber(e.voucherNo!),
+      at: e.creditPaidAt ?? bhutanMidnightUtc(e.spentOn),
+      withTime: e.creditPaidAt != null,
+      details: [
+        (e.isOwed ? 'Owed to' : 'Paid to', e.paidTo ?? '-'),
+        ('For', e.category.label),
+        if (e.creditPaidAt != null) ('Bought on', formatDate(e.spentOn)),
+        if (e.note != null) ('Note', e.note!),
+      ],
+      totalLabel: 'Amount',
+      total: e.amount,
+      payment: [
+        if (e.isOwed)
+          ('To be paid by', e.dueOn == null ? '-' : formatDate(e.dueOn!))
+        else
+          ('Paid with', (e.creditPaidMethod ?? e.method).label),
+        if (e.creditPaidReference != null) ('Reference', e.creditPaidReference!),
+      ],
+      note: e.isOwed ? 'On credit: not paid yet' : null,
+      footer: voucherSignature,
+    );
+
+/// Under a voucher: room for who took the money to sign.
+const voucherSignature = 'Received by: ____________________';
 
 // ─── The payments book ──────────────────────────────────────────────────────
 
@@ -303,11 +481,16 @@ final gymOffersProvider = FutureProvider.family<List<GymOffer>, String>(
 );
 
 /// A gym's expenses over the last 12 months, latest first. Read afresh each
-/// time it is shown: Office adds lines too (payroll, bank book, assets).
+/// time it is shown: Office adds lines too (payroll, bank book, assets and
+/// their depreciation).
 final gymExpensesProvider = FutureProvider.autoDispose.family<List<GymExpense>, String>(
-  (ref, venueId) {
+  (ref, venueId) async {
     final today = BhutanTime.today();
-    return ref.watch(gymMoneyRepositoryProvider).expenses(venueId, since: DateTime(today.year, today.month - 11, 1));
+    final since = DateTime(today.year, today.month - 11, 1);
+    final repo = ref.watch(gymMoneyRepositoryProvider);
+    final typed = await repo.expenses(venueId, since: since);
+    final (depreciation, bought) = await repo.depreciation(venueId, since: since);
+    return withDepreciation(venueId, typed, depreciation, bought, today);
   },
 );
 
@@ -364,6 +547,19 @@ class GymMoneyRepository {
         .order('spent_on', ascending: false)
         .order('created_at', ascending: false);
     return rows.map(GymExpense.fromJson).toList();
+  }
+
+  /// What the branch's assets lost in value each month from [since], and the
+  /// expenses that are those assets' purchases.
+  Future<(List<AssetDepreciation>, Set<String>)> depreciation(String venueId, {required DateTime since}) async {
+    final json = await _client.rpc('gym_depreciation', params: {
+      'venue_id': venueId,
+      'since': '${since.year.toString().padLeft(4, '0')}-${since.month.toString().padLeft(2, '0')}-01',
+    }) as Map<String, dynamic>;
+    return (
+      [for (final m in json['months'] as List) AssetDepreciation.fromJson(m as Map<String, dynamic>)],
+      {for (final id in json['bought'] as List) id as String},
+    );
   }
 
   /// A new expense ([expenseId] null) or changes to one; its id.

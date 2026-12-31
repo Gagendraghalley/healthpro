@@ -13,7 +13,7 @@ import 'screens/staff_screens.dart';
 import 'shell/office_navigation.dart';
 
 /// Office: every organisation's back office, whatever its type. Its bank
-/// book (an account each at BoB, BNB, T Bank..., mBoB and bank money filed
+/// book (an account each at BoB, BNB, T Bank..., bank money filed
 /// into them by itself, deposits, withdrawals and balances), its asset
 /// register (maintenance, damage, loss), and its staff: the daily
 /// attendance register and the monthly payroll. For the owner, and anyone

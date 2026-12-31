@@ -8,9 +8,11 @@ import '../masters/service_type_screens.dart' show ServiceTypeIcon;
 import '../org_plans/billing_widgets.dart';
 import '../org_plans/organisation_billing.dart';
 import '../org_plans/organisation_plans.dart';
+import '../payments/credit_report_settings.dart';
 import '../utils/bhutan_time.dart';
 import '../router/core_routes.dart';
 import '../theme/brand.dart';
+import '../utils/friendly_error.dart';
 import '../venues/venue.dart';
 import '../venues/venue_repository.dart';
 import '../venues/venue_type.dart';
@@ -311,6 +313,8 @@ class AdminOrganisationScreen extends ConsumerWidget {
                     const SectionTitle('Health Pro plan'),
                     _PlanCard(organisationId: org.id, canEdit: access.can(PlatformPermission.revenueRecord)),
                   ],
+                  const SectionTitle('Receivables and payables'),
+                  _CreditReportTile(organisationId: org.id),
                   if (access.can(PlatformPermission.users) || access.can(PlatformPermission.roles))
                     const SectionTitle('People and roles'),
                   if (access.can(PlatformPermission.users))
@@ -504,6 +508,31 @@ class _OrganisationDraft {
   final String? planId;
 
   const _OrganisationDraft(this.name, this.description, this.serviceType, [this.planId]);
+}
+
+/// Whether its receivables and payables show every bank account together or
+/// each on its own; a tap changes it.
+class _CreditReportTile extends ConsumerWidget {
+  final String organisationId;
+
+  const _CreditReportTile({required this.organisationId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final value = ref.watch(creditReportSettingsProvider(organisationId));
+    final settings = value.valueOrNull;
+    return MenuTile(
+      icon: Icons.account_balance_outlined,
+      title: settings == null ? 'Bank accounts' : 'Bank accounts: ${settings.byAccount ? 'shown separately' : 'shown together'}',
+      subtitle: settings == null
+          ? (value.hasError ? friendlyError(value.error!) : 'Loading...')
+          : 'How the two reports show its ${settings.accounts.length == 1 ? '1 bank account' : '${settings.accounts.length} bank accounts'}, '
+              'and which one sales, memberships and expenses use',
+      onTap: settings == null || !settings.canEdit
+          ? null
+          : () => showCreditReportSettings(context, organisationId: organisationId, settings: settings),
+    );
+  }
 }
 
 /// The organisation's plan and where it stands, with Set plan; its invoices

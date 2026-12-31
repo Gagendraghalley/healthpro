@@ -504,11 +504,15 @@ class GymRepository {
     final discount = sale?.discountDetails;
     final result = await _client.rpc('gym_register_member', params: {
       'venue_id': venueId,
-      'details': {...details.toJson(), if (discount != null) 'discount': discount},
+      'details': {
+        ...details.toJson(),
+        if (discount != null) 'discount': discount,
+        if (sale?.credit != null) 'credit': sale!.credit!.toJson(),
+      },
       'plan_id': sale?.plan.id,
       'months': sale?.months,
       'amount': sale?.amount ?? 0,
-      'method': sale?.method?.value,
+      'method': CreditTerms.wireMethod(sale?.method, sale?.credit),
       'reference': _clean(sale?.reference),
       'person_qr': personQr,
       'join_request_id': joinRequestId,
@@ -1019,10 +1023,11 @@ class GymRepository {
       'plan_id': sale.plan.id,
       'months': sale.months,
       'amount': sale.amount,
-      'method': sale.method?.value,
+      'method': CreditTerms.wireMethod(sale.method, sale.credit),
       'reference': _clean(sale.reference),
       if (sale.discountDetails != null) 'discount': sale.discountDetails,
       if (atVenueId != null) 'at_venue': atVenueId,
+      if (sale.credit != null) 'credit': sale.credit!.toJson(),
     });
     return (result as Map?)?['payment_id'] as String?;
   }

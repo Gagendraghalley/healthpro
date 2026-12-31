@@ -10,19 +10,21 @@ import 'payment.dart';
 import 'payment_repository.dart';
 
 /// Marks a payment on credit ([paymentId], [amount], owed by [who]) paid:
-/// how it was paid and its reference (mBoB needs the journal number).
+/// how it was paid and its reference.
 /// [counter]: a counter sale, whose cash goes into the person's open cash
-/// drawer. True when it was recorded.
+/// drawer. [payable]: an expense ([paymentId]) the organisation owes [who].
+/// True when it was recorded.
 Future<bool> showSettleCreditDialog(
   BuildContext context, {
   required String paymentId,
   required int amount,
   String? who,
   bool counter = false,
+  bool payable = false,
 }) async =>
     await showAppDialog<bool>(
       context: context,
-      builder: (_) => _SettleCreditDialog(paymentId: paymentId, amount: amount, who: who, counter: counter),
+      builder: (_) => _SettleCreditDialog(paymentId: paymentId, amount: amount, who: who, counter: counter, payable: payable),
     ) ??
     false;
 
@@ -31,8 +33,10 @@ class _SettleCreditDialog extends ConsumerStatefulWidget {
   final int amount;
   final String? who;
   final bool counter;
+  final bool payable;
 
-  const _SettleCreditDialog({required this.paymentId, required this.amount, required this.who, required this.counter});
+  const _SettleCreditDialog(
+      {required this.paymentId, required this.amount, required this.who, required this.counter, required this.payable});
 
   @override
   ConsumerState<_SettleCreditDialog> createState() => _SettleCreditDialogState();
@@ -55,7 +59,9 @@ class _SettleCreditDialogState extends ConsumerState<_SettleCreditDialog> {
     setState(() => _saving = true);
     final ok = await runAction(
       context,
-      () => ref.read(paymentRepositoryProvider).settleCredit(widget.paymentId, _method, reference: _reference.text),
+      () => widget.payable
+          ? ref.read(paymentRepositoryProvider).settleExpense(widget.paymentId, _method, reference: _reference.text)
+          : ref.read(paymentRepositoryProvider).settleCredit(widget.paymentId, _method, reference: _reference.text),
       success: 'Marked paid',
     );
     if (!mounted) return;
@@ -77,7 +83,9 @@ class _SettleCreditDialogState extends ConsumerState<_SettleCreditDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                widget.who == null
+                widget.payable
+                    ? 'You pay ${widget.who ?? 'them'} the ${formatNu(widget.amount)} you owe now.'
+                    : widget.who == null
                     ? '${formatNu(widget.amount)} on credit, paid now.'
                     : '${widget.who} pays the ${formatNu(widget.amount)} on credit now.',
                 style: TextStyle(color: context.brand.body),
@@ -104,11 +112,8 @@ class _SettleCreditDialogState extends ConsumerState<_SettleCreditDialog> {
                 controller: _reference,
                 maxLength: 100,
                 decoration: InputDecoration(
-                  labelText: _method == PaymentMethod.mbob ? 'mBoB journal number' : 'Reference (optional)',
+                  labelText: _method == PaymentMethod.bank ? 'Journal number (optional)' : 'Reference (optional)',
                 ),
-                validator: (v) => _method == PaymentMethod.mbob && (v ?? '').trim().isEmpty
-                    ? 'Enter the journal number from the mBoB message'
-                    : null,
               ),
             ],
           ),

@@ -575,7 +575,7 @@ class _SalesDetails extends StatelessWidget {
         day == today ? formatTime(p.createdAt) : '${formatShortDate(day)}, ${formatTime(p.createdAt)}',
         counterSale ? 'Counter' : 'Membership',
         if (p.receiptNo != null) 'Receipt ${p.receiptNo}',
-        p.method.label,
+        p.methodText,
       ].join(' · '),
       value: formatNu(p.amount),
       valueNote: p.isCompleted

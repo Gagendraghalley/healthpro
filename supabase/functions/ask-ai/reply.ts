@@ -61,7 +61,7 @@ Set "kind":
   busiest_hours: check-ins at each hour of the day
   new_members: members who joined
   revenue: money received over time
-  revenue_by_method: money received by payment method (mBoB, cash, bank transfer)
+  revenue_by_method: money received by payment method (cash, bank transfer, credit)
   package_mix: how many members are on each package now
   renewal_rate: how many members renewed when their package ended
   member_counts: how many members are active, ended or waiting

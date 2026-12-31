@@ -137,18 +137,21 @@ class SalesRepository {
     String? customerName,
     String? customerPhone,
     String? memberId,
+    CreditTerms? credit,
   }) async =>
       await _client.rpc('sales_record_sale', params: {
         'venue_id': venueId,
         'details': {
           'lines': [for (final l in cart.lines) l.toJson()],
           'discount': cart.discount,
+          if (cart.discountPercent > 0) 'discount_percent': cart.discountPercent,
           'expected_total': cart.total,
-          'method': method.value,
+          'method': CreditTerms.wireMethod(method, credit),
           'reference': reference?.trim() ?? '',
           'customer_name': customerName?.trim() ?? '',
           'customer_phone': customerPhone?.trim() ?? '',
           'member_id': memberId ?? '',
+          if (credit != null) 'credit': credit.toJson(),
         },
       }) as String;
 

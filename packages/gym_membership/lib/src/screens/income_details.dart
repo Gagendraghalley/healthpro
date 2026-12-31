@@ -29,7 +29,6 @@ String? _changeText(int now, int before) => before == 0 ? null : '${now >= befor
 
 IconData _methodIcon(PaymentMethod m) => switch (m) {
       PaymentMethod.cash => Icons.payments_outlined,
-      PaymentMethod.mbob => Icons.qr_code_2_rounded,
       PaymentMethod.bank => Icons.account_balance_outlined,
       PaymentMethod.other => Icons.more_horiz_rounded,
       PaymentMethod.credit => Icons.schedule_rounded,
@@ -115,7 +114,7 @@ Widget _paymentRow(BuildContext context, Payment p, void Function(Payment) onOpe
       formatMoment(p.createdAt),
       if (showSource) p.moduleKey == counterModuleKey ? 'Counter sale' : 'Membership',
       if (p.receiptNo != null) 'Receipt ${p.receiptNo}',
-      paymentMethodText(p),
+      p.methodText,
       if (reference.isNotEmpty) 'Ref. $reference',
     ].join(' · '),
     value: formatNu(p.amount),
@@ -163,7 +162,7 @@ List<Widget> _bySource(BuildContext context, List<Payment> payments) {
 }
 
 DetailNote _owedNote(int owed) => DetailNote(
-    icon: Icons.schedule_rounded, text: '${formatNu(owed)} on credit is still owed. Filter by Credit on the page, open one and mark it paid.');
+    icon: Icons.schedule_rounded, text: '${formatNu(owed)} on credit is still owed. Money → Receivables says who owes it and by when.');
 
 /// Received: over the period, where it came from, what it paid for, how,
 /// who paid most, and every payment.

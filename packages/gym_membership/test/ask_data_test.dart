@@ -120,7 +120,7 @@ void main() {
           'created_at': '2026-11-10T04:00:00Z',
         });
     expect(revenueByMethod([pay(1500, 'cash'), pay(3000, 'mbob'), pay(500, 'cash'), pay(9000, 'bank', status: 'pending')]), [
-      (label: 'mBoB', amount: 3000),
+      (label: 'Bank transfer', amount: 3000),
       (label: 'Cash', amount: 2000),
     ]);
   });

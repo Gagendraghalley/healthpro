@@ -18,6 +18,19 @@ class _FakeRepo extends Fake implements OfficeRepository {
   DateTime? preparedMonth;
   List<String>? paid;
   PaymentMethod? paidWith;
+  Map<String, dynamic>? assetEvent;
+  List<OfficePerson> people = [
+    OfficePerson.member(const {'id': 'm1', 'full_name': 'Pema Lhamo', 'phone': '+97517000001'}),
+  ];
+
+  @override
+  Future<List<OfficePerson>> members(String venueId) async => people;
+
+  @override
+  Future<String> recordAssetEvent(String assetId, Map<String, dynamic> details) async {
+    assetEvent = details;
+    return 'ev1';
+  }
 
   @override
   Future<void> markAttendance(String venueId, DateTime day, Map<String, AttendanceStatus?> marks) async => marked = Map.of(marks);
@@ -44,7 +57,7 @@ final _bob = BankAccount(
   accountNumber: '200123456789',
   openingBalance: 10000,
   openingOn: DateTime(2026, 11, 1),
-  receivesMbob: true,
+  receivesTransfers: true,
 );
 final _bnb = BankAccount(
   id: 'bnb',
@@ -112,7 +125,7 @@ void main() {
 
     test('an account reads as its bank and the last 4 of its number', () {
       expect(_bob.title, 'BoB ··6789');
-      expect(_bob.takes, 'Takes mBoB payments');
+      expect(_bob.takes, 'Takes bank transfers');
       expect(_bnb.takes, 'Takes bank transfers');
       final other = BankAccount(
           id: 'o', bank: BhutanBank.other, bankName: 'Druk PNB', accountName: 'X', accountNumber: '99', openingBalance: 0, openingOn: DateTime(2026));
@@ -163,6 +176,18 @@ void main() {
   });
 
   group('assets', () {
+    test('worth less every month, never below nothing (as office_depreciated)', () {
+      final mill = Asset.fromJson(const {'id': 'a1', 'venue_id': _venueId, 'name': 'Mill', 'category': 'machine', 'quantity': 1,
+        'unit_cost': 120000, 'bought_on': '2025-01-20', 'depreciation_rate': 12.5});
+      expect(mill.worthOn(DateTime(2025, 1, 31)), 120000);
+      expect(mill.worthOn(DateTime(2025, 2)), 118750);
+      expect(mill.worthOn(DateTime(2026, 1), rate: 10), 108000);
+      expect(mill.worthOn(DateTime(2040)), 0);
+      expect(Asset.depreciatedAfter(1000, 100, 1), 83);
+      expect(percentText(12.5), '12.5%');
+      expect(percentText(10), '10%');
+    });
+
     final dumbbells = Asset(
         id: 'a1', venueId: _venueId, name: 'Dumbbells', category: AssetCategory.equipment, quantity: 20, unitCost: 1500,
         nextServiceOn: DateTime(2026, 12, 30));
@@ -379,7 +404,7 @@ void main() {
           expect(find.text('Bank of Bhutan'), findsOneWidget);
           expect(find.text('Bhutan National Bank'), findsOneWidget);
           expect(find.text('Nu. 17,300'), findsOneWidget); // in the bank, both open
-          expect(find.textContaining('2 mBoB or bank payments'), findsOneWidget);
+          expect(find.textContaining('2 bank payments'), findsOneWidget);
         });
 
         testWidgets("an account's book runs its balance ($how)", (tester) async {
@@ -460,6 +485,102 @@ void main() {
       expect(find.text('Basic pay (29.5 of 31 days)'), findsOneWidget); // the payslip
     });
 
+    testWidgets('a repair paid part now, the rest owed to who did it', (tester) async {
+      final repo = _FakeRepo();
+      const mill = Asset(id: 'a1', venueId: _venueId, name: 'Treadmill', category: AssetCategory.equipment);
+      final scope = OfficeScope(
+          access: VenueAccess(venue, VenueRole.owner), organisationId: _orgId, organisationName: 'Peak Fitness Pvt Ltd', branches: [venue]);
+      await show(tester, Scaffold(body: AssetEventDialog(asset: mill, kind: AssetEventKind.repair, scope: scope)), const Size(1440, 1400), repo: repo);
+      await tester.enterText(find.widgetWithText(TextFormField, 'What it cost'), '700');
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('Split payment'));
+      await tester.enterText(find.byKey(const ValueKey('part-cash')), '200');
+      await tester.pumpAndSettle();
+      await tap(find.text('In a week'));
+      await tap(find.text('Record'));
+      expect(find.text('Say who is to be paid'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextFormField, 'Done by *'), 'Karma Repairs');
+      await tap(find.text('Record'));
+      expect(repo.assetEvent?['method'], 'split');
+      expect((repo.assetEvent?['credit'] as Map)['paid'], [{'method': 'cash', 'amount': 200, 'reference': ''}]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('damage is reported by one of the staff or a member, chosen from a list', (tester) async {
+      final repo = _FakeRepo();
+      const mill = Asset(id: 'a1', venueId: _venueId, name: 'Treadmill', category: AssetCategory.equipment);
+      final scope = OfficeScope(
+          access: VenueAccess(venue, VenueRole.owner), organisationId: _orgId, organisationName: 'Peak Fitness Pvt Ltd', branches: [venue]);
+      await show(tester, Scaffold(body: AssetEventDialog(asset: mill, kind: AssetEventKind.damaged, scope: scope)), const Size(1440, 1000), repo: repo);
+      await tester.tap(find.byType(SearchableDropdown<String?>));
+      await tester.pumpAndSettle();
+      expect(find.text('Staff · Trainer'), findsOneWidget);
+      expect(find.text('Member · +97517000001'), findsOneWidget);
+      await tester.tap(find.text('Pema Lhamo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Record'));
+      await tester.pumpAndSettle();
+      expect(repo.assetEvent?['done_by'], 'Pema Lhamo');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('lost, with a depreciation %: the value lost is worked out, unless typed', (tester) async {
+      final repo = _FakeRepo();
+      final today = BhutanTime.today();
+      final bells = Asset(id: 'a1', venueId: _venueId, name: 'Bells', category: AssetCategory.equipment, quantity: 10, unitCost: 1200,
+          boughtOn: DateTime(today.year - 1, today.month));
+      final scope = OfficeScope(
+          access: VenueAccess(venue, VenueRole.owner), organisationId: _orgId, organisationName: 'Peak Fitness Pvt Ltd', branches: [venue]);
+      await show(tester, Scaffold(body: AssetEventDialog(asset: bells, kind: AssetEventKind.lost, scope: scope)), const Size(1440, 1200), repo: repo);
+      Future<void> type(String field, String text) async {
+        await tester.enterText(find.widgetWithText(TextFormField, field), text);
+        await tester.pumpAndSettle();
+      }
+
+      String value() => tester.widget<TextFormField>(find.widgetWithText(TextFormField, 'Value lost')).controller!.text;
+      expect(value(), '', reason: 'no rate: as before');
+      await type('Depreciation a year', '10');
+      expect(value(), '10800', reason: 'a year at 10% of 12,000');
+      await type('How many *', '2');
+      expect(value(), '2160');
+      await type('Value lost', '500');
+      await type('Depreciation a year', '20');
+      expect(value(), '500', reason: 'typed by hand, it stays');
+      await type('Value lost', '');
+      await type('Depreciation a year', '10');
+      expect(value(), '2160', reason: 'emptied, it is worked out again');
+      await tester.tap(find.text('Record'));
+      await tester.pumpAndSettle();
+      expect((repo.assetEvent?['amount'], repo.assetEvent?['depreciation_rate'], repo.assetEvent?['quantity']), (2160, '10', 2));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('with nobody to list, who reported it is typed', (tester) async {
+      final repo = _FakeRepo();
+      const mill = Asset(id: 'a1', venueId: _venueId, name: 'Treadmill', category: AssetCategory.equipment);
+      final scope = OfficeScope(
+          access: VenueAccess(venue, VenueRole.owner), organisationId: _orgId, organisationName: 'Peak Fitness Pvt Ltd', branches: [venue]);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          officeRepositoryProvider.overrideWithValue(repo),
+          officePeopleProvider.overrideWith((ref, q) async => const []),
+        ],
+        child: MaterialApp(theme: AppTheme.light, home: Scaffold(body: AssetEventDialog(asset: mill, kind: AssetEventKind.lost, scope: scope))),
+      ));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextFormField, 'Reported by'), 'Karma');
+      await tester.tap(find.text('Record'));
+      await tester.pumpAndSettle();
+      expect(repo.assetEvent?['done_by'], 'Karma');
+    });
+
     testWidgets('marking the register saves only what changed', (tester) async {
       final repo = _FakeRepo();
       await show(tester, const AttendanceScreen(venueId: _venueId), const Size(1440, 1000), repo: repo);
@@ -516,7 +637,7 @@ Map<String, dynamic> _json(BankAccount a) => {
       'account_number': a.accountNumber,
       'opening_balance': a.openingBalance,
       'opening_on': isoDay(a.openingOn),
-      'receives_mbob': a.receivesMbob,
+      'receives_mbob': a.receivesTransfers,
       'receives_transfers': a.receivesTransfers,
       'is_active': a.isActive,
     };

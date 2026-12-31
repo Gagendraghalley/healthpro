@@ -48,6 +48,9 @@ class _CounterState extends ConsumerState<_Counter> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   final _discount = TextEditingController();
+
+  /// The discount typed is a percentage, not an amount.
+  bool _percentOff = false;
   final _customer = TextEditingController();
   final _phone = TextEditingController();
 
@@ -78,15 +81,21 @@ class _CounterState extends ConsumerState<_Counter> {
         _cart = _cart.setQuantity(index, quantity);
         if (_cart.isEmpty) {
           _discount.clear();
+          _percentOff = false;
           _ticket = false;
         }
       });
 
-  void _setDiscount(String text) => setState(() => _cart = _cart.withDiscount(int.tryParse(text.trim()) ?? 0));
+  void _setDiscount(String text, bool percent) => setState(() {
+        final off = int.tryParse(text.trim()) ?? 0;
+        _percentOff = percent;
+        _cart = percent ? _cart.withDiscountPercent(off) : _cart.withDiscount(off);
+      });
 
   void _clear() => setState(() {
         _cart = Cart.empty;
         _discount.clear();
+        _percentOff = false;
         _customer.clear();
         _phone.clear();
         _member = null;
@@ -141,32 +150,45 @@ class _CounterState extends ConsumerState<_Counter> {
   }
 
   Future<void> _charge() async {
-    final cart = _till;
-    if (cart.isEmpty || _charging) return;
-    if (!cart.discountFits) {
+    if (_cart.isEmpty || _charging) return;
+    if (!_till.discountFits) {
       showFeedback(context, "A discount can't take the whole price.", problem: true);
       return;
     }
     // A walk-in's phone, for their receipt on WhatsApp: '+97517123456'.
-    final typed = _member == null ? _phone.text.trim() : '';
-    final phone = typed.isEmpty ? null : Validators.normalizePhone(typed);
-    if (typed.isNotEmpty && phone == null) {
+    String? phone() => _member != null ? null : Validators.normalizePhone(_phone.text.trim());
+    if (_member == null && _phone.text.trim().isNotEmpty && phone() == null) {
       showFeedback(context, "Enter the customer's phone number, e.g. 17123456.", problem: true);
       return;
     }
-    final customer = _member?.fullName ?? (_customer.text.trim().isEmpty ? null : _customer.text.trim());
     final pay = await showAppDialog<_Payment>(
-        context: context, builder: (_) => _PayDialog(venueId: _id, cart: cart, customer: customer));
-    if (pay == null || !mounted) return;
+      context: context,
+      builder: (_) => _PayDialog(
+        venueId: _id,
+        cart: () => _till,
+        member: () => _member,
+        percentOff: () => _percentOff,
+        discount: _discount,
+        name: _customer,
+        phone: _phone,
+        onMember: _setMember,
+        onDiscount: _setDiscount,
+      ),
+    );
+    if (!mounted) return;
+    setState(() {}); // What was typed there shows on the ticket.
+    if (pay == null) return;
+    final cart = _till; // With the customer and discount given while paying.
     setState(() => _charging = true);
     final repo = ref.read(salesRepositoryProvider);
     Sale? sale;
     final ok = await runAction(context, () async {
       final id = await repo.recordSale(_id, cart,
           method: pay.method,
+          credit: pay.credit,
           reference: pay.reference,
           customerName: _member == null ? _customer.text : null,
-          customerPhone: phone,
+          customerPhone: phone(),
           memberId: _member?.id);
       sale = await repo.sale(id);
     });
@@ -331,6 +353,7 @@ class _CounterState extends ConsumerState<_Counter> {
       Widget ticket({required bool till}) => _Ticket(
             cart: cart,
             discount: _discount,
+            percentOff: _percentOff,
             customer: _customer,
             phone: _phone,
             member: _member,
@@ -839,6 +862,7 @@ class _CustomTile extends StatelessWidget {
 class _Ticket extends StatefulWidget {
   final Cart cart;
   final TextEditingController discount;
+  final bool percentOff;
   final TextEditingController customer;
   final TextEditingController phone;
   final CounterMember? member;
@@ -847,7 +871,7 @@ class _Ticket extends StatefulWidget {
   final bool charging;
   final bool till;
   final void Function(int index, int quantity) onQuantity;
-  final ValueChanged<String> onDiscount;
+  final void Function(String text, bool percent) onDiscount;
   final VoidCallback onClear;
   final VoidCallback onCharge;
   final VoidCallback onShowCustomer;
@@ -856,6 +880,7 @@ class _Ticket extends StatefulWidget {
   const _Ticket({
     required this.cart,
     required this.discount,
+    required this.percentOff,
     required this.customer,
     required this.phone,
     required this.member,
@@ -876,28 +901,12 @@ class _Ticket extends StatefulWidget {
 }
 
 class _TicketState extends State<_Ticket> {
-  bool _customerOpen = false;
-  bool _discountOpen = false;
-
-  @override
-  void didUpdateWidget(_Ticket old) {
-    super.didUpdateWidget(old);
-    // A new sale starts with both closed.
-    if (widget.cart.isEmpty && !old.cart.isEmpty) {
-      _discountOpen = false;
-      if (widget.customer.text.isEmpty && widget.phone.text.isEmpty && widget.member == null) _customerOpen = false;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
     final cart = widget.cart;
     final enabled = !widget.charging;
-    final typedPhone = widget.phone.text.trim();
-    final name = widget.member?.fullName ??
-        switch (widget.customer.text.trim()) { '' => typedPhone.isEmpty ? '' : formatPhone(Validators.normalizePhone(typedPhone) ?? typedPhone), final n => n };
     const figures = [FontFeature.tabularFigures()];
     Widget money(String label, String value, {Color? color}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
@@ -1000,65 +1009,19 @@ class _TicketState extends State<_Ticket> {
             ]),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: Row(children: [
-              Expanded(
-                child: _OptionKey(
-                  icon: Icons.person_outline_rounded,
-                  label: name.isEmpty ? 'Add customer' : name,
-                  set: name.isNotEmpty,
-                  open: _customerOpen,
-                  onTap: enabled ? () => setState(() => _customerOpen = !_customerOpen) : null,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _OptionKey(
-                  icon: Icons.local_offer_outlined,
-                  label: cart.discount > 0 ? '${formatNu(cart.discount)} off' : 'Add discount',
-                  set: cart.discount > 0,
-                  open: _discountOpen,
-                  onTap: enabled ? () => setState(() => _discountOpen = !_discountOpen) : null,
-                ),
-              ),
-            ]),
-          ),
-          AnimatedSize(
-            duration: Motion.of(context, Motion.dropdown),
-            curve: Motion.ease,
-            alignment: Alignment.topCenter,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_customerOpen)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: widget.member != null
-                        ? _ChosenMember(member: widget.member!, onRemove: enabled ? () => widget.onMember(null) : null)
-                        : _CustomerFields(
-                            venueId: widget.venueId,
-                            name: widget.customer,
-                            phone: widget.phone,
-                            enabled: enabled,
-                            onMember: widget.onMember,
-                            onTyped: () => setState(() {}),
-                            onDone: () => setState(() => _customerOpen = false),
-                          ),
-                  ),
-                if (_discountOpen)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: MoneyField(
-                      controller: widget.discount,
-                      label: 'Discount',
-                      hint: '0',
-                      optional: true,
-                      autofocus: widget.discount.text.isEmpty,
-                      onChanged: widget.onDiscount,
-                    ),
-                  ),
-              ],
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: _SaleOptions(
+              cart: cart,
+              discount: widget.discount,
+              percentOff: widget.percentOff,
+              name: widget.customer,
+              phone: widget.phone,
+              member: widget.member,
+              venueId: widget.venueId,
+              enabled: enabled,
+              onMember: widget.onMember,
+              onDiscount: widget.onDiscount,
+              onTyped: () => setState(() {}),
             ),
           ),
           Divider(height: 1, color: brand.glassBorder),
@@ -1106,7 +1069,7 @@ class _TicketState extends State<_Ticket> {
                   child: Column(children: [
                     money('Subtotal', formatNu(cart.subtotal)),
                     if (cart.discount > 0)
-                      money('Discount', '− ${formatNu(cart.discount)}', color: cart.discountFits ? brand.success : brand.danger),
+                      money(cart.discountLabel, '− ${formatNu(cart.discount)}', color: cart.discountFits ? brand.success : brand.danger),
                     if (cart.withGst) money('GST ${cart.gstRate}%', formatNu(cart.gst)),
                   ]),
                 ),
@@ -1140,6 +1103,174 @@ class _TicketState extends State<_Ticket> {
       ),
     );
   }
+}
+
+/// Who the sale is for and its discount, each behind its own key: on the
+/// ticket, and on Take payment for what was forgotten there.
+class _SaleOptions extends StatefulWidget {
+  final Cart cart;
+  final TextEditingController discount;
+  final bool percentOff;
+  final TextEditingController name;
+  final TextEditingController phone;
+  final CounterMember? member;
+  final String venueId;
+  final bool enabled;
+
+  /// Off while the customer is asked for elsewhere on the same page.
+  final bool withCustomer;
+  final bool checkPhone;
+  final ValueChanged<CounterMember?> onMember;
+  final void Function(String text, bool percent) onDiscount;
+  final VoidCallback onTyped;
+
+  const _SaleOptions({
+    required this.cart,
+    required this.discount,
+    required this.percentOff,
+    required this.name,
+    required this.phone,
+    required this.member,
+    required this.venueId,
+    required this.onMember,
+    required this.onDiscount,
+    required this.onTyped,
+    this.enabled = true,
+    this.withCustomer = true,
+    this.checkPhone = false,
+  });
+
+  @override
+  State<_SaleOptions> createState() => _SaleOptionsState();
+}
+
+class _SaleOptionsState extends State<_SaleOptions> {
+  bool _customerOpen = false;
+  bool _discountOpen = false;
+
+  @override
+  void didUpdateWidget(_SaleOptions old) {
+    super.didUpdateWidget(old);
+    // A new sale starts with both closed.
+    if (widget.cart.isEmpty && !old.cart.isEmpty) {
+      _discountOpen = false;
+      if (widget.name.text.isEmpty && widget.phone.text.isEmpty && widget.member == null) _customerOpen = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = widget.cart;
+    final typed = widget.phone.text.trim();
+    final name = widget.member?.fullName ??
+        switch (widget.name.text.trim()) { '' => typed.isEmpty ? '' : formatPhone(Validators.normalizePhone(typed) ?? typed), final n => n };
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        if (widget.withCustomer) ...[
+          Expanded(
+            child: _OptionKey(
+              icon: Icons.person_outline_rounded,
+              label: name.isEmpty ? 'Add customer' : name,
+              set: name.isNotEmpty,
+              open: _customerOpen,
+              onTap: widget.enabled ? () => setState(() => _customerOpen = !_customerOpen) : null,
+            ),
+          ),
+          const SizedBox(width: 10),
+        ],
+        Expanded(
+          child: _OptionKey(
+            icon: Icons.local_offer_outlined,
+            label: cart.discount == 0
+                ? 'Add discount'
+                : '${cart.discountPercent > 0 ? '${cart.discountPercent}% · ' : ''}${formatNu(cart.discount)} off',
+            set: cart.discount > 0,
+            open: _discountOpen,
+            onTap: widget.enabled ? () => setState(() => _discountOpen = !_discountOpen) : null,
+          ),
+        ),
+      ]),
+      const SizedBox(height: 12),
+      AnimatedSize(
+        duration: Motion.of(context, Motion.dropdown),
+        curve: Motion.ease,
+        alignment: Alignment.topCenter,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (_customerOpen && widget.withCustomer)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: widget.member != null
+                  ? _ChosenMember(member: widget.member!, onRemove: widget.enabled ? () => widget.onMember(null) : null)
+                  : _CustomerFields(
+                      venueId: widget.venueId,
+                      name: widget.name,
+                      phone: widget.phone,
+                      enabled: widget.enabled,
+                      checkPhone: widget.checkPhone,
+                      onMember: widget.onMember,
+                      onTyped: widget.onTyped,
+                      onDone: () => setState(() => _customerOpen = false),
+                    ),
+            ),
+          if (_discountOpen)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _DiscountField(cart: cart, controller: widget.discount, percent: widget.percentOff, onChanged: widget.onDiscount),
+            ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// A discount, by amount or by percentage of the subtotal.
+class _DiscountField extends StatelessWidget {
+  final Cart cart;
+  final TextEditingController controller;
+  final bool percent;
+  final void Function(String text, bool percent) onChanged;
+
+  const _DiscountField({required this.cart, required this.controller, required this.percent, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: TextField(
+            key: const ValueKey('discount'),
+            controller: controller,
+            autofocus: controller.text.isEmpty,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(percent ? 3 : 8)],
+            onChanged: (text) => onChanged(text, percent),
+            decoration: InputDecoration(
+              isDense: true,
+              labelText: 'Discount',
+              hintText: '0',
+              prefixText: percent ? null : 'Nu. ',
+              suffixText: percent ? '%' : null,
+              helperText: percent && cart.discount > 0 && cart.discountFits ? '${formatNu(cart.discount)} off ${formatNu(cart.subtotal)}' : null,
+              errorText: cart.discountFits ? null : "A discount can't take the whole price",
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        for (final (label, isPercent) in const [('Nu.', false), ('%', true)])
+          Padding(
+            padding: const EdgeInsets.only(left: 4, top: 4),
+            child: ChoiceChip(
+              label: Text(label),
+              tooltip: isPercent ? 'Discount by percentage' : 'Discount by amount',
+              showCheckmark: false,
+              selected: percent == isPercent,
+              // 100 off is not 100%: start again in the other.
+              onSelected: (_) {
+                if (percent == isPercent) return;
+                controller.clear();
+                onChanged('', isPercent);
+              },
+            ),
+          ),
+      ]);
 }
 
 /// A soft key on the ticket: who the sale is for, or its discount; tinted
@@ -1230,6 +1361,12 @@ class _CustomerFields extends ConsumerWidget {
   final TextEditingController name;
   final TextEditingController phone;
   final bool enabled;
+
+  /// A sale on credit: the name must be given.
+  final bool needed;
+
+  /// Says when the phone typed isn't one.
+  final bool checkPhone;
   final ValueChanged<CounterMember?> onMember;
   final VoidCallback onTyped;
   final VoidCallback onDone;
@@ -1242,6 +1379,8 @@ class _CustomerFields extends ConsumerWidget {
     required this.onMember,
     required this.onTyped,
     required this.onDone,
+    this.needed = false,
+    this.checkPhone = false,
   });
 
   @override
@@ -1289,10 +1428,10 @@ class _CustomerFields extends ConsumerWidget {
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
           onChanged: (_) => onTyped(),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             isDense: true,
-            prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
-            labelText: 'Name (optional)',
+            prefixIcon: const Icon(Icons.person_outline_rounded, size: 20),
+            labelText: needed ? 'Name *' : 'Name (optional)',
             counterText: '',
           ),
         ),
@@ -1305,9 +1444,12 @@ class _CustomerFields extends ConsumerWidget {
           textInputAction: TextInputAction.done,
           onChanged: (_) => onTyped(),
           onSubmitted: (_) => onDone(),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             isDense: true,
-            prefixIcon: Icon(Icons.phone_outlined, size: 20),
+            prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+            errorText: checkPhone && phone.text.trim().isNotEmpty && Validators.normalizePhone(phone.text.trim()) == null
+                ? 'A phone number, e.g. 17123456'
+                : null,
             labelText: 'Phone (optional)',
             helperText: 'Their receipt can go to it on WhatsApp.',
             counterText: '',
@@ -1500,46 +1642,122 @@ class _TicketBar extends StatelessWidget {
 }
 
 /// How the sale was paid, from [_PayDialog].
-typedef _Payment = ({PaymentMethod method, String reference, int? cashGiven});
+typedef _Payment = ({PaymentMethod method, String reference, int? cashGiven, CreditTerms? credit});
+
+/// The ways to pay on [_PayDialog]'s keys: [split] is by more than one of
+/// them, with what is left, if anything, on credit.
+enum _PayWay {
+  cash(PaymentMethod.cash, 'Cash'),
+  bank(PaymentMethod.bank, 'Bank transfer'),
+  other(PaymentMethod.other, 'Other'),
+  credit(PaymentMethod.credit, 'Credit'),
+  split(PaymentMethod.credit, 'Split payment');
+
+  const _PayWay(this.method, this.label);
+  final PaymentMethod method;
+  final String label;
+
+  IconData get icon => this == split ? Icons.call_split_rounded : methodIcon(method);
+}
 
 /// Taking the money, as a till does: the total, how they pay, then the cash
 /// handed over on a number pad (or the keyboard) with quick notes and the
 /// change to give, or the organisation's bank QR with the amount and the
 /// journal number. At a computer the pad sits beside the total. Credit (pay
-/// later) needs the [customer] on the ticket: who owes it.
+/// later), and a split with some left on credit, need the day it is to
+/// be paid by and the customer, who owes it. The customer and a discount
+/// forgotten on the ticket are added here, and stay on it.
 class _PayDialog extends StatefulWidget {
   final String venueId;
-  final Cart cart;
 
-  /// The member or walk-in on the ticket, if any.
-  final String? customer;
+  /// The ticket as it is now: what is changed here changes there.
+  final Cart Function() cart;
+  final CounterMember? Function() member;
+  final bool Function() percentOff;
+  final TextEditingController discount;
+  final TextEditingController name;
+  final TextEditingController phone;
+  final ValueChanged<CounterMember?> onMember;
+  final void Function(String text, bool percent) onDiscount;
 
-  const _PayDialog({required this.venueId, required this.cart, this.customer});
+  const _PayDialog({
+    required this.venueId,
+    required this.cart,
+    required this.member,
+    required this.percentOff,
+    required this.discount,
+    required this.name,
+    required this.phone,
+    required this.onMember,
+    required this.onDiscount,
+  });
 
   @override
   State<_PayDialog> createState() => _PayDialogState();
 }
 
 class _PayDialogState extends State<_PayDialog> {
-  static const _methods = [PaymentMethod.cash, PaymentMethod.mbob, PaymentMethod.bank, PaymentMethod.other, PaymentMethod.credit];
+  _PayWay _way = _PayWay.cash;
+  PaymentMethod get _method => _way.method;
+  bool get _split => _way == _PayWay.split;
 
-  PaymentMethod _method = PaymentMethod.cash;
+  /// A split's parts, by method; the day all on credit is due.
+  CreditTerms _terms = const CreditTerms();
+  DateTime? _dueOn;
   String _given = '';
   final _reference = TextEditingController();
   bool _finished = false;
 
-  int get _total => widget.cart.total;
+  Cart get _cart => widget.cart();
+  int get _total => _cart.total;
+
+  /// Who it is for: the member, or the walk-in's name.
+  String? get _customer =>
+      widget.member()?.fullName ?? (widget.name.text.trim().isEmpty ? null : widget.name.text.trim());
+
+  /// Nobody was on the ticket: credit asks for them where it needs them, and
+  /// keeps the fields there while they are typed.
+  late final bool _cameWithout = _customer == null;
+  bool get _askHere => _cameWithout && _onCredit;
+
+  bool get _phoneWrong {
+    final typed = widget.phone.text.trim();
+    return widget.member() == null && typed.isNotEmpty && Validators.normalizePhone(typed) == null;
+  }
+
+  void _setMember(CounterMember? member) {
+    widget.onMember(member);
+    setState(() {});
+  }
   int? get _cash => int.tryParse(_given);
   bool get _short => _method == PaymentMethod.cash && _cash != null && _cash! < _total;
 
+  /// Some of it, or all, is to be paid later.
+  bool get _onCredit => _split ? _terms.paid.isNotEmpty && _terms.restOf(_total) > 0 : _way == _PayWay.credit;
+
   /// Credit with nobody on the ticket to owe it.
-  bool get _nobodyOwes => _method == PaymentMethod.credit && widget.customer == null;
+  bool get _nobodyOwes => _onCredit && _customer == null;
+
+  /// Something is still missing before the sale can be completed.
+  bool get _notReady =>
+      _short || _nobodyOwes || _phoneWrong || !_cart.discountFits || (_way == _PayWay.credit && _dueOn == null) || (_split && _terms.problemWith(_total) != null);
+
+  @override
+  void initState() {
+    super.initState();
+    _cameWithout; // As the ticket was when this opened.
+  }
 
   @override
   void dispose() {
     _reference.dispose();
     super.dispose();
   }
+
+  void _choose(_PayWay way) => setState(() {
+        if (way != _way) _terms = const CreditTerms();
+        _way = way;
+      });
 
   void _tender(int amount) => setState(() => _given = '$amount');
 
@@ -1556,15 +1774,25 @@ class _PayDialogState extends State<_PayDialog> {
       });
 
   void _done() {
-    if (_short || _nobodyOwes || _finished) return;
+    if (_notReady || _finished) return;
     _finished = true;
     final cash = _method == PaymentMethod.cash;
-    Navigator.pop<_Payment>(context, (method: _method, reference: cash ? '' : _reference.text.trim(), cashGiven: cash ? _cash : null));
+    Navigator.pop<_Payment>(context, (
+      method: _split ? _terms.methodOf(_total) : _method,
+      reference: cash || (_split && !_onCredit) ? '' : _reference.text.trim(),
+      cashGiven: cash ? _cash : null,
+      credit: _split ? _terms : _onCredit ? CreditTerms(dueOn: _dueOn) : null,
+    ));
   }
 
   /// Typing at a till: digits, Backspace and Delete on the cash; Enter completes.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (_method != PaymentMethod.cash || event is KeyUpEvent) return KeyEventResult.ignored;
+    // Typing in a field (the customer, the discount) is that field's.
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused != null && (focused.widget is EditableText || focused.findAncestorWidgetOfExactType<EditableText>() != null)) {
+      return KeyEventResult.ignored;
+    }
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
       _done();
@@ -1584,7 +1812,7 @@ class _PayDialogState extends State<_PayDialog> {
   static const _side = 330.0;
 
   String get _itemsNote {
-    final cart = widget.cart;
+    final cart = _cart;
     return '${cart.count} ${cart.count == 1 ? 'item' : 'items'}${cart.discount > 0 ? ' · ${formatNu(cart.discount)} off' : ''}'
         '${cart.withGst ? ' · incl. ${formatNu(cart.gst)} GST' : ''}';
   }
@@ -1603,6 +1831,23 @@ class _PayDialogState extends State<_PayDialog> {
       ),
       IconButton(tooltip: 'Back to the sale', icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(context)),
     ]);
+    final options = _SaleOptions(
+      cart: _cart,
+      discount: widget.discount,
+      percentOff: widget.percentOff(),
+      name: widget.name,
+      phone: widget.phone,
+      member: widget.member(),
+      venueId: widget.venueId,
+      withCustomer: !_askHere,
+      checkPhone: true,
+      onMember: _setMember,
+      onDiscount: (text, percent) {
+        widget.onDiscount(text, percent);
+        setState(() {});
+      },
+      onTyped: () => setState(() {}),
+    );
     final details = AnimatedSize(
       duration: Motion.of(context, Motion.dropdown),
       curve: Motion.ease,
@@ -1610,10 +1855,10 @@ class _PayDialogState extends State<_PayDialog> {
       child: _details(context, wide),
     );
     final complete = PosPrimaryButton(
-      label: _method == PaymentMethod.credit ? 'Complete sale on credit' : 'Complete sale',
+      label: _way == _PayWay.credit ? 'Complete sale on credit' : 'Complete sale',
       icon: Icons.check_circle_rounded,
       height: wide ? 62 : 56,
-      onPressed: _short || _nobodyOwes ? null : _done,
+      onPressed: _notReady ? null : _done,
     );
     return Dialog(
       insetPadding: EdgeInsets.symmetric(horizontal: wide ? 24 : 12, vertical: wide ? 24 : 16),
@@ -1623,7 +1868,9 @@ class _PayDialogState extends State<_PayDialog> {
         onKeyEvent: _onKey,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: wide ? 920 : 500),
-          child: SingleChildScrollView(
+          // On a phone the button stays at the bottom, whatever is open above it.
+          child: _pinned(
+            bottom: wide ? null : Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 16), child: complete),
             child: wide
                 // The till's display down the left (what's to pay and the
                 // ticket), the ways to pay and the cash at the right.
@@ -1645,7 +1892,9 @@ class _PayDialogState extends State<_PayDialog> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               header,
-                              const SizedBox(height: 18),
+                              const SizedBox(height: 14),
+                              options,
+                              const SizedBox(height: 6),
                               const PosEyebrow('HOW THEY PAY'),
                               const SizedBox(height: 10),
                               _methodKeys(columns: 5, height: 82),
@@ -1660,7 +1909,7 @@ class _PayDialogState extends State<_PayDialog> {
                     ]),
                   ])
                 : Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1669,11 +1918,10 @@ class _PayDialogState extends State<_PayDialog> {
                         const SizedBox(height: 6),
                         _due(),
                         const SizedBox(height: 12),
+                        options,
                         _methodKeys(columns: 2, height: 52),
                         const SizedBox(height: 12),
                         details,
-                        const SizedBox(height: 14),
-                        complete,
                       ],
                     ),
                   ),
@@ -1683,10 +1931,18 @@ class _PayDialogState extends State<_PayDialog> {
     );
   }
 
+  /// [child], scrolling when it is too tall, with [bottom] always in view under it.
+  Widget _pinned({required Widget child, Widget? bottom}) => bottom == null
+      ? SingleChildScrollView(child: child)
+      : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Flexible(child: SingleChildScrollView(child: child)),
+          bottom,
+        ]);
+
   /// At a computer, on the till's display: what's to pay, big, and the
   /// ticket under it (the first lines, then how many more).
   Widget _summary(BuildContext context) {
-    final cart = widget.cart;
+    final cart = _cart;
     final strong = PosDisplay.strong(context);
     final soft = PosDisplay.soft(context);
     final rule = Container(height: 1, color: PosDisplay.rule(context));
@@ -1744,7 +2000,7 @@ class _PayDialogState extends State<_PayDialog> {
         rule,
         const SizedBox(height: 10),
         money('Subtotal', formatNu(cart.subtotal)),
-        if (cart.discount > 0) money('Discount', '− ${formatNu(cart.discount)}'),
+        if (cart.discount > 0) money(cart.discountLabel, '− ${formatNu(cart.discount)}'),
         if (cart.withGst) money('GST ${cart.gstRate}%', formatNu(cart.gst)),
       ],
     ]);
@@ -1780,8 +2036,8 @@ class _PayDialogState extends State<_PayDialog> {
         const gap = 10.0;
         final width = (c.maxWidth - (columns - 1) * gap) / columns;
         return Wrap(spacing: gap, runSpacing: gap, children: [
-          for (final m in _methods)
-            _MethodTile(method: m, width: width, height: height, selected: _method == m, onTap: () => setState(() => _method = m)),
+          for (final w in _PayWay.values)
+            _MethodTile(way: w, width: width, height: height, selected: _way == w, onTap: () => _choose(w)),
         ]);
       });
 
@@ -1880,7 +2136,7 @@ class _PayDialogState extends State<_PayDialog> {
       maxLength: 100,
       decoration: InputDecoration(
         labelText: switch (_method) {
-          PaymentMethod.mbob => 'Journal number',
+          PaymentMethod.bank => 'Journal number',
           PaymentMethod.credit => 'Note (optional)',
           _ => 'Reference',
         },
@@ -1895,10 +2151,19 @@ class _PayDialogState extends State<_PayDialog> {
     if (_method == PaymentMethod.credit) {
       final tone = _nobodyOwes ? brand.danger : brand.warning;
       return Column(
-        key: const ValueKey('credit'),
+        key: ValueKey(_way),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
+          if (_split)
+            SplitPaymentFields(
+              total: _total,
+              bankQr: (part) => PayQrPanel(venueId: widget.venueId, amount: part, size: wide ? 170 : 150),
+              restText: (rest) =>
+                  '${_customer ?? 'The customer'} pays ${formatNu(rest)} later. It shows as owed in Receipts until it is marked paid.',
+              onChanged: (terms) => setState(() => _terms = terms),
+            ),
+          if (_split && _nobodyOwes) const SizedBox(height: 14),
+          if (!_split || _nobodyOwes) Container(
             padding: const EdgeInsets.fromLTRB(10, 10, 16, 10),
             decoration: BoxDecoration(
               color: tone.withValues(alpha: brand.isLight ? 0.08 : 0.12),
@@ -1916,15 +2181,34 @@ class _PayDialogState extends State<_PayDialog> {
               Expanded(
                 child: Text(
                   _nobodyOwes
-                      ? 'Add the customer on the ticket first: a sale on credit needs who owes it.'
-                      : '${widget.customer} pays ${formatNu(_total)} later. It shows as owed in Receipts until it is marked paid.',
+                      ? 'Choose the member or type a name: a sale on credit needs who owes it.'
+                      : '$_customer pays ${formatNu(_total)} later. It shows as owed in Receipts until it is marked paid.',
                   style: TextStyle(fontWeight: FontWeight.w600, color: brand.readable(tone)),
                 ),
               ),
             ]),
           ),
-          const SizedBox(height: 14),
-          reference,
+          if (_askHere) ...[
+            const SizedBox(height: 14),
+            widget.member() != null
+                ? _ChosenMember(member: widget.member()!, onRemove: () => _setMember(null))
+                : _CustomerFields(
+                    venueId: widget.venueId,
+                    name: widget.name,
+                    phone: widget.phone,
+                    enabled: true,
+                    needed: true,
+                    checkPhone: true,
+                    onMember: _setMember,
+                    onTyped: () => setState(() {}),
+                    onDone: () => FocusScope.of(context).unfocus(),
+                  ),
+          ],
+          if (!_split) ...[
+            const SizedBox(height: 14),
+            CreditDueField(value: _dueOn, onChanged: (d) => setState(() => _dueOn = d)),
+          ],
+          if (_onCredit) ...[const SizedBox(height: 14), reference],
         ],
       );
     }
@@ -1943,13 +2227,13 @@ class _PayDialogState extends State<_PayDialog> {
 /// A way to pay, as a big key: plain, outlined in the theme's colour when
 /// chosen; icon and name side by side when the key is short.
 class _MethodTile extends StatelessWidget {
-  final PaymentMethod method;
+  final _PayWay way;
   final double width;
   final double height;
   final bool selected;
   final VoidCallback onTap;
 
-  const _MethodTile({required this.method, required this.width, required this.height, required this.selected, required this.onTap});
+  const _MethodTile({required this.way, required this.width, required this.height, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -1966,11 +2250,11 @@ class _MethodTile extends StatelessWidget {
         color: selected ? null : ink.tint,
         borderRadius: BorderRadius.circular(short ? 9 : 12),
       ),
-      child: Icon(methodIcon(method), size: short ? 17 : 21, color: selected ? Colors.white : brand.muted),
+      child: Icon(way.icon, size: short ? 17 : 21, color: selected ? Colors.white : brand.muted),
     );
     final label = FittedBox(
       fit: BoxFit.scaleDown,
-      child: Text(method.label,
+      child: Text(way.label,
           maxLines: 1, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: selected ? brand.accentText : ink.heading)),
     );
     return SizedBox(

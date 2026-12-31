@@ -1,7 +1,10 @@
+import '../utils/bhutan_time.dart';
+import '../utils/formatters.dart';
+
 /// payments.method: how money reached the venue. [credit] is paid later:
-/// owed until it is marked paid (a package or a counter sale only).
+/// owed until it is marked paid (a package or a counter sale only). mBoB is
+/// a bank transfer: payments recorded as 'mbob' before read as [bank].
 enum PaymentMethod {
-  mbob('mbob', 'mBoB'),
   cash('cash', 'Cash'),
   bank('bank', 'Bank transfer'),
   other('other', 'Other'),
@@ -13,10 +16,11 @@ enum PaymentMethod {
 
   /// How money can actually arrive: everything but [credit] (expenses,
   /// Health Pro's own income, paying a credit off).
-  static const received = [mbob, cash, bank, other];
+  static const received = [cash, bank, other];
 
-  static PaymentMethod from(String value) =>
-      PaymentMethod.values.firstWhere((m) => m.value == value, orElse: () => PaymentMethod.other);
+  static PaymentMethod from(String value) => value == 'mbob'
+      ? PaymentMethod.bank
+      : PaymentMethod.values.firstWhere((m) => m.value == value, orElse: () => PaymentMethod.other);
 }
 
 /// One payment at a venue, in any module: a gym fee today. Written only by
@@ -43,6 +47,9 @@ class Payment {
   final DateTime? creditPaidAt;
   final PaymentMethod? creditPaidMethod;
 
+  /// A payment on credit: the day it is to be paid by (null on older ones).
+  final DateTime? dueOn;
+
   const Payment({
     required this.id,
     required this.venueId,
@@ -58,12 +65,21 @@ class Payment {
     this.payerName,
     this.creditPaidAt,
     this.creditPaidMethod,
+    this.dueOn,
   });
 
   bool get isCompleted => status == 'completed';
 
   /// On credit and not paid yet (a voided one is owed no more).
   bool get isOwed => method == PaymentMethod.credit && isCompleted && creditPaidAt == null;
+
+  /// How it was paid, in a list: 'Cash', 'Credit · paid'; while owed,
+  /// 'Credit · due 15 Jan' (creditDueText).
+  String get methodText => method != PaymentMethod.credit
+      ? method.label
+      : isOwed
+          ? 'Credit · ${creditDueText(dueOn)}'
+          : 'Credit · paid';
 
   factory Payment.fromJson(Map<String, dynamic> json) => Payment(
         id: json['id'] as String,
@@ -82,5 +98,14 @@ class Payment {
         payerName: (json['payer'] as Map<String, dynamic>?)?['full_name'] as String? ?? json['payer_name'] as String?,
         creditPaidAt: json['credit_paid_at'] == null ? null : DateTime.parse(json['credit_paid_at'] as String),
         creditPaidMethod: json['credit_paid_method'] == null ? null : PaymentMethod.from(json['credit_paid_method'] as String),
+        dueOn: json['due_on'] == null ? null : BhutanTime.parseDate(json['due_on'] as String),
       );
 }
+
+/// Where an unpaid credit due on [dueOn] stands: 'due 15 Jan', 'overdue
+/// 15 Jan' once the day has passed, 'owed' without a date.
+String creditDueText(DateTime? dueOn) => dueOn == null
+    ? 'owed'
+    : dueOn.isBefore(BhutanTime.today())
+        ? 'overdue ${formatShortDate(dueOn)}'
+        : 'due ${formatShortDate(dueOn)}';

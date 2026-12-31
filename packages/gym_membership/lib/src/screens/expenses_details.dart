@@ -5,7 +5,6 @@ part of 'expenses_screen.dart';
 
 IconData _methodIcon(PaymentMethod m) => switch (m) {
       PaymentMethod.cash => Icons.payments_outlined,
-      PaymentMethod.mbob => Icons.qr_code_2_rounded,
       PaymentMethod.bank => Icons.account_balance_outlined,
       PaymentMethod.other => Icons.more_horiz_rounded,
       PaymentMethod.credit => Icons.schedule_rounded,
@@ -103,47 +102,76 @@ class _ExpensesDetails extends StatelessWidget {
   final List<GymExpense> expenses;
   final void Function(GymExpense) onOpen;
 
-  const _ExpensesDetails({required this.month, required this.expenses, required this.onOpen});
+  /// Opens Payables, when some of it is still owed.
+  final VoidCallback onPayables;
+
+  const _ExpensesDetails({required this.month, required this.expenses, required this.onOpen, required this.onPayables});
 
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
     final total = month.expenses;
-    final categories = _totalsBy(expenses, (e) => e.category, (e) => e.amount);
-    final methods = _totalsBy(expenses, (e) => e.method, (e) => e.amount);
-    final largest = expenses.isEmpty ? null : expenses.reduce((a, b) => b.amount > a.amount ? b : a);
+    // Assets whose cost is spread as depreciation aren't in the total; depreciation is, but no money paid it.
+    final counted = [for (final e in expenses) if (!e.spread) e];
+    final spread = expenses.where((e) => e.spread).fold(0, (sum, e) => sum + e.amount);
+    final categories = _totalsBy(counted, (e) => e.category, (e) => e.amount);
+    final money = [for (final e in expenses) if (e.isMoney) e];
+    final paid = money.fold(0, (sum, e) => sum + e.amount);
+    final methods = _totalsBy(money, (e) => e.method, (e) => e.amount);
+    int of(ExpenseKind kind) => counted.where((e) => e.category.kind == kind).fold(0, (sum, e) => sum + e.amount);
+    final owed = expenses.where((e) => e.isOwed).fold(0, (sum, e) => sum + e.amount);
     final latest = [...expenses]..sort((a, b) => b.spentOn.compareTo(a.spentOn));
     return DetailsDialog(
       icon: Icons.receipt_long_outlined,
       color: brand.danger,
       title: 'Expenses',
       subtitle: formatMonth(month.month),
+      actions: owed == 0
+          ? null
+          : [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  onPayables();
+                },
+                child: const Text('Open Payables'),
+              ),
+              FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+            ],
       children: [
         DetailFacts([
           (formatNu(total), 'In all'),
-          ('${expenses.length}', expenses.length == 1 ? 'Expense' : 'Expenses'),
-          (largest == null ? '–' : formatNu(largest.amount), largest == null ? 'Largest' : 'Largest: ${largest.category.label}'),
+          for (final kind in ExpenseKind.values) (formatNu(of(kind)), kind.short),
         ]),
+        if (owed > 0) DetailNote(icon: Icons.schedule_rounded, text: '${formatNu(owed)} of it was bought on credit and is still to be paid.'),
+        if (spread > 0)
+          DetailNote(
+              icon: Icons.trending_down_rounded,
+              text: '${formatNu(spread)} of assets bought is not in the total: it is counted month by month as depreciation.'),
         if (expenses.isEmpty)
           DetailEmpty('Nothing spent in ${formatMonth(month.month)}.')
         else ...[
-          const DetailHeading('What it went on'),
-          for (final (category, amount, count) in categories)
-            DetailShare(
-                icon: _iconOf(category),
-                label: category.label,
-                note: _plural(count, 'expense'),
-                value: formatNu(amount),
-                share: DetailShare.of(amount, total),
-                color: brand.danger),
-          const DetailHeading('How it was paid'),
+          for (final kind in ExpenseKind.values)
+            if (of(kind) > 0) ...[
+              DetailHeading(kind.label, trailing: formatNu(of(kind))),
+              for (final (category, amount, count) in categories)
+                if (category.kind == kind)
+                  DetailShare(
+                      icon: _iconOf(category),
+                      label: category.label,
+                      note: category == ExpenseCategory.depreciation ? 'What the assets lost in value' : _plural(count, 'expense'),
+                      value: formatNu(amount),
+                      share: DetailShare.of(amount, total),
+                      color: brand.danger),
+            ],
+          if (methods.isNotEmpty) const DetailHeading('How it was paid'),
           for (final (method, amount, count) in methods)
             DetailShare(
                 icon: _methodIcon(method),
                 label: method.label,
                 note: _plural(count, 'expense'),
                 value: formatNu(amount),
-                share: DetailShare.of(amount, total),
+                share: DetailShare.of(amount, paid),
                 color: brand.danger),
           const DetailHeading('Every expense', trailing: 'Tap one to open it'),
           DetailRows([
@@ -213,8 +241,12 @@ class _ProfitDetails extends StatelessWidget {
         DetailBox([
           DetailLine('Payments in', _signedNu(month.income), bold: true),
           for (final (source, amount, count) in sources) DetailLine(source, _signedNu(amount), note: _plural(count, 'payment'), indent: true),
-          DetailLine('Expenses', _signedNu(-month.expenses), bold: true),
-          for (final (category, amount) in spent) DetailLine(category.label, _signedNu(-amount), indent: true),
+          for (final kind in ExpenseKind.values) ...[
+            DetailLine(kind.label, _signedNu(-spentOfKind(spent, kind).$2), bold: true),
+            for (final (category, amount) in spentOfKind(spent, kind).$1) DetailLine(category.label, _signedNu(-amount), indent: true),
+            if (kind == ExpenseKind.direct)
+              DetailLine('Left after direct expenses', _signedNu(month.income - spentOfKind(spent, kind).$2), note: 'Gross profit', bold: true),
+          ],
           const Divider(height: 14),
           DetailLine(loss ? 'Loss' : 'Profit', _signedNu(profit), bold: true, total: true, color: brand.readable(color)),
         ]),
@@ -257,7 +289,7 @@ class _PaymentLine extends StatelessWidget {
       p.method.label,
       if (p.method == PaymentMethod.credit)
         p.creditPaidAt == null
-            ? 'Still owed'
+            ? (p.isOwed ? 'Still owed${p.dueOn == null ? '' : ', ${creditDueText(p.dueOn)}'}' : 'On credit')
             : 'Paid ${formatShortDate(BhutanTime.toBhutan(p.creditPaidAt!))}'
                 '${p.creditPaidMethod == null ? '' : ' by ${p.creditPaidMethod!.label}'}',
       if (reference.isNotEmpty) 'Ref. $reference',

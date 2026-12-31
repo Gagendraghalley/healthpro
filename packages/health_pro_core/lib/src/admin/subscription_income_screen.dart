@@ -855,7 +855,7 @@ class _RecordSubscriptionPaymentDialogState extends ConsumerState<RecordSubscrip
       (widget.organisationId == null || widget.organisationId!.isEmpty ? null : widget.organisationId);
   late String? _plan = widget.invoice?.planId;
   late PlanPeriod _period = widget.invoice?.period ?? PlanPeriod.month;
-  PaymentMethod _method = PaymentMethod.mbob;
+  PaymentMethod _method = PaymentMethod.bank;
   late DateTime _paidOn = BhutanTime.today();
   late DateTime _start = widget.invoice?.periodStart ?? _startFor(_org, _paidOn);
 
@@ -1051,7 +1051,7 @@ class _RecordSubscriptionPaymentDialogState extends ConsumerState<RecordSubscrip
                 TextFormField(
                   controller: _reference,
                   maxLength: 60,
-                  decoration: const InputDecoration(labelText: 'Reference', hintText: 'e.g. the mBoB or bank transaction number'),
+                  decoration: const InputDecoration(labelText: 'Reference', hintText: 'e.g. the bank transaction number'),
                 ),
                 TextFormField(
                   controller: _note,

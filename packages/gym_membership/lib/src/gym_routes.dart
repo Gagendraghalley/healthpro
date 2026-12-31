@@ -32,6 +32,10 @@ abstract final class GymRoutes {
   static const memberRegistered = '/gyms/:id/manage/members/:memberId/registered';
   static const plans = '/gyms/:id/manage/plans';
   static const income = '/gyms/:id/manage/income';
+
+  /// What each client owes, and each client's own report (who sees income).
+  static const receivables = '/gyms/:id/manage/receivables';
+  static const payables = '/gyms/:id/manage/payables';
   static const reports = '/gyms/:id/manage/reports';
 
   /// Ask AI: questions in their own words, answered with the gym's reports.
@@ -43,6 +47,15 @@ abstract final class GymRoutes {
   /// The gym's QR code, to put up at the desk or entrance: scanned, it opens
   /// the gym's page, where people with Health Pro ask to join.
   static const gymQr = '/gyms/:id/manage/qr';
+
+  /// Anyone reports a problem there, with no account: what the report QR
+  /// code on the wall opens.
+  static const reportProblem = '/gyms/:id/report';
+
+  /// The problems reported, and the QR code to print (the owner, or who
+  /// they allow).
+  static const problems = '/gyms/:id/manage/problems';
+  static const problemQr = '/gyms/:id/manage/problems/qr';
 
   /// Online payments (a journal number) for the desk to check and confirm.
   static const payments = '/gyms/:id/manage/payments';
@@ -122,6 +135,9 @@ abstract final class GymRoutes {
       ).toString();
   static String requestsFor(String id, {String? open}) => withOpen('/gyms/$id/manage/requests', open);
   static String gymQrFor(String id) => '/gyms/$id/manage/qr';
+  static String reportProblemFor(String id) => '/gyms/$id/report';
+  static String problemsFor(String id, {String? open}) => withOpen('/gyms/$id/manage/problems', open);
+  static String problemQrFor(String id) => '/gyms/$id/manage/problems/qr';
   static String paymentsFor(String id, {String? open}) => withOpen('/gyms/$id/manage/payments', open);
   static String settingsFor(String id) => '/gyms/$id/manage/settings';
   static String payFor(String id) => '/gyms/my/$id/pay';
@@ -143,6 +159,8 @@ abstract final class GymRoutes {
   /// Packages, with the form for a new one open.
   static String newPlanFor(String id) => '/gyms/$id/manage/plans?new=1';
   static String incomeFor(String id) => '/gyms/$id/manage/income';
+  static String receivablesFor(String id) => '/gyms/$id/manage/receivables';
+  static String payablesFor(String id) => '/gyms/$id/manage/payables';
   static String reportsFor(String id) => '/gyms/$id/manage/reports';
   static String askFor(String id) => '/gyms/$id/manage/ask';
 

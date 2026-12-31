@@ -57,10 +57,13 @@ class MoneyField extends StatelessWidget {
 class MethodBadge extends StatelessWidget {
   final PaymentMethod method;
 
-  /// A sale on credit not paid yet: 'Credit · owed', in red.
+  /// A sale on credit not paid yet: in red.
   final bool owed;
 
-  const MethodBadge(this.method, {super.key, this.owed = false});
+  /// What it says; the method's name without it ('Credit · due 15 Jan').
+  final String? text;
+
+  const MethodBadge(this.method, {super.key, this.owed = false, this.text});
 
   /// Plain: grey, like the rest of a sales row; red while owed.
   @override
@@ -72,7 +75,10 @@ class MethodBadge extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(methodIcon(method), size: 13, color: color),
         const SizedBox(width: 4),
-        Text(owed ? 'Credit · owed' : method.label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
+        Flexible(
+          child: Text(text ?? method.label,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
+        ),
       ]),
     );
   }
@@ -794,7 +800,7 @@ class _SaleDialog extends ConsumerWidget {
 
   Future<void> _markPaid(BuildContext context, WidgetRef ref) async {
     final paid = await showSettleCreditDialog(context,
-        paymentId: sale.paymentId!, amount: sale.total, who: sale.customerName, counter: true);
+        paymentId: sale.paymentId!, amount: sale.creditAmount, who: sale.customerName, counter: true);
     if (!paid || !context.mounted) return;
     refreshSales(ref, sale.venueId);
     Navigator.pop(context, false);
@@ -814,7 +820,7 @@ class _SaleDialog extends ConsumerWidget {
       if (venue?.address?.trim().isNotEmpty ?? false) venue!.address!.trim(),
       if (venue?.phone?.trim().isNotEmpty ?? false) formatPhone(venue!.phone!),
     ].join(' · ');
-    final given = sale.method == PaymentMethod.cash && !sale.isVoided ? cashGiven : null;
+    final given = sale.method == PaymentMethod.cash && !sale.isSplit && !sale.isVoided ? cashGiven : null;
     const figures = [FontFeature.tabularFigures()];
     final recorded = title == 'Sale recorded';
     return Dialog(
@@ -1006,21 +1012,22 @@ class SaleReceipt extends StatelessWidget {
             ),
           const DashedLine(height: 18),
           for (final (name, value) in sale.sums)
-            name == 'Discount' ? pair(name, '− ${formatNu(sale.discount)}', color: brand.success) : pair(name, value),
+            name == sale.discountLabel ? pair(name, '− ${formatNu(sale.discount)}', color: brand.success) : pair(name, value),
           doubleRule(),
           pair('TOTAL', formatNu(sale.total), strong: true),
           doubleRule(),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(children: [
-              Expanded(child: Text(sale.onCredit ? 'On credit' : 'Paid by', style: label)),
+              Expanded(child: Text(sale.isSplit ? 'Split payment' : sale.onCredit ? 'On credit' : 'Paid by', style: label)),
               const SizedBox(width: 8),
-              MethodBadge(sale.method, owed: sale.isOwed),
+              MethodBadge(sale.method, owed: sale.isOwed, text: sale.methodText),
             ]),
           ),
+          for (final (name, value) in sale.paidLines) pair(name, value),
           if (sale.reference != null) pair(sale.onCredit ? 'Note' : 'Reference', sale.reference!),
           if (sale.creditPaidLine != null) pair('Credit paid', sale.creditPaidLine!, color: brand.success),
-          if (sale.isOwed) pair('To pay', formatNu(sale.total), color: brand.danger),
+          if (sale.isOwed) pair('To pay', sale.toPayLine, color: brand.danger),
           if (given != null && given >= sale.total) ...[
             pair('Cash received', formatNu(given)),
             pair('Change', formatNu(given - sale.total), color: brand.success),
@@ -1409,7 +1416,7 @@ class _CustomerBill extends StatelessWidget {
           const DashedLine(),
           if (cart.discount > 0 || cart.withGst) ...[
             money('Subtotal', formatNu(cart.subtotal)),
-            if (cart.discount > 0) money('Discount', '− ${formatNu(cart.discount)}', color: brand.success),
+            if (cart.discount > 0) money(cart.discountLabel, '− ${formatNu(cart.discount)}', color: brand.success),
             if (cart.withGst) money('GST ${cart.gstRate}%', formatNu(cart.gst)),
           ],
           money('TO PAY', formatNu(cart.total), strong: true),
@@ -1461,7 +1468,6 @@ class _CustomerBill extends StatelessWidget {
 /// How a payment method shows at the counter.
 IconData methodIcon(PaymentMethod m) => switch (m) {
       PaymentMethod.cash => Icons.payments_rounded,
-      PaymentMethod.mbob => Icons.qr_code_2_rounded,
       PaymentMethod.bank => Icons.account_balance_rounded,
       PaymentMethod.other => Icons.more_horiz_rounded,
       PaymentMethod.credit => Icons.schedule_rounded,
@@ -1689,7 +1695,7 @@ abstract final class _SaleColumns {
   static const time = 96.0;
   static const moment = 136.0;
   static const seller = 110.0;
-  static const method = 124.0;
+  static const method = 160.0;
   static const total = 104.0;
   static const chevron = 28.0;
 }
@@ -1725,7 +1731,7 @@ class SaleRow extends StatelessWidget {
         textAlign: TextAlign.right,
         maxLines: 1,
         style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: voided ? brand.muted : ink.heading, decoration: struck, fontFeatures: figures));
-    final how = voided ? StatusChip(label: 'Voided', color: brand.danger) : MethodBadge(sale.method, owed: sale.isOwed);
+    final how = voided ? StatusChip(label: 'Voided', color: brand.danger) : MethodBadge(sale.method, owed: sale.isOwed, text: sale.methodText);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),

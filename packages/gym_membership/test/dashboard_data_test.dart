@@ -146,7 +146,7 @@ void main() {
     expect(activity.first.kind, GymActivityKind.checkIn);
     expect(activity.first.text, 'ana checked in');
     final renewed = activity.firstWhere((a) => a.kind == GymActivityKind.renewed);
-    expect(renewed.text, 'ana renewed Monthly · Nu. 1,500 by mBoB');
+    expect(renewed.text, 'ana renewed Monthly · Nu. 1,500 by Bank transfer');
     expect(activity.where((a) => a.kind == GymActivityKind.joined).single.text, 'ana started Monthly');
     expect(recentActivity(subs: [first, renewal], checkIns: const [], limit: 2), hasLength(2));
   });

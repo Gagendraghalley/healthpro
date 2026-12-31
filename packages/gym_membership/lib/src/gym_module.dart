@@ -22,7 +22,10 @@ import 'screens/member_registered_screen.dart';
 import 'screens/members_screens.dart';
 import 'screens/my_gyms_screen.dart';
 import 'screens/payment_screens.dart';
+import 'screens/problem_report_screens.dart';
 import 'screens/public_screens.dart';
+import 'data/receivables.dart' show CreditSide;
+import 'screens/receivables_screen.dart';
 import 'screens/reports_screen.dart';
 import 'screens/staff_screens.dart';
 import 'screens/trainer_members_screen.dart';
@@ -64,7 +67,7 @@ class GymModule extends HealthProModule {
   List<String> get basePaths => const [GymRoutes.gyms, GymRoutes.trainers];
 
   @override
-  List<String> get publicPaths => const [GymRoutes.gyms, GymRoutes.gym, GymRoutes.trainer];
+  List<String> get publicPaths => const [GymRoutes.gyms, GymRoutes.gym, GymRoutes.trainer, GymRoutes.reportProblem];
 
   @override
   List<VenueKind> get venueKinds => const [
@@ -134,11 +137,18 @@ class GymModule extends HealthProModule {
               openNew: s.uri.queryParameters['new'] == '1',
               openId: s.uri.queryParameters[openParam]),
         ),
+        GoRoute(path: GymRoutes.receivables, builder: (_, s) => ReceivablesScreen(venueId: s.pathParameters['id']!)),
+        GoRoute(
+            path: GymRoutes.payables,
+            builder: (_, s) => ReceivablesScreen(key: const ValueKey('payables'), venueId: s.pathParameters['id']!, side: CreditSide.payable)),
         GoRoute(path: GymRoutes.income, builder: (_, s) => IncomeScreen(venueId: s.pathParameters['id']!)),
         GoRoute(path: GymRoutes.reports, builder: (_, s) => ReportsScreen(venueId: s.pathParameters['id']!)),
         GoRoute(path: GymRoutes.ask, builder: (_, s) => AskScreen(venueId: s.pathParameters['id']!)),
         GoRoute(path: GymRoutes.requests, builder: (_, s) => JoinRequestsScreen(venueId: s.pathParameters['id']!, openId: s.uri.queryParameters[openParam])),
         GoRoute(path: GymRoutes.gymQr, builder: (_, s) => GymQrScreen(venueId: s.pathParameters['id']!)),
+        GoRoute(path: GymRoutes.reportProblem, builder: (_, s) => ReportProblemScreen(venueId: s.pathParameters['id']!)),
+        GoRoute(path: GymRoutes.problems, builder: (_, s) => ProblemReportsScreen(venueId: s.pathParameters['id']!, openId: s.uri.queryParameters[openParam])),
+        GoRoute(path: GymRoutes.problemQr, builder: (_, s) => ProblemQrScreen(venueId: s.pathParameters['id']!)),
         GoRoute(path: GymRoutes.payments, builder: (_, s) => PaymentsToConfirmScreen(venueId: s.pathParameters['id']!, openId: s.uri.queryParameters[openParam])),
         GoRoute(path: GymRoutes.addTrainer, builder: (_, s) => AddTrainerScreen(venueId: s.pathParameters['id']!)),
         GoRoute(path: GymRoutes.gymTrainers, builder: (_, s) => GymTrainersScreen(venueId: s.pathParameters['id']!, openId: s.uri.queryParameters[openParam])),
@@ -279,6 +289,13 @@ class GymModule extends HealthProModule {
             subtitle: 'Walk-ins and free trials to follow up and sign up',
             icon: Icons.contact_phone_rounded,
             route: GymRoutes.enquiriesFor(venue.id),
+          ),
+        if (access.can(GymPermission.problems))
+          ModuleMenuItem(
+            title: 'Problem reports',
+            subtitle: 'What people report by scanning the QR code on your wall',
+            icon: Icons.report_outlined,
+            route: GymRoutes.problemsFor(venue.id),
           ),
         if (access.can(GymPermission.activity))
           ModuleMenuItem(

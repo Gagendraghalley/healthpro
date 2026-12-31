@@ -31,6 +31,8 @@ export 'src/notifications/notifications_screen.dart' show NotificationBell;
 export 'src/org_plans/organisation_billing.dart';
 export 'src/org_plans/organisation_plans.dart';
 export 'src/org_plans/subscription_income.dart';
+export 'src/payments/credit_report_settings.dart';
+export 'src/payments/credit_terms.dart';
 export 'src/payments/payment.dart';
 export 'src/people/person_qr.dart';
 export 'src/payments/payment_repository.dart';

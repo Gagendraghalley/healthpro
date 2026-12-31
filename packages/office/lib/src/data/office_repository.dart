@@ -29,7 +29,7 @@ class OfficeRepository {
 
   Future<void> deleteBankAccount(String accountId) => _client.rpc('office_delete_bank_account', params: {'account_id': accountId});
 
-  /// mBoB and bank lines in no account yet, newest first.
+  /// Bank lines in no account yet, newest first.
   Future<List<BankLine>> unfiledLines(String venueId) async {
     final rows = await _client.rpc('office_unfiled_bank_lines', params: {'venue_id': venueId}) as List? ?? const [];
     return [for (final r in rows) BankLine.fromJson(_map(r))];
@@ -66,14 +66,33 @@ class OfficeRepository {
   }
 
   Future<String> saveAsset(String venueId, Map<String, dynamic> details, {String? assetId}) async =>
-      await _client.rpc('office_save_asset', params: {'venue_id': venueId, 'asset_id': assetId, 'details': details}) as String;
+      await _client.rpc('office_save_asset_rated', params: {'venue_id': venueId, 'asset_id': assetId, 'details': details}) as String;
 
   Future<void> deleteAsset(String assetId) => _client.rpc('office_delete_asset', params: {'asset_id': assetId});
 
   /// kind, happened_on, quantity, amount, done_by, note, working,
   /// next_service_on, record_expense, method.
   Future<String> recordAssetEvent(String assetId, Map<String, dynamic> details) async =>
-      await _client.rpc('office_record_asset_event', params: {'asset_id': assetId, 'details': details}) as String;
+      await _client.rpc('office_record_asset_event_rated', params: {'asset_id': assetId, 'details': details}) as String;
+
+  /// The members of [venueId]'s organisation (every branch), by name; none
+  /// for someone who may not see members.
+  Future<List<OfficePerson>> members(String venueId) async {
+    final branches = await _client.rpc('organisation_branches', params: {'venue': venueId}) as List? ?? [venueId];
+    const page = 1000;
+    final people = <OfficePerson>[];
+    for (var from = 0;; from += page) {
+      final rows = await _client
+          .from('gym_members')
+          .select('id, full_name, phone')
+          .inFilter('venue_id', branches)
+          .order('full_name')
+          .order('id')
+          .range(from, from + page - 1);
+      people.addAll(rows.map(OfficePerson.member));
+      if (rows.length < page) return people;
+    }
+  }
 
   // ---- Staff, attendance and payroll ----
 
@@ -178,6 +197,22 @@ final assetEventsProvider = FutureProvider.autoDispose
 
 final employeesProvider =
     FutureProvider.autoDispose.family<List<Employee>, String>((ref, orgId) => ref.watch(officeRepositoryProvider).employees(orgId));
+
+final officeMembersProvider =
+    FutureProvider.autoDispose.family<List<OfficePerson>, String>((ref, venueId) => ref.watch(officeRepositoryProvider).members(venueId));
+
+/// Who can report something: the staff working now, then the members. Each
+/// only as far as the person looking may see them (Row Level Security).
+final officePeopleProvider =
+    FutureProvider.autoDispose.family<List<OfficePerson>, ({String orgId, String venueId})>((ref, q) async {
+  final (staff, members) = await (ref.watch(employeesProvider(q.orgId).future), ref.watch(officeMembersProvider(q.venueId).future)).wait;
+  final today = BhutanTime.today();
+  return [
+    for (final e in staff)
+      if (e.leftOn == null || !e.leftOn!.isBefore(today)) OfficePerson.staff(e),
+    ...members,
+  ];
+});
 
 final employeePayProvider = FutureProvider.autoDispose
     .family<Map<String, EmployeePay>, String>((ref, orgId) => ref.watch(officeRepositoryProvider).employeePay(orgId));

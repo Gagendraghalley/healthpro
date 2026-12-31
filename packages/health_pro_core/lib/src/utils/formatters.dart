@@ -75,3 +75,9 @@ String firstName(String fullName, {String fallback = 'there'}) {
   final first = fullName.trim().split(RegExp(r'\s+')).first;
   return first.isEmpty ? fallback : first;
 }
+
+/// '10' or '12.5': a percentage without its sign, no needless zeros.
+String percentNumber(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(2).replaceFirst(RegExp(r'0$'), '');
+
+/// '12.5%'.
+String percentText(double v) => '${percentNumber(v)}%';

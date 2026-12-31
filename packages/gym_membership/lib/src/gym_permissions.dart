@@ -41,4 +41,9 @@ abstract final class GymPermission {
   /// cancelled what (20261118000006_gym_audit_log.sql). Enquiries are
   /// [register]'s.
   static const activity = 'gym.activity';
+
+  /// The problems people report by scanning the QR code on the wall. The
+  /// owner's alone by default: a report may be about the staff
+  /// (20261231000008_problem_reports.sql).
+  static const problems = 'gym.problems';
 }

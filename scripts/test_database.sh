@@ -34,7 +34,9 @@
 # sales_gst_test.sql, and the Office module (bank book, assets, staff attendance and payroll) through office_test.sql, and
 # every bit of money out in Expenses (bank charges, assets bought, what payslips withhold, the Health Pro plan) through
 # expenses_all_test.sql, and how an organisation keeps its payments book (memberships and counter sales together, or
-# each on its own; the owner chooses) through income_book_test.sql.
+# each on its own; the owner chooses) through income_book_test.sql, and the problems anyone reports from the QR code on
+# the wall (only the owner reads them) through problem_reports_test.sql, and what assets lose in value each month
+# through depreciation_test.sql.
 # Needs PostgreSQL 14+ installed (brew install postgresql). Touches nothing else.
 #
 #   scripts/test_database.sh
@@ -96,5 +98,8 @@ db -f tests/database/sales_gst_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" 
 db -f tests/database/office_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/expenses_all_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 db -f tests/database/income_book_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/problem_reports_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/depreciation_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
+db -f tests/database/payables_test.sql 2>&1 | grep -E "ok  |FAIL|ERROR|PASSED" | sed 's/^.*NOTICE:  //'
 echo "Applying supabase/seed.sql (local test data)"
 db -f supabase/seed.sql

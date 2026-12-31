@@ -98,6 +98,33 @@ class AmountField extends StatelessWidget {
 /// [controller]'s whole number (0 when empty).
 int amountOf(TextEditingController controller) => int.tryParse(controller.text.trim()) ?? 0;
 
+/// A depreciation rate, % a year: more than 0, up to 100, two decimals; empty for none.
+class RateField extends StatelessWidget {
+  final TextEditingController controller;
+  final ValueChanged<String>? onChanged;
+  final String? helper;
+  final bool enabled;
+
+  const RateField({super.key, required this.controller, this.onChanged, this.helper, this.enabled = true});
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+        controller: controller,
+        enabled: enabled,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d{0,3}(\.\d{0,2})?'))],
+        onChanged: onChanged,
+        decoration: InputDecoration(labelText: 'Depreciation a year', suffixText: '%', hintText: '10', helperText: helper, helperMaxLines: 3),
+        validator: (v) => (v ?? '').trim().isEmpty || rateOf(controller) != null ? null : 'More than 0, up to 100',
+      );
+}
+
+/// [controller]'s rate; null when empty or not one.
+double? rateOf(TextEditingController controller) {
+  final v = double.tryParse(controller.text.trim());
+  return v == null || v <= 0 || v > 100 ? null : v;
+}
+
 /// A month with the months before and after: '‹ December 2026 ›'. No month
 /// after [last] (this one, when not given).
 class MonthStepper extends StatelessWidget {
@@ -129,7 +156,7 @@ class MonthStepper extends StatelessWidget {
   }
 }
 
-/// How it was paid: cash, mBoB, bank transfer, other.
+/// How it was paid: cash, bank transfer, other.
 class MethodChips extends StatelessWidget {
   final PaymentMethod value;
   final ValueChanged<PaymentMethod> onChanged;

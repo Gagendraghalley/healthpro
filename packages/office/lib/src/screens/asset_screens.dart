@@ -310,11 +310,12 @@ class _AssetsState extends ConsumerState<_Assets> {
 
   Spreadsheet _sheet(List<Asset> assets) => Spreadsheet(
         sheetName: 'Assets',
-        headings: const ['Asset', 'Category', 'Branch', 'Tag', 'Serial number', 'Quantity', 'Cost of one', 'Cost', 'Bought on', 'Supplier',
+        headings: const ['Asset', 'Category', 'Branch', 'Tag', 'Serial number', 'Quantity', 'Cost of one', 'Cost', 'Depreciation % a year', 'Worth now', 'Bought on', 'Supplier',
           'Warranty until', 'Condition', 'Next service', 'Note'],
         rows: [
           for (final a in assets)
-            [a.name, a.category.label, widget.scope.branchName(a.venueId), a.assetCode, a.serialNo, a.quantity, a.unitCost, a.value, a.boughtOn,
+            [a.name, a.category.label, widget.scope.branchName(a.venueId), a.assetCode, a.serialNo, a.quantity, a.unitCost, a.value, a.depreciationRate,
+              a.status.held ? a.worthOn(BhutanTime.today()) : 0, a.boughtOn,
               a.supplier, a.warrantyUntil, a.status.label, a.nextServiceOn, a.note],
         ],
       );
@@ -420,6 +421,13 @@ class AssetDialog extends ConsumerWidget {
         const SizedBox(height: 14),
         fact('How many', '${asset.quantity}'),
         fact('Cost', asset.quantity == 1 ? formatNu(asset.unitCost) : '${formatNu(asset.unitCost)} each, ${formatNu(asset.value)} in all'),
+        fact(
+            'Depreciation',
+            asset.depreciationRate == null
+                ? null
+                : '${percentText(asset.depreciationRate!)} a year, ${formatNu(Asset.depreciatedAfter(asset.value, asset.depreciationRate!, 1))} a month'),
+        if (asset.depreciationRate != null && asset.boughtOn != null && asset.status.held)
+          fact('Worth now', formatNu(asset.worthOn(BhutanTime.today()))),
         fact('Tag', asset.assetCode),
         fact('Serial number', asset.serialNo),
         fact('Bought', asset.boughtOn == null ? null : formatDate(asset.boughtOn!)),
@@ -479,6 +487,7 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
   late final _serial = TextEditingController(text: _old?.serialNo ?? '');
   late final _quantity = TextEditingController(text: '${_old?.quantity ?? 1}');
   late final _cost = TextEditingController(text: _old == null || _old.unitCost == 0 ? '' : '${_old.unitCost}');
+  late final _rate = TextEditingController(text: _old?.depreciationRate == null ? '' : percentNumber(_old!.depreciationRate!));
   late final _supplier = TextEditingController(text: _old?.supplier ?? '');
   late final _note = TextEditingController(text: _old?.note ?? '');
   late DateTime? _bought = _old?.boughtOn;
@@ -489,6 +498,7 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
   /// the register, only when asked (it may have been typed into Expenses).
   late bool _expense = _old == null;
   PaymentMethod _method = PaymentMethod.cash;
+  CreditTerms? _terms;
   bool _saving = false;
   bool _pickCategory = false;
 
@@ -496,9 +506,12 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
   bool get _canAddToExpenses => _old?.canAddToExpenses ?? true;
   int get _total => amountOf(_quantity) * amountOf(_cost);
 
+  /// Some of it goes on credit: who is owed must be named.
+  bool get _owed => _canAddToExpenses && _expense && _total > 0 && _method == PaymentMethod.credit;
+
   @override
   void dispose() {
-    for (final c in [_name, _code, _serial, _quantity, _cost, _supplier, _note]) {
+    for (final c in [_name, _code, _serial, _quantity, _cost, _rate, _supplier, _note]) {
       c.dispose();
     }
     super.dispose();
@@ -528,9 +541,11 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
                 warrantyUntil: _warranty,
                 nextServiceOn: _service,
                 note: _note.text,
+                depreciationRate: rateOf(_rate),
               ),
               if (intoExpenses) 'record_expense': true,
-              if (intoExpenses) 'method': _method.value,
+              if (intoExpenses) 'method': CreditTerms.wireMethod(_method, _terms),
+              if (intoExpenses && _terms != null) 'credit': _terms!.toJson(),
             },
             assetId: _old?.id,
           ),
@@ -539,6 +554,13 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) Navigator.pop(context, true);
+  }
+
+  /// What the rate typed comes to.
+  String _rateHelp() {
+    final rate = rateOf(_rate);
+    if (rate == null) return 'Of what it cost. Left empty, its whole cost counts when bought.';
+    return '${formatNu(Asset.depreciatedAfter(_total, rate, 1))} a month in Expenses, under Indirect, from the month it was bought.';
   }
 
   @override
@@ -609,8 +631,12 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
             ),
           ]),
           if (_old?.expenseId != null)
-            const FormHint('What it cost is in Expenses (Equipment). Change it there.')
-          else if (_canAddToExpenses && _total > 0) ...[
+            const FormHint('What it cost is in Expenses (Equipment). Change it there.'),
+          if (_total > 0) ...[
+            const SizedBox(height: 14),
+            RateField(controller: _rate, onChanged: (_) => setState(() {}), helper: _rateHelp()),
+          ],
+          if (_canAddToExpenses && _total > 0) ...[
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _expense,
@@ -622,7 +648,14 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
             ),
             if (_expense) ...[
               const FieldLabel('Paid with'),
-              MethodChips(value: _method, onChanged: (m) => setState(() => _method = m)),
+              PaidWithFields(
+                total: _total,
+                method: _method,
+                onChanged: (method, terms) => setState(() {
+                  _method = method;
+                  _terms = terms;
+                }),
+              ),
               const SizedBox(height: 10),
             ],
           ],
@@ -632,7 +665,8 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
             const SizedBox(width: 12),
             Expanded(child: TextFormField(controller: _serial, maxLength: 60, decoration: const InputDecoration(labelText: 'Serial number'))),
           ]),
-          TextFormField(controller: _supplier, maxLength: 100, decoration: const InputDecoration(labelText: 'Bought from')),
+          TextFormField(controller: _supplier, maxLength: 100, decoration: InputDecoration(labelText: _owed ? 'Bought from *' : 'Bought from'),
+              validator: (v) => _owed && (v ?? '').trim().isEmpty ? 'Say who is to be paid' : null),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: OfficeDateField(
@@ -642,6 +676,7 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
                 firstDate: DateTime(1990),
                 lastDate: today,
                 onChanged: (d) => setState(() => _bought = d),
+                required: rateOf(_rate) != null,
               ),
             ),
             const SizedBox(width: 12),
@@ -696,19 +731,49 @@ class _AssetEventDialogState extends ConsumerState<AssetEventDialog> {
   late DateTime _on = BhutanTime.today();
   late final _quantity = TextEditingController(text: '${widget.asset.quantity}');
   final _amount = TextEditingController();
+  late final _rate = TextEditingController(text: widget.asset.depreciationRate == null ? '' : percentNumber(widget.asset.depreciationRate!));
+
+  /// The value lost was typed by hand: the rate no longer fills it in.
+  bool _typed = false;
   final _doneBy = TextEditingController();
   final _note = TextEditingController();
   bool _working = true;
   bool _expense = true;
   PaymentMethod _method = PaymentMethod.cash;
+  CreditTerms? _terms;
   DateTime? _nextService;
   bool _saving = false;
 
+  /// Who reported it, once chosen from the list.
+  String? _reporter;
+
   AssetEventKind get _kind => widget.kind;
+
+  /// Damage and loss are reported by one of the staff or a member; the rest
+  /// is done by, or given to, anyone (a repair shop, a buyer).
+  bool get _reported => _kind == AssetEventKind.damaged || _kind == AssetEventKind.lost;
+
+  int get _count => _kind.partial ? (int.tryParse(_quantity.text.trim()) ?? widget.asset.quantity) : widget.asset.quantity;
+
+  @override
+  void initState() {
+    super.initState();
+    _fillValue();
+  }
+
+  /// Damaged or lost, with a rate: the value lost is what they were still worth.
+  void _fillValue() {
+    if (!_reported || _typed) return;
+    final rate = rateOf(_rate);
+    _amount.text = rate == null || widget.asset.boughtOn == null ? '' : '${widget.asset.worthOn(_on, count: _count, rate: rate)}';
+  }
+
+  /// Some of it goes on credit: who is owed must be named.
+  bool get _owed => _kind.costs && _expense && amountOf(_amount) > 0 && _method == PaymentMethod.credit;
 
   @override
   void dispose() {
-    for (final c in [_quantity, _amount, _doneBy, _note]) {
+    for (final c in [_quantity, _amount, _rate, _doneBy, _note]) {
       c.dispose();
     }
     super.dispose();
@@ -725,18 +790,46 @@ class _AssetEventDialogState extends ConsumerState<AssetEventDialog> {
         'happened_on': isoDay(_on),
         if (_kind.partial) 'quantity': amountOf(_quantity),
         'amount': amount,
+        if (_reported && rateOf(_rate) != null) 'depreciation_rate': percentNumber(rateOf(_rate)!),
         'done_by': _doneBy.text.trim(),
         'note': _note.text.trim(),
         if (_kind.costs) 'working': _working,
         if (_kind == AssetEventKind.maintenance) 'next_service_on': _nextService == null ? null : isoDay(_nextService!),
         if (_kind.costs) 'record_expense': _expense && (amount ?? 0) > 0,
-        if (_kind.costs) 'method': _method.value,
+        if (_kind.costs) 'method': CreditTerms.wireMethod(_method, _terms),
+        if (_kind.costs && _terms != null) 'credit': _terms!.toJson(),
       }),
       success: 'Recorded',
     );
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) Navigator.pop(context, true);
+  }
+
+  /// The staff and members to choose from. The name is typed instead when
+  /// there is nobody to list, or this person may see neither.
+  Widget _reportedBy(String label) {
+    final people = ref.watch(officePeopleProvider((orgId: widget.scope.organisationId, venueId: widget.asset.venueId)));
+    final list = people.value ?? const <OfficePerson>[];
+    if (list.isEmpty && (people.hasError || !people.isLoading)) {
+      return TextFormField(controller: _doneBy, maxLength: 100, decoration: InputDecoration(labelText: label));
+    }
+    return SearchableDropdown<String?>(
+      value: _reporter,
+      decoration: InputDecoration(labelText: label),
+      hint: list.isEmpty ? 'Loading staff and members…' : null,
+      searchHint: 'Search staff and members',
+      options: [
+        if (_reporter != null) const DropdownOption(null, 'Nobody named'),
+        for (final p in list) DropdownOption(p.id, p.name, detail: p.detail),
+      ],
+      onChanged: list.isEmpty
+          ? null
+          : (id) => setState(() {
+                _reporter = id;
+                _doneBy.text = id == null ? '' : list.firstWhere((p) => p.id == id).name;
+              }),
+    );
   }
 
   @override
@@ -756,7 +849,7 @@ class _AssetEventDialogState extends ConsumerState<AssetEventDialog> {
       AssetEventKind.backInUse => 'Found or fixed by',
       _ => 'Reported by',
     };
-    final count = _kind.partial ? (int.tryParse(_quantity.text.trim()) ?? a.quantity) : a.quantity;
+    final count = _count;
     return AppDialog(
       scrollable: true,
       leading: AppDialogIcon(_eventIcon(_kind), color: _kind == AssetEventKind.damaged || _kind == AssetEventKind.lost ? brand.danger : brand.accent),
@@ -773,16 +866,32 @@ class _AssetEventDialogState extends ConsumerState<AssetEventDialog> {
             required: true,
             firstDate: DateTime(today.year - 3),
             lastDate: today,
-            onChanged: (d) => setState(() => _on = d ?? _on),
+            onChanged: (d) => setState(() {
+              _on = d ?? _on;
+              _fillValue();
+            }),
           ),
           if (_kind.partial && a.quantity > 1) ...[
             const SizedBox(height: 14),
             TextFormField(
               controller: _quantity,
               keyboardType: TextInputType.number,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => setState(_fillValue),
               decoration: InputDecoration(labelText: 'How many *', helperText: 'Of ${a.quantity}. Fewer than all split off into their own line.'),
               validator: (v) => Validators.wholeNumber(v, min: 1, max: a.quantity, what: 'How many'),
+            ),
+          ],
+          if (_reported && a.unitCost > 0) ...[
+            const SizedBox(height: 14),
+            RateField(
+              controller: _rate,
+              enabled: a.boughtOn != null,
+              onChanged: (_) => setState(_fillValue),
+              helper: a.boughtOn == null
+                  ? 'Give the day it was bought first (Change details) to work out what it is worth.'
+                  : rateOf(_rate) == null
+                      ? 'Works out the value lost from what it cost and when it was bought.'
+                      : 'Bought ${formatDate(a.boughtOn!)} for ${formatNu(a.unitCost * count)}: ${formatNu(a.worthOn(_on, count: count, rate: rateOf(_rate)))} was left.',
             ),
           ],
           if (amountLabel != null) ...[
@@ -791,12 +900,17 @@ class _AssetEventDialogState extends ConsumerState<AssetEventDialog> {
               controller: _amount,
               label: amountLabel,
               required: false,
-              onChanged: (_) => setState(() {}),
+              onChanged: (v) => setState(() => _typed = v.trim().isNotEmpty),
               hint: _kind == AssetEventKind.damaged || _kind == AssetEventKind.lost ? '${a.unitCost * count} (what they cost)' : null,
             ),
           ],
           const SizedBox(height: 14),
-          TextFormField(controller: _doneBy, maxLength: 100, decoration: InputDecoration(labelText: byLabel)),
+          if (_reported)
+            _reportedBy(byLabel)
+          else
+            TextFormField(controller: _doneBy, maxLength: 100, decoration: InputDecoration(labelText: _owed ? '$byLabel *' : byLabel),
+                validator: (v) => _owed && (v ?? '').trim().isEmpty ? 'Say who is to be paid' : null),
+          if (_reported) const SizedBox(height: 4),
           if (_kind.costs) ...[
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -824,7 +938,14 @@ class _AssetEventDialogState extends ConsumerState<AssetEventDialog> {
               ),
               if (_expense) ...[
                 const FieldLabel('Paid with'),
-                MethodChips(value: _method, onChanged: (m) => setState(() => _method = m)),
+                PaidWithFields(
+                  total: amountOf(_amount),
+                  method: _method,
+                  onChanged: (method, terms) => setState(() {
+                    _method = method;
+                    _terms = terms;
+                  }),
+                ),
               ],
             ],
           ],

@@ -10,6 +10,7 @@ import '../data/follow_ups.dart';
 import '../data/gym_models.dart';
 import '../data/gym_repository.dart';
 import '../data/joining.dart';
+import '../data/receivables.dart' show clientCredits, gymReceivablesProvider;
 import '../data/registered_member.dart';
 import '../gym_permissions.dart';
 import '../gym_routes.dart';
@@ -26,6 +27,7 @@ import '../widgets/receipt_view.dart';
 import '../widgets/trainer_widgets.dart';
 import 'activity_screen.dart';
 import 'payment_screens.dart';
+import 'receivables_screen.dart' show showClientReport;
 
 part 'member_page_details.dart';
 
@@ -1404,7 +1406,10 @@ class _RegisterSummary extends StatelessWidget {
           else ...[
             fact('Package', '${sale.plan.name} · ${sale.months == 1 ? '1 month' : '${sale.months} months'}'),
             fact('Expiry date', formatDate(packageEnd(joined, sale.months)), color: context.brand.readable(context.brand.success)),
-            fact('Amount', sale.amount == 0 ? 'Free' : '${formatNu(sale.amount)}${sale.method == null ? '' : ' · ${sale.method!.label}'}'),
+            fact('Amount', sale.amount == 0 ? 'Free' : '${formatNu(sale.amount)}${sale.paidText == null ? '' : ' · ${sale.paidText}'}'),
+            if (sale.onCredit > 0)
+              fact('On credit', '${formatNu(sale.onCredit)}${sale.credit?.dueOn == null ? '' : ' by ${formatShortDate(sale.credit!.dueOn!)}'}',
+                  color: context.brand.readable(context.brand.warning)),
           ],
           const Divider(height: 28),
           Row(
@@ -1516,6 +1521,10 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
     final runningStart = runningOn(subs, today)?.startDate;
     // Each figure under the header is a summary; a tap shows all that's behind it.
     void open(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
+    // What they owe, for those who see income.
+    final owes = !a.can(VenuePermission.income)
+        ? null
+        : clientCredits((ref.watch(gymReceivablesProvider(_venueId)).valueOrNull ?? const []).where((e) => e.clientKey == m.id)).firstOrNull;
     final header = MemberHero(
       member: m,
       standing: standing,
@@ -1548,6 +1557,12 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
       chips: [
         StatusChip(label: 'Member code ${m.code}', color: context.colors.tertiary),
         StandingChip(standing: standing, daysLeft: daysLeft, pausedUntil: pause?.endDate),
+        if (owes != null && owes.owed > 0)
+          StatusChip(
+            label: 'Owes ${formatNu(owes.owed)}, ${creditDueText(owes.nextDue)}',
+            color: owes.overdueOn(today) > 0 ? context.brand.danger : context.brand.warning,
+            icon: Icons.schedule_rounded,
+          ),
       ],
       actions: Wrap(
         spacing: 8,
@@ -1559,6 +1574,12 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
             label: Text(formatPhone(m.phone)),
           ),
           _whatsApp(today, subs, standing, until),
+          if (a.can(VenuePermission.income))
+            OutlinedButton.icon(
+              onPressed: () => showClientReport(context, venueId: _venueId, clientKey: m.id),
+              icon: const Icon(Icons.account_balance_wallet_outlined),
+              label: const Text('Receivable report'),
+            ),
           if (a.can(GymPermission.register))
             OutlinedButton.icon(
               onPressed: () => context.go(GymRoutes.editMemberFor(_venueId, m.id)),

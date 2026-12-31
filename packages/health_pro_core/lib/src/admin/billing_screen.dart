@@ -1282,7 +1282,7 @@ class _BillingSettingsDialogState extends ConsumerState<_BillingSettingsDialog> 
                         maxLines: 3,
                         decoration: const InputDecoration(
                           labelText: 'How to pay',
-                          hintText: 'e.g. the mBoB or bank account, and whose name it is in',
+                          hintText: 'e.g. the bank account, and whose name it is in',
                         ),
                       ),
                       TextFormField(

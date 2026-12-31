@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:health_pro_core/health_pro_core.dart';
 
 /// app_modules.key of the Office module (20261224000001_office.sql).
@@ -58,7 +60,6 @@ class BankAccount {
   final String? branch;
   final int openingBalance;
   final DateTime openingOn;
-  final bool receivesMbob;
   final bool receivesTransfers;
   final bool isActive;
   final String? note;
@@ -72,7 +73,6 @@ class BankAccount {
     required this.openingOn,
     this.bankName,
     this.branch,
-    this.receivesMbob = false,
     this.receivesTransfers = false,
     this.isActive = true,
     this.note,
@@ -87,7 +87,6 @@ class BankAccount {
         branch: _text(json['branch']),
         openingBalance: _int(json['opening_balance']),
         openingOn: _day(json['opening_on'])!,
-        receivesMbob: json['receives_mbob'] as bool? ?? false,
         receivesTransfers: json['receives_transfers'] as bool? ?? false,
         isActive: json['is_active'] as bool? ?? true,
         note: _text(json['note']),
@@ -106,13 +105,8 @@ class BankAccount {
   /// 'BoB ··6789'.
   String get title => '$bankShort $masked';
 
-  /// What it takes by itself: 'Takes mBoB and bank transfers'.
-  String? get takes => switch ((receivesMbob, receivesTransfers)) {
-        (true, true) => 'Takes mBoB and bank transfers',
-        (true, false) => 'Takes mBoB payments',
-        (false, true) => 'Takes bank transfers',
-        _ => null,
-      };
+  /// What it takes by itself: 'Takes bank transfers'.
+  String? get takes => receivesTransfers ? 'Takes bank transfers' : null;
 
   static Map<String, dynamic> details({
     required BhutanBank bank,
@@ -122,7 +116,6 @@ class BankAccount {
     String? branch,
     required int openingBalance,
     required DateTime openingOn,
-    bool receivesMbob = false,
     bool receivesTransfers = false,
     bool isActive = true,
     String? note,
@@ -135,7 +128,8 @@ class BankAccount {
         'branch': branch?.trim() ?? '',
         'opening_balance': openingBalance,
         'opening_on': isoDay(openingOn),
-        'receives_mbob': receivesMbob,
+        // mBoB is a bank transfer: older payments by it go to the same account.
+        'receives_mbob': receivesTransfers,
         'receives_transfers': receivesTransfers,
         'is_active': isActive,
         'note': note?.trim() ?? '',
@@ -161,7 +155,7 @@ class BankAccountSummary {
       );
 }
 
-/// Every account and how many mBoB or bank lines are in none yet.
+/// Every account and how many bank lines are in none yet.
 class BankBalances {
   final List<BankAccountSummary> accounts;
   final int unfiled;
@@ -258,7 +252,7 @@ class BankLine {
   /// Both sides of a transfer share it.
   final String? transferId;
 
-  /// How it was paid ('mbob', 'bank'), for a line in no account yet.
+  /// How it was paid ('bank'; 'mbob' on older ones), for a line in no account yet.
   final String? method;
 
   /// An entry that is in Expenses (bank charges, other money out that was
@@ -422,6 +416,9 @@ class Asset {
   final String? note;
   final String? splitFrom;
 
+  /// What it loses in value, % of its cost a year; null when not counted.
+  final double? depreciationRate;
+
   /// Its purchase in Expenses (Equipment), once added there.
   final String? expenseId;
 
@@ -441,6 +438,7 @@ class Asset {
     this.nextServiceOn,
     this.note,
     this.splitFrom,
+    this.depreciationRate,
     this.expenseId,
   });
 
@@ -460,11 +458,30 @@ class Asset {
         nextServiceOn: _day(json['next_service_on']),
         note: _text(json['note']),
         splitFrom: json['split_from'] as String?,
+        depreciationRate: (json['depreciation_rate'] as num?)?.toDouble(),
         expenseId: json['expense_id'] as String?,
       );
 
   /// What it cost: each times how many.
   int get value => unitCost * quantity;
+
+  /// What is gone of [cost] after [months] at [rate]% a year, as the database
+  /// works it out (office_depreciated).
+  static int depreciatedAfter(int cost, double rate, int months) {
+    final gone = (cost * (rate * 100).round() * math.max(months, 0) / 120000).round();
+    return math.min(cost, gone);
+  }
+
+  /// What [count] of it (all, when not given) are still worth on [day], at
+  /// [rate]% a year: what they cost less every whole month gone before that
+  /// one. All they cost without a rate or the day bought.
+  int worthOn(DateTime day, {int? count, double? rate}) {
+    final cost = unitCost * (count ?? quantity);
+    final r = rate ?? depreciationRate;
+    final from = boughtOn;
+    if (r == null || from == null) return cost;
+    return cost - depreciatedAfter(cost, r, (day.year - from.year) * 12 + day.month - from.month);
+  }
 
   /// What it cost can still go into Expenses: not there yet, and not part of
   /// a set split off (its cost went in with the set).
@@ -498,6 +515,7 @@ class Asset {
     DateTime? warrantyUntil,
     DateTime? nextServiceOn,
     String? note,
+    double? depreciationRate,
   }) =>
       {
         'branch_id': branchId,
@@ -512,6 +530,7 @@ class Asset {
         'warranty_until': warrantyUntil == null ? null : isoDay(warrantyUntil),
         'next_service_on': nextServiceOn == null ? null : isoDay(nextServiceOn),
         'note': note?.trim() ?? '',
+        'depreciation_rate': depreciationRate == null ? '' : percentNumber(depreciationRate),
       };
 }
 
@@ -639,6 +658,23 @@ class AssetTotals {
 // ---------------------------------------------------------------------------
 // Staff, attendance and payroll
 // ---------------------------------------------------------------------------
+
+/// Someone to choose by name: one of the staff, or a member.
+class OfficePerson {
+  final String id;
+  final String name;
+
+  /// What tells two of the same name apart: 'Staff · Trainer'.
+  final String detail;
+
+  const OfficePerson({required this.id, required this.name, required this.detail});
+
+  factory OfficePerson.staff(Employee e) =>
+      OfficePerson(id: 'staff:${e.id}', name: e.fullName, detail: ['Staff', e.position ?? e.phone].nonNulls.join(' · '));
+
+  factory OfficePerson.member(Map<String, dynamic> json) => OfficePerson(
+      id: 'member:${json['id']}', name: json['full_name'] as String, detail: ['Member', _text(json['phone'])].nonNulls.join(' · '));
+}
 
 /// Someone who works for the organisation (office_employees), with an app
 /// account or not. Everyone on a branch's team (its Staff page) is here by

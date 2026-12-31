@@ -31,12 +31,22 @@ class PaymentRepository {
   }
 
   /// Records [paymentId] (on credit) paid now, by [method] with [reference]
-  /// (the mBoB journal number, which mBoB needs). At the counter, cash goes
-  /// into the person's open cash drawer.
+  /// (e.g. the bank's journal number). At the counter, cash goes into the person's open cash drawer.
   Future<void> settleCredit(String paymentId, PaymentMethod method, {String? reference}) => _client.rpc(
         'settle_credit',
         params: {'payment_id': paymentId, 'method': method.value, 'reference': reference?.trim()},
       );
+
+  /// Records an expense on credit ([expenseId]) paid now, by [method].
+  Future<void> settleExpense(String expenseId, PaymentMethod method, {String? reference}) => _client.rpc(
+        'settle_expense_credit',
+        params: {'expense_id': expenseId, 'method': method.value, 'reference': reference?.trim()},
+      );
+
+  /// The bank account an expense on credit is to be paid from; null for the
+  /// one all expenses use.
+  Future<void> setExpenseAccount(String expenseId, String? accountId) =>
+      _client.rpc('credit_set_account', params: {'expense_id': expenseId, 'account_id': accountId});
 }
 
 /// Totals for an income report. Sales on credit count (as Credit in

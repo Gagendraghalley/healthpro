@@ -186,7 +186,8 @@ class MemberDetails {
 
 /// A package sold at the desk: which plan, for how many months, from when,
 /// and what they paid; with an [offer] picked or a [discountReason] typed
-/// when they paid less than the full price.
+/// when they paid less than the full price. On credit, [credit] says by when
+/// it is paid; for a split payment, what of [amount] is paid by each method.
 class PackageSale {
   final GymPlan plan;
   final int months;
@@ -195,6 +196,7 @@ class PackageSale {
   final String? reference;
   final GymOffer? offer;
   final String? discountReason;
+  final CreditTerms? credit;
 
   const PackageSale({
     required this.plan,
@@ -204,7 +206,19 @@ class PackageSale {
     this.reference,
     this.offer,
     this.discountReason,
+    this.credit,
   });
+
+  /// What goes on credit; 0 when all of it is paid now.
+  int get onCredit => method != PaymentMethod.credit ? 0 : amount - (credit?.paidNow ?? 0);
+
+  /// How it's paid, in the form's summary: 'Cash', 'Cash + Bank transfer',
+  /// or 'Nu. 10,000 now' with the rest on credit.
+  String? get paidText => credit == null || credit!.paid.isEmpty
+      ? method?.label
+      : onCredit > 0
+          ? '${formatNu(credit!.paidNow)} now'
+          : credit!.paid.map((p) => p.method.label).join(' + ');
 
   /// The full price for those months (gym_package_price).
   int get listPrice => packagePrice(plan, months);

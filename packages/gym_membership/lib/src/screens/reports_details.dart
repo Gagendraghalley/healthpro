@@ -16,7 +16,6 @@ DateTime _dayOf(DateTime moment) => BhutanTime.dateOnly(BhutanTime.toBhutan(mome
 
 IconData _methodIcon(PaymentMethod m) => switch (m) {
       PaymentMethod.cash => Icons.payments_outlined,
-      PaymentMethod.mbob => Icons.qr_code_2_rounded,
       PaymentMethod.bank => Icons.account_balance_outlined,
       PaymentMethod.other => Icons.more_horiz_rounded,
       PaymentMethod.credit => Icons.schedule_rounded,
@@ -466,8 +465,7 @@ class _RevenueDetails extends StatelessWidget {
                   formatMoment(p.createdAt),
                   forWhat(p),
                   if (p.receiptNo != null) 'Receipt ${p.receiptNo}',
-                  p.method.label,
-                  if (p.isOwed) 'Still owed',
+                  p.methodText,
                   if ((p.reference ?? '').trim().isNotEmpty) 'Ref. ${p.reference!.trim()}',
                 ].join(' · '),
                 value: formatNu(p.amount),

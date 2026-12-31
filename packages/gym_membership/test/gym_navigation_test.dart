@@ -155,8 +155,8 @@ void main() {
       expect(inMenu(label), findsOneWidget, reason: label);
     }
     final groups = {
-      'Daily operations': ['Check-in', 'Members', 'Register member', 'Join requests', 'Classes', 'Service QR code'],
-      'Money': ['Payments to confirm', 'Payments & income', 'Memberships & packages', 'Suppliers'],
+      'Daily operations': ['Check-in', 'Members', 'Register member', 'Join requests', 'Classes', 'Service QR code', 'Problem reports'],
+      'Money': ['Payments to confirm', 'Payments & income', 'Receivables', 'Payables', 'Memberships & packages', 'Suppliers'],
       'Team & settings': ['Staff', 'Trainers', 'Roles & permissions', 'Service settings', 'Membership settings'],
     };
     // Three groups, no more: the old Requests, Training, Sales & money and Stock are folded in.
@@ -240,7 +240,7 @@ void main() {
       expect(inMenu(label), findsOneWidget, reason: label);
     }
     for (final hidden in [
-      'Memberships & packages', 'Payments & income', 'Suppliers', 'Staff', 'Roles & permissions', 'Gym settings',
+      'Memberships & packages', 'Payments & income', 'Receivables', 'Payables', 'Suppliers', 'Staff', 'Roles & permissions', 'Gym settings',
     ]) {
       expect(inMenu(hidden), findsNothing, reason: hidden);
     }

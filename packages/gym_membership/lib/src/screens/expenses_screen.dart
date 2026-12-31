@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
 import '../data/gym_repository.dart';
 import '../data/money.dart';
+import '../data/receipts.dart' show receiptNumber;
+import '../data/receivables.dart' show gymPayablesProvider;
+import '../gym_routes.dart';
 import '../widgets/gym_widgets.dart';
 import '../widgets/package_fields.dart';
 
@@ -21,6 +25,7 @@ IconData _iconOf(ExpenseCategory c) => switch (c) {
       ExpenseCategory.bankCharges => Icons.account_balance_outlined,
       ExpenseCategory.fees => Icons.card_membership_outlined,
       ExpenseCategory.other => Icons.receipt_long_outlined,
+      ExpenseCategory.depreciation => Icons.trending_down_rounded,
     };
 
 /// Expenses and profit, for those who see income: a month's payments in
@@ -57,7 +62,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       context: context,
       builder: (_) => _ExpenseDialog(venueId: widget.venueId, expense: expense),
     );
-    if (saved == true) ref.invalidate(gymExpensesProvider(widget.venueId));
+    if (saved == true) {
+      ref
+        ..invalidate(gymExpensesProvider(widget.venueId))
+        ..invalidate(gymPayablesProvider);
+    }
   }
 
   @override
@@ -148,7 +157,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         children: [
           PageActions(
             text: 'What the service spends, and what\'s left of the payments each month. Salaries paid in Payroll, '
-                'bank charges, assets bought and the Health Pro plan come in by themselves.',
+                'bank charges, assets bought, their depreciation and the Health Pro plan come in by themselves.',
             children: [
               ExportButton(
                 compact: !wide,
@@ -187,8 +196,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 count: month.expenses,
                 format: (v) => formatNu(v.round()),
                 label: 'Expenses',
-                note: '${list.length} ${list.length == 1 ? 'expense' : 'expenses'}',
-                onTap: () => details(_ExpensesDetails(month: month, expenses: list, onOpen: _edit)),
+                note: 'Direct ${formatNu(spentOfKind(spent, ExpenseKind.direct).$2)} · Indirect ${formatNu(spentOfKind(spent, ExpenseKind.indirect).$2)}',
+                onTap: () => details(_ExpensesDetails(
+                    month: month, expenses: list, onOpen: _edit, onPayables: () => context.push(GymRoutes.payablesFor(widget.venueId)))),
               ),
               ConsoleKpi(
                 icon: month.profit < 0 ? Icons.trending_down_rounded : Icons.trending_up_rounded,
@@ -220,17 +230,21 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   onAction: _edit,
                 )
               else
-                SectionCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < list.length; i++) ...[
-                        if (i > 0) const Divider(height: 1),
-                        _ExpenseRow(expense: list[i], onTap: () => _edit(list[i])),
+                for (final (title, note, group) in _groupsOf(list)) ...[
+                  _GroupTitle(title: title, note: note, amount: group.fold(0, (sum, e) => sum + e.amount)),
+                  SectionCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < group.length; i++) ...[
+                          if (i > 0) const Divider(height: 1),
+                          _ExpenseRow(expense: group[i], onTap: () => _edit(group[i])),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 12),
+                ],
             ],
             second: [
               const SectionTitle('What it went on'),
@@ -240,33 +254,36 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                     ? Text('Nothing spent in ${formatMonth(_month)}.', style: TextStyle(color: brand.muted))
                     : Column(
                         children: [
-                          for (final (category, amount) in spent)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 6),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Icon(_iconOf(category), size: 18, color: brand.muted),
-                                      const SizedBox(width: 8),
-                                      Expanded(child: Text(category.label)),
-                                      Text(formatNu(amount), style: const TextStyle(fontWeight: FontWeight.w700)),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: LinearProgressIndicator(
-                                      value: amount / month.expenses,
-                                      minHeight: 6,
-                                      color: brand.danger,
-                                      backgroundColor: brand.danger.withValues(alpha: 0.12),
+                          for (final kind in ExpenseKind.values)
+                            for (final (i, (category, amount)) in spentOfKind(spent, kind).$1.indexed) ...[
+                              if (i == 0) _GroupTitle(title: kind.label, amount: spentOfKind(spent, kind).$2),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(_iconOf(category), size: 18, color: brand.muted),
+                                        const SizedBox(width: 8),
+                                        Expanded(child: Text(category.label)),
+                                        Text(formatNu(amount), style: const TextStyle(fontWeight: FontWeight.w700)),
+                                      ],
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(height: 6),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(4),
+                                      child: LinearProgressIndicator(
+                                        value: amount / month.expenses,
+                                        minHeight: 6,
+                                        color: brand.danger,
+                                        backgroundColor: brand.danger.withValues(alpha: 0.12),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
+                            ],
                         ],
                       ),
               ),
@@ -285,6 +302,35 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A month's expenses in their sections, those with any: direct, indirect,
+/// and the assets whose cost is spread as depreciation.
+List<(String, String?, List<GymExpense>)> _groupsOf(List<GymExpense> list) => [
+      for (final kind in ExpenseKind.values) (kind.label, null, [for (final e in list) if (!e.spread && e.category.kind == kind) e]),
+      ('Assets bought', 'Not in the month\'s expenses: their cost is counted month by month as depreciation.', [for (final e in list) if (e.spread) e]),
+    ].where((g) => g.$3.isNotEmpty).toList();
+
+/// A section's name and what it adds up to.
+class _GroupTitle extends StatelessWidget {
+  final String title;
+  final String? note;
+  final int amount;
+
+  const _GroupTitle({required this.title, required this.amount, this.note});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final style = TextStyle(fontWeight: FontWeight.w800, color: brand.ink);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 6, 2, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [Expanded(child: Text(title, style: style)), Text(formatNu(amount), style: style)]),
+        if (note != null) Text(note!, style: TextStyle(color: brand.muted, fontSize: 12.5)),
+      ]),
     );
   }
 }
@@ -348,7 +394,7 @@ class _ExpenseRow extends StatelessWidget {
       formatDate(e.spentOn),
       if (e.source != null) e.source!.label,
       if (e.paidTo != null) e.paidTo!,
-      e.method.label,
+      e.methodText,
       if (e.note != null) e.note!,
     ].join(' · ');
     return InkWell(
@@ -373,7 +419,7 @@ class _ExpenseRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(formatNu(e.amount), style: TextStyle(fontWeight: FontWeight.w700, color: brand.ink)),
+            Text(formatNu(e.amount), style: TextStyle(fontWeight: FontWeight.w700, color: e.isOwed ? brand.readable(brand.warning) : brand.ink)),
           ],
         ),
       ),
@@ -400,11 +446,26 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
   late DateTime _on = _old?.spentOn ?? BhutanTime.today();
   late ExpenseCategory? _category = _old?.category;
   late PaymentMethod _method = _old?.method ?? PaymentMethod.cash;
+  late CreditTerms? _terms = _method == PaymentMethod.credit ? CreditTerms(dueOn: widget.expense?.dueOn) : null;
+
+  /// On credit and paid since: how much and how it was paid stay.
+  bool get _settled => widget.expense?.creditPaidAt != null;
   late final _amount = TextEditingController(text: _old == null ? '' : '${_old.amount}');
   late final _paidTo = TextEditingController(text: _old?.paidTo ?? '');
   late final _note = TextEditingController(text: _old?.note ?? '');
+  late String? _account = widget.expense?.creditAccountId;
   bool _saving = false;
   bool _pickCategory = false;
+
+  /// The organisation's bank accounts, to choose which one pays a credit; none while there is no choice.
+  List<CreditAccount> get _accounts {
+    final org = ref.watch(venueAccessProvider(widget.venueId)).valueOrNull?.venue.organisationId;
+    final all = org == null ? null : ref.watch(creditReportSettingsProvider(org)).valueOrNull?.accounts;
+    return all != null && all.length > 1 ? all : const [];
+  }
+
+  /// Some of it is on credit and not paid yet.
+  bool get _owed => !_settled && _method == PaymentMethod.credit;
 
   bool get _editing => widget.expense != null;
 
@@ -427,10 +488,14 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
       method: _method,
       paidTo: _paidTo.text,
       note: _note.text,
+      credit: _terms,
     );
     setState(() => _saving = true);
     final ok = await runAction(context, () async {
-      await ref.read(gymMoneyRepositoryProvider).saveExpense(widget.venueId, details, expenseId: widget.expense?.id);
+      final id = await ref.read(gymMoneyRepositoryProvider).saveExpense(widget.venueId, details, expenseId: widget.expense?.id);
+      if (_owed && _account != widget.expense?.creditAccountId) {
+        await ref.read(paymentRepositoryProvider).setExpenseAccount(id, _account);
+      }
     });
     if (!mounted) return;
     setState(() => _saving = false);
@@ -444,13 +509,25 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
       context,
       title: 'Delete this expense?',
       message: '${widget.expense!.category.label}, ${formatNu(widget.expense!.amount)} on ${formatDate(widget.expense!.spentOn)}. '
-          'It stays in the activity log.',
+          '${widget.expense!.splitId == null ? '' : 'It is part of a split payment: every part goes. '}It stays in the activity log.',
       confirmLabel: 'Delete',
       destructive: true,
     );
     if (!sure || !mounted) return;
     final ok = await runAction(context, () => ref.read(gymMoneyRepositoryProvider).deleteExpense(widget.expense!.id));
     if (ok && mounted) Navigator.pop(context, true);
+  }
+
+  /// Pays what is owed for it.
+  Future<void> _settle() async {
+    final e = widget.expense!;
+    final paid = await showSettleCreditDialog(context, paymentId: e.id, amount: e.amount, who: e.paidTo, payable: true);
+    if (paid && mounted) Navigator.pop(context, true);
+  }
+
+  Widget _voucher(GymExpense e) {
+    final place = ref.watch(venueAccessProvider(widget.venueId)).valueOrNull?.venue.name ?? 'Health Pro';
+    return PrintReceiptButton(receipt: () => expenseVoucher(place, e));
   }
 
   /// A line kept in step where it came from: shown, not changed.
@@ -482,12 +559,16 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
           const SizedBox(height: 10),
           line('Day', formatDate(e.spentOn)),
           line('Amount', formatNu(e.amount)),
-          line('Paid with', e.method.label),
+          line('Paid with', e.methodText),
+          for (final a in e.assets)
+            line(formatNu(a.amount), '${a.quantity > 1 ? '${a.quantity} × ' : ''}${a.asset} · '
+                '${a.gone ? 'lost or written off: what was left of it' : '${percentText(a.rate)} a year'}'),
+          if (e.voucherNo != null) line('Voucher', receiptNumber(e.voucherNo!)),
           if (e.paidTo != null) line('Paid to', e.paidTo!),
-          if (e.note != null) line('Note', e.note!),
+          if (e.note != null && e.isMoney) line('Note', e.note!),
         ]),
       ),
-      actions: [FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Close'))],
+      actions: [if (e.isMoney) _voucher(e), FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Close'))],
     );
   }
 
@@ -503,6 +584,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
     return AppDialog(
       icon: Icons.account_balance_wallet_outlined,
       title: Text(_editing ? 'Expense' : 'New expense'),
+      subtitle: widget.expense?.voucherNo == null ? null : 'Voucher ${receiptNumber(widget.expense!.voucherNo!)}',
       content: SizedBox(
         width: 520,
         child: Form(
@@ -525,7 +607,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final c in ExpenseCategory.values)
+                    for (final c in ExpenseCategory.typed)
                       ChoiceChip(
                         avatar: Icon(_iconOf(c), size: 16),
                         label: Text(c.label),
@@ -545,25 +627,46 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _amount,
+                  enabled: !_settled,
+                  onChanged: (_) => setState(() {}),
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: const InputDecoration(labelText: 'Amount *', prefixText: 'Nu. '),
                   validator: (v) => Validators.wholeNumber(v, min: 1, max: 10000000),
                 ),
                 label('Paid with'),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final m in PaymentMethod.received)
-                      ChoiceChip(label: Text(m.label), selected: _method == m, onSelected: (_) => setState(() => _method = m)),
-                  ],
-                ),
+                if (_settled)
+                  FormHint('On credit, paid ${formatDate(BhutanTime.toBhutan(widget.expense!.creditPaidAt!))} by '
+                      '${(widget.expense!.creditPaidMethod ?? PaymentMethod.other).label}. The amount and how it was paid stay as they are.')
+                else
+                  PaidWithFields(
+                    total: int.tryParse(_amount.text.trim()) ?? 0,
+                    method: _method,
+                    dueOn: widget.expense?.dueOn,
+                    canSplit: !_editing,
+                    onChanged: (method, terms) => setState(() {
+                      _method = method;
+                      _terms = terms;
+                    }),
+                  ),
+                if (_owed && _accounts.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  CreditAccountField(
+                    label: 'Bank account to pay it from',
+                    none: 'The account expenses use',
+                    accounts: _accounts,
+                    value: _account,
+                    onChanged: _saving ? null : (v) => setState(() => _account = v),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _paidTo,
                   maxLength: 100,
-                  decoration: const InputDecoration(labelText: 'Paid to', hintText: 'The landlord, a trainer, a shop...'),
+                  decoration: InputDecoration(
+                      labelText: _method == PaymentMethod.credit ? 'Owed to *' : 'Paid to', hintText: 'The landlord, a trainer, a shop...'),
+                  validator: (v) =>
+                      _method == PaymentMethod.credit && (v ?? '').trim().isEmpty ? 'Say who is to be paid' : null,
                 ),
                 TextFormField(
                   controller: _note,
@@ -578,6 +681,8 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
         ),
       ),
       actions: [
+        if (_editing) _voucher(widget.expense!),
+        if (widget.expense?.isOwed ?? false) TextButton(onPressed: _saving ? null : _settle, child: const Text('Mark as paid')),
         if (_editing)
           TextButton(
             onPressed: _saving ? null : _delete,

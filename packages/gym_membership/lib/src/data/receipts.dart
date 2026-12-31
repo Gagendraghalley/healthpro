@@ -36,6 +36,13 @@ class Receipt {
   final PaymentMethod? creditPaidMethod;
   final String? creditPaidReference;
 
+  /// On credit: the day it is to be paid by.
+  final DateTime? dueOn;
+
+  /// A split package's other parts: what was paid by another method, and
+  /// what is on credit.
+  final List<ReceiptPart> otherParts;
+
   const Receipt({
     required this.paymentId,
     required this.receiptNo,
@@ -62,6 +69,8 @@ class Receipt {
     this.creditPaidAt,
     this.creditPaidMethod,
     this.creditPaidReference,
+    this.dueOn,
+    this.otherParts = const [],
   });
 
   bool get isRefunded => status == 'refunded';
@@ -71,13 +80,13 @@ class Receipt {
   /// On credit, not paid yet and not refunded.
   bool get isOwed => onCredit && !isRefunded && creditPaidAt == null;
 
-  /// '12 Dec 2026, by mBoB (JRN 123456789)': when and how a credit was paid.
+  /// '12 Dec 2026, by Bank transfer (JRN 123456789)': when and how a credit was paid.
   String? get creditPaidLine {
     if (creditPaidAt == null) return null;
     final how = creditPaidMethod?.label ?? 'Other';
     final ref = creditPaidReference == null
         ? ''
-        : creditPaidMethod == PaymentMethod.mbob || creditPaidMethod == PaymentMethod.bank
+        : creditPaidMethod == PaymentMethod.bank
             ? ' (JRN $creditPaidReference)'
             : ' (Ref $creditPaidReference)';
     return '${formatDate(BhutanTime.toBhutan(creditPaidAt!))}, by $how$ref';
@@ -87,23 +96,26 @@ class Receipt {
   String get statusLabel => isRefunded
       ? 'Refunded'
       : isOwed
-          ? 'On credit: to pay'
+          ? 'On credit: to pay${dueOn == null ? '' : ' by ${formatDate(dueOn!)}'}'
           : 'Paid';
+
+  /// What the package came to: this payment and, when split, the other parts.
+  int get packageTotal => otherParts.fold(amount, (n, p) => n + p.amount);
 
   /// '- Nu. 450 (Student)', when they paid less than the full price.
   String? get discountLine {
-    if (listPrice == null || listPrice! <= amount) return null;
+    if (listPrice == null || listPrice! <= packageTotal) return null;
     final why = [offerName, discountReason].whereType<String>().join(': ');
-    return '- ${formatNu(listPrice! - amount)}${why.isEmpty ? '' : ' ($why)'}';
+    return '- ${formatNu(listPrice! - packageTotal)}${why.isEmpty ? '' : ' ($why)'}';
   }
 
   /// 'No. 000012'.
   String get number => 'No. ${receiptNumber(receiptNo)}';
 
-  /// 'JRN 123456789' for a bank or mBoB payment; 'Ref ...' for another kind.
+  /// 'JRN 123456789' for a bank payment; 'Ref ...' for another kind.
   String? get referenceLine => reference == null
       ? null
-      : (method == PaymentMethod.mbob || method == PaymentMethod.bank ? 'JRN $reference' : 'Ref $reference');
+      : (method == PaymentMethod.bank ? 'JRN $reference' : 'Ref $reference');
 
   /// '8 Nov 2026 to 8 Feb 2027'.
   String? get period =>
@@ -117,8 +129,10 @@ class Receipt {
         if (planName != null) ('Package', planName!),
         if (period != null) ('Valid', period!),
         if (discountLine != null) ...[('Full price', formatNu(listPrice!)), ('Discount', discountLine!)],
+        if (otherParts.isNotEmpty) ...[('Package total', formatNu(packageTotal)), for (final p in otherParts) p.line],
         ('Paid by', onCredit ? 'Credit (pay later)' : method.label),
         if (referenceLine != null) (onCredit ? 'Note' : 'Reference', onCredit ? reference! : referenceLine!),
+        if (isOwed && dueOn != null) ('To be paid by', formatDate(dueOn!)),
         if (creditPaidLine != null) ('Credit paid', creditPaidLine!),
         if (receivedBy != null) ('Received by', receivedBy!),
       ];
@@ -159,6 +173,11 @@ class Receipt {
       creditPaidAt: json['credit_paid_at'] == null ? null : DateTime.parse(json['credit_paid_at'] as String),
       creditPaidMethod: json['credit_paid_method'] == null ? null : PaymentMethod.from(json['credit_paid_method'] as String),
       creditPaidReference: text('credit_paid_reference'),
+      dueOn: date('due_on'),
+      otherParts: [
+        for (final p in json['other_parts'] as List? ?? [if (json['other_part'] != null) json['other_part']])
+          ReceiptPart.fromJson(Map<String, dynamic>.from(p as Map)),
+      ],
     );
   }
 
@@ -224,6 +243,31 @@ ${isRefunded || isOwed ? '<div class="refunded">${e(statusLabel)}</div>' : ''}
 <div class="foot">Thank you! · Health Pro</div>
 </div></body></html>''';
   }
+}
+
+/// Another part of a split package, on a receipt.
+class ReceiptPart {
+  final int receiptNo;
+  final int amount;
+  final PaymentMethod method;
+  final DateTime? dueOn;
+  final bool isPaid;
+
+  const ReceiptPart({required this.receiptNo, required this.amount, required this.method, this.dueOn, this.isPaid = true});
+
+  /// ('Also paid', 'Nu. 10,000 by Cash (No. 000012)') or ('Rest on
+  /// credit', 'Nu. 5,000 to pay by 15 Jan 2027').
+  (String, String) get line => method != PaymentMethod.credit
+      ? ('Also paid', '${formatNu(amount)} by ${method.label} (No. ${receiptNumber(receiptNo)})')
+      : ('Rest on credit', '${formatNu(amount)}${isPaid ? ', paid' : ' to pay${dueOn == null ? '' : ' by ${formatDate(dueOn!)}'}'}');
+
+  factory ReceiptPart.fromJson(Map<String, dynamic> json) => ReceiptPart(
+        receiptNo: (json['receipt_no'] as num).toInt(),
+        amount: (json['amount'] as num).toInt(),
+        method: PaymentMethod.from(json['method'] as String),
+        dueOn: json['due_on'] == null ? null : BhutanTime.parseDate(json['due_on'] as String),
+        isPaid: json['method'] != 'credit' || json['credit_paid_at'] != null,
+      );
 }
 
 /// A receipt number as printed: six digits, '000012'.

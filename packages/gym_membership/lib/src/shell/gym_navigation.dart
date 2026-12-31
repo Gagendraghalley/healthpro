@@ -7,6 +7,7 @@ import '../dashboard/gym_dashboard_page.dart' show GymOverviewDetails, GymOvervi
 import '../data/follow_ups.dart';
 import '../data/gym_repository.dart';
 import '../data/online_payments.dart';
+import '../data/problem_reports.dart';
 import '../data/trainers.dart';
 import '../gym_permissions.dart';
 import '../gym_routes.dart';
@@ -78,6 +79,10 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
   final followUps = a.can(GymPermission.register)
       ? (ref.watch(gymEnquiriesProvider(id)).valueOrNull ?? const <GymEnquiry>[]).where((e) => e.needsActionOn(today)).length
       : 0;
+  // Problems reported from the QR code on the wall, not looked at yet.
+  final newProblems = a.can(GymPermission.problems)
+      ? (ref.watch(problemReportsProvider(id)).valueOrNull ?? const <ProblemReport>[]).where((r) => r.status == ProblemStatus.fresh).length
+      : 0;
   // Three groups anyone can read, each opening and closing under its heading:
   // the desk's day (people coming in, classes), money (what's paid, sold and
   // bought), and the team and its settings. A count shows on a closed group.
@@ -117,6 +122,13 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
         NavDestination(label: 'Classes', icon: Icons.event_note_outlined, art: Art3D.calendar, route: GymRoutes.classesFor(id)),
       if (a.can(GymPermission.register))
         NavDestination(label: 'Service QR code', icon: Icons.qr_code_2_rounded, art: Art3D.phoneScan, route: GymRoutes.gymQrFor(id)),
+      if (a.can(GymPermission.problems))
+        NavDestination(
+            label: 'Problem reports',
+            icon: Icons.report_outlined,
+            art: Art3D.clipboard,
+            route: GymRoutes.problemsFor(id),
+            badge: newProblems),
     ]),
     NavSection(title: 'Money', icon: Icons.account_balance_wallet_rounded, art: Art3D.moneyBag, color: BrandColors.green, items: [
       if (a.can(GymPermission.payments))
@@ -128,6 +140,15 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
             badge: toConfirm),
       if (a.can(VenuePermission.income))
         NavDestination(label: 'Payments & income', icon: Icons.payments_outlined, art: Art3D.coin, route: GymRoutes.incomeFor(id)),
+      if (a.can(VenuePermission.income))
+        NavDestination(
+            label: 'Receivables',
+            icon: Icons.account_balance_wallet_outlined,
+            art: Art3D.moneyBag,
+            route: GymRoutes.receivablesFor(id)),
+      if (a.can(VenuePermission.income))
+        NavDestination(
+            label: 'Payables', icon: Icons.request_quote_outlined, art: Art3D.receipt, route: GymRoutes.payablesFor(id)),
       if (a.can(VenuePermission.income))
         NavDestination(label: 'Expenses & profit', icon: Icons.receipt_long_outlined, art: Art3D.receipt, route: GymRoutes.expensesFor(id)),
       if (a.can(GymPermission.plans))

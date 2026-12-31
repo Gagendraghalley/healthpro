@@ -8,7 +8,9 @@ import '../data/follow_ups.dart';
 import '../data/gym_models.dart';
 import '../data/gym_repository.dart';
 import '../gym_permissions.dart';
+import '../data/receivables.dart' show gymPayablesProvider, gymReceivablesProvider;
 import '../gym_routes.dart';
+import '../screens/receivables_screen.dart' show CreditCard;
 import '../shell/gym_navigation.dart' show answersJoinRequests;
 import '../widgets/follow_up_widgets.dart';
 import '../widgets/gym_type.dart';
@@ -76,7 +78,12 @@ class _ConsoleState extends ConsumerState<_Console> {
 
   Future<void> _refresh() async {
     refreshGym(ref, _id);
-    if (widget.access.can(VenuePermission.income)) ref.invalidate(venuePaymentsProvider);
+    if (widget.access.can(VenuePermission.income)) {
+      ref
+        ..invalidate(venuePaymentsProvider)
+        ..invalidate(gymReceivablesProvider)
+        ..invalidate(gymPayablesProvider);
+    }
     await ref.read(gymDashboardProvider(_id).future);
   }
 
@@ -375,6 +382,7 @@ class _ConsoleState extends ConsumerState<_Console> {
     final birthdays = birthdaysWithin(registered ?? const [], today, 7,
         include: (m) => isRecentMember(subs.where((s) => s.gymMemberId == m.id), today));
     final sideCards = [
+      if (income && CreditCard.shows(ref, _id)) CreditCard(venueId: _id),
       _HealthCard(health: health, onPick: (l) => setState(() => _list = l)),
       _PackagesCard(
         packages: packageSalesThisMonth(subs, today),

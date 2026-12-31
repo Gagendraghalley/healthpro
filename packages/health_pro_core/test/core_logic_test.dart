@@ -145,7 +145,7 @@ void main() {
     final s = IncomeSummary.of([p(1500, 'mbob'), p(1500, 'cash'), p(400, 'mbob'), p(900, 'cash', 'refunded')]);
     expect(s.total, 3400);
     expect(s.count, 3);
-    expect(s.byMethod, {PaymentMethod.mbob: 1900, PaymentMethod.cash: 1500});
+    expect(s.byMethod, {PaymentMethod.bank: 1900, PaymentMethod.cash: 1500});
   });
 
   test('VenueRole names', () {

@@ -134,6 +134,9 @@ class Sale {
   final int subtotal;
   final int discount;
 
+  /// The percentage it was given as; 0 for an amount.
+  final int discountPercent;
+
   /// The GST charged (Nu.), its rate (5; 0 when none was charged) and the
   /// organisation's TPN then. total = subtotal - discount + gst.
   final int gst;
@@ -155,6 +158,13 @@ class Sale {
   final PaymentMethod? creditPaidMethod;
   final String? creditPaidReference;
 
+  /// On credit: the day the rest is to be paid by (null on older ones).
+  final DateTime? dueOn;
+
+  /// A split payment: each part of [total] paid when it was sold, by its
+  /// method. What is left, if anything, is on credit.
+  final List<PaidPart> paidParts;
+
   /// Its payment (payments.id), to mark a credit paid.
   final String? paymentId;
 
@@ -167,6 +177,7 @@ class Sale {
     required this.method,
     required this.createdAt,
     this.discount = 0,
+    this.discountPercent = 0,
     this.gst = 0,
     this.gstRate = 0,
     this.gstNumber,
@@ -184,10 +195,36 @@ class Sale {
     this.creditPaidAt,
     this.creditPaidMethod,
     this.creditPaidReference,
+    this.dueOn,
+    this.paidParts = const [],
     this.paymentId,
   });
 
   bool get onCredit => method == PaymentMethod.credit;
+
+  /// 'Discount', or 'Discount (10%)' when it was given as a percentage.
+  String get discountLabel => discountName(discountPercent);
+
+  /// Paid by more than one method, or part now and the rest on credit.
+  bool get isSplit => paidParts.isNotEmpty;
+
+  /// What a split paid when it was sold.
+  int get paidNow => paidParts.fold(0, (n, p) => n + p.amount);
+
+  /// What was sold on credit: all of it, or a split's rest.
+  int get creditAmount => onCredit ? total - paidNow : 0;
+
+  /// How [total] was paid, each part by its method.
+  List<(PaymentMethod, int)> get parts => isSplit
+      ? [for (final p in paidParts) (p.method, p.amount), if (onCredit) (PaymentMethod.credit, creditAmount)]
+      : [(method, total)];
+
+  /// A split's parts paid when it was sold, for the receipt: ('Paid now',
+  /// 'Nu. 10,000 by Cash'); 'Paid' when nothing was left.
+  List<(String, String)> get paidLines => [for (final p in paidParts) (onCredit ? 'Paid now' : 'Paid', p.line)];
+
+  /// 'Nu. 5,000 by 15 Jan 2027': what is still to pay, and by when.
+  String get toPayLine => '${formatNu(creditAmount)}${dueOn == null ? '' : ' by ${formatDate(dueOn!)}'}';
 
   /// Sold with GST: its receipt is a tax invoice.
   bool get withGst => gstRate > 0;
@@ -196,7 +233,7 @@ class Sale {
   /// the subtotal and discount, and with GST the price before it and the GST.
   List<(String, String)> get sums => [
         if (discount > 0 || withGst) ('Subtotal', formatNu(subtotal)),
-        if (discount > 0) ('Discount', '- ${formatNu(discount)}'),
+        if (discount > 0) (discountLabel, '- ${formatNu(discount)}'),
         if (withGst && discount > 0) ('Before GST', formatNu(subtotal - discount)),
         if (withGst) ('GST $gstRate%', formatNu(gst)),
       ];
@@ -207,8 +244,11 @@ class Sale {
   /// On credit, not paid yet and not voided.
   bool get isOwed => onCredit && !isVoided && creditPaidAt == null;
 
-  /// How it was paid, in a list: 'Credit · owed' until a credit is paid.
-  String get methodText => !onCredit ? method.label : (isOwed ? 'Credit · owed' : 'Credit · paid');
+  /// How it was paid, in a list: 'Credit · due 15 Jan' until a credit is
+  /// paid; 'Split · due 15 Jan' when part was paid; 'Cash + Bank transfer'.
+  String get methodText => !onCredit
+      ? (isSplit ? paidParts.map((p) => p.method.label).join(' + ') : method.label)
+      : '${isSplit ? 'Split' : 'Credit'} · ${isOwed ? creditDueText(dueOn) : 'paid'}';
 
   /// '12 Dec 2026, by Cash': when and how a credit was paid.
   String? get creditPaidLine => creditPaidAt == null
@@ -236,6 +276,7 @@ class Sale {
         customerPhone: json['customer_phone'] as String?,
         subtotal: (json['subtotal'] as num).toInt(),
         discount: (json['discount'] as num?)?.toInt() ?? 0,
+        discountPercent: (json['discount_percent'] as num?)?.toInt() ?? 0,
         gst: (json['gst'] as num?)?.toInt() ?? 0,
         gstRate: (json['gst_rate'] as num?)?.toInt() ?? 0,
         gstNumber: json['gst_number'] as String?,
@@ -252,6 +293,10 @@ class Sale {
         creditPaidAt: json['credit_paid_at'] == null ? null : DateTime.parse(json['credit_paid_at'] as String),
         creditPaidMethod: json['credit_paid_method'] == null ? null : PaymentMethod.from(json['credit_paid_method'] as String),
         creditPaidReference: json['credit_paid_reference'] as String?,
+        dueOn: json['due_on'] == null ? null : BhutanTime.parseDate(json['due_on'] as String),
+        paidParts: [
+          for (final p in json['paid_parts'] as List? ?? const []) PaidPart.fromJson(Map<String, dynamic>.from(p as Map)),
+        ],
         paymentId: json['payment_id'] as String?,
       );
 }
@@ -312,12 +357,16 @@ class SalesShift {
 }
 
 /// The cash an open shift should hold: what it started with, its cash
-/// sales (voided ones gave the money back) and credit paid in cash into it.
+/// sales and split parts (voided ones gave the money back) and credit paid in cash into it.
 /// As sales_expected_cash() works it out.
 int expectedCash(SalesShift shift, Iterable<Sale> sales) =>
     shift.openingCash +
     shift.creditCash +
-    sales.where((s) => s.shiftId == shift.id && !s.isVoided && s.method == PaymentMethod.cash).fold(0, (n, s) => n + s.total);
+    sales
+        .where((s) => s.shiftId == shift.id && !s.isVoided)
+        .expand((s) => s.parts)
+        .where((p) => p.$1 == PaymentMethod.cash)
+        .fold(0, (n, p) => n + p.$2);
 
 // ─── The cart ──────────────────────────────────────────────────────────────
 
@@ -344,14 +393,29 @@ class CartLine {
       : {'name': name, 'price': price, 'quantity': quantity, if (gstExempt) 'gst_exempt': true};
 }
 
+/// 'Discount', or 'Discount (10%)' given as [percent].
+String discountName(int percent) => percent > 0 ? 'Discount ($percent%)' : 'Discount';
+
 /// What's being rung up at the counter, and the GST the till adds
 /// ([gstRate]%, 0 when the organisation charges none).
 class Cart {
   final List<CartLine> lines;
-  final int discount;
+  final int _amountOff;
+
+  /// The discount as a share of the subtotal, following it as lines change;
+  /// 0 when it is an amount.
+  final int discountPercent;
   final int gstRate;
 
-  const Cart({this.lines = const [], this.discount = 0, this.gstRate = 0});
+  const Cart({this.lines = const [], int discount = 0, this.discountPercent = 0, this.gstRate = 0}) : _amountOff = discount;
+
+  /// What comes off, in Ngultrum (a percentage rounded to the nearest).
+  int get discount => discountPercent > 0 ? (subtotal * discountPercent / 100).round() : _amountOff;
+
+  String get discountLabel => discountName(discountPercent);
+
+  Cart _with({List<CartLine>? lines, int? gstRate}) =>
+      Cart(lines: lines ?? this.lines, discount: _amountOff, discountPercent: discountPercent, gstRate: gstRate ?? this.gstRate);
 
   static const empty = Cart();
 
@@ -371,23 +435,21 @@ class Cart {
   int get total => subtotal - discount < 0 ? 0 : subtotal - discount + gst;
 
   /// The same lines at [rate]% GST.
-  Cart withGstRate(int rate) => rate == gstRate ? this : Cart(lines: lines, discount: discount, gstRate: rate);
+  Cart withGstRate(int rate) => rate == gstRate ? this : _with(gstRate: rate);
 
   /// One more of [item]: its line grows, or a new line.
   Cart add(SalesItem item) {
     final i = lines.indexWhere((l) => l.itemId == item.id);
     if (i < 0) {
       final line = CartLine(itemId: item.id, name: item.name, price: item.price, quantity: 1, gstExempt: item.gstExempt);
-      return Cart(lines: [...lines, line], discount: discount, gstRate: gstRate);
+      return _with(lines: [...lines, line]);
     }
     return setQuantity(i, lines[i].quantity + 1);
   }
 
   /// Something not on the price list.
-  Cart addCustom(String name, int price, {int quantity = 1, bool gstExempt = false}) => Cart(
-      lines: [...lines, CartLine(name: name.trim(), price: price, quantity: quantity, gstExempt: gstExempt)],
-      discount: discount,
-      gstRate: gstRate);
+  Cart addCustom(String name, int price, {int quantity = 1, bool gstExempt = false}) =>
+      _with(lines: [...lines, CartLine(name: name.trim(), price: price, quantity: quantity, gstExempt: gstExempt)]);
 
   /// Line [index] to [quantity]; 0 or less takes it out.
   Cart setQuantity(int index, int quantity) {
@@ -397,16 +459,19 @@ class Cart {
     } else {
       next[index] = next[index].withQuantity(quantity > 1000 ? 1000 : quantity);
     }
-    return Cart(lines: next, discount: next.isEmpty ? 0 : discount, gstRate: gstRate);
+    return next.isEmpty ? Cart(gstRate: gstRate) : _with(lines: next);
   }
 
   Cart withDiscount(int amount) => Cart(lines: lines, discount: amount < 0 ? 0 : amount, gstRate: gstRate);
+
+  /// [percent]% off instead of an amount.
+  Cart withDiscountPercent(int percent) => Cart(lines: lines, discountPercent: percent < 0 ? 0 : percent, gstRate: gstRate);
 
   /// Its price-list lines as [items] has them now (name, price, GST); the
   /// rest as they are.
   Cart repriced(Iterable<SalesItem> items) {
     final now = {for (final i in items) i.id: i};
-    return Cart(
+    return _with(
       lines: [
         for (final l in lines)
           switch (now[l.itemId]) {
@@ -414,8 +479,6 @@ class Cart {
             null => l,
           },
       ],
-      discount: discount,
-      gstRate: gstRate,
     );
   }
 
@@ -510,12 +573,15 @@ String saleMessage(String place, Sale sale) {
     rule,
     for (final l in sale.lines) '${saleLineName(sale, l)}\n   ${l.quantity} × ${formatNu(l.unitPrice)} = ${formatNu(l.total)}',
     rule,
-    for (final (label, value) in sale.sums) label == 'Discount' ? 'Discount: -${formatNu(sale.discount)}' : '$label: $value',
+    for (final (label, value) in sale.sums) label == sale.discountLabel ? '$label: -${formatNu(sale.discount)}' : '$label: $value',
     '*TOTAL: ${formatNu(sale.total)}*${sale.isVoided ? ' (voided)' : ''}',
     if (sale.onCredit) ...[
-      'On credit${sale.reference == null ? '' : ' (${sale.reference})'}',
-      sale.creditPaidLine == null ? (sale.isVoided ? '' : '*To pay: ${formatNu(sale.total)}*') : 'Paid: ${sale.creditPaidLine}',
-    ] else
+      for (final (label, value) in sale.paidLines) '$label: $value',
+      '${sale.isSplit ? 'Rest on' : 'On'} credit${sale.reference == null ? '' : ' (${sale.reference})'}',
+      sale.creditPaidLine == null ? (sale.isVoided ? '' : '*To pay: ${sale.toPayLine}*') : 'Paid: ${sale.creditPaidLine}',
+    ] else if (sale.isSplit)
+      for (final (label, value) in sale.paidLines) '$label: $value'
+    else
       'Paid by: ${sale.method.label}${sale.reference == null ? '' : ' (Ref. ${sale.reference})'}',
     rule,
     'Thank you! Please come again.',
@@ -541,11 +607,12 @@ PrintedReceipt salePrinted(String place, Sale sale, {int? cashGiven, String? con
       sums: sale.sums,
       total: sale.total,
       payment: [
-        ('Paid with', sale.onCredit ? 'Credit (pay later)' : sale.method.label),
+        ('Paid with', sale.isSplit ? 'Split payment' : sale.onCredit ? 'Credit (pay later)' : sale.method.label),
+        ...sale.paidLines,
         if (sale.reference != null) (sale.onCredit ? 'Note' : 'Reference', sale.reference!),
         if (sale.creditPaidLine != null) ('Credit paid', sale.creditPaidLine!),
-        if (sale.isOwed) ('To pay', formatNu(sale.total)),
-        if (cashGiven != null && cashGiven >= sale.total && sale.method == PaymentMethod.cash && !sale.isVoided) ...[
+        if (sale.isOwed) ('To pay', sale.toPayLine),
+        if (cashGiven != null && cashGiven >= sale.total && sale.method == PaymentMethod.cash && !sale.isSplit && !sale.isVoided) ...[
           ('Cash received', formatNu(cashGiven)),
           ('Change', formatNu(cashGiven - sale.total)),
         ],
@@ -638,8 +705,10 @@ SalesSummary summarizeSales(Iterable<Sale> sales) {
     count++;
     discounts += s.discount;
     gst += s.gst;
-    byMethod[s.method] = (byMethod[s.method] ?? 0) + s.total;
-    if (s.isOwed) owed += s.total;
+    for (final (method, amount) in s.parts) {
+      byMethod[method] = (byMethod[method] ?? 0) + amount;
+    }
+    if (s.isOwed) owed += s.creditAmount;
     for (final l in s.lines) {
       final (q, a) = items[l.name] ?? (0, 0);
       items[l.name] = (q + l.quantity, a + l.total);

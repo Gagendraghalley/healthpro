@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 30 December 2026
+Last updated: 31 December 2026
 
 ## Contents
 
@@ -245,6 +245,7 @@ A closed group shows its pages' counts together.
 | Daily operations | Enquiries & trials (count) | `gym.register` |
 | Daily operations | Classes | `gym.classes` |
 | Daily operations | Service QR code | `gym.register` |
+| Daily operations | Problem reports (count of new ones) | `gym.problems` |
 | Money | Payments to confirm (count) | `gym.payments` |
 | Money | Payments & income | `venue.income` |
 | Money | Expenses & profit | `venue.income` |
@@ -422,6 +423,7 @@ Everyone reads rows that are on; `masters.manage` adds, renames and turns rows o
 | Venue (gym) | `gym.trainers` | verify trainers, mark arrived |
 | Venue (gym) | `gym.inventory` | Suppliers (the right is labelled Suppliers) |
 | Venue (gym) | `gym.activity` | Activity log |
+| Venue (gym) | `gym.problems` | Problem reports and their QR code (the owner only, until given to a role) |
 | Venue (sales) | `sales.counter` | Counter: sell, open and close their own cash drawer; their own sales and cash drawers |
 | Venue (sales) | `sales.manage` | Sales overview, Price list, every sale and cash drawer, void a sale, close a cash drawer left open |
 | Venue (office) | `office.bank` | Bank book: bank accounts, their books, deposits and withdrawals, move a payment to another account |
@@ -523,6 +525,8 @@ All URLs are under `/#/`.
 | `/gyms/:id/manage/plans` | Memberships & packages |
 | `/gyms/:id/manage/offers` | Offers & discounts |
 | `/gyms/:id/manage/income` | Payments & income |
+| `/gyms/:id/manage/receivables` | Receivables (what each client owes, and each client's report) |
+| `/gyms/:id/manage/payables` | Payables (what the organisation owes each supplier, and each one's report) |
 | `/gyms/:id/manage/expenses` | Expenses & profit |
 | `/gyms/:id/manage/reports` | Reports & analytics |
 | `/gyms/:id/manage/ask` | Ask AI, full page |
@@ -530,6 +534,8 @@ All URLs are under `/#/`.
 | `/gyms/:id/manage/payments` | Payments to confirm |
 | `/gyms/:id/manage/enquiries` | Enquiries & trials |
 | `/gyms/:id/manage/qr` | Service QR code |
+| `/gyms/:id/report` | Report a problem (public, no account; what the report QR code opens) |
+| `/gyms/:id/manage/problems` (`?open=<id>`), `/gyms/:id/manage/problems/qr` | Problem reports; the report QR code to print |
 | `/gyms/:id/manage/classes` | Classes |
 | `/gyms/:id/manage/trainers`, `/gyms/:id/manage/trainers/new` | Trainers, add a trainer |
 | `/gyms/:id/manage/inventory/suppliers` | Suppliers (the inventory page itself was removed; the path kept) |
@@ -973,6 +979,9 @@ desk staff can't tick a branch's services.
 for the whole organisation. The owner can give any of its four rights to a manager under Roles & permissions.
 Check: the desk sees no Office; a manager with only Attendance sees no pay.
 
+**Problem reports** (Daily operations; 8.16): print the report QR code, put it on the wall, and see what people report.
+Check: a manager and the desk don't see it until the owner gives their role Problem reports.
+
 ### 7.8 Health Pro admin (menu → Administration)
 
 Admin home, Overview and Modules (each module and its numbers; each number on a service card opens the same details
@@ -1094,11 +1103,46 @@ All dates are Bhutan dates (Asia/Thimphu), both ends included.
   after 30 days.
 
 ### 8.6 Payments
-- **At the desk:** mBoB, cash, bank transfer, other or **Credit**, recorded with the sale (`gym.payments`).
+- **At the desk:** cash, bank transfer, other, **Credit** or **Split payment**, recorded with the sale (`gym.payments`).
+  mBoB is no longer offered (31 Dec 2026): it is a bank transfer. Payments recorded by it before keep `method = 'mbob'`
+  in the database and read as Bank transfer in the app.
+- **Split payment** (migrations 20261231000001 and 20261231000003): how much by each method, cash, bank transfer and
+  other. The parts can be the whole amount (Nu. 1,500: 100 by bank, 1,400 in cash; nothing on credit, no date asked), or
+  less, with what is left on credit (Nu. 15,000: 10,000 now, 5,000 later). "The rest" fills in what is left. Each part is
+  a payment with its own receipt number; each receipt shows the package total and the other parts. The app sends
+  `method: 'split'` with `credit: {paid: [{method, amount, reference}], due_on}`; `payment_terms` checks it. `split` is
+  never stored as a method. The same form (`SplitPaymentFields`, core) is used for packages, counter sales, expenses and
+  assets. Check: parts over the total are refused; the drawer counts only the cash part.
+- **Due date:** every new credit (all of it, or a split's rest) needs the day it is to be paid by (`payments.due_on`,
+  today to two years on; `credit_terms` checks it). Lists say "Credit · due 15 Jan", then "overdue 15 Jan". Credits from
+  before have no date and read "owed".
+- **Receivables** (Money → Receivables; `venue.income`; `gym_receivables`, migration 20261231000002): every client who
+  took a package or counter sale on credit, at the organisation's branches whose income they see: paid back, next due,
+  overdue, outstanding. Filter by All, Owing, Overdue, Settled, by the day sold (Today, 7D, Month, Year, All, or dates),
+  by name or mobile; Export to Excel. A client opens their own **receivable report** (also a button on the member's
+  page): each credit, its due date, what is paid; Mark as paid, Excel, Print (website), WhatsApp. A member's packages
+  and counter sales are one client; a walk-in is told by phone, else by name. There are no credit limits.
+  Each credit prints a voucher (website): a receivable voucher while owed, a receipt voucher once paid.
+  **By client** or **Every credit** (a line each). A credit opens **all its details** (migration 20261231000006): who, what
+  (items, package days, asset), full price, discount, what was paid at the time and how, due date and days late, and once
+  paid the day, method, reference, bank account and who marked it. Excel has a column for each. The four figures open
+  theirs: how late it is, by client, every credit. The Dashboard has a To receive and to pay card; a member's page says
+  what they owe (`venue.income`).
+- **Payables** (Money → Payables; `venue.income`; `gym_payables`, migration 20261231000004): the same report for what
+  the organisation owes: expenses, assets bought and repairs taken on credit or split, by supplier (told apart by name).
+  Mark as paid (`settle_expense_credit`) says how it was paid. Prints a payable voucher while owed, a payment voucher
+  once paid.
+- **Receivables and payables by bank account** (migration 20261231000007): shown **together** (the default) or
+  **separately**, a list and a total for each account. Set per organisation in Admin → Organisations → the organisation
+  (`organisations.manage`), or with Bank accounts on either report (`office.bank`): `organisation_credit_settings`. It also
+  says which account counter sales, memberships and expenses use; bank transfers from then on go into that account in the
+  bank book too (none chosen: the account that takes the transfers). A payable can have its own account: in the expense
+  form, or Change account in its details (`credit_set_account`). A credit paid by bank is in the account it went through.
+  Check: money already in the bank book doesn't move; an account of another organisation is refused.
 - **Credit** (pay later; migration 20261213000001): a package (new, added or renewed) or a counter sale can be taken on
   credit. It is recorded and numbered like any payment (`payments.method = 'credit'`) and counted in income, but shows
-  as **owed** (Payments & income: "Credit · owed", the owed total under How they paid) until someone opens its receipt
-  and taps **Mark as paid** (`settle_credit`: how they paid, mBoB needs the journal number; `gym.payments`, or
+  as **owed** (Payments & income: "Credit · due 15 Jan", the owed total under How they paid) until someone opens its receipt
+  and taps **Mark as paid** (`settle_credit`: how they paid, `gym.payments`, or
   `sales.counter`/`sales.manage` for a sale). The receipt then reads "Credit paid: date, by method (reference)". The
   member is told of a package on credit and of the payment. Check: a credit can be marked paid once; a voided or
   refunded one can't; the audit log shows both steps.
@@ -1130,6 +1174,11 @@ All dates are Bhutan dates (Asia/Thimphu), both ends included.
   offer or takes less **with a reason**. Every sale keeps its full price (`gym_subscriptions.list_price`, from
   `gym_package_price`) and the discount; receipts show both; the month's discounts are listed and those without a
   reason flagged.
+- **Direct and indirect** (Expenses & profit; `ExpenseCategory.kind`): direct is Salaries, Equipment, Repairs &
+  maintenance and Supplies; indirect is Rent, Electricity/water/internet, Marketing, Bank charges, Fees, Other and
+  **Depreciation** (one line a month from the assets' rates, 8.15; it opens on each asset). The list, what it went on, the
+  Expenses and Profit details (with what's left after direct expenses) and the Excel follow the two. Assets bought with a
+  rate show apart, not counted. Check: a treadmill of Nu. 120,000 at 10% adds Nu. 1,000 a month, not Nu. 120,000 at once.
 - **Expenses & profit** (`venue.income`): rent, salaries, equipment, repairs, utilities, supplies, marketing, bank
   charges, fees & subscriptions, other; money in, out and profit by month, last 12 months. Each of the three cards
   opens its details: Payments in (where from, how paid, every payment), Expenses (by category, how paid, every
@@ -1140,7 +1189,11 @@ All dates are Bhutan dates (Asia/Thimphu), both ends included.
   (paid to Health Pro, recorded by the team). Each such line says where it came from (`gym_expenses.source`); lines
   from Payroll, the bank book and Health Pro open read-only and change only there (`gym_save_expense`/
   `gym_delete_expense` refuse them). Money of the whole organisation (bank book, Health Pro) goes into the **main
-  branch**'s Expenses: the first branch that runs the membership module (`organisation_main_branch`). Check: a
+  branch**'s Expenses: the first branch that runs the membership module (`organisation_main_branch`). An expense can be
+  on **Credit** (who it is owed to and a due date are needed) or a **Split payment** (8.6): a line per method and one for
+  what is left, sharing `split_id`; removing one removes them all. It counts as spent on the day it was bought, and is
+  a payable until paid. Every expense has a **voucher number** per branch (`voucher_no`, never reused) and prints its
+  voucher. Payroll, bank book and Health Pro lines are paid in full, never on credit. Check: a
   locked line can't be changed or removed in Expenses; nothing is counted twice in the bank book.
 
 ### 8.7 Enquiries and trials
@@ -1212,7 +1265,9 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   sale or not, No GST or not (shown only where GST is charged). Its top says whether GST is on, and links to GST settings.
   Removing an item keeps its sales (lines copy the name and price). No stock is kept.
 - **A sale needs the seller's open cash drawer.** One open cash drawer per person per organisation. List items are priced by the
-  database, never the app; a line not on the list has its own name and price. A discount can't take the whole price.
+  database, never the app; a line not on the list has its own name and price. A discount is an amount or a percentage
+  of the subtotal (1 to 99%; `sales.discount_percent`, 20261231000005; receipts say "Discount (10%)") and can't take the whole price. A customer or discount forgotten on the ticket
+  is added on Take payment; credit asks for the customer there.
   Every sale is a `payments` row (`module_key = 'sales_counter'`) with the venue's next receipt number.
 - **The Counter is a till** (a POS). At a computer: the search (Enter rings up the one it finds) beside the cash
   drawer button (the till's icon with its green light, open since, cash in it, sales; its menu has the figures, All
@@ -1222,10 +1277,10 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   panel at the right: Add customer and Add discount keys (each opens its field), the lines with steppers, the subtotal,
   the total on the till's display, and Charge always in sight. On a phone: three keys a row, and a bar with the item
   count and Charge; tapping the bar shows the ticket. Charge opens **Take payment**: at a computer the till's display
-  down the left (To pay, big, and the ticket's lines), and at the right big keys for Cash, mBoB, Bank transfer, Other
+  down the left (To pay, big, and the ticket's lines), and at the right big keys for Cash, Bank transfer, Other, Credit, Split payment
   in a row; on a phone To pay on the display at the top and the keys two a row. Cash: a display, Exact or the next
   Nu. 50/100/500/1,000, and a number pad of raised keys (at a computer the keyboard types too, Enter completes); it
-  shows the change. mBoB and Bank show the QR to pay. Then **Sale recorded**: a banner with the change to give, the
+  shows the change. Bank shows the QR to pay. Then **Sale recorded**: a banner with the change to give, the
   receipt (torn paper), and Next sale (Enter presses it). The change is only shown, never stored.
 - **The till's look** (`screens/pos_kit.dart`, 11 Dec 2026, the user's call: premium, like a POS): one colour, the
   theme's (the one they picked), never one per category or per figure. The main keys (Charge, Complete sale, Next sale,
@@ -1265,8 +1320,11 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   WhatsApp goes straight to the sale's phone; with no phone on the sale, it asks for the customer's number first (or
   Choose in WhatsApp). The message is laid out as the receipt
   (number, date, customer, lines, discount, TOTAL, how it was paid, a thank-you). Not for a voided sale.
-- **Credit** (Take payment → Credit, 20261213000001): needs the customer on the ticket (a member, or a typed name),
-  since someone must owe it; the key reads Complete sale on credit, with an optional note. The sale shows "Credit ·
+- **Credit** (Take payment → Credit, 20261213000001): needs the customer (a member, or a typed name; on the ticket or in Take payment),
+  since someone must owe it; the key reads Complete sale on credit, with the day it is to be paid by and an optional
+  note. **Split payment** (8.6) takes some by each method; only when something is left does it need the customer and
+  a date. One sale (`sales.paid_parts`), a payment for each part; its cash part counts in the drawer, and voiding gives
+  every part back. The sale shows "Credit ·
   owed" (red) in Receipts and the overview's owed total until **Mark as paid** on the sale (8.6). Paid in cash, it goes
   into the cash drawer of whoever takes it, which must be open; that drawer's expected cash counts it (`credit_cash`,
   Credit paid in cash on closing). The WhatsApp and printed receipts say what is still to pay.
@@ -1313,10 +1371,10 @@ Organisation-wide (every branch). A right at any branch opens it; the owner has 
 
 **Bank book.** The owner adds the organisation's bank accounts: bank (BoB, BNB, T-Bank, DPNB, BDBL, DK Bank or
 another), account name and number (unique in the organisation), branch, the balance on a starting day. One account
-can be marked "receives mBoB" and one "receives transfers".
-- Money lands in an account by itself (a trigger on `payments` and `gym_expenses`): mBoB goes to the mBoB account
-  (else the only BoB account), a bank transfer to the transfers account (else the only account). Cash never does.
-  A credit sale lands when it is paid, by how it was paid. The desk doesn't pick an account.
+can be marked "takes bank transfers".
+- Money lands in an account by itself (a trigger on `payments` and `gym_expenses`): a bank transfer goes to the
+  account marked for them (else the only account). Cash never does.
+  A credit sale, or an expense on credit, lands when it is paid, by how it was paid. The desk doesn't pick an account.
 - What couldn't be placed waits under "Not in a bank account yet" on the Bank book; the owner files each one, or
   moves any payment or expense line to another account. Saving an account files what now fits it.
 - The owner adds deposits, withdrawals, bank charges and interest, and transfers between two accounts (one pair of
@@ -1330,12 +1388,22 @@ can be marked "receives mBoB" and one "receives transfers".
   lowest and highest), Money in and Money out (what it was, by branch, day by day, every line). A line opens as on the page.
 Check: the desk can't read the bank book; a cash payment never lands in a bank; another organisation sees nothing.
 
+**Depreciation.** An asset may have a rate, **% of its cost a year** (more than 0, up to 100; needs the day it was bought),
+set in its form or while recording it damaged or lost, where it works out the value lost (what it was still worth; a
+value typed by hand stays). Each month from the one it was bought in, cost × rate ÷ 12 is its branch's expense, until
+nothing is left; lost or written off, what was left (less what it sold for) goes that month. It is worked out when read
+(`gym_depreciation`), never stored: no voucher, not in the bank book, and a changed rate corrects past months. Its
+purchase stays in Expenses but isn't counted in the profit as well. `Asset.depreciatedAfter` (Dart) and
+`office_depreciated` (SQL) must stay in step.
+
 **Assets.** Name, category, code, serial number, how many, cost each, bought on, supplier, warranty, next service,
 branch. Condition: In use, Under maintenance, Damaged, Lost, Disposed (final). Recording what happened (maintenance,
 repair, damaged, lost, disposed, back in use) keeps a history; for part of a quantity (2 of 20 lost) the part becomes
-its own asset. Maintenance and repair can go into Expenses (Maintenance); **what an asset cost** (each × how many) can
+its own asset. Damaged and Lost pick Reported by from the staff working now and the organisation's members (searchable;
+only those the person may see: staff need attendance or payroll rights, members `gym.members`; with nobody to list, the
+name is typed). Maintenance and repair can go into Expenses (Maintenance); **what an asset cost** (each × how many) can
 go into Expenses as Equipment, once, at its branch, on the day it was bought (today if not given), paid by the method
-chosen (mBoB or bank: so into the bank book). On for a new asset; for one already in the register only when asked;
+chosen (bank: so into the bank book), on credit or split (then Bought from, or Done by for a repair, is needed: Payables). On for a new asset; for one already in the register only when asked;
 never for part of a set split off. Changed afterwards in Expenses (`office_assets.expense_id`). A loss is valued at cost
 each × how many unless typed. Asset reports: a month or a year: serviced and its cost, damaged, lost and its value, written off;
 service due in 2 weeks; what needs attention; Excel and print.
@@ -1366,6 +1434,20 @@ can't be removed in Office. Workers without the app are added in Office: name, p
 Check: an attendance-only manager sees no pay; a paid payslip can't change; someone with paid payslips can't be removed;
 the team shows in attendance without being typed again, and no one is on the list twice.
 
+### 8.16 Problem reports
+- The owner prints a branch's **report QR code** (Problem reports → QR code to print) and puts it on the wall. Any phone
+  camera opens `/gyms/:id/report`: what it's about (safety or injury, broken equipment, cleanliness, someone's
+  behaviour, lost or stolen, something else), what happened, where, and a name and phone if they want an answer.
+- No account needed. The sender's account is never kept, even when signed in; the form says so.
+- A report may be about the staff, so only the **owner** sees and is told of them (bell and push, naming only the
+  category), until they give a role `gym.problems`. Health Pro super admins can open them, as every branch page.
+- The owner marks each New, In progress or Resolved with a private note, calls or WhatsApps back when a phone was left,
+  or deletes a prank. The menu counts the new ones.
+- Reports are the branch's. They start once the team has verified the place; a branch takes 20 an hour and 60 a day.
+- No photos yet. Print the poster from the live website: the code carries the address it was made on.
+
+---
+
 ## 9. Database
 
 PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on for every table.
@@ -1381,7 +1463,7 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Platform | `app_modules`, `app_errors`, `app_reviews`, `organisation_plans`, `organisation_plans_page`, `subscription_payments`, `subscription_invoices`, `billing_settings`, `payments` (each organisation's plan is on `organisations.plan_*`) |
 | AI | `ai_questions`, `ai_public_questions`, `ai_plan_drafts` |
 | Gym: members | `gym_members`, `gym_plans`, `gym_subscriptions`, `gym_membership_pauses`, `gym_check_ins`, `gym_settings`, `gym_member_messages`, `gym_reminders_sent`, `gym_birthday_wishes_sent` |
-| Gym: requests and money | `gym_join_requests`, `gym_payment_claims`, `gym_offers`, `gym_expenses`, `gym_enquiries`, `gym_income_settings` (the payments book, one row per organisation) |
+| Gym: requests and money | `gym_join_requests`, `gym_payment_claims`, `gym_offers`, `gym_expenses`, `gym_voucher_numbers` (the last voucher number per branch), `gym_enquiries`, `gym_problem_reports` (from the QR code on the wall), `gym_income_settings` (the payments book, one row per organisation) |
 | Gym: classes | `gym_classes`, `gym_class_bookings`, `gym_class_days` |
 | Gym: coaching | `gym_body_measurements`, `gym_member_goals`, `gym_member_plans`, `gym_plan_templates`, `gym_coaching_nudges`, `diet_foods` |
 | Gym: audit | `gym_audit_log` |
@@ -1406,10 +1488,12 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Members | `gym_register_member`, `gym_add_membership` and `gym_renew_member` (`at_venue`: the branch paid), `gym_organisation_member`, `gym_pause_member`, `gym_resume_member`, `gym_delete_member`, `gym_person_details`, `gym_register_account_members`, `gym_activate_subscription`, `gym_package_price` |
 | Check-in | `gym_check_in_member`, `gym_check_in_by_code`, `gym_check_in_account` |
 | Joining | `gym_request_to_join`, `gym_decline_join_request`, `my_gyms`, `my_person` |
-| Payments | `gym_claim_payment`, `gym_confirm_payment_claim`, `gym_reject_payment_claim`, `gym_payment_receipt`, `settle_credit` (gym and counter) |
+| Payments | `gym_claim_payment`, `gym_confirm_payment_claim`, `gym_reject_payment_claim`, `gym_payment_receipt`, `settle_credit` (gym and counter), `gym_receivables`, `gym_payables`, `settle_expense_credit` (`venue.income`), `credit_report_settings`, `save_credit_report_settings`, `credit_set_account`, `credit_terms`, `payment_terms`, `expense_add` (internal) |
 | Services offered | `save_service_category`, `save_service_offering`, `delete_service_category`, `delete_service_offering`, `set_venue_services` (`venue.edit`), `service_providers` (`masters.manage`) |
 | Settings and money | `gym_save_settings`, `gym_save_offer`, `gym_save_expense`, `gym_price_ranges`, `gym_income_book` (`venue.income`), `gym_set_income_book` (owner) |
 | Enquiries and messages | `gym_save_enquiry`, `gym_note_message` |
+| Depreciation | `gym_depreciation` (`venue.income`), `office_save_asset_rated`, `office_record_asset_event_rated` (what the app calls; they set `office_assets.depreciation_rate` around `office_save_asset` and `office_record_asset_event`) |
+| Problem reports | `gym_report_problem` (anyone, no account), `gym_answer_problem`, `gym_delete_problem` (`gym.problems`) |
 | Classes | `gym_save_class`, `gym_book_class`, `gym_cancel_class_booking`, `gym_class_on` |
 | Trainers | `gym_decide_trainer`, `trainer_timings`, `gym_trainers_overview`, `trainer_my_members` |
 | Coaching | `gym_save_measurement`, `gym_save_member_plan` |
@@ -1799,8 +1883,9 @@ All in `supabase/migrations/`, applied in order.
 | 24 Dec | `office`, `office_team` |
 | 28 Dec | `expenses_every_money_out` |
 | 29 Dec | `income_book` |
+| 31 Dec | `split_payments`, `receivables`, `split_by_method`, `payables`, `discount_percent`, `credit_details`, `credit_by_account`, `problem_reports`, `asset_depreciation` |
 
-91 files. The next one takes the next timestamp after `20261229000001`.
+100 files. The next one takes the next timestamp after `20261231000009`.
 
 ---
 

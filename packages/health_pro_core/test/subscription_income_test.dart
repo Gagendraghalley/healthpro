@@ -32,7 +32,7 @@ SubscriptionPayment payment(
     innovatesShare: split.innovates,
     developerShare: split.developer,
     paidOn: DateTime.parse(paidOn),
-    method: PaymentMethod.mbob,
+    method: PaymentMethod.bank,
     recordedByName: 'Sonam Accounts',
     recordedAt: DateTime.parse('${paidOn}T04:00:00Z'),
     voidedAt: voided ? DateTime.parse('${paidOn}T05:00:00Z') : null,
