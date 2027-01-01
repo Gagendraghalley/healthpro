@@ -1542,7 +1542,7 @@ class _MembersDesk extends StatelessWidget {
                     children: [
                       for (final (i, m) in found.take(_shown).indexed) ...[
                         if (i > 0) line,
-                        _DeskRow(member: m, list: list, today: today, venueId: venueId, gymName: gymName, remind: remind),
+                        SerialRow(serial: i + 1, child: _DeskRow(member: m, list: list, today: today, venueId: venueId, gymName: gymName, remind: remind)),
                       ],
                     ],
                   ),
@@ -1854,7 +1854,7 @@ class _LatestSales extends StatelessWidget {
               children: [
                 for (final (i, p) in payments.take(7).indexed) ...[
                   if (i > 0) Divider(height: 1, thickness: 1, color: brand.glassBorder),
-                  Padding(
+                  SerialRow(serial: i + 1, child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                     child: Row(
                       children: [
@@ -1901,7 +1901,7 @@ class _LatestSales extends StatelessWidget {
                         ),
                       ],
                     ),
-                  ),
+                  )),
                 ],
               ],
             ),

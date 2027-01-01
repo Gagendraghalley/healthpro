@@ -211,9 +211,9 @@ class _PurchaseOrderDialogState extends OfficeFormState<PurchaseOrderDialog> {
           : !sell
               ? 'Goes into Office → Supplies stock when received.'
               : [
-                  'Goes into Sales & counter → Stock when received${price == null ? '' : ', and sells for ${formatNu(price)}'}.',
+                  'Goes into Sales & counter → Items & stock when received${price == null ? '' : ', and sells for ${formatNu(price)}'}.',
                   if (kept != null && !sold) 'What is in Supplies stock now moves there too.',
-                  if (price == null && !canPrice) 'It isn\'t in Items & prices: ask someone with Sales management to add it first.',
+                  if (price == null && !canPrice) 'It isn\'t in Items & stock: ask someone with Sales management to add it first.',
                 ].join(' ')),
       if (sell && price == null && canPrice) ...[
         const SizedBox(height: 10),

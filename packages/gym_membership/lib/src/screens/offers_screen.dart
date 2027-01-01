@@ -379,8 +379,8 @@ class _OfferDialogState extends ConsumerState<_OfferDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(widget.offer == null ? 'Add' : 'Save')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(widget.offer == null ? 'Add' : 'Save', onPressed: _saving ? null : _save),
       ],
     );
   }

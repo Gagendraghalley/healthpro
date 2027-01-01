@@ -439,8 +439,8 @@ class TrainerHomeScreen extends ConsumerWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            FilledButton(onPressed: chosen == null ? null : () => Navigator.pop(context, true), child: const Text('Ask them')),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+            SubmitButton('Ask them', onPressed: chosen == null ? null : () => Navigator.pop(context, true)),
           ],
         ),
       ),
@@ -503,8 +503,8 @@ class _Certificates extends ConsumerWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Add')),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+            SubmitButton('Add', onPressed: () => Navigator.pop(context, true)),
           ],
         ),
       ),
@@ -659,8 +659,8 @@ Future<List<TrainerSlot>?> pickTrainerSlots(
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(context, slots), child: Text(saveLabel)),
+            TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+            SubmitButton(saveLabel, onPressed: () => Navigator.pop(context, slots)),
           ],
         );
       },
@@ -902,13 +902,13 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                   ),
                 ],
                 const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _busy ? null : _save,
-                  child: Text(widget.askGym != null
+                SubmitButton(
+                  widget.askGym != null
                       ? 'Send my application'
                       : widget.isNew
                           ? 'Make my trainer profile'
-                          : 'Save'),
+                          : 'Save',
+                  onPressed: _busy ? null : _save,
                 ),
               ],
             ),
@@ -1074,8 +1074,8 @@ class TrainerPublicScreen extends ConsumerWidget {
                 },
                 child: const Text('Remove my review'),
               ),
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Post')),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+            SubmitButton('Post', onPressed: () => Navigator.pop(context, true)),
           ],
         ),
       ),

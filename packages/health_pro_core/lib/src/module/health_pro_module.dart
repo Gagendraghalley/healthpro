@@ -9,6 +9,7 @@ import '../theme/brand.dart';
 import '../utils/launch.dart';
 import '../venues/venue.dart';
 import '../widgets/art3d.dart';
+import 'goods_stock.dart';
 
 /// What every Health Pro service (gym management, later
 /// coaching, events...) gives the platform. A service is a module: a package
@@ -102,6 +103,9 @@ abstract class HealthProModule {
   /// Where someone running [venue] lands from Your venues: the module's own
   /// console (e.g. a gym's dashboard); null for the venue's Manage page.
   String? managerHomeRoute(Venue venue) => null;
+
+  /// The stock of what is sold, when this module keeps it ([GoodsStockBook]).
+  GoodsStockBook? get goodsStock => null;
 
   /// Shown above [managerMenuItems] on a venue's Manage page (e.g. today's
   /// numbers); null for nothing.

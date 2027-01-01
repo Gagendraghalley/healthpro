@@ -9,6 +9,7 @@ import '../utils/receipt_print.dart';
 import 'app_dialog.dart';
 import 'feedback.dart';
 import 'print_logo.dart';
+import 'shortcuts.dart';
 
 /// This device's receipt printer (a normal printer until one is chosen),
 /// kept on the device: each computer or phone at the desk has its own.
@@ -154,13 +155,16 @@ class PrintReceiptButton extends ConsumerWidget {
     if (!PagePrinter.available) return const SizedBox.shrink();
     PrintLogo.load(); // The logo, ready for the tap.
     final printer = ref.watch(receiptPrinterProvider);
+    void print() => printReceipt(context, ref, receipt(), pageHtml: pageHtml?.call());
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextButton.icon(
-          onPressed: () => printReceipt(context, ref, receipt(), pageHtml: pageHtml?.call()),
-          icon: const Icon(Icons.print_outlined, size: 18),
-          label: const Text('Print'),
+        WithShortcut(
+          keys: WindowKeys.print,
+          label: 'Print',
+          onPressed: print,
+          child: TextButton.icon(
+              onPressed: print, icon: const Icon(Icons.print_outlined, size: 18), label: ShortcutLabel('Print', WindowKeys.print.label)),
         ),
         IconButton(
           tooltip: 'Receipt printer: ${printer.label}',

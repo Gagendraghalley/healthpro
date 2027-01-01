@@ -65,6 +65,7 @@ class _PurchasesPage extends ConsumerStatefulWidget {
 class _PurchasesPageState extends ConsumerState<_PurchasesPage> {
   _Show _show = _Show.open;
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
 
   OfficeScope get _scope => widget.scope;
 
@@ -77,6 +78,7 @@ class _PurchasesPageState extends ConsumerState<_PurchasesPage> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -133,7 +135,7 @@ class _PurchasesPageState extends ConsumerState<_PurchasesPage> {
                 builder: (_) => _OrdersDetails(
                     icon: icon, title: title, subtitle: subtitle, all: all, orders: list, amount: amount, note: note, money: money, onOpen: _open),
               );
-          return RefreshIndicator(
+          final page = RefreshIndicator(
             onRefresh: () async => _refreshPurchases(ref, _scope),
             child: ListView(
               padding: pagePadding(context, top: 16, bottom: 40),
@@ -146,12 +148,12 @@ class _PurchasesPageState extends ConsumerState<_PurchasesPage> {
                         onPressed: _suppliers,
                         style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
                         icon: const Icon(Icons.storefront_outlined, size: 18),
-                        label: const Text('Suppliers'),
+                        label: ShortcutLabel('Suppliers', OfficeKeys.suppliers.label),
                       )
                     else
                       IconButton(tooltip: 'Suppliers', onPressed: _suppliers, icon: const Icon(Icons.storefront_outlined)),
                     ExportButton(
-                      compact: !wide,
+                      compact: MediaQuery.sizeOf(context).width < officeExportNamed,
                       fileName: '${_scope.organisationName} purchases ${isoDay(today)}',
                       load: () async => _sheet(all),
                     ),
@@ -159,7 +161,7 @@ class _PurchasesPageState extends ConsumerState<_PurchasesPage> {
                       onPressed: _new,
                       style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: Text(wide ? 'New order' : 'New'),
+                      label: ShortcutLabel(wide ? 'New order' : 'New', OfficeKeys.add.label),
                     ),
                   ],
                 ),
@@ -213,6 +215,9 @@ class _PurchasesPageState extends ConsumerState<_PurchasesPage> {
                   PosFinder(
                     search: _search,
                     hint: 'Supplier, item or number',
+                    focus: _searchFocus,
+                    shortcut: OfficeKeys.find.label,
+                    trailing: [if (ShortcutHint.shows(context)) const ShortcutsButton()],
                     onSearch: () => setState(() {}),
                     tabs: [
                       for (final (show, label, n) in [
@@ -241,6 +246,19 @@ class _PurchasesPageState extends ConsumerState<_PurchasesPage> {
                 ],
               ],
             ),
+          );
+          return PageShortcuts(
+            title: 'Purchases',
+            shortcuts: [
+              PageShortcut(OfficeKeys.find, 'Find a purchase', orders.isEmpty ? null : _searchFocus.requestFocus),
+              PageShortcut(OfficeKeys.add, 'New order', _new),
+              PageShortcut(OfficeKeys.suppliers, 'Suppliers', _suppliers),
+            ],
+            guides: [
+              (title: 'With the suppliers open', keys: [(OfficeKeys.add.label, 'Add supplier')]),
+              officeWindowGuide('With an order or a form open', change: 'Change the order, until it is invoiced', remove: 'Cancel the order, or remove its invoice'),
+            ],
+            child: page,
           );
         },
       ),

@@ -1407,11 +1407,11 @@ class _MyReceipts extends StatelessWidget {
     return SectionCard(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: PagedList(
-        items: receipts,
+        items: receipts.indexed.toList(),
         builder: (context, page) => Column(
           children: [
-            for (final r in page)
-              ListTile(
+            for (final (i, r) in page)
+              SerialRow(serial: i + 1, child: ListTile(
                 leading: Icon(Icons.receipt_long_outlined, color: brand.muted),
                 title: Text('No. ${receiptNumber(r.receiptNo)}${r.planName == null ? '' : ' · ${r.planName}'}',
                     maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -1422,7 +1422,7 @@ class _MyReceipts extends StatelessWidget {
                 ].join(' · ')),
                 trailing: Text(formatNu(r.amount), style: TextStyle(fontWeight: FontWeight.w800, color: brand.ink)),
                 onTap: () => showReceipt(context, r.paymentId, forMember: true),
-              ),
+              )),
           ],
         ),
       ),
@@ -1584,8 +1584,8 @@ class JoinGymCard extends ConsumerWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Send request')),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+            SubmitButton('Send request', onPressed: () => Navigator.pop(context, true)),
           ],
         ),
       ),

@@ -174,7 +174,9 @@ void main() {
   testWidgets('sales come from the records: memberships and the counter together', (tester) async {
     await showDashboard(tester, tall);
     // 1,500 in memberships and 250 at the counter today; 3,000 yesterday.
-    expect(find.text('Nu. 1,750'), findsOneWidget);
+    // Under its own name: on the 1st, this month's figure is the same.
+    final todays = find.ancestor(of: find.text('SALES TODAY'), matching: find.byType(Column)).first;
+    expect(find.descendant(of: todays, matching: find.text('Nu. 1,750')), findsOneWidget);
     expect(find.text('2 payments today · memberships and the counter'), findsOneWidget);
     expect(find.text('Nu. 19,750'), findsWidgets, reason: 'the last 7 days');
     expect(find.text('Counter sales'), findsOneWidget);

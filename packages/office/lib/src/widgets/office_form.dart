@@ -31,22 +31,25 @@ abstract class OfficeFormState<W extends ConsumerStatefulWidget> extends Consume
     double width = 560,
     Widget? footerStart,
   }) =>
-      AppDialog(
-        scrollable: true,
-        icon: icon,
-        title: Text(title),
-        subtitle: subtitle,
-        width: width,
-        busy: saving,
-        footerStart: footerStart,
-        content: Form(
-          key: form,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      PageShortcuts(
+        shortcuts: [PageShortcut(OfficeKeys.save, save, saving ? null : onSave)],
+        child: AppDialog(
+          scrollable: true,
+          icon: icon,
+          title: Text(title),
+          subtitle: subtitle,
+          width: width,
+          busy: saving,
+          footerStart: footerStart,
+          content: Form(
+            key: form,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+          ),
+          actions: [
+            TextButton(onPressed: saving ? null : () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+            FilledButton(onPressed: saving ? null : onSave, child: ShortcutLabel(save, OfficeKeys.save.label)),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: saving ? null : onSave, child: Text(save)),
-        ],
       );
 
   Widget day(String label, DateTime? value, ValueChanged<DateTime?> onChanged, {DateTime? first, DateTime? last, bool required = true}) {

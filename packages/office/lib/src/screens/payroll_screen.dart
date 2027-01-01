@@ -130,7 +130,7 @@ class _PayrollState extends ConsumerState<_Payroll> {
           void print() => printOfficePage(context, () => _registerHtml(slips));
           // Each card is the month's summary; a tap shows all that's behind it.
           void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
-          return RefreshIndicator(
+          final page = RefreshIndicator(
             onRefresh: () => ref.refresh(payslipsProvider(query).future),
             child: ListView(
               padding: pagePadding(context, top: 16, bottom: 40),
@@ -144,7 +144,7 @@ class _PayrollState extends ConsumerState<_Payroll> {
                           onPressed: print,
                           style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
                           icon: const Icon(Icons.print_outlined, size: 18),
-                          label: const Text('Print'),
+                          label: ShortcutLabel('Print', OfficeKeys.print.label),
                         )
                       else
                         IconButton(tooltip: 'Print', onPressed: print, icon: const Icon(Icons.print_outlined)),
@@ -270,6 +270,12 @@ class _PayrollState extends ConsumerState<_Payroll> {
                 ],
               ],
             ),
+          );
+          return PageShortcuts(
+            title: 'Payroll',
+            shortcuts: [PageShortcut(OfficeKeys.print, 'Print', slips.isEmpty ? null : print)],
+            guides: [officeWindowGuide('With a window open')],
+            child: page,
           );
         },
       ),
@@ -463,6 +469,13 @@ class _PayslipDialogState extends ConsumerState<PayslipDialog> {
     final ink = ConsoleInk.of(context);
     final p = _p;
     final net = _gross - _deductions;
+    void printIt() => printOfficePage(context, () => payslipHtml(widget.scope, p));
+    final pay = _saving || net < 1 ? null : _pay;
+    final save = _saving || !_dirty
+        ? null
+        : () async {
+            if (await _saveExtras() && context.mounted) Navigator.pop(context, true);
+          };
     Widget line(String name, int amount, {bool bold = false, Color? color}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(children: [
@@ -497,18 +510,8 @@ class _PayslipDialogState extends ConsumerState<PayslipDialog> {
       width: 600,
       busy: _saving,
       footerStart: p.paid
-          ? TextButton.icon(
-              onPressed: _saving ? null : _unpay,
-              style: TextButton.styleFrom(foregroundColor: brand.danger),
-              icon: const Icon(Icons.undo_rounded, size: 19),
-              label: const Text('Undo payment'),
-            )
-          : TextButton.icon(
-              onPressed: _saving ? null : _delete,
-              style: TextButton.styleFrom(foregroundColor: brand.danger),
-              icon: const Icon(Icons.delete_outline_rounded, size: 19),
-              label: const Text('Remove'),
-            ),
+          ? RemoveButton(label: 'Undo payment', icon: Icons.undo_rounded, onPressed: _saving ? null : _unpay)
+          : RemoveButton(onPressed: _saving ? null : _delete),
       content: Form(
         key: _form,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -561,22 +564,27 @@ class _PayslipDialogState extends ConsumerState<PayslipDialog> {
         ]),
       ),
       actions: [
-        OutlinedButton.icon(
-          onPressed: () => printOfficePage(context, () => payslipHtml(widget.scope, p)),
-          icon: const Icon(Icons.print_outlined, size: 18),
-          label: const Text('Print'),
+        WithShortcut(
+          keys: OfficeKeys.print,
+          label: 'Print',
+          onPressed: printIt,
+          child: OutlinedButton.icon(onPressed: printIt, icon: const Icon(Icons.print_outlined, size: 18), label: ShortcutLabel('Print', OfficeKeys.print.label)),
         ),
         if (!p.paid) ...[
-          TextButton(onPressed: _saving || !_dirty ? null : () async {
-            if (await _saveExtras() && context.mounted) Navigator.pop(context, true);
-          }, child: const Text('Save')),
-          FilledButton.icon(
-            onPressed: _saving || net < 1 ? null : _pay,
-            icon: const Icon(Icons.payments_outlined, size: 18),
-            label: const Text('Pay'),
+          WithShortcut(
+            keys: OfficeKeys.save,
+            label: 'Save',
+            onPressed: save,
+            child: TextButton(onPressed: save, child: ShortcutLabel('Save', OfficeKeys.save.label)),
+          ),
+          WithShortcut(
+            keys: OfficeKeys.pay,
+            label: 'Pay',
+            onPressed: pay,
+            child: FilledButton.icon(onPressed: pay, icon: const Icon(Icons.payments_outlined, size: 18), label: ShortcutLabel('Pay', OfficeKeys.pay.label)),
           ),
         ] else
-          FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Close')),
+          FilledButton(onPressed: () => Navigator.pop(context, false), child: const ShortcutLabel('Close', WindowKeys.close)),
       ],
     );
   }
@@ -733,8 +741,8 @@ class _PayDialogState extends ConsumerState<PayDialog> {
           Text([for (final p in widget.payslips) '${p.fullName} ${formatNu(p.net)}'].join(' · '), style: TextStyle(fontSize: 12.5, color: brand.muted)),
       ]),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _pay, child: Text('Pay ${formatNu(total)}')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton('Pay ${formatNu(total)}', onPressed: _saving ? null : _pay),
       ],
     );
   }

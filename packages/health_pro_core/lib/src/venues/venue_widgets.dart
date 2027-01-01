@@ -11,6 +11,7 @@ import '../widgets/art3d.dart';
 import '../widgets/common.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
+import '../widgets/shortcuts.dart';
 import 'venue.dart';
 import 'venue_repository.dart';
 
@@ -340,7 +341,7 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
             decoration: const InputDecoration(labelText: 'What was it like? (optional)'),
           ),
           const SizedBox(height: 8),
-          FilledButton(onPressed: _rating == 0 || _busy ? null : _save, child: const Text('Post review')),
+          SubmitButton('Post review', onPressed: _rating == 0 || _busy ? null : _save),
         ],
       ),
     );

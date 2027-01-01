@@ -13,6 +13,7 @@ import '../theme/brand.dart';
 import '../theme/theme_mode.dart';
 import 'motion.dart';
 import 'page_tabs.dart';
+import 'shortcuts.dart';
 
 /// Every page's frame: a frosted-glass app bar with the page blurred behind
 /// it as it scrolls, over Health Pro's soft background. The content uses the
@@ -96,7 +97,7 @@ class AppPage extends StatelessWidget {
         ),
       ),
     );
-    return Scaffold(
+    final frame = Scaffold(
       extendBodyBehindAppBar: true,
       extendBody: true,
       appBar: GlassAppBar(
@@ -137,6 +138,8 @@ class AppPage extends StatelessWidget {
       floatingActionButton: floatingActionButton,
       bottomNavigationBar: bottomBar == null ? null : GlassBar(child: SafeArea(top: false, child: bottomBar!)),
     );
+    // ? lists the page's keys: its tabs' at least.
+    return PageShortcuts(title: title ?? 'This page', shortcuts: const [], child: frame);
   }
 }
 

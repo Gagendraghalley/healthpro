@@ -68,7 +68,7 @@ class _Bank extends ConsumerWidget {
           // Each card is the summary; a tap shows all that's behind it.
           void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
           void openBook(BankAccount a) => context.go(OfficeRoutes.bankBookFor(id, a.id));
-          return RefreshIndicator(
+          final page = RefreshIndicator(
             onRefresh: () => ref.refresh(bankBalancesProvider(id).future),
             child: ListView(
               padding: pagePadding(context, top: 16, bottom: 40),
@@ -76,11 +76,12 @@ class _Bank extends ConsumerWidget {
                 PageActions(
                   text: "${scope.organisationName}'s bank accounts, what each holds, and every deposit and withdrawal.",
                   children: [
+                    if (ShortcutHint.shows(context)) const ShortcutsButton(),
                     FilledButton.icon(
                       onPressed: () => _edit(context, ref),
                       style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Add bank account'),
+                      label: ShortcutLabel('Add bank account', OfficeKeys.add.label),
                     ),
                   ],
                 ),
@@ -165,6 +166,23 @@ class _Bank extends ConsumerWidget {
                 ],
               ],
             ),
+          );
+          return PageShortcuts(
+            title: 'Bank book',
+            shortcuts: [PageShortcut(OfficeKeys.add, 'Add bank account', () => _edit(context, ref))],
+            guides: [
+              (
+                title: "In an account's book",
+                keys: [
+                  (OfficeKeys.find.label, 'Find a line'),
+                  (OfficeKeys.add.label, 'Add entry'),
+                  (OfficeKeys.change.label, 'Change the account'),
+                  (OfficeKeys.print.label, 'Print'),
+                ],
+              ),
+              officeWindowGuide('With a form open', remove: 'Remove what it changes'),
+            ],
+            child: page,
           );
         },
       ),
@@ -366,7 +384,8 @@ class _FileLinesDialogState extends ConsumerState<_FileLinesDialog> {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final lines = ref.watch(unfiledLinesProvider(widget.venueId));
-    return AppDialog(
+    final save = _saving || !lines.hasValue ? null : () => _file(lines.value!);
+    final window = AppDialog(
       scrollable: true,
       icon: Icons.move_to_inbox_outlined,
       title: const Text('File into a bank book'),
@@ -379,9 +398,9 @@ class _FileLinesDialogState extends ConsumerState<_FileLinesDialog> {
         data: (rows) => rows.isEmpty
             ? const Padding(padding: EdgeInsets.all(12), child: Text('Everything is filed.'))
             // What is chosen on another page is kept.
-            : PagedList(items: rows, builder: (context, page) => Column(mainAxisSize: MainAxisSize.min, children: [
-                for (final l in page)
-                  Padding(
+            : PagedList(items: rows.indexed.toList(), builder: (context, page) => Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final (i, l) in page)
+                  SerialRow(serial: i + 1, child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(children: [
                       Expanded(
@@ -409,14 +428,15 @@ class _FileLinesDialogState extends ConsumerState<_FileLinesDialog> {
                         ),
                       ),
                     ]),
-                  ),
+                  )),
               ])),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving || !lines.hasValue ? null : () => _file(lines.value!), child: const Text('File them')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        FilledButton(onPressed: save, child: ShortcutLabel('File them', OfficeKeys.save.label)),
       ],
     );
+    return PageShortcuts(shortcuts: [PageShortcut(OfficeKeys.save, 'File them', save)], child: window);
   }
 }
 
@@ -502,7 +522,6 @@ class _BankAccountDialogState extends ConsumerState<BankAccountDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final brand = context.brand;
     final today = BhutanTime.today();
     Widget toggle(String title, String subtitle, bool value, ValueChanged<bool>? onChanged) => SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -511,7 +530,8 @@ class _BankAccountDialogState extends ConsumerState<BankAccountDialog> {
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(subtitle),
         );
-    return AppDialog(
+    final save = _saving ? null : _save;
+    final window = AppDialog(
       scrollable: true,
       icon: Icons.account_balance_outlined,
       title: Text(_editing ? _old!.title : 'New bank account'),
@@ -519,12 +539,7 @@ class _BankAccountDialogState extends ConsumerState<BankAccountDialog> {
       width: 560,
       busy: _saving,
       footerStart: _editing
-          ? TextButton.icon(
-              onPressed: _saving ? null : _delete,
-              style: TextButton.styleFrom(foregroundColor: brand.danger),
-              icon: const Icon(Icons.delete_outline_rounded, size: 19),
-              label: const Text('Remove'),
-            )
+          ? RemoveButton(onPressed: _saving ? null : _delete)
           : null,
       content: Form(
         key: _form,
@@ -602,10 +617,11 @@ class _BankAccountDialogState extends ConsumerState<BankAccountDialog> {
         ]),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(_editing ? 'Save' : 'Add')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        FilledButton(onPressed: save, child: ShortcutLabel(_editing ? 'Save' : 'Add', OfficeKeys.save.label)),
       ],
     );
+    return PageShortcuts(shortcuts: [PageShortcut(OfficeKeys.save, _editing ? 'Save' : 'Add', save)], child: window);
   }
 }
 
@@ -626,6 +642,7 @@ class _BankBookScreenState extends State<BankBookScreen> {
   late DateTime _from = monthOf(BhutanTime.today());
   late DateTime _to = BhutanTime.today();
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
 
   /// Only money in (true) or out (false); null for every line.
   bool? _incoming;
@@ -633,6 +650,7 @@ class _BankBookScreenState extends State<BankBookScreen> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -726,7 +744,8 @@ class _BankBookScreenState extends State<BankBookScreen> {
           ];
           // Where each month ended, whatever the tab and search leave out.
           final ended = {for (final r in rows) monthOf(r.line.onDay): r.balance};
-          return RefreshIndicator(
+          void printBook() => printOfficePage(context, () => _bookPrint(scope, account, book, period, _from));
+          final page = RefreshIndicator(
             onRefresh: () => ref.refresh(bankBookProvider(query).future),
             child: ListView(
               padding: pagePadding(context, top: 16, bottom: 40),
@@ -739,23 +758,23 @@ class _BankBookScreenState extends State<BankBookScreen> {
                         onPressed: change,
                         style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
                         icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: const Text('Account'),
+                        label: ShortcutLabel('Account', OfficeKeys.change.label),
                       ),
                       OutlinedButton.icon(
-                        onPressed: () => printOfficePage(context, () => _bookPrint(scope, account, book, period, _from)),
+                        onPressed: printBook,
                         style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
                         icon: const Icon(Icons.print_outlined, size: 18),
-                        label: const Text('Print'),
+                        label: ShortcutLabel('Print', OfficeKeys.print.label),
                       ),
                     ] else ...[
                       IconButton(tooltip: 'Change the account', onPressed: change, icon: const Icon(Icons.edit_outlined)),
                       IconButton(
                           tooltip: 'Print',
-                          onPressed: () => printOfficePage(context, () => _bookPrint(scope, account, book, period, _from)),
+                          onPressed: printBook,
                           icon: const Icon(Icons.print_outlined)),
                     ],
                     ExportButton(
-                      compact: !wide,
+                      compact: MediaQuery.sizeOf(context).width < officeExportNamed,
                       fileName: '${account.bankShort} ${account.accountNumber} bank book ${isoDay(_from)} to ${isoDay(_to)}',
                       load: () async => _bookSheet(account, book, _from, _to),
                     ),
@@ -764,7 +783,7 @@ class _BankBookScreenState extends State<BankBookScreen> {
                         onPressed: entry,
                         style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
                         icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Add entry'),
+                        label: ShortcutLabel('Add entry', OfficeKeys.add.label),
                       )
                     else if (account.isActive)
                       IconButton.filled(tooltip: 'Add entry', onPressed: entry, icon: const Icon(Icons.add_rounded)),
@@ -827,6 +846,9 @@ class _BankBookScreenState extends State<BankBookScreen> {
                   PosFinder(
                     search: _search,
                     hint: 'Particulars, receipt or JRN',
+                    focus: _searchFocus,
+                    shortcut: OfficeKeys.find.label,
+                    trailing: [if (ShortcutHint.shows(context)) const ShortcutsButton()],
                     onSearch: () => setState(() {}),
                     tabs: [
                       for (final (incoming, label) in const [(null, 'All'), (true, 'Money in'), (false, 'Money out')])
@@ -874,6 +896,17 @@ class _BankBookScreenState extends State<BankBookScreen> {
                 ],
               ],
             ),
+          );
+          return PageShortcuts(
+            title: account.title,
+            shortcuts: [
+              PageShortcut(OfficeKeys.find, 'Find a line', rows.isEmpty ? null : _searchFocus.requestFocus),
+              if (account.isActive) PageShortcut(OfficeKeys.add, 'Add entry', entry),
+              PageShortcut(OfficeKeys.change, 'Change the account', change),
+              PageShortcut(OfficeKeys.print, 'Print', printBook),
+            ],
+            guides: [officeWindowGuide('With a form open', remove: 'Remove what it changes')],
+            child: page,
           );
         },
       ),
@@ -1108,7 +1141,8 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final today = BhutanTime.today();
-    return AppDialog(
+    final save = _saving ? null : _save;
+    final window = AppDialog(
       scrollable: true,
       icon: Icons.edit_note_rounded,
       title: Text(_editing ? (_transfer ? 'Transfer' : 'Entry') : (_said != null ? 'Add to the book' : 'New entry')),
@@ -1116,12 +1150,7 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
       width: 540,
       busy: _saving,
       footerStart: _editing
-          ? TextButton.icon(
-              onPressed: _saving ? null : _delete,
-              style: TextButton.styleFrom(foregroundColor: brand.danger),
-              icon: const Icon(Icons.delete_outline_rounded, size: 19),
-              label: const Text('Remove'),
-            )
+          ? RemoveButton(onPressed: _saving ? null : _delete)
           : null,
       content: Form(
         key: _form,
@@ -1248,10 +1277,11 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
         ]),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(_editing ? 'Save' : 'Add')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        FilledButton(onPressed: save, child: ShortcutLabel(_editing ? 'Save' : 'Add', OfficeKeys.save.label)),
       ],
     );
+    return PageShortcuts(shortcuts: [PageShortcut(OfficeKeys.save, _editing ? 'Save' : 'Add', save)], child: window);
   }
 }
 
@@ -1287,7 +1317,8 @@ class _MoveDialogState extends ConsumerState<_MoveDialog> {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final l = widget.line;
-    return AppDialog(
+    final save = _saving || _to == null ? null : _move;
+    final window = AppDialog(
       scrollable: true,
       icon: Icons.swap_horiz_rounded,
       title: const Text('Move to another account'),
@@ -1322,9 +1353,10 @@ class _MoveDialogState extends ConsumerState<_MoveDialog> {
           ),
       ]),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving || _to == null ? null : _move, child: const Text('Move')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        FilledButton(onPressed: save, child: ShortcutLabel('Move', OfficeKeys.save.label)),
       ],
     );
+    return PageShortcuts(shortcuts: [PageShortcut(OfficeKeys.save, 'Move', save)], child: window);
   }
 }

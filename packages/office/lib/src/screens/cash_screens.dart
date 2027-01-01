@@ -46,6 +46,7 @@ class _CashBookState extends ConsumerState<_CashBook> {
   late String? _branch = widget.scope.manyBranches ? null : widget.scope.venueId;
   DateTime _month = monthOf(BhutanTime.today());
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
 
   /// Only cash in (true) or out (false); null for every line.
   bool? _incoming;
@@ -55,6 +56,7 @@ class _CashBookState extends ConsumerState<_CashBook> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -165,7 +167,7 @@ class _CashBookState extends ConsumerState<_CashBook> {
           void print() => printOfficePage(context, () => _html(book, period));
           void count() => _form(CashCountDialog(scope: _scope, branches: book.branches, branchId: here));
           void add() => _form(CashEntryDialog(scope: _scope, branches: book.branches, branchId: here));
-          return RefreshIndicator(
+          final page = RefreshIndicator(
             onRefresh: () async => refreshBooks(ref),
             child: ListView(padding: pagePadding(context, top: 16, bottom: 40), children: [
               PageActions(
@@ -176,26 +178,26 @@ class _CashBookState extends ConsumerState<_CashBook> {
                       onPressed: count,
                       style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
                       icon: const Icon(Icons.fact_check_outlined, size: 18),
-                      label: const Text('Count'),
+                      label: ShortcutLabel('Count', OfficeKeys.count.label),
                     ),
                     OutlinedButton.icon(
                       onPressed: print,
                       style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
                       icon: const Icon(Icons.print_outlined, size: 18),
-                      label: const Text('Print'),
+                      label: ShortcutLabel('Print', OfficeKeys.print.label),
                     ),
                   ] else ...[
                     IconButton(tooltip: 'Count the cash', onPressed: count, icon: const Icon(Icons.fact_check_outlined)),
                     IconButton(tooltip: 'Print', onPressed: print, icon: const Icon(Icons.print_outlined)),
                   ],
                   ExportButton(
-                      compact: !wide, fileName: '${_scope.organisationName} cash book ${isoDay(_month)} to ${isoDay(_to)}', load: () async => _sheet(book)),
+                      compact: MediaQuery.sizeOf(context).width < officeExportNamed, fileName: '${_scope.organisationName} cash book ${isoDay(_month)} to ${isoDay(_to)}', load: () async => _sheet(book)),
                   if (wide)
                     FilledButton.icon(
                       onPressed: add,
                       style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Add entry'),
+                      label: ShortcutLabel('Add entry', OfficeKeys.add.label),
                     )
                   else
                     IconButton.filled(tooltip: 'Add entry', onPressed: add, icon: const Icon(Icons.add_rounded)),
@@ -266,6 +268,9 @@ class _CashBookState extends ConsumerState<_CashBook> {
                 PosFinder(
                   search: _search,
                   hint: _branch == null ? 'Particulars or branch' : 'Particulars',
+                  focus: _searchFocus,
+                  shortcut: OfficeKeys.find.label,
+                  trailing: [if (ShortcutHint.shows(context)) const ShortcutsButton()],
                   onSearch: () => setState(() {}),
                   tabs: [
                     for (final (incoming, label) in const [(null, 'All'), (true, 'Cash in'), (false, 'Cash out')])
@@ -314,6 +319,17 @@ class _CashBookState extends ConsumerState<_CashBook> {
                   ),
               ],
             ]),
+          );
+          return PageShortcuts(
+            title: 'Cash book',
+            shortcuts: [
+              PageShortcut(OfficeKeys.find, 'Find a line', rows.isEmpty ? null : _searchFocus.requestFocus),
+              PageShortcut(OfficeKeys.add, 'Add entry', add),
+              PageShortcut(OfficeKeys.count, 'Count the cash', count),
+              PageShortcut(OfficeKeys.print, 'Print', print),
+            ],
+            guides: [officeWindowGuide('With a form open', remove: 'Remove what it changes')],
+            child: page,
           );
         },
       ),
@@ -631,7 +647,6 @@ class _CashEntryDialogState extends OfficeFormState<CashEntryDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final brand = context.brand;
     if (_counted) {
       return AppDialog(
         icon: Icons.fact_check_outlined,
@@ -639,8 +654,8 @@ class _CashEntryDialogState extends OfficeFormState<CashEntryDialog> {
         subtitle: formatDate(_old.day),
         width: 480,
         content: Text('${formatNu(_old.moneyIn + _old.moneyOut)}${_old.note == null ? '' : ' · ${_old.note}'}'),
-        footerStart: TextButton(onPressed: _remove, style: TextButton.styleFrom(foregroundColor: brand.danger), child: const Text('Remove')),
-        actions: [FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Close'))],
+        footerStart: RemoveButton(onPressed: _remove),
+        actions: [FilledButton(onPressed: () => Navigator.pop(context, false), child: const ShortcutLabel('Close', WindowKeys.close))],
       );
     }
     final others = [for (final b in widget.branches) if (b.id != _branch) b];
@@ -651,7 +666,7 @@ class _CashEntryDialogState extends OfficeFormState<CashEntryDialog> {
       save: _old == null ? 'Add' : 'Save',
       footerStart: _old == null
           ? null
-          : TextButton(onPressed: saving ? null : _remove, style: TextButton.styleFrom(foregroundColor: brand.danger), child: const Text('Remove')),
+          : RemoveButton(onPressed: saving ? null : _remove),
       onSave: () => submit(
           () => ref.read(officeRepositoryProvider).saveCashEntry(
                 widget.scope.venueId,
@@ -740,7 +755,10 @@ class _LineDialogState extends OfficeFormState<_LineDialog> {
       'drawer' => 'A cash drawer was closed with less or more than it should hold.',
       _ => 'The cash the book started with.',
     };
-    return AppDialog(
+    final save = drawers.isEmpty || saving || _drawer == l.drawerId
+        ? null
+        : () => submit(() => ref.read(officeRepositoryProvider).payFromDrawer(l.id, _drawer), 'Saved');
+    final window = AppDialog(
       icon: Icons.payments_outlined,
       title: Text(_sourceLabel(l)),
       subtitle: '${widget.branch}, ${formatDate(l.day)}',
@@ -761,15 +779,11 @@ class _LineDialogState extends OfficeFormState<_LineDialog> {
         ]),
       ),
       actions: [
-        TextButton(onPressed: saving ? null : () => Navigator.pop(context, false), child: const Text('Close')),
+        TextButton(onPressed: saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Close', WindowKeys.close)),
         if (drawers.isNotEmpty)
-          FilledButton(
-            onPressed: saving || _drawer == l.drawerId
-                ? null
-                : () => submit(() => ref.read(officeRepositoryProvider).payFromDrawer(l.id, _drawer), 'Saved'),
-            child: const Text('Save'),
-          ),
+          FilledButton(onPressed: save, child: ShortcutLabel('Save', OfficeKeys.save.label)),
       ],
     );
+    return PageShortcuts(shortcuts: [PageShortcut(OfficeKeys.save, 'Save', save)], child: window);
   }
 }

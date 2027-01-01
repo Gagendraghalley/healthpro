@@ -5,6 +5,7 @@ import '../widgets/app_dialog.dart';
 import '../widgets/common.dart';
 import '../widgets/feedback.dart';
 import '../widgets/motion.dart';
+import '../widgets/shortcuts.dart';
 import 'brand.dart';
 import 'theme_colors.dart';
 
@@ -98,7 +99,7 @@ class ThemeColorDialog extends ConsumerWidget {
           ),
         ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'))],
+      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const ShortcutLabel('Close', WindowKeys.close))],
     );
   }
 }

@@ -15,6 +15,7 @@ import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/open_from_link.dart';
 import '../widgets/person_avatar.dart';
+import '../widgets/shortcuts.dart';
 
 import 'venue.dart';
 import 'venue_repository.dart';
@@ -347,8 +348,9 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
+        TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(
+          _newAccount ? 'Make account' : 'Add',
           onPressed: () {
             if (!_form.currentState!.validate()) return;
             Navigator.pop(
@@ -362,7 +364,6 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
               ),
             );
           },
-          child: Text(_newAccount ? 'Make account' : 'Add'),
         ),
       ],
     );
@@ -393,8 +394,8 @@ class _RoleDialogState extends State<_RoleDialog> {
         child: VenueRoleField(roles: widget.roles, value: _role, onChanged: (r) => setState(() => _role = r)),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _role == null ? null : () => Navigator.pop(context, _role), child: const Text('Save')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton('Save', onPressed: _role == null ? null : () => Navigator.pop(context, _role)),
       ],
     );
   }

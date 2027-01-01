@@ -331,21 +331,16 @@ class _ProblemReportsScreenState extends ConsumerState<ProblemReportsScreen> {
                           onAction: qr,
                         )
                       else ...[
-                        SizedBox(
-                          height: 42,
-                          child: ListView(
-                            clipBehavior: Clip.none,
-                            scrollDirection: Axis.horizontal,
-                            children: [
-                              for (final s in <ProblemStatus?>[null, ...ProblemStatus.values])
-                                PosCategoryTab(
-                                  label: s?.label ?? 'All',
-                                  count: count(s),
-                                  selected: _status == s,
-                                  onTap: () => setState(() => _status = s),
-                                ),
-                            ],
-                          ),
+                        TabKeys(
+                          tabs: [
+                            for (final s in <ProblemStatus?>[null, ...ProblemStatus.values])
+                              PosCategoryTab(
+                                label: s?.label ?? 'All',
+                                count: count(s),
+                                selected: _status == s,
+                                onTap: () => setState(() => _status = s),
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 12),
                         if (rows.isEmpty)
@@ -470,16 +465,9 @@ class _ProblemDialogState extends ConsumerState<_ProblemDialog> {
       width: 520,
       scrollable: true,
       busy: _busy,
-      footerStart: TextButton(
-        onPressed: _busy ? null : _delete,
-        style: TextButton.styleFrom(foregroundColor: brand.danger),
-        child: const Text('Delete'),
-      ),
+      footerStart: RemoveButton(label: 'Delete', onPressed: _busy ? null : _delete),
       actions: [
-        FilledButton(
-          onPressed: _busy ? null : () => _run((repo) => repo.answer(r.id, _status, note: _note.text.trim()), 'Saved'),
-          child: const Text('Save'),
-        ),
+        SubmitButton('Save', onPressed: _busy ? null : () => _run((repo) => repo.answer(r.id, _status, note: _note.text.trim()), 'Saved')),
       ],
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -496,10 +484,16 @@ class _ProblemDialogState extends ConsumerState<_ProblemDialog> {
               children: [
                 OutlinedButton.icon(
                     onPressed: () => callPhone(context, phone), icon: const Icon(Icons.call_outlined, size: 18), label: const Text('Call')),
-                OutlinedButton.icon(
+                WithShortcut(
+                  keys: WindowKeys.whatsApp,
+                  label: 'WhatsApp',
+                  onPressed: () => openWhatsApp(context, phone),
+                  child: OutlinedButton.icon(
                     onPressed: () => openWhatsApp(context, phone),
                     icon: const Icon(Icons.chat_outlined, size: 18),
-                    label: const Text('WhatsApp')),
+                    label: ShortcutLabel('WhatsApp', WindowKeys.whatsApp.label),
+                  ),
+                ),
               ],
             ),
           ],

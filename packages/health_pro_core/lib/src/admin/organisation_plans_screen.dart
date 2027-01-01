@@ -15,6 +15,7 @@ import '../widgets/dashboard_kit.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/page_actions.dart';
+import '../widgets/shortcuts.dart';
 
 /// Admin -> Master data -> Organisation plans: the Welcome page's section for organisations,
 /// all of it kept here. The section (whether it shows, its words and its
@@ -582,8 +583,8 @@ class _OrganisationPlanDialogState extends ConsumerState<OrganisationPlanDialog>
             style: TextButton.styleFrom(foregroundColor: brand.danger),
             child: const Text('Delete'),
           ),
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(editing ? 'Save' : 'Add')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(editing ? 'Save' : 'Add', onPressed: _saving ? null : _save),
       ],
     );
   }
@@ -738,8 +739,8 @@ class _OrganisationPlansPageDialogState extends ConsumerState<OrganisationPlansP
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: const Text('Save')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton('Save', onPressed: _saving ? null : _save),
       ],
     );
   }

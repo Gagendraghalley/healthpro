@@ -26,6 +26,8 @@ import '../widgets/motion.dart';
 import '../widgets/pos_list.dart';
 import '../widgets/page_actions.dart';
 import '../widgets/searchable_dropdown.dart';
+import '../widgets/serial_row.dart';
+import '../widgets/shortcuts.dart';
 import 'subscription_income_screen.dart' show RecordSubscriptionPaymentDialog;
 
 part 'billing_details.dart';
@@ -499,15 +501,15 @@ class _OrganisationDetails extends ConsumerWidget {
           if (invoices.isEmpty)
             Text('None yet.', style: TextStyle(color: brand.muted))
           else
-            for (final i in invoices)
-              ListTile(
+            for (final (n, i) in invoices.indexed)
+              SerialRow(serial: n + 1, child: ListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 title: Text('${i.number} · ${formatChetrum(i.amount)}', style: TextStyle(color: brand.ink, fontWeight: FontWeight.w600)),
                 subtitle: Text('${i.coversLabel} · due ${formatDate(i.dueOn)}'),
                 trailing: InvoiceStatusChip(invoice: i),
                 onTap: () => showInvoice(context, i, canEdit: canEdit),
-              ),
+              )),
         ],
       ),
     );
@@ -787,8 +789,8 @@ class _SetOrganisationPlanDialogState extends ConsumerState<SetOrganisationPlanD
             style: TextButton.styleFrom(foregroundColor: brand.danger),
             child: const Text('Take it off its plan'),
           ),
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: const Text('Save')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton('Save', onPressed: _saving ? null : _save),
       ],
     );
   }
@@ -1059,8 +1061,8 @@ class _InvoiceDialogState extends ConsumerState<_InvoiceDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : () => _save(due), child: Text(_send ? 'Make and send' : 'Make')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(_send ? 'Make and send' : 'Make', onPressed: _saving ? null : () => _save(due)),
       ],
     );
   }
@@ -1149,12 +1151,8 @@ class _VoidInvoiceDialogState extends ConsumerState<_VoidInvoiceDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(
-          onPressed: _saving ? null : _void,
-          style: FilledButton.styleFrom(backgroundColor: brand.danger),
-          child: const Text('Void'),
-        ),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton('Void', style: FilledButton.styleFrom(backgroundColor: brand.danger), onPressed: _saving ? null : _void),
       ],
     );
   }
@@ -1301,8 +1299,8 @@ class _BillingSettingsDialogState extends ConsumerState<_BillingSettingsDialog> 
               ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving || !_filled ? null : _save, child: const Text('Save')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton('Save', onPressed: _saving || !_filled ? null : _save),
       ],
     );
   }

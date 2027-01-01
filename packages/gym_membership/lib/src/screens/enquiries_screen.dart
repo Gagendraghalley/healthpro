@@ -548,8 +548,8 @@ class _EnquiryDialogState extends ConsumerState<_EnquiryDialog> {
             style: TextButton.styleFrom(foregroundColor: brand.danger),
             child: const Text('Delete'),
           ),
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(_editing ? 'Save' : 'Add')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(_editing ? 'Save' : 'Add', onPressed: _saving ? null : _save),
       ],
     );
   }

@@ -50,6 +50,12 @@ class _FakeRepo extends Fake implements OfficeRepository {
       done.add('${how.value} ${[for (final g in groups) '${[for (final l in g.bank) l.id].join('+')}=${[for (final l in g.book) l.line.id].join('+')}'].join(' ')}');
 
   @override
+  Future<void> noteLine(String accountId, String lineId, String note, {BankLineSource? source}) async => done.add('note $lineId: $note');
+
+  @override
+  Future<void> undoMatch(String matchId) async => done.add('undo $matchId');
+
+  @override
   Future<void> finishMonth(String accountId, DateTime month) async => done.add('finish ${isoDay(month)}');
 
   @override
@@ -236,6 +242,55 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Match'));
       await tester.pumpAndSettle();
       expect(repo.done, ['manual both=1+2']);
+    });
+
+    testWidgets('Ctrl S saves the note while it is typed, and Ctrl Enter still matches', (tester) async {
+      final repo = _FakeRepo();
+      await show(tester, Reconciliation(start: _day(1), statement: [_said('both', 25000)], book: [_booked('1', 100), _booked('2', 150)]), repo);
+      Future<void> ctrl(LogicalKeyboardKey key) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(key);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+      }
+
+      final dialog = find.byType(Dialog);
+      await tester.tap(find.text('both'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.descendant(of: dialog, matching: find.widgetWithText(TextField, 'Note')), 'Asked the bank');
+      await ctrl(LogicalKeyboardKey.enter);
+      expect(repo.done, isEmpty, reason: 'nothing ticked to match');
+      await ctrl(LogicalKeyboardKey.keyS);
+      expect(repo.done, ['note both: Asked the bank']);
+
+      await tester.tap(find.text('both'));
+      await tester.pumpAndSettle();
+      for (final b in ['Book 1', 'Book 2']) {
+        await tester.tap(find.descendant(of: dialog, matching: find.text(b)));
+        await tester.pumpAndSettle();
+      }
+      await ctrl(LogicalKeyboardKey.enter);
+      expect(repo.done.last, 'manual both=1+2');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Del undoes a match, once they are sure', (tester) async {
+      final repo = _FakeRepo();
+      await show(tester, _example, repo);
+      await tester.tap(find.widgetWithText(PosCategoryTab, 'Matched'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Transfer Tashi').first);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      expect(find.text('Undo this match?'), findsOneWidget);
+      expect(repo.done, isEmpty, reason: 'asked first');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(repo.done, ['undo x']);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a direct deposit is added through the bank book\'s own form, its day and money the bank\'s', (tester) async {

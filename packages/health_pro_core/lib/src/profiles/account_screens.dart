@@ -19,6 +19,7 @@ import '../widgets/dashboard_kit.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/motion.dart';
+import '../widgets/shortcuts.dart';
 import 'profile.dart';
 import 'profile_repository.dart';
 
@@ -1358,12 +1359,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         final brand = context.brand;
         final changed = _changed(p);
         final cancel = OutlinedButton(onPressed: _busy ? null : _leave, child: const Text('Cancel'));
-        final save = FilledButton.icon(
-          onPressed: _busy ? null : () => _save(p),
+        final save = SubmitButton(
+          'Save changes',
           icon: _busy
               ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
               : const Icon(Icons.check_rounded, size: 18),
-          label: const Text('Save changes'),
+          onPressed: _busy ? null : () => _save(p),
         );
         return Padding(
           padding: EdgeInsets.symmetric(horizontal: pageGutter(context), vertical: 12),

@@ -22,6 +22,7 @@ import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
 import '../widgets/feedback.dart';
 import '../widgets/responsive.dart';
+import '../widgets/shortcuts.dart';
 import 'admin_repository.dart';
 
 /// Health Pro admin: what the signed-in member of the team may open, by
@@ -340,9 +341,9 @@ class _ReviewVenueDialog extends ConsumerWidget {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const ShortcutLabel('Close', WindowKeys.close)),
         OutlinedButton(onPressed: () => review(false), child: const Text('Send back')),
-        FilledButton(onPressed: () => review(true), child: const Text('Verify')),
+        SubmitButton('Verify', onPressed: () => review(true)),
       ],
     );
   }

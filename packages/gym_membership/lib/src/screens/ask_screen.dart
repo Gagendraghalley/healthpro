@@ -640,7 +640,8 @@ class _MemberRows extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final r in rows.take(limit)) ...[line, _row(context, r)],
+        // A ranking has its places for numbers.
+        for (final (i, r) in rows.take(limit).indexed) ...[line, if (r.place != null) _row(context, r) else SerialRow(serial: i + 1, child: _row(context, r))],
         if (rows.length > limit) ...[
           line,
           Align(

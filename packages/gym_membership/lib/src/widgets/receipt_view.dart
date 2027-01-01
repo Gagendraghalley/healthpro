@@ -94,13 +94,18 @@ class _ReceiptDialogState extends ConsumerState<ReceiptDialog> {
             label: Text(kIsWeb ? 'Save picture' : 'Share'),
           ),
           if (r.memberPhone != null && !widget.forMember)
-            TextButton.icon(
+            WithShortcut(
+              keys: WindowKeys.whatsApp,
+              label: 'WhatsApp',
               onPressed: () => openWhatsApp(context, r.memberPhone!, message: r.message),
-              icon: const Icon(Icons.chat_outlined, size: 18),
-              label: Text(r.planName == null ? 'WhatsApp' : 'Send invoice on WhatsApp'),
+              child: TextButton.icon(
+                onPressed: () => openWhatsApp(context, r.memberPhone!, message: r.message),
+                icon: const Icon(Icons.chat_outlined, size: 18),
+                label: ShortcutLabel(r.planName == null ? 'WhatsApp' : 'Send invoice on WhatsApp', WindowKeys.whatsApp.label),
+              ),
             ),
         ],
-        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const ShortcutLabel('Close', WindowKeys.close)),
       ],
     );
   }

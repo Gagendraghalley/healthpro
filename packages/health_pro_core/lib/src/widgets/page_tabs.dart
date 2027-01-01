@@ -10,9 +10,14 @@ import '../shell/service_nav.dart';
 import '../theme/brand.dart';
 import 'app_page.dart';
 import 'motion.dart';
+import 'shortcuts.dart';
+
+/// The keys of the pages side by side at the top: Alt with 1 to 9. Not while
+/// typing: leaving a page loses what was typed.
+final pageTabKeys = [for (var n = 1; n <= 9; n++) ShortcutKeys.altDigit(n, whileTyping: false)];
 
 /// The pages that share one entry of the side menu, as tabs under the top
-/// bar: Inventory's Items & prices and Stock. [AppPage] shows them by itself
+/// bar: Finance's Bank and Cash. [AppPage] shows them by itself
 /// on each of those pages, not on the pages under them (one member, one bank
 /// account). Each tab is a page of its own, with its own address.
 ///
@@ -135,6 +140,17 @@ class _PageTabsState extends State<PageTabs> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     MediaQuery.textScalerOf(context); // Other text sizes, other widths.
     _measure();
+    return PageShortcuts(
+      group: 'Pages at the top',
+      shortcuts: [
+        for (final (i, t) in widget.tabs.indexed)
+          if (i < 9) PageShortcut(pageTabKeys[i], t.tabLabel ?? t.label, t.route == widget.location ? null : () => context.go(t.route!)),
+      ],
+      child: _tabs(context),
+    );
+  }
+
+  Widget _tabs(BuildContext context) {
     final brand = context.brand;
     final accent = brand.readable(brand.accent);
     return SizedBox(
@@ -169,7 +185,12 @@ class _PageTabsState extends State<PageTabs> with TickerProviderStateMixin {
               SizedBox(
                 height: PageTabs.height,
                 child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  for (final t in widget.tabs) _Tab(key: t.route == widget.location ? _open : null, tab: t, open: t.route == widget.location),
+                  for (final (i, t) in widget.tabs.indexed)
+                    _Tab(
+                        key: t.route == widget.location ? _open : null,
+                        tab: t,
+                        keys: i < 9 ? pageTabKeys[i].label : null,
+                        open: t.route == widget.location),
                 ]),
               ),
             ]),
@@ -237,12 +258,13 @@ class _LightLine extends CustomPainter {
 
 class _Tab extends StatefulWidget {
   final NavDestination tab;
+  final String? keys;
   final bool open;
 
   /// The room either side of a label.
   static const side = 16.0;
 
-  const _Tab({super.key, required this.tab, required this.open});
+  const _Tab({super.key, required this.tab, required this.keys, required this.open});
 
   @override
   State<_Tab> createState() => _TabState();
@@ -291,6 +313,8 @@ class _TabState extends State<_Tab> {
                       style: TextStyle(fontSize: 12, height: 1, fontWeight: FontWeight.w800, color: accent, fontFeatures: const [FontFeature.tabularFigures()])),
                 ),
               ],
+              // Where to go next, not where they are.
+              if (widget.keys != null && !open) ShortcutHint(widget.keys!),
             ]),
           ),
         ),

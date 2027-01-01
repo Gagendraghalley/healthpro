@@ -12,6 +12,7 @@ import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
 import '../widgets/feedback.dart';
 import '../widgets/page_actions.dart';
+import '../widgets/shortcuts.dart';
 import 'admin_repository.dart';
 
 /// Admin -> App errors: what went wrong in the app on people's phones and in
@@ -234,7 +235,7 @@ class _ErrorDialog extends ConsumerWidget {
           style: TextButton.styleFrom(foregroundColor: brand.danger),
           child: const Text('Clear, it\'s fixed'),
         ),
-        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const ShortcutLabel('Close', WindowKeys.close)),
       ],
     );
   }

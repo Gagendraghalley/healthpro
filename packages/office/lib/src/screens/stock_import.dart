@@ -13,13 +13,13 @@ const _cost = ImportColumn('cost', 'Unit cost',
     help: 'What one cost to buy, in whole Ngultrum. Leave it empty when what you paid is already in Expenses, or it counts twice.',
     example: '15', type: ImportType.whole, max: 1000000);
 
-/// What the branch sells (Sales & counter → Stock).
+/// What the branch sells (Sales & counter → Items & stock).
 const goodsTemplate = ImportTemplate(id: 'stock-goods', sheetName: 'Stock', columns: [
   // The price list keeps names to 80.
-  ImportColumn('name', 'Name', help: 'The item\'s name, as in Items & prices when it is there already.', example: 'Bottled water', required: true, unique: true, min: 2, max: 80),
+  ImportColumn('name', 'Name', help: 'The item\'s name, as in Items & stock when it is there already.', example: 'Bottled water', required: true, unique: true, min: 2, max: 80),
   _unit, _low, _count, _cost,
   ImportColumn('price', 'Selling price',
-      help: 'What the counter sells one for, before GST, in whole Ngultrum. Needed for an item that isn\'t in Items & prices yet: it is added there. Leave it empty for one that is.',
+      help: 'What the counter sells one for, before GST, in whole Ngultrum. Needed for an item that isn\'t in Items & stock yet: it is added there. Leave it empty for one that is.',
       example: '30', type: ImportType.whole, min: 1, max: 1000000),
 ]);
 
@@ -50,10 +50,10 @@ Future<bool> showStockImport(BuildContext context, WidgetRef ref,
     final sold = listed[name.toLowerCase()];
     final price = r.whole('price');
     if (sold != null) {
-      return price == null || price == sold.price ? null : '$name is ${formatNu(sold.price)} in Items & prices. Leave its selling price empty, or change it there.';
+      return price == null || price == sold.price ? null : '$name is ${formatNu(sold.price)} in Items & stock. Leave its selling price empty, or change it there.';
     }
-    if (!canPrice) return '$name isn\'t in Items & prices. Someone with Sales management adds it there first.';
-    return price == null ? '$name isn\'t in Items & prices yet: write its selling price' : null;
+    if (!canPrice) return '$name isn\'t in Items & stock. Someone with Sales management adds it there first.';
+    return price == null ? '$name isn\'t in Items & stock yet: write its selling price' : null;
   }
 
   final saved = await showAppDialog<bool>(

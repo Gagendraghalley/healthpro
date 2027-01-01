@@ -231,7 +231,7 @@ class _GstFormState extends ConsumerState<_GstForm> {
           Expanded(child: Text(note, style: TextStyle(fontSize: 13, color: brand.muted))),
           if (_owner) ...[
             const SizedBox(width: 12),
-            PosPrimaryButton(label: 'Save', expand: false, height: 44, busy: _saving, onPressed: _changed ? _save : null),
+            PosPrimaryButton(label: 'Save', submits: true, expand: false, height: 44, busy: _saving, onPressed: _changed ? _save : null),
           ],
         ]),
       );
@@ -275,12 +275,12 @@ class _GstFormState extends ConsumerState<_GstForm> {
           );
       final about = PosSection(
         title: 'How it works',
-        trailing: ConsoleLink(label: 'Items & prices', onPressed: () => context.go(SalesRoutes.itemsFor(_id))),
+        trailing: ConsoleLink(label: 'Items & stock', onPressed: () => context.go(SalesRoutes.itemsFor(_id))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          point(Icons.sell_outlined, 'Added on top', 'Prices in Items & prices are before GST; the counter adds the rate to each sale.'),
+          point(Icons.sell_outlined, 'Added on top', 'Prices in Items & stock are before GST; the counter adds the rate to each sale.'),
           point(Icons.receipt_long_outlined, 'Tax invoices',
               'Each receipt and bill shows the GST, and becomes a tax invoice with the TPN (printed and on WhatsApp too).'),
-          point(Icons.money_off_rounded, 'Exempt items', 'Mark an exempt item (e.g. medical treatment) No GST in Items & prices.'),
+          point(Icons.money_off_rounded, 'Exempt items', 'Mark an exempt item (e.g. medical treatment) No GST in Items & stock.'),
           point(Icons.history_rounded, 'Earlier sales', 'Sales already made keep the GST they were charged.'),
         ]),
       );

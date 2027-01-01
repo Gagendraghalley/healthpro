@@ -52,7 +52,21 @@ class _AccountsPageState extends ConsumerState<_AccountsPage> {
   _Period _period = _Period.year;
   _Range? _days;
 
+  /// The journal's search: the page's own, so its key opens the journal too.
+  final _searchFocus = FocusNode();
+
   OfficeScope get _scope => widget.scope;
+
+  @override
+  void dispose() {
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _find() {
+    setState(() => _tab = _Tab.journal);
+    _searchFocus.requestFocus();
+  }
 
   _Range get _range {
     final today = BhutanTime.today();
@@ -111,23 +125,24 @@ class _AccountsPageState extends ConsumerState<_AccountsPage> {
           }
 
           final cost = [if (a.goodsCost != 0) (code: Accounts.costOfGoods, name: 'Cost of goods sold and used', amount: a.goodsCost)];
-          return RefreshIndicator(
+          final page = RefreshIndicator(
             onRefresh: () async => refreshBooks(ref),
             child: ListView(padding: pagePadding(context, top: 16, bottom: 40), children: [
               PageActions(
                 text: 'Worked out from everything recorded in Health Pro: every payment, sale, expense, purchase, stock and asset posts here by itself.',
                 children: [
+                  if (ShortcutHint.shows(context)) const ShortcutsButton(),
                   if (wide)
                     OutlinedButton.icon(
                       onPressed: print,
                       style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
                       icon: const Icon(Icons.print_outlined, size: 18),
-                      label: const Text('Print'),
+                      label: ShortcutLabel('Print', OfficeKeys.print.label),
                     )
                   else
                     IconButton(tooltip: 'Print', onPressed: print, icon: const Icon(Icons.print_outlined)),
                   ExportButton(
-                      compact: !wide,
+                      compact: MediaQuery.sizeOf(context).width < officeExportNamed,
                       fileName: '${_scope.organisationName} accounts ${isoDay(range.from)} to ${isoDay(range.to)}',
                       load: () async => _sheet(a)),
                   if (wide)
@@ -135,7 +150,7 @@ class _AccountsPageState extends ConsumerState<_AccountsPage> {
                       onPressed: add,
                       style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Journal entry'),
+                      label: ShortcutLabel('Journal entry', OfficeKeys.add.label),
                     )
                   else
                     IconButton.filled(tooltip: 'Journal entry', onPressed: add, icon: const Icon(Icons.add_rounded)),
@@ -223,9 +238,19 @@ class _AccountsPageState extends ConsumerState<_AccountsPage> {
                 _Tab.profit => [_profit(a, cost)],
                 _Tab.balance => _balance(a, range.to),
                 _Tab.trial => [_trial(a)],
-                _Tab.journal => [_Journal(scope: _scope, accounts: a, from: range.from, to: range.to)],
+                _Tab.journal => [_Journal(scope: _scope, accounts: a, from: range.from, to: range.to, searchFocus: _searchFocus)],
               },
             ]),
+          );
+          return PageShortcuts(
+            title: 'Accounts',
+            shortcuts: [
+              PageShortcut(OfficeKeys.find, 'Find in the journal', _find),
+              PageShortcut(OfficeKeys.add, 'Journal entry', add),
+              PageShortcut(OfficeKeys.print, 'Print', print),
+            ],
+            guides: [officeWindowGuide('With a form open')],
+            child: page,
           );
         },
       ),
@@ -366,7 +391,7 @@ class _Statement extends StatelessWidget {
         type: MaterialType.transparency,
         child: LayoutBuilder(builder: (context, c) {
           final wide = c.maxWidth >= 480;
-          final padding = wide ? PosTable.rowPadding : const EdgeInsets.fromLTRB(14, 11, 10, 11);
+          final padding = wide ? const EdgeInsets.fromLTRB(18, 10, 14, 10) : const EdgeInsets.fromLTRB(14, 11, 10, 11);
           Widget line(String name, int amount, {bool total = false, bool opens = false}) => Padding(
                 padding: padding,
                 child: Row(children: [
@@ -482,8 +507,9 @@ class _Journal extends ConsumerStatefulWidget {
   final Accounts accounts;
   final DateTime from;
   final DateTime to;
+  final FocusNode searchFocus;
 
-  const _Journal({required this.scope, required this.accounts, required this.from, required this.to});
+  const _Journal({required this.scope, required this.accounts, required this.from, required this.to, required this.searchFocus});
 
   @override
   ConsumerState<_Journal> createState() => _JournalState();
@@ -522,6 +548,9 @@ class _JournalState extends ConsumerState<_Journal> {
               PosFinder(
                 search: _search,
                 hint: 'Entry, account or branch',
+                focus: widget.searchFocus,
+                shortcut: OfficeKeys.find.label,
+                secondTabs: true,
                 onSearch: () => setState(() {}),
                 tabs: [
                   for (final (typed, label) in const [(null, 'All'), (false, 'Automatic'), (true, 'Typed in')])
@@ -628,11 +657,8 @@ Future<void> showJournalLine(BuildContext context, WidgetRef ref, Accounts accou
       subtitle: [formatDate(l.day), if (l.branch != null) l.branch!].join(' · '),
       actions: [
         if (l.isTyped)
-          TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: TextButton.styleFrom(foregroundColor: context.brand.danger),
-              child: const Text('Remove')),
-        FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Close')),
+          RemoveButton(onPressed: () => Navigator.pop(context, true)),
+        FilledButton(onPressed: () => Navigator.pop(context, false), child: const ShortcutLabel('Close', WindowKeys.close)),
       ],
       children: [
         Text(l.details),
@@ -646,6 +672,9 @@ Future<void> showJournalLine(BuildContext context, WidgetRef ref, Accounts accou
     ),
   );
   if (remove != true || !context.mounted) return;
+  final sure = await confirmAction(context,
+      title: 'Remove this entry?', message: '${l.details}, ${formatNu(l.amount)}.', confirmLabel: 'Remove', destructive: true);
+  if (!sure || !context.mounted) return;
   final ok = await runAction(context, () => ref.read(officeRepositoryProvider).deleteJournalEntry(l.id), success: 'Entry removed');
   if (ok && context.mounted) refreshBooks(ref);
 }

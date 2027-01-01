@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 31 December 2026
+Last updated: 1 January 2027
 
 ## Contents
 
@@ -257,7 +257,7 @@ Shortcuts (New menu): Check in a member, Register a member, New package, Add sta
 organisation (members never see it); a switcher for someone at several.
 
 Laid out as a POS, in the order of the day, with no headings. Sales opens on Point of sale for anyone with `sales.counter`
-(owners too), on Sales reports for someone with only `sales.manage`, on Stock with only `sales.stock`.
+(owners too), on Sales reports for someone with only `sales.manage`, on Items & stock with only `sales.stock`.
 Cash drawer ends with the person's own drawer: a green dot and Open, or a grey dot and Closed.
 
 | Entry | Needs |
@@ -265,7 +265,7 @@ Cash drawer ends with the person's own drawer: a green dot and Open, or a grey d
 | Point of sale (the counter) | `sales.counter` |
 | Cash drawer | `sales.counter` or `sales.manage` |
 | Sales: Receipts, Sales reports | either right (at the counter: their own); `sales.manage` |
-| Inventory: Items & prices, Stock (what is sold) | `sales.manage`; `sales.stock` or `office.assets` |
+| Items & stock | `sales.manage` (prices), `sales.stock` or `office.assets` (stock) |
 | GST settings | `sales.manage` |
 
 Shortcuts: New sale (`sales.counter`), Add an item (`sales.manage`).
@@ -417,7 +417,7 @@ Everyone reads rows that are on; `masters.manage` adds, renames and turns rows o
 | Venue (gym) | `gym.activity` | Activity log |
 | Venue (gym) | `gym.problems` | Problem reports and their QR code (the owner only, until given to a role) |
 | Venue (sales) | `sales.counter` | Counter: sell, open and close their own cash drawer; their own sales and cash drawers |
-| Venue (sales) | `sales.manage` | Sales overview, Items & prices, every sale and cash drawer, void a sale, close a cash drawer left open |
+| Venue (sales) | `sales.manage` | Sales overview, Items & stock, every sale and cash drawer, void a sale, close a cash drawer left open |
 | Venue (sales) | `sales.stock` | Stock of what is sold, at that branch only: add, buy, use, count, and see its cost and profit; never supplies, assets or purchases |
 | Venue (office) | `office.bank` | Bank book: bank accounts, their books, deposits and withdrawals, move a payment to another account; Bank reconciliation; Cash book: every branch's cash, entries, counts, an expense out of a cash drawer |
 | Venue (office) | `office.accounts` | Accounts: profit & loss, balance sheet, trial balance, journal and ledger, journal entries (the owner only, until given to a role) |
@@ -538,8 +538,8 @@ All URLs are under `/#/`.
 | `/sales/:id/counter` | Point of sale (the counter) |
 | `/sales/:id/history` | Receipts (the sales history) |
 | `/sales/:id/shifts` | Cash drawer (route name kept from "shifts") |
-| `/sales/:id/items` (`?new=1` opens the form) | Items & prices |
-| `/sales/:id/stock` (`?new=1` opens the form) | Stock of what is sold (the page is in `packages/office`) |
+| `/sales/:id/items` (`?new=1` opens the form) | Items & stock |
+| `/sales/:id/stock` | Opens Items & stock (kept for old links and notifications) |
 | `/sales/:id/settings` | GST settings (Back office; only the owner changes them) |
 | `/office/:id` | Office: opens the first page the person may use |
 | `/office/:id/bank` | Bank book: every account, its balance, payments not yet in an account |
@@ -1269,10 +1269,24 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
 - The gym's old stock tables (`gym_inventory_items`, `gym_inventory_moves`) are kept, unused.
 
 ### 8.14 Sales & counter (`sales_counter`, every organisation)
-- **Items & prices** (`sales_items`, the price list; the page was called Price list until 31 Dec 2026): name (unique per organisation), category, whole-Ngultrum price (before GST), on
-  sale or not, No GST or not (shown only where GST is charged). Its top says whether GST is on, and links to GST settings.
-  Import adds many from the Excel template (8.15 Stock). Removing an item keeps its sales (lines copy the name and price). An item kept in Stock (Back office; 8.15 Stock) shows how many
-  are left (`sales_items.in_stock`) on its key and in the list; the counter never refuses a sale for want of stock.
+- **Items & stock** (`sales_items`; Items & prices and Stock were two pages until 1 Jan 2027): everything the counter sells, its price and how many are left, on
+  one page. An item: name (unique per branch), category, whole-Ngultrum price (before GST), on sale or not, No GST or not (shown only where GST is charged).
+  - **Categories** (`sales_categories`, each branch its own; migration 20270101000004) are a list, picked from on the item's form, where New adds one. The Categories button
+    (`sales.manage`) adds, renames (its items follow) and removes them (only an empty one; `sales_save_category`, `sales_delete_category`). Items keep the name; a trigger
+    spells it as the list does and adds one from Excel that isn't there.
+  - Figures (with the right to stock, `sales.stock` or `office.assets`): Stock value, Low stock, Sales and Gross profit of tracked items; each opens its items.
+  - Tabs: All, Low stock, Not tracked (services, and goods not counted), Not on sale; then the categories. One table, a band per category with its stock value: status, on hand (its
+    reorder level under it), selling price (with GST under it), unit cost (average), this month's gross profit, stock value, and
+    a button: **Stock in** (more came in), or **Start tracking** on one that isn't counted. A column name sorts; ten at a time. `sales.manage` alone sees no costs.
+  - **Add item is the one place to add what is sold** (the counter's Add an item opens it too). **Track stock** (on for a new item, off for a service) keeps its stock:
+    quantity now and unit cost the first time, unit and reorder level (`sales_save_item`: `track_stock`, `opening_quantity`, `opening_cost`, `unit`, `low_at`; migrations
+    20270101000001 to 3). Turned off, it isn't counted and its movements are kept. Refused when the name is in Supplies stock.
+  - A tracked item opens its window: on hand, costs, price, movements, and what to record (8.15 Stock); Change item is the same form; Move to supplies (`office.assets`).
+  - With `sales.stock` only: no prices or categories to change; an untracked item opens a form to start tracking it.
+  - Import: one template (price, on sale, Track stock, quantity, cost, unit, reorder level). An item that is there and isn't tracked starts being when its row has a Quantity.
+  - Removing an item keeps its sales (lines copy the name and price); what is left of it goes to Supplies stock. The counter shows how many are left
+    (`sales_items.in_stock`) and never refuses a sale for want of stock.
+  - Built in `sales_counter`; the stock comes from Office through core's `GoodsStockBook` (`HealthProModule.goodsStock`), so neither imports the other.
 - **A sale needs the seller's open cash drawer.** One open cash drawer per person per organisation. List items are priced by the
   database, never the app; a line not on the list has its own name and price. A discount is an amount or a percentage
   of the subtotal (1 to 99%; `sales.discount_percent`, 20261231000005; receipts say "Discount (10%)") and can't take the whole price. A customer or discount forgotten on the ticket
@@ -1292,6 +1306,9 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   pay) side by side, Exact or the next Nu. 50/100/500/1,000, and a number pad (at a computer the keyboard types too,
   Enter completes). Bank shows the QR to pay. Then **Sale recorded**: a banner with the change to give, the
   receipt (torn paper), and Next sale (Enter presses it). The change is only shown, never stored.
+  **Keyboard** (1 Jan 2027; 12 Keyboard shortcuts): `/` find an item, `F2` Charge, `F4` Something else, `F8` the customer's bill, `+` and `-`
+  one more or less of the last item (never below 1); on Take payment `Alt 1` to `Alt 5` the ways to pay, `Ctrl Enter` Complete sale, `Esc` back.
+  Clear and Close cash drawer have none, on purpose.
 - **The till's look** (`screens/pos_kit.dart`, 11 Dec 2026, the user's call: premium, like a POS): one colour, the
   theme's (the one they picked), never one per category or per figure. The main keys (Charge, Complete sale, Next sale,
   Open cash drawer) are that colour, lighter to deeper, with a soft glow; the **till's display** (the total, To pay, the
@@ -1309,9 +1326,7 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   bar: Takings by day (total, daily average and best day over the chart), Best sellers (the top 5, how many sold), How
   people paid (amount and share), At the counter now, and Latest sales as the Receipts table. Receipts has All, Paid and Voided tabs with
   their counts beside the search, then one table (receipt no., time, items, sold by, paid with, total), each day a band
-  with its sales and its takings in line under Total; on a phone the columns fold under the items. Items & prices is
-  one table: a search and category tabs (as at the counter), then each category as a band with its items: initials, on
-  sale or not, stock, the price before GST and with it (No GST under an exempt one). On a phone these fold under the name. Cash drawer: open ones with a green light, their figures
+  with its sales and its takings in line under Total; on a phone the columns fold under the items. Cash drawer: open ones with a green light, their figures
   and Close cash drawer; closed ones with All, Matched, Short and Over tabs, a search (person or note) and one table
   (opened, closed, expected, counted, matches/short/over), each month a band with what was short and over in it. The tiles open their details: on
   Receipts (for the period and search) Sales, Taken and Discounts as on the overview, and Voided (why, who sold them,
@@ -1360,7 +1375,7 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   office → **GST settings** (`/sales/:id/settings`), one setting for every branch of the organisation
   (`sales_settings`): GST on or off, its rate in whole percent (5 until changed; 1 to 30) and the TPN (needed to turn
   it on). One card holds the switch, the rate, the TPN and a bar that says whether it is saved, with Save;
-  beside it (under it on a phone) an example bill on the till's display (a Nu. 1,000 sale + GST = to pay), as typed, and How it works. Managers see it; only the owner changes it (`sales_set_gst`). Prices in Items & prices are **before GST**
+  beside it (under it on a phone) an example bill on the till's display (a Nu. 1,000 sale + GST = to pay), as typed, and How it works. Managers see it; only the owner changes it (`sales_set_gst`). Prices in Items & stock are **before GST**
   and the till adds the rate on top (the revenue department's way: the base price, then 5% of it). An item can be
   **No GST** (exempt, e.g. medical treatment; `sales_items.gst_exempt`), and so can Something else. The GST is the
   rate of what is left to pay of the taxable lines (a discount comes off them in proportion), rounded to the nearest
@@ -1454,6 +1469,8 @@ each × how many unless typed. Asset reports: a month or a year: serviced and it
 service due in 2 weeks; what needs attention; Excel and print.
 - The register looks like Stock and Purchases (core's `PosTable`): All held, In use, Need attention, Lost and Written off tabs beside
   the search, then one table in bands by category, each with its cost; a service due stands out, on a phone too.
+- Keyboard on the register (1 Jan 2027; 12 Keyboard shortcuts): `/` search, `N` Add asset, `R` Reports; `E` Change details with an asset open;
+  `Ctrl Enter` saves its forms, `Esc` closes. Remove has none, on purpose.
 - Asset reports has the same look: a month or a year, the figures, All, Maintenance & repairs, Damaged, Lost and Written off tabs beside the
   search, one table in bands by what happened, then Service due (overdue says so) and Needs attention. Print and Excel follow the tab, not the search.
 - Each card opens its details: Items held, Cost (by category, branch, condition), Attention, Service
@@ -1482,8 +1499,8 @@ ten at a time. Excel has a row an item. Check: the desk and other organisations 
 more than ordered can't be received, nor more than received sent back; an asset from a purchase isn't added to Expenses again.
 
 **Stock** (`office.assets` for all of it; `sales.stock` for what is sold, a branch at a time; migrations 20261231000011, 13 and 14), on two pages: what is sold (linked to a price-list item) in Sales & counter →
-Stock, what is used up in Office → Assets → Supplies stock. One table; linking or unlinking an item (Change item → Sold at the
-counter?) moves it to the other page. "Running low" opens the item's own page. Each branch keeps its own. An item has a unit, how many
+Items & stock (8.14), what is used up in Office → Supplies stock. Change item → Sold at the counter? moves a supply there; Move to supplies
+moves it back. "Running low" opens the item's own page. Each branch keeps its own. An item has a unit, how many
 are left, what those cost (average cost: value ÷ quantity) and a number at which those with the right are told it runs low.
 - In: what there was when added; a purchase's received voucher (Supplies & goods to sell, each line **To use**, **To sell** or
   **Don't count**; migration 20261231000015: into the branch's item of that name, or a new one; To sell links it to the price-list item
@@ -1493,15 +1510,15 @@ are left, what those cost (average cost: value ÷ quantity) and a number at whic
   back at what it cost. A count sets how many there are; what is missing counts as lost.
 - Selling more than there is goes below 0 at the last cost; when more come, what those sold really cost is put right.
 - Every change is a line in `office_stock_moves` (never changed). Only `office_stock_move` changes a quantity.
-- Figures: Stock value, Low stock; for what is sold also Sales (this month), Gross profit (sold, before discounts and GST, less what they cost).
+- Figures: Stock value, Low stock; for what is sold (on Items & stock) also Sales (this month), Gross profit (sold, before discounts and GST, less what they cost).
 - The list looks like Sales' other pages (core's `pos_list.dart`): All, Low stock and Inactive tabs beside the search, then one table in bands,
   Out of stock, Low stock, In stock, each with its value. On a computer a column name sorts (up, down, back to the bands); ten at a time.
-- **Import** (beside Add item, on Stock, Supplies stock and Items & prices; core's `ImportTemplate` and `ImportDialog`) adds many new
+- **Import** (beside Add item, on Supplies stock and Items & stock; core's `ImportTemplate` and `ImportDialog`) adds many new
   items from Excel: download the page's template, fill in a row an item (500 at most), choose it. Only that template is read: a hidden
   sheet says which page and version it is, and the heading row, sheet name and columns must be as they were; any other file is refused.
   Wrong rows are listed by number and nothing is saved until all are right; the database (`office_import_stock`, `sales_import_items`)
-  then saves all of them or none, by the forms' own rules. It never changes an item that is there. On Stock, a name in Items & prices is
-  linked to it; one that isn't needs a selling price and is added there (Sales management).
+  then saves all of them or none, by the forms' own rules. It never changes an item that is there, but can start
+  tracking it. Someone with `sales.stock` only has the stock's own template.
   Check: another Excel file with the same headings is refused; one wrong row and nothing is added.
   The Asset register has its own (see Assets above).
 Check: another branch's stock doesn't move; more than is in stock can't be used or sent back; the moves add up to the value.
@@ -1794,6 +1811,23 @@ No supplier system is connected (the test one was removed, 8.13).
   quicker (`Motion.modalOut`). Everything
   stands still when `reduceMotion(context)`.
 - **Phone sizing is global** (`PhoneSized`); don't shrink sizes per screen.
+- **Keyboard shortcuts** (`widgets/shortcuts.dart`, 1 Jan 2027; buttons' keys on the Counter, and Office's Asset register, Stock, Supplies stock, Purchases, Bank book, Cash book and Accounts; tabs' keys everywhere): `PageShortcuts` round a page or a
+  dialog, with its `PageShortcut`s (null while the button is off). They work only while nothing is open over it; plain characters not in a text
+  field (`Esc` leaves the field). `?` or `ShortcutsButton` opens the list. Each button shows its key (`ShortcutHint`, `ShortcutLabel`,
+  `shortcutTip`) in windows 1000 px wide and up. Keys are always drawn with `Keycaps` (one raised key cap each, the same on every surface). A Mac shows ⌘ and ⌥. Never the browser's keys (Ctrl N, T, W, F5).
+  Office's keys are the same everywhere (`OfficeKeys`): `/` search, `N` the page's Add or New, `E` change what is open, `Ctrl Enter` save a form
+  (every `OfficeFormState` form), `P` print. Also `C` count the cash (Cash book), `1` to `4` the statements (Accounts, where `/` opens the journal), `R` asset reports, `S` suppliers (Purchases), `G` goods to sell (Supplies stock).
+  **Tabs, on every page** (1 Jan 2027): `Alt 1` to `Alt 9` (⌥ on a Mac) go to the pages side by side at the top (`PageTabs`, `MasterTabs`), `1` to `9`
+  open the tabs on the page (`PosFinder`, `ViewTabs`, and any other row of `PosCategoryTab`s put in `TabKeys`). Where a page has two rows, the second
+  takes `Shift 1` to `Shift 9` (`secondTabs`, `TabKeys(second: true)`): the Accounts journal, Classes, and Receivables by bank account. Only the tabs to
+  move to show their key, never the open one. Every `AppPage` answers `?` with its tabs' keys at least. Date and period pickers have none.
+  **Buttons of a window** (1 Jan 2027): `Esc` Close or Cancel in every window (`WindowKeys.close`); `P` Print and `W` WhatsApp, in every window that has them (`WindowKeys.print`, `.whatsApp`); `Del` Remove, Cancel order, Undo payment, Undo match or Void sale, which always asks
+  first (`RemoveButton`; Delete on a Mac); `Ctrl Enter` the main button (`SubmitButton`, `PosPrimaryButton(submits: true)`) of every form
+  and confirmation, the gym's and Admin's too, and of the form pages (Register member, Membership settings, a role, your profile) and cards (Save services, your review of Health Pro, the day's attendance). Only one on a page at a
+  time: never in a list's rows. An asset: `R` Record what happened. A stock item: `1` to `4` bought, used, damaged, count. A purchase: `P` print, `S` sales order,
+  `I` invoice, `Y` pay, `R` received, `B` send back, `T` the sales return of the first
+  one still waiting,
+  `Del` cancel the order or, once invoiced, remove the invoice; its vouchers are numbered down the window: `1` to `9` print one, `Shift 1` to `Shift 9` remove it. A payslip: `P` print, `Y` pay. A statement line: `E` change, `N` add to the book, `Ctrl S` save the note (while typing it too).
 - **Top bar stays clear:** a page's own buttons go in `PageActions` at the top of its content, never
   `AppPage(actions:)`.
 - **Bands only on dashboards:** the deep green `WelcomeBand` is for the dashboards (Overview, My dashboard, the
@@ -1832,6 +1866,10 @@ No supplier system is connected (the test one was removed, 8.13).
   where there is room). Tables and `DetailRows` do it themselves; any other list goes in a `PagedList`. The server sends 1,000 rows at most in
   one answer whatever a query's limit says, so a list is read with `everyRow` (up to `maxListRows`, 10,000, where it only shows the latest).
   A table's column names stay under the page's bar while it scrolls (`PinnedHeader`). Check: a search goes back to page 1.
+- **Serial numbers**: every list of records numbers its rows from 1, on across pages and bands, in the order shown, once it is
+  480 wide (never on a phone). `DataGrid`, `PosTable` and `DetailRows` do it themselves; any other list wraps its rows in
+  `SerialRow` (`serial_row.dart`), and a `PosTable` row uses `PosTable.rowPadding`, which leaves the room. Not numbered: figures
+  that add up, cards, notifications, form lines, printed receipts.
 - **Tables** (`DataGrid`): the serial column ("Sl. No.", plain numbers in light) only where it's wide; a phone's rows
   start with what they show. Phone numbers are shown in pairs with `formatPhone` ('+975 17 51 17 43'); calls and
   WhatsApp use the stored number. An empty chart says so in words, not an empty grid (7 Dec 2026).
@@ -2014,7 +2052,7 @@ All in `supabase/migrations/`, applied in order.
 | 29 Dec | `income_book` |
 | 31 Dec | `split_payments`, `receivables`, `split_by_method`, `payables`, `discount_percent`, `credit_details`, `credit_by_account`, `problem_reports`, `asset_depreciation`, `purchases`, `stock`, `accounts`, `stock_pages`, `goods_stock_right`, `purchases_to_sell`, `part_payments`, `part_payment_due`, `excel_import`, `asset_import`, `app_access_name`, `app_access_permission`, `long_lists` |
 
-114 files. The next one takes the next timestamp after `20261231000023`.
+118 files. The next one takes the next timestamp after `20270101000004`.
 
 ---
 

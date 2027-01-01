@@ -41,7 +41,7 @@ String salesHomeFor(VenueAccess access) =>
         ? SalesRoutes.counterFor(access.venue.id)
         : access.can(SalesPermission.manage) || !access.can(SalesPermission.stock)
             ? SalesRoutes.overviewFor(access.venue.id)
-            : SalesRoutes.stockFor(access.venue.id);
+            : SalesRoutes.itemsFor(access.venue.id);
 
 /// Sales & counter's section of the side menu: the organisation (a switcher
 /// for someone at several), its pages as their role allows, and shortcuts.
@@ -82,10 +82,8 @@ ServiceNav? salesNavigation(WidgetRef ref, String location,
           NavDestination(
               label: 'Sales reports', icon: Icons.insights_rounded, art: Art3D.chartIncreasing, route: SalesRoutes.overviewFor(id), exact: true),
       ]),
-      ...NavDestination.tabbed(label: 'Inventory', icon: Icons.inventory_2_outlined, art: Art3D.package, tabs: [
-        if (manage) NavDestination(label: 'Items & prices', icon: Icons.sell_outlined, art: Art3D.priceTag, route: SalesRoutes.itemsFor(id)),
-        if (stock) NavDestination(label: 'Stock', icon: Icons.inventory_outlined, art: Art3D.package, route: SalesRoutes.stockFor(id)),
-      ]),
+      if (manage || stock)
+        NavDestination(label: 'Items & stock', icon: Icons.inventory_2_outlined, art: Art3D.package, route: SalesRoutes.itemsFor(id)),
       if (manage) NavDestination(label: 'GST settings', icon: Icons.percent_rounded, art: Art3D.gear, route: SalesRoutes.settingsFor(id)),
     ]),
   ];
@@ -127,16 +125,18 @@ ServiceNav? salesNavigation(WidgetRef ref, String location,
 }
 
 /// A Sales page only the organisation's staff with [permission] (or
-/// [orPermission]; any Sales right when both are null) may open.
+/// [orPermission]; any Sales right when both are null), or whoever [allow]
+/// says, may open.
 class SalesStaffPage extends ConsumerWidget {
   final String venueId;
   final String title;
   final String? permission;
   final String? orPermission;
+  final bool Function(VenueAccess access)? allow;
   final Widget Function(BuildContext context, VenueAccess access) builder;
 
   const SalesStaffPage(
-      {super.key, required this.venueId, required this.title, required this.builder, this.permission, this.orPermission});
+      {super.key, required this.venueId, required this.title, required this.builder, this.permission, this.orPermission, this.allow});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -145,7 +145,8 @@ class SalesStaffPage extends ConsumerWidget {
       onRetry: () => ref.invalidate(myVenuesProvider),
       data: (access) {
         final sells = access != null && (access.can(SalesPermission.counter) || access.can(SalesPermission.manage));
-        final allowed = sells &&
+        final allowed = access != null && (allow?.call(access) ?? false) ||
+            sells && (permission != null || allow == null) &&
             (permission == null || access.can(permission!) || (orPermission != null && access.can(orPermission!)));
         if (!allowed) {
           return AppPage(

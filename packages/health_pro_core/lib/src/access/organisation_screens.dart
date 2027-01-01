@@ -26,6 +26,7 @@ import '../widgets/form_fields.dart';
 import '../widgets/motion.dart';
 import '../widgets/page_actions.dart';
 import '../widgets/searchable_dropdown.dart';
+import '../widgets/shortcuts.dart';
 
 import 'access.dart';
 import 'access_repository.dart';
@@ -654,14 +655,14 @@ class _OrganisationDialogState extends ConsumerState<_OrganisationDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
+        TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(
+          widget.current == null ? 'Make' : 'Save',
           onPressed: () {
             if (!_form.currentState!.validate()) return;
             final about = _description.text.trim();
             Navigator.pop(context, _OrganisationDraft(_name.text.trim(), about.isEmpty ? null : about, _type!, _plan));
           },
-          child: Text(widget.current == null ? 'Make' : 'Save'),
         ),
       ],
     );
@@ -768,12 +769,12 @@ class _ChooseDialogState extends ConsumerState<_ChooseDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
+        TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(
+          widget.confirmLabel,
           onPressed: () {
             if (_form.currentState!.validate()) Navigator.pop(context, _value);
           },
-          child: Text(widget.confirmLabel),
         ),
       ],
     );

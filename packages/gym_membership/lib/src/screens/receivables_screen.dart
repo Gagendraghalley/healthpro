@@ -217,10 +217,14 @@ class _ReceivablesScreenState extends ConsumerState<ReceivablesScreen> {
                   if (separate && allAccounts.length > 1)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 14),
-                      child: Wrap(runSpacing: 8, children: [
-                        for (final (id, label) in [(null, 'All bank accounts'), for (final a in allAccounts) (a.id, a.label)])
-                          PosCategoryTab(label: label, selected: account == id, onTap: () => setState(() => _account = id)),
-                      ]),
+                      child: TabKeys(
+                        second: true,
+                        tabs: [
+                          for (final (id, label) in [(null, 'All bank accounts'), for (final a in allAccounts) (a.id, a.label)])
+                            PosCategoryTab(label: label, selected: account == id, onTap: () => setState(() => _account = id)),
+                        ],
+                        builder: (tabs) => Wrap(runSpacing: 8, children: tabs),
+                      ),
                     ),
                   LayoutBuilder(
                     builder: (context, c) => ConsoleCells(columns: c.maxWidth >= 900 ? 4 : 2, children: [
@@ -539,7 +543,7 @@ class _ClientReport extends ConsumerWidget {
     final accounts = creditsByAccount(entries);
     final period = [_rangeLabel(range), if (account != null && accounts.isNotEmpty) accounts.first.label].join(' · ');
     final separate = account == null && accounts.length > 1 && _settingsOf(ref, venueId).byAccount;
-    final close = FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'));
+    final close = FilledButton(onPressed: () => Navigator.of(context).pop(), child: const ShortcutLabel('Close', WindowKeys.close));
     if (entries.isEmpty) {
       return DetailsDialog(
         icon: Icons.account_balance_wallet_rounded,
@@ -561,6 +565,14 @@ class _ClientReport extends ConsumerWidget {
     final owing = [for (final e in entries) if (e.isOwed) e];
     final paid = [for (final e in entries) if (!e.isOwed) e];
     if (PagePrinter.available) PrintLogo.load();
+    void print() {
+      try {
+        PagePrinter.printHtml(clientReportHtml(place, client, today, period, side: side));
+      } catch (e) {
+        showFeedback(context, friendlyError(e), problem: true);
+      }
+    }
+
     return DetailsDialog(
       icon: Icons.account_balance_wallet_rounded,
       color: BrandColors.orange,
@@ -570,22 +582,23 @@ class _ClientReport extends ConsumerWidget {
         ExportButton(
             fileName: '${side.report} ${client.name}', label: 'Excel', load: () async => clientReportSheet(client, today, side: side)),
         if (PagePrinter.available)
-          TextButton.icon(
-            onPressed: () {
-              try {
-                PagePrinter.printHtml(clientReportHtml(place, client, today, period, side: side));
-              } catch (e) {
-                showFeedback(context, friendlyError(e), problem: true);
-              }
-            },
-            icon: const Icon(Icons.print_outlined, size: 18),
-            label: const Text('Print'),
+          WithShortcut(
+            keys: WindowKeys.print,
+            label: 'Print',
+            onPressed: print,
+            child: TextButton.icon(
+                onPressed: print, icon: const Icon(Icons.print_outlined, size: 18), label: ShortcutLabel('Print', WindowKeys.print.label)),
           ),
         if (!_payable && client.phone != null && client.owed > 0)
-          TextButton.icon(
+          WithShortcut(
+            keys: WindowKeys.whatsApp,
+            label: 'WhatsApp',
             onPressed: () => openWhatsApp(context, client.phone!, message: clientReportMessage(place, client, today)),
-            icon: const Icon(Icons.chat_outlined, size: 18),
-            label: const Text('WhatsApp'),
+            child: TextButton.icon(
+              onPressed: () => openWhatsApp(context, client.phone!, message: clientReportMessage(place, client, today)),
+              icon: const Icon(Icons.chat_outlined, size: 18),
+              label: ShortcutLabel('WhatsApp', WindowKeys.whatsApp.label),
+            ),
           ),
         close,
       ],

@@ -20,6 +20,12 @@ class PosPrimaryButton extends StatelessWidget {
   final bool autofocus;
   final bool expand;
 
+  /// The key that presses it ([PageShortcuts]), shown after the label at a computer.
+  final String? shortcut;
+
+  /// A window's main button: Ctrl Enter presses it.
+  final bool submits;
+
   const PosPrimaryButton({
     super.key,
     required this.label,
@@ -29,10 +35,16 @@ class PosPrimaryButton extends StatelessWidget {
     this.busy = false,
     this.autofocus = false,
     this.expand = true,
+    this.shortcut,
+    this.submits = false,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => submits
+      ? WithShortcut(keys: WindowKeys.submit, label: label, onPressed: busy ? null : onPressed, child: _button(context, WindowKeys.submit.label))
+      : _button(context, shortcut);
+
+  Widget _button(BuildContext context, String? shortcut) {
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
     final lit = onPressed != null || busy;
@@ -49,7 +61,8 @@ class PosPrimaryButton extends StatelessWidget {
       textStyle: TextStyle(fontFamily: brandFont, fontSize: height >= 60 ? 18 : (height >= 52 ? 16.5 : 15.5), fontWeight: FontWeight.w800),
     );
     const spinner = SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white));
-    final text = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]));
+    final name = Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]));
+    final text = shortcut == null ? name : Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: name), ShortcutHint(shortcut)]);
     return Pressable(
       enabled: onPressed != null && !busy,
       child: AnimatedContainer(

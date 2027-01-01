@@ -18,6 +18,7 @@ import '../widgets/data_grid.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/pos_list.dart';
+import '../widgets/shortcuts.dart';
 import '../widgets/person_avatar.dart';
 import '../widgets/responsive.dart';
 import '../widgets/searchable_dropdown.dart';
@@ -149,9 +150,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   second: [
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Wrap(
-                        runSpacing: 8,
-                        children: [
+                      child: TabKeys(
+                        builder: (tabs) => Wrap(runSpacing: 8, children: tabs),
+                        tabs: [
                           for (final f in UserFilter.values)
                             PosCategoryTab(label: f.label, selected: _filter == f, onTap: () => setState(() => _filter = f)),
                         ],
@@ -685,7 +686,7 @@ class _TeamRolesSectionState extends ConsumerState<_TeamRolesSection> {
       children: [
         SectionTitle(
           'Health Pro team roles',
-          trailing: changed ? FilledButton(onPressed: _saving ? null : _save, child: const Text('Save')) : null,
+          trailing: changed ? SubmitButton('Save', onPressed: _saving ? null : _save) : null,
         ),
         if (widget.user.isSuperAdmin)
           const Padding(
@@ -867,12 +868,12 @@ class _VenueRoleDialogState extends ConsumerState<_VenueRoleDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
+        TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(
+          'Save',
           onPressed: () {
             if (_form.currentState!.validate()) Navigator.pop(context, (venueId: _venueId!, role: _role!));
           },
-          child: const Text('Save'),
         ),
       ],
     );
@@ -988,12 +989,11 @@ class _NewUserDialogState extends ConsumerState<NewUserDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(
+          'Make account',
+          icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : null,
           onPressed: _saving ? null : _save,
-          child: _saving
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Make account'),
         ),
       ],
     );

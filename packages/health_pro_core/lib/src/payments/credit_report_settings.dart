@@ -6,6 +6,7 @@ import '../theme/brand.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
+import '../widgets/shortcuts.dart';
 
 /// One of the organisation's open bank accounts: 'BoB · Peak Fitness · 2333'.
 typedef CreditAccount = ({String id, String label});
@@ -141,8 +142,8 @@ class _CreditReportSettingsDialogState extends ConsumerState<_CreditReportSettin
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: const Text('Save')),
+        TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton('Save', onPressed: _saving ? null : _save),
       ],
     );
   }

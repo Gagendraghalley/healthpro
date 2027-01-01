@@ -10,8 +10,8 @@ Dart pub workspace (`flutter pub get` once, at the root):
 - `packages/health_pro_core`: the platform (auth, shell and menu, roles, venues, theme, widgets).
 - `packages/gym_membership`: the gym module. Imports only `health_pro_core`.
 - `packages/sales_counter`: Sales & counter (`/sales/:id...`). Imports only `health_pro_core`; never the gym module
-  (the gym Dashboard reads counter sales from `payments`, `module_key = 'sales_counter'`). Its Stock page (`/sales/:id/stock`,
-  what is sold) is `packages/office`'s `StockScreen(goods: true)`; what is used up is Office → Supplies stock.
+  (the gym Dashboard reads counter sales from `payments`, `module_key = 'sales_counter'`). Its Items & stock page
+  (`/sales/:id/items`) has prices and stock; the stock comes from `packages/office` through core's `GoodsStockBook`. What is used up is Office → Supplies stock.
 - `packages/office`: Office (`/office/:id...`): bank book per bank account, its reconciliation with the bank's
   statement (statement money is in chhetrum), cash book, accounts (double entry, worked out by
   `office_journal` in SQL from everything recorded), assets, purchases from suppliers, each branch's stock, staff attendance
@@ -61,7 +61,8 @@ packages/health_pro_core/lib/src/
   sound/          UiSounds (UiSound: tap, toggleOn/Off, select, loading/refresh/loaded, success, error, checkIn, refused,
                   sale, notify), TapSounds (picks the press's sound), LoadingSound; WAVs made by tool/ui_sounds.dart
   widgets/        dashboard_kit, motion (Motion, reduceMotion), common (AsyncValueView), feedback (runAction),
-                  data_grid, paging (PagedList, ListPager: ten at a time; read rows with utils/every_row), pinned_header, export_button (Export to Excel), import_dialog (Import from Excel; utils/import_template), app_page, form_fields, searchable_dropdown,
+                  shortcuts (PageShortcuts: a page's keyboard shortcuts, ShortcutHint on its buttons),
+                  data_grid, serial_row (SerialRow: the serial number every list row has), paging (PagedList, ListPager: ten at a time; read rows with utils/every_row), pinned_header, export_button (Export to Excel), import_dialog (Import from Excel; utils/import_template), app_page, form_fields, searchable_dropdown,
                   art3d (Art3D: 3D icons for search, shortcuts and cards, assets/icons3d/, Fluent Emoji 3D, MIT; every
                   menu entry, space, ServiceAction and SearchHit gets an `art:`; the side menu draws it, the top bar the flat `icon`)
   app_reviews/    Health Pro reviews (members review Health Pro; the team shows them on the Welcome page)

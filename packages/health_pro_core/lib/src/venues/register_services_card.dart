@@ -10,6 +10,7 @@ import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/motion.dart';
 import '../widgets/searchable_dropdown.dart';
+import '../widgets/shortcuts.dart';
 import 'venue.dart';
 
 /// Register your services (My services, for whoever keeps a branch's
@@ -150,12 +151,12 @@ class _RegisterServicesCardState extends ConsumerState<RegisterServicesCard> {
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
-                child: FilledButton.icon(
-                  onPressed: _saving || !changed ? null : () => _save(category, ticked),
+                child: SubmitButton(
+                  'Save services',
                   icon: _saving
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.check_rounded, size: 18),
-                  label: const Text('Save services'),
+                  onPressed: _saving || !changed ? null : () => _save(category, ticked),
                 ),
               ),
             ],

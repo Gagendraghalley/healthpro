@@ -91,21 +91,16 @@ message: 'Add your trainers here with their details and certificates. Trainers c
                     ),
                   if (list.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    SizedBox(
-                      height: 42,
-                      child: ListView(
-                        clipBehavior: Clip.none,
-                        scrollDirection: Axis.horizontal,
-                        children: [
-                          for (final s in <TrainerStatus?>[null, ..._order])
-                            PosCategoryTab(
-                              label: s == null ? 'All' : s == TrainerStatus.pending ? 'Asking to train here' : s.label,
-                              count: s == null ? list.length : list.where((t) => t.status == s).length,
-                              selected: _filter == s,
-                              onTap: () => setState(() => _filter = s),
-                            ),
-                        ],
-                      ),
+                    TabKeys(
+                      tabs: [
+                        for (final s in <TrainerStatus?>[null, ..._order])
+                          PosCategoryTab(
+                            label: s == null ? 'All' : s == TrainerStatus.pending ? 'Asking to train here' : s.label,
+                            count: s == null ? list.length : list.where((t) => t.status == s).length,
+                            selected: _filter == s,
+                            onTap: () => setState(() => _filter = s),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     if (rows.isEmpty)

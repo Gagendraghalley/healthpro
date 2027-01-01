@@ -251,11 +251,8 @@ class _PauseDialogState extends ConsumerState<_PauseDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(
-          onPressed: _saving || running == null ? null : _save,
-          child: const Text('Pause'),
-        ),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton('Pause', onPressed: _saving || running == null ? null : _save),
       ],
     );
   }

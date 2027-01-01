@@ -197,4 +197,58 @@ select t.fails(format($$select public.sales_import_items(%L, null)$$, :'gym'), '
 select t.as_user('00000000-0000-0000-0000-0000000e0b03');
 select t.fails(format($$select public.sales_import_items(%L, '[{"row":2,"name":"Mine","price":10}]')$$, :'gym'), 'Sales management');
 select t.fails(format($$select public.office_import_stock(%L, '[{"row":2,"name":"Mine"}]')$$, :'gym'), '');
+
+-- ---- A new price-list item starts its stock (20270101000001) ---------------------------------------------------
+select t.as_user('00000000-0000-0000-0000-0000000e0b01');
+select public.sales_save_item(:'gym', null, '{"name":"Cola","price":60,"track_stock":true,"opening_quantity":24,"opening_cost":35}') as cola \gset
+select t.eq(pg_temp.have(:'gym', 'Cola'), '24 cost 840', 'in stock at its cost');
+select t.eq((select in_stock from public.sales_items where id = :'cola'), 24, 'linked: the counter sees it');
+select public.sales_save_item(:'gym', null, '{"name":"Lemonade","price":50,"track_stock":true}') as lemonade \gset
+select t.eq((select in_stock from public.sales_items where id = :'lemonade'), 0, 'counted from none');
+select public.sales_save_item(:'gym', null, '{"name":"Iced tea","price":50,"track_stock":true,"unit":"bottle","low_at":5}');
+select t.eq((pg_temp.i(:'gym', 'Iced tea') ->> 'unit') || ' ' || (pg_temp.i(:'gym', 'Iced tea') ->> 'low_at') || ', ' || (pg_temp.i(:'gym', 'Lemonade') ->> 'unit'), 'bottle 5, piece', 'its unit and reorder level');
+select public.sales_save_item(:'gym', null, '{"name":"Massage","price":900}') as massage \gset
+select t.eq((select in_stock from public.sales_items where id = :'massage'), null::int, 'a service keeps no stock');
+select public.sales_save_item(:'gym', :'cola', '{"name":"Cola","price":65,"track_stock":true,"opening_quantity":9}');
+select t.eq(pg_temp.have(:'gym', 'Cola'), '24 cost 840', 'changing it doesn''t touch its stock');
+select t.fails(format($$select public.sales_save_item(%L, null, '{"name":"xl mop","price":60,"track_stock":true}')$$, :'gym'), 'already in Office → Supplies stock');
+select t.eq((select count(*) from public.sales_items where venue_id = :'gym' and name = 'xl mop'), 0::bigint, 'nor is its price added');
+select t.eq(public.sales_import_items(:'gym', '[{"row":2,"name":"Xl Soda","price":40,"track_stock":true,"opening_quantity":6,"opening_cost":20}]'), 1, 'from Excel too');
+select t.eq(pg_temp.have(:'gym', 'Xl Soda'), '6 cost 120', 'with its stock');
+
+-- ---- One form for an item's price and its stock (20270101000003) ------------------------------------------------
+select public.sales_save_item(:'gym', :'cola', '{"name":"Cola can","price":65,"track_stock":true,"unit":"can","low_at":"6"}');
+select t.eq(pg_temp.have(:'gym', 'Cola can') || ' ' || (pg_temp.i(:'gym', 'Cola can') ->> 'unit') || ' ' || (pg_temp.i(:'gym', 'Cola can') ->> 'low_at'), '24 cost 840 can 6', 'its name, unit and reorder level; how many as it was');
+select public.sales_save_item(:'gym', :'cola', '{"name":"Cola","price":65}');
+select t.eq((pg_temp.i(:'gym', 'Cola') ->> 'unit') || ' ' || (pg_temp.i(:'gym', 'Cola') ->> 'low_at'), 'can 6', 'saved without its stock: only the name follows');
+select public.sales_save_item(:'gym', :'cola', '{"name":"Cola","price":65,"track_stock":false}');
+select t.eq((select in_stock from public.sales_items where id = :'cola'), null::int, 'no longer tracked');
+select t.eq(pg_temp.have(:'gym', 'Cola') || ' ' || (pg_temp.i(:'gym', 'Cola') ->> 'unit'), '24 cost 840 can', 'what there was is kept');
+select public.sales_save_item(:'gym', :'cola', '{"name":"Cola","price":65,"track_stock":true,"opening_quantity":99,"low_at":""}');
+select t.eq((select in_stock from public.sales_items where id = :'cola'), 24, 'tracked again, from what there was');
+select t.eq(pg_temp.i(:'gym', 'Cola') ->> 'low_at', null, 'an empty reorder level clears it');
+select public.sales_save_item(:'gym', :'massage', '{"name":"Massage","price":900,"track_stock":false}');
+select t.eq(pg_temp.i(:'gym', 'Massage'), null::jsonb, 'off for what never was: nothing');
+select public.sales_import_items(:'gym', jsonb_build_array(jsonb_build_object('row', 2, 'item_id', :'massage', 'name', 'Massage', 'price', 900, 'track_stock', true, 'opening_quantity', 3, 'opening_cost', 10)));
+select t.eq(pg_temp.have(:'gym', 'Massage'), '3 cost 30', 'an item that is there, tracked from Excel');
+
+-- ---- Categories (20270101000004) -----------------------------------------------------------------------------------
+create function pg_temp.cats(gym uuid) returns text language sql as $$ select string_agg(name, ', ' order by name) from public.sales_categories where venue_id = gym $$;
+grant execute on function pg_temp.cats(uuid) to authenticated;
+select t.eq(pg_temp.cats(:'gym'), 'Drinks', 'one typed in Excel is in the list');
+select public.sales_save_category(:'gym', null, '  Cold   drinks ') as cold \gset
+select public.sales_save_item(:'gym', :'cola', '{"name":"Cola","price":65,"category":"cold DRINKS"}');
+select t.eq((select category from public.sales_items where id = :'cola'), 'Cold drinks', 'spelled as the list has it');
+select t.fails(format($$select public.sales_save_category(%L, null, 'drinks')$$, :'gym'), 'already a category');
+select t.fails(format($$select public.sales_save_category(%L, null, 'Other')$$, :'gym'), 'under Other already');
+select t.fails(format('select public.sales_delete_category(%L)', :'cold'), 'has 1 item');
+select public.sales_save_category(:'gym', :'cold', 'Soft drinks');
+select t.eq((select category from public.sales_items where id = :'cola'), 'Soft drinks', 'its items follow a new name');
+select public.sales_save_item(:'gym', :'cola', '{"name":"Cola","price":65,"category":""}');
+select public.sales_delete_category(:'cold');
+select t.eq(pg_temp.cats(:'gym'), 'Drinks', 'an empty one goes');
+select t.as_user('00000000-0000-0000-0000-0000000e0b02');
+select t.fails(format($$select public.sales_save_category(%L, null, 'Mine')$$, :'gym'), 'Sales management');
+select t.as_user('00000000-0000-0000-0000-0000000e0b03');
+select t.eq(pg_temp.cats(:'gym'), null, 'nor does another organisation see them');
 do $$ begin raise notice 'ALL STOCK CHECKS PASSED'; end $$;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health_pro_core/health_pro_core.dart';
@@ -13,6 +14,13 @@ class _FakeRepo extends Fake implements OfficeRepository {
   Map<String, dynamic>? order;
   (PurchaseStep, String, Map<String, dynamic>)? step;
   (String, PaymentMethod, String?)? paid;
+  final removed = <String>[];
+
+  @override
+  Future<void> removePurchaseReceipt(String receiptId) async => removed.add('voucher $receiptId');
+
+  @override
+  Future<void> removePurchaseInvoice(String orderId) async => removed.add('invoice $orderId');
 
   @override
   Future<String> savePurchaseOrder(String venueId, Map<String, dynamic> details, {String? orderId}) async {
@@ -131,6 +139,100 @@ void main() {
 
   for (final (name, size) in [('computer', const Size(1440, 1800)), ('phone', const Size(390, 2600))]) {
     for (final dark in [false, true]) {
+  testWidgets('T records the sales return of the first one waiting', (tester) async {
+    final first = _voucher('r1', isReturn: true, quantity: 2);
+    for (final size in [const Size(1440, 1800), const Size(1000, 1800)]) {
+      await show(tester, const PurchasesScreen(venueId: _venueId), size: size, orders: [
+        _order(3, confirmed: true, invoiced: true, received: 8, returned: 3,
+            vouchers: [_voucher('g'), first, _voucher('r2', isReturn: true, quantity: 1)]),
+      ]);
+      await tester.tap(find.textContaining('PO-0003').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Record sales return'), findsNWidgets(2));
+      expect(find.byWidgetPredicate((w) => w is Keycaps && w.keys == 'T'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '$size');
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyT, character: 't');
+      await tester.pumpAndSettle();
+      expect(tester.widget<SalesReturnDialog>(find.byType(SalesReturnDialog)).voucher, same(first));
+    }
+  });
+
+  testWidgets("a purchase's vouchers by number: 1 prints, Shift 1 removes; Del the invoice; each asks first", (tester) async {
+    for (final size in [const Size(1440, 1800), const Size(1000, 1800)]) {
+      final repo = _FakeRepo();
+      await show(tester, const PurchasesScreen(venueId: _venueId), size: size, repo: repo, orders: [
+        _order(3, confirmed: true, invoiced: true, received: 8, vouchers: [_voucher('a', quantity: 5), _voucher('b', quantity: 3)]),
+      ]);
+      await tester.tap(find.textContaining('PO-0003').first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$size');
+      for (final keys in ['P', '1', 'Shift 1', '2', 'Shift 2', 'Del']) {
+        expect(find.descendant(of: find.byType(PurchaseDialog), matching: find.byWidgetPredicate((w) => w is Keycaps && w.keys == keys)), findsOneWidget, reason: keys);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2, character: '2');
+      await tester.pump();
+      expect(find.textContaining('Printing is on the website'), findsOneWidget, reason: 'the print, which only a browser does');
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2, character: '@');
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(repo.removed, isEmpty, reason: 'asked first');
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pumpAndSettle();
+      expect(repo.removed, ['voucher b']);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      expect(find.text('Remove invoice INV-9?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pumpAndSettle();
+      expect(repo.removed.last, 'invoice o3');
+    }
+  });
+
+  testWidgets("the purchases' shortcuts: order, suppliers, change an open order", (tester) async {
+    Future<void> press(LogicalKeyboardKey key, {String? character, LogicalKeyboardKey? held}) async {
+      if (held != null) await tester.sendKeyDownEvent(held);
+      await tester.sendKeyEvent(key, character: character);
+      if (held != null) await tester.sendKeyUpEvent(held);
+      await tester.pumpAndSettle();
+    }
+
+    for (final size in [const Size(1000, 800), const Size(1440, 1800)]) {
+      await show(tester, const PurchasesScreen(venueId: _venueId), size: size);
+      expect(find.byType(ShortcutsButton), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '$size');
+    }
+    await press(LogicalKeyboardKey.keyN, character: 'n');
+    expect(find.byType(PurchaseOrderDialog), findsOneWidget);
+    await press(LogicalKeyboardKey.escape);
+    await press(LogicalKeyboardKey.keyS, character: 's');
+    expect(find.byType(SuppliersDialog), findsOneWidget);
+    await press(LogicalKeyboardKey.keyN, character: 'n');
+    expect(find.byType(SupplierFormDialog), findsOneWidget, reason: "the suppliers' own N, not the page's");
+    expect(find.byType(PurchaseOrderDialog), findsNothing);
+    await press(LogicalKeyboardKey.escape);
+    await press(LogicalKeyboardKey.escape);
+    // E changes what can still change: the order, then the sales order, then nothing.
+    for (final (order, opens) in [
+      (_order(1), PurchaseOrderDialog),
+      (_order(2, confirmed: true), SalesOrderDialog),
+      (_order(3, confirmed: true, invoiced: true), null),
+    ]) {
+      await show(tester, const PurchasesScreen(venueId: _venueId), orders: [order]);
+      await tester.tap(find.textContaining(order.code).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(PurchaseDialog), findsOneWidget);
+      // W sends the order to the supplier, until they confirm it.
+      expect(find.byWidgetPredicate((w) => w is Keycaps && w.keys == 'W'), opens == PurchaseOrderDialog ? findsOneWidget : findsNothing);
+      await press(LogicalKeyboardKey.keyE, character: 'e');
+      expect(find.byType(PurchaseOrderDialog), opens == PurchaseOrderDialog ? findsOneWidget : findsNothing);
+      expect(find.byType(SalesOrderDialog), opens == SalesOrderDialog ? findsOneWidget : findsNothing);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
       testWidgets('the purchases, each figure and one opened ($name, ${dark ? 'dark' : 'light'})', (tester) async {
         await show(tester, const PurchasesScreen(venueId: _venueId), size: size, dark: dark);
         expect(tester.takeException(), isNull);

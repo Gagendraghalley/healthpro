@@ -110,11 +110,8 @@ class _AddTrainerScreenState extends ConsumerState<AddTrainerScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: title.text.trim().length < 2 ? null : () => Navigator.pop(context, true),
-              child: const Text('Add'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+            SubmitButton('Add', onPressed: title.text.trim().length < 2 ? null : () => Navigator.pop(context, true)),
           ],
         ),
       ),
@@ -185,11 +182,7 @@ class _AddTrainerScreenState extends ConsumerState<AddTrainerScreen> {
           onPressed: _saving ? null : () => context.go(GymRoutes.gymTrainersFor(widget.venueId)),
           child: const Text('Cancel'),
         );
-        final submit = FilledButton.icon(
-          onPressed: _saving ? null : _save,
-          icon: const Icon(Icons.verified_rounded),
-          label: const Text('Add trainer'),
-        );
+        final submit = SubmitButton('Add trainer', icon: const Icon(Icons.verified_rounded), onPressed: _saving ? null : _save);
 
         final person = [
           const SectionTitle('Who they are'),

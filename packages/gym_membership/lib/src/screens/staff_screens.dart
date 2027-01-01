@@ -211,19 +211,22 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                   const SizedBox(height: 20),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Wrap(runSpacing: 8, children: [
-                      for (final s in _Show.values)
-                        PosCategoryTab(
-                          label: s.label,
-                          count: switch (s) {
-                            _Show.all => plans.length,
-                            _Show.onSale => onSale.length,
-                            _Show.hidden => plans.length - onSale.length,
-                          },
-                          selected: _show == s,
-                          onTap: () => setState(() => _show = s),
-                        ),
-                    ]),
+                    child: TabKeys(
+                      tabs: [
+                        for (final s in _Show.values)
+                          PosCategoryTab(
+                            label: s.label,
+                            count: switch (s) {
+                              _Show.all => plans.length,
+                              _Show.onSale => onSale.length,
+                              _Show.hidden => plans.length - onSale.length,
+                            },
+                            selected: _show == s,
+                            onTap: () => setState(() => _show = s),
+                          ),
+                      ],
+                      builder: (tabs) => Wrap(runSpacing: 8, children: tabs),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   if (shown.isEmpty)
@@ -648,7 +651,7 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
                 onChanged: (v) => setState(() => _active = v),
               ),
               const SizedBox(height: 8),
-              FilledButton(onPressed: _busy ? null : _save, child: const Text('Save package')),
+              SubmitButton('Save package', onPressed: _busy ? null : _save),
             ],
           ),
         ),

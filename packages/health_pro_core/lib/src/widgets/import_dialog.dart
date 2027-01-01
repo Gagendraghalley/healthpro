@@ -12,6 +12,7 @@ import 'dashboard_kit.dart';
 import 'details_dialog.dart';
 import 'feedback.dart';
 import 'page_actions.dart';
+import 'shortcuts.dart';
 
 /// Lets the person choose an Excel file on this device (null: none chosen).
 final pickExcelFileProvider = Provider<Future<XFile?> Function()>((ref) => () => openFile(acceptedTypeGroups: const [
@@ -217,8 +218,8 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
         ],
       ]),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _ready && !_saving ? _save : null, child: Text(_ready ? 'Import ${_items(_rows.length)}' : 'Import')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(_ready ? 'Import ${_items(_rows.length)}' : 'Import', onPressed: _ready && !_saving ? _save : null),
       ],
     );
   }

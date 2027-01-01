@@ -16,6 +16,7 @@ import '../widgets/form_fields.dart';
 import '../widgets/page_actions.dart';
 import '../widgets/responsive.dart';
 import '../widgets/searchable_dropdown.dart';
+import '../widgets/shortcuts.dart';
 
 import 'access.dart';
 import 'access_repository.dart';
@@ -995,7 +996,7 @@ class _SaveBar extends StatelessWidget {
           heightFactor: 1,
           child: SizedBox(
             width: c.maxWidth >= 700 ? 260 : c.maxWidth,
-            child: FilledButton(onPressed: onPressed, child: Text(label)),
+            child: SubmitButton(label, onPressed: onPressed),
           ),
         ),
       ),

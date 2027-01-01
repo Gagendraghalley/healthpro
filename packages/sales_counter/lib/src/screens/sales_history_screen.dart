@@ -187,18 +187,18 @@ class _HistoryState extends ConsumerState<_History> {
                         header: const SaleTableHeader(flush: true),
                         child: PagedList(
                           key: ValueKey('$_period $_show'),
-                          items: [for (final day in days.keys.toList()..sort((a, b) => b.compareTo(a))) for (final s in days[day]!) (day, s)],
+                          items: [for (final day in days.keys.toList()..sort((a, b) => b.compareTo(a))) for (final s in days[day]!) (day, s)].indexed.toList(),
                           builder: (context, page) => Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              for (final (n, (day, s)) in page.indexed) ...[
+                              for (final (n, (i, (day, s))) in page.indexed) ...[
                                 // The day's totals are the whole day's, on every page it runs over.
-                                if (n == 0 || page[n - 1].$1 != day) ...[
+                                if (n == 0 || page[n - 1].$2.$1 != day) ...[
                                   if (n > 0) line,
                                   SaleDayBand(day: day, today: today, sales: days[day]!),
                                 ],
                                 line,
-                                SaleRow(sale: s, flush: true, onTap: () => openSale(s)),
+                                SaleRow(serial: i + 1, sale: s, flush: true, onTap: () => openSale(s)),
                               ],
                               line,
                             ],

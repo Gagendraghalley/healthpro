@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/data_grid.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
+import '../widgets/shortcuts.dart';
 import 'master_tabs.dart';
 
 /// Admin -> Master data -> Service types: the kinds of health business on Health Pro (Gym,
@@ -432,8 +433,8 @@ class _ServiceTypeDialogState extends ConsumerState<ServiceTypeDialog> {
             style: TextButton.styleFrom(foregroundColor: brand.danger),
             child: const Text('Delete'),
           ),
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving || _uploading ? null : _save, child: Text(editing ? 'Save' : 'Add')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(editing ? 'Save' : 'Add', onPressed: _saving || _uploading ? null : _save),
       ],
     );
   }

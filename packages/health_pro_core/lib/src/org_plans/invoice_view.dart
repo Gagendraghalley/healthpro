@@ -10,6 +10,7 @@ import '../widgets/feedback.dart';
 import '../widgets/logo.dart';
 import '../widgets/print_logo.dart';
 import '../widgets/receipt_printer.dart';
+import '../widgets/shortcuts.dart';
 import 'billing_widgets.dart';
 import 'invoice_print.dart';
 import 'organisation_billing.dart';
@@ -40,7 +41,7 @@ class InvoiceDialog extends StatelessWidget {
       content: SizedBox(width: 460, child: SingleChildScrollView(child: InvoicePaper(invoice: invoice, from: from))),
       actions: [
         ...invoiceShareButtons(context, invoice, from, whatsAppTo: whatsAppTo),
-        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const ShortcutLabel('Close', WindowKeys.close)),
       ],
     );
   }
@@ -49,13 +50,19 @@ class InvoiceDialog extends StatelessWidget {
 /// Print, the PDF and WhatsApp for [invoice], as buttons in a row.
 List<Widget> invoiceShareButtons(BuildContext context, SubscriptionInvoice invoice, BillingSettings from, {String? whatsAppTo}) {
   final message = invoiceMessage(invoice, from);
+  void send() => whatsAppTo == null ? shareOnWhatsApp(context, message) : openWhatsApp(context, whatsAppTo, message: message);
   return [
     PrintReceiptButton(receipt: () => invoicePrinted(invoice, from), pageHtml: () => invoiceHtml(invoice, from)),
     _PdfButton(invoice: invoice, from: from),
-    TextButton.icon(
-      onPressed: () => whatsAppTo == null ? shareOnWhatsApp(context, message) : openWhatsApp(context, whatsAppTo, message: message),
-      icon: const Icon(Icons.chat_outlined, size: 18),
-      label: Text(whatsAppTo == null ? 'Share on WhatsApp' : 'Send on WhatsApp'),
+    WithShortcut(
+      keys: WindowKeys.whatsApp,
+      label: 'WhatsApp',
+      onPressed: send,
+      child: TextButton.icon(
+        onPressed: send,
+        icon: const Icon(Icons.chat_outlined, size: 18),
+        label: ShortcutLabel(whatsAppTo == null ? 'Share on WhatsApp' : 'Send on WhatsApp', WindowKeys.whatsApp.label),
+      ),
     ),
   ];
 }

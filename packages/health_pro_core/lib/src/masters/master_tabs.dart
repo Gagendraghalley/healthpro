@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../access/access.dart';
 import '../router/core_routes.dart';
 import '../theme/brand.dart';
+import '../widgets/page_tabs.dart';
+import '../widgets/shortcuts.dart';
 
 /// One of Master data's pages: the lists the rest of Health Pro picks from.
 typedef MasterPage = ({String label, IconData icon, String route, String permission});
@@ -55,7 +57,7 @@ class MasterTabs extends StatelessWidget {
     final pages = masterPagesFor(access);
     if (pages.length < 2) return const SizedBox.shrink();
     final at = pages.indexWhere((p) => p.route == route).clamp(0, pages.length - 1);
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: DefaultTabController(
         length: pages.length,
@@ -69,17 +71,22 @@ class MasterTabs extends StatelessWidget {
             if (i != at) context.go(pages[i].route);
           },
           tabs: [
-            for (final p in pages)
+            for (final (i, p) in pages.indexed)
               Tab(
                 height: 46,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: [Icon(p.icon, size: 18), const SizedBox(width: 8), Text(p.label)],
+                  children: [Icon(p.icon, size: 18), const SizedBox(width: 8), Text(p.label), if (i != at) ShortcutHint(pageTabKeys[i].label)],
                 ),
               ),
           ],
         ),
       ),
+    );
+    return PageShortcuts(
+      group: 'Pages at the top',
+      shortcuts: [for (final (i, p) in pages.indexed) PageShortcut(pageTabKeys[i], p.label, i == at ? null : () => context.go(p.route))],
+      child: row,
     );
   }
 }

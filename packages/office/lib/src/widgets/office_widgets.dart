@@ -4,6 +4,43 @@ import 'package:health_pro_core/health_pro_core.dart';
 
 import '../data/office_models.dart';
 
+/// Office's keyboard shortcuts, the same on every page that has them
+/// ([PageShortcuts]): each page says which it uses.
+abstract final class OfficeKeys {
+  static final find = ShortcutKeys.character('/');
+  static final add = ShortcutKeys.character('N');
+  static final change = ShortcutKeys.character('E');
+  static final print = WindowKeys.print;
+
+  /// Assets: its reports. Purchases: the suppliers. Supplies: the goods to sell.
+  static final reports = ShortcutKeys.character('R');
+  static final suppliers = ShortcutKeys.character('S');
+  static final goods = ShortcutKeys.character('G');
+
+  /// Cash book: count the cash.
+  static final count = ShortcutKeys.character('C');
+
+  /// A payslip, or a supplier.
+  static final pay = ShortcutKeys.character('Y');
+
+  /// A note beside a window's main button, which has Ctrl Enter.
+  static final saveNote = ShortcutKeys.ctrl('S');
+
+  /// A form's main button.
+  static final save = WindowKeys.submit;
+}
+
+/// For a page's list of shortcuts: the keys of the windows it opens, [change]
+/// what E does in one, [remove] what Del does.
+ShortcutGuide officeWindowGuide(String title, {String? change, String? remove}) => (
+      title: title,
+      keys: [if (change != null) (OfficeKeys.change.label, change), (OfficeKeys.save.label, 'Save'), if (remove != null) (WindowKeys.remove.label, remove), (WindowKeys.close, 'Close')],
+    );
+
+/// A page's Export is an icon in a window narrower than this: its
+/// name makes room for the shortcuts on the buttons beside them.
+const officeExportNamed = 1340.0;
+
 /// A date in a form: tap to pick it from a calendar.
 class OfficeDateField extends FormField<DateTime> {
   OfficeDateField({

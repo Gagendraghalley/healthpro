@@ -110,12 +110,12 @@ class _DeleteMemberDialogState extends ConsumerState<DeleteMemberDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton.icon(
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(
+          _active ? 'Delete anyway' : 'Delete member',
           style: FilledButton.styleFrom(backgroundColor: brand.danger),
-          onPressed: _saving || (_active && !_understood) ? null : _delete,
           icon: const Icon(Icons.delete_outline_rounded),
-          label: Text(_active ? 'Delete anyway' : 'Delete member'),
+          onPressed: _saving || (_active && !_understood) ? null : _delete,
         ),
       ],
     );

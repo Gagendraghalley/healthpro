@@ -32,6 +32,16 @@ class CounterScreen extends StatelessWidget {
       );
 }
 
+/// The counter's keys; [_payKeys] are Take payment's ways to pay, in order.
+final _findKey = ShortcutKeys.character('/');
+final _chargeKey = ShortcutKeys.key(LogicalKeyboardKey.f2, 'F2');
+final _customKey = ShortcutKeys.key(LogicalKeyboardKey.f4, 'F4');
+final _billKey = ShortcutKeys.key(LogicalKeyboardKey.f8, 'F8');
+final _moreKey = ShortcutKeys.character('+', repeats: true);
+final _lessKey = ShortcutKeys.character('-', repeats: true);
+final _completeKey = ShortcutKeys.submit();
+final _payKeys = [for (final w in _PayWay.values) ShortcutKeys.altDigit(w.index + 1)];
+
 class _Counter extends ConsumerStatefulWidget {
   final VenueAccess access;
 
@@ -58,6 +68,9 @@ class _CounterState extends ConsumerState<_Counter> {
   CounterMember? _member;
   bool _charging = false;
 
+  /// The line + and - change: the last one added to or changed.
+  int _lastLine = 0;
+
   /// On a phone: the ticket in place of the price list.
   bool _ticket = false;
 
@@ -74,17 +87,34 @@ class _CounterState extends ConsumerState<_Counter> {
 
   void _add(SalesItem item) {
     HapticFeedback.selectionClick();
-    setState(() => _cart = _cart.add(item));
+    setState(() {
+      _cart = _cart.add(item);
+      _lastLine = _cart.lines.indexWhere((l) => l.itemId == item.id);
+    });
   }
 
   void _setQuantity(int index, int quantity) => setState(() {
         _cart = _cart.setQuantity(index, quantity);
+        // A line taken off: the last one left.
+        _lastLine = quantity > 0 ? index : _cart.lines.length - 1;
         if (_cart.isEmpty) {
           _discount.clear();
           _percentOff = false;
           _ticket = false;
         }
       });
+
+  /// + and -: [by] more of the last item. Never below 1: a key pressed by
+  /// accident takes nothing off the ticket.
+  void _stepLast(int by) {
+    final quantity = _cart.lines[_lastLine].quantity + by;
+    if (quantity >= 1) _setQuantity(_lastLine, quantity);
+  }
+
+  void _find() {
+    setState(() => _ticket = false);
+    _searchFocus.requestFocus();
+  }
 
   void _setDiscount(String text, bool percent) => setState(() {
         final off = int.tryParse(text.trim()) ?? 0;
@@ -128,7 +158,10 @@ class _CounterState extends ConsumerState<_Counter> {
   Future<void> _addCustom() async {
     final line = await showAppDialog<CartLine>(context: context, builder: (_) => _CustomLineDialog(withGst: _till.withGst));
     if (line != null) {
-      setState(() => _cart = _cart.addCustom(line.name, line.price, quantity: line.quantity, gstExempt: line.gstExempt));
+      setState(() {
+        _cart = _cart.addCustom(line.name, line.price, quantity: line.quantity, gstExempt: line.gstExempt);
+        _lastLine = _cart.lines.length - 1;
+      });
     }
   }
 
@@ -328,7 +361,8 @@ class _CounterState extends ConsumerState<_Counter> {
       onClose: () => closeShift(context, ref, shift, shiftSales),
       onAll: () => context.go(SalesRoutes.shiftsFor(_id)),
     );
-    return LayoutBuilder(builder: (context, c) {
+    final ready = !cart.isEmpty && !_charging;
+    final page = LayoutBuilder(builder: (context, c) {
       final wide = c.maxWidth >= 960;
       final catalogue = AsyncValueView<List<SalesItem>>(
         value: items,
@@ -402,6 +436,28 @@ class _CounterState extends ConsumerState<_Counter> {
         ],
       );
     });
+    return PageShortcuts(
+      title: 'Point of sale',
+      shortcuts: [
+        PageShortcut(_findKey, 'Find an item', _find),
+        PageShortcut(_chargeKey, 'Charge', ready && cart.discountFits ? _charge : null),
+        PageShortcut(_customKey, 'Something else, not on the list', _charging ? null : _addCustom),
+        PageShortcut(_billKey, 'Show the customer their bill', ready ? _showCustomer : null),
+        PageShortcut(_moreKey, 'One more of the last item', ready ? () => _stepLast(1) : null),
+        PageShortcut(_lessKey, 'One less of the last item', ready ? () => _stepLast(-1) : null),
+      ],
+      guides: [
+        (
+          title: 'Taking the payment',
+          keys: [
+            for (final w in _PayWay.values) (_payKeys[w.index].label, w.label),
+            (_completeKey.label, 'Complete the sale'),
+            ('Esc', 'Back to the sale'),
+          ],
+        ),
+      ],
+      child: page,
+    );
   }
 }
 
@@ -575,7 +631,7 @@ class _Catalogue extends StatelessWidget {
           prefixIcon: const Icon(Icons.search_rounded),
           hintText: 'Find an item',
           suffixIcon: query.isEmpty
-              ? null
+              ? ShortcutHint.inField(context, _findKey.label)
               : IconButton(
                   tooltip: 'Clear the search',
                   icon: const Icon(Icons.close_rounded),
@@ -594,21 +650,21 @@ class _Catalogue extends StatelessWidget {
       children: [
         LayoutBuilder(
           builder: (context, c) => c.maxWidth >= 760
-              ? Row(children: [Expanded(child: searchField), const SizedBox(width: 12), SizedBox(width: 330, child: drawer)])
-              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [drawer, const SizedBox(height: 10), searchField]),
+              ? Row(children: [Expanded(child: searchField), const SizedBox(width: 12), SizedBox(width: 330, child: drawer), if (ShortcutHint.shows(context)) const ShortcutsButton()])
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  drawer,
+                  const SizedBox(height: 10),
+                  Row(children: [Expanded(child: searchField), if (ShortcutHint.shows(context)) const ShortcutsButton()]),
+                ]),
         ),
         if (groups.length > 1) ...[
           const SizedBox(height: 14),
-          SizedBox(
-            height: 42,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                PosCategoryTab(label: 'All', count: items.length, selected: category == null, onTap: () => onCategory(null)),
-                for (final k in groups.keys)
-                  PosCategoryTab(label: k, count: groups[k]!.length, selected: category == k, onTap: () => onCategory(k)),
-              ],
-            ),
+          TabKeys(
+            tabs: [
+              PosCategoryTab(label: 'All', count: items.length, selected: category == null, onTap: () => onCategory(null)),
+              for (final k in groups.keys)
+                PosCategoryTab(label: k, count: groups[k]!.length, selected: category == k, onTap: () => onCategory(k)),
+            ],
           ),
         ],
         const SizedBox(height: 16),
@@ -838,6 +894,7 @@ class _CustomRow extends StatelessWidget {
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 12 : 12.5, color: brand.muted)),
                     ]),
                   ),
+                  ShortcutHint(_customKey.label),
                 ]),
               ),
             ),
@@ -989,7 +1046,7 @@ class _TicketState extends State<_Ticket> {
               if (!cart.isEmpty) ...[
                 headerKey(
                   icon: Icons.qr_code_2_rounded,
-                  tip: 'Show the customer: their bill and the QR code to pay',
+                  tip: shortcutTip(context, 'Show the customer: their bill and the QR code to pay', _billKey.label),
                   onTap: enabled ? widget.onShowCustomer : null,
                 ),
                 const SizedBox(width: 8),
@@ -1540,6 +1597,7 @@ class _ChargeButton extends StatelessWidget {
         icon: Icons.payments_rounded,
         // The app's standard button height; a little less on the phone's bar.
         height: compact ? 48 : 52,
+        shortcut: _chargeKey.label,
         busy: charging,
         onPressed: cart.isEmpty || !cart.discountFits ? null : onCharge,
       );
@@ -1700,6 +1758,9 @@ class _PayDialogState extends State<_PayDialog> {
   DateTime? _dueOn;
   String _given = '';
   final _reference = TextEditingController();
+
+  /// The window's own focus, where the cash is typed ([_onKey]).
+  final _pad = FocusNode();
   bool _finished = false;
 
   Cart get _cart => widget.cart();
@@ -1745,6 +1806,7 @@ class _PayDialogState extends State<_PayDialog> {
   @override
   void dispose() {
     _reference.dispose();
+    _pad.dispose();
     super.dispose();
   }
 
@@ -1852,12 +1914,14 @@ class _PayDialogState extends State<_PayDialog> {
       label: _way == _PayWay.credit ? 'Complete sale on credit' : 'Complete sale',
       icon: Icons.check_circle_rounded,
       height: wide ? 50 : 52,
+      shortcut: _completeKey.label,
       onPressed: _notReady ? null : _done,
     );
-    return Dialog(
+    final window = Dialog(
       insetPadding: EdgeInsets.symmetric(horizontal: wide ? 24 : 12, vertical: wide ? 24 : 16),
       clipBehavior: Clip.antiAlias,
       child: Focus(
+        focusNode: _pad,
         autofocus: true,
         onKeyEvent: _onKey,
         child: ConstrainedBox(
@@ -1925,6 +1989,18 @@ class _PayDialogState extends State<_PayDialog> {
                 ),
         ),
       ),
+    );
+    return PageShortcuts(
+      shortcuts: [
+        for (final w in _PayWay.values)
+          PageShortcut(_payKeys[w.index], w.label, () {
+            _choose(w);
+            // Out of a field that may be gone, so cash can be typed at once.
+            _pad.requestFocus();
+          }),
+        PageShortcut(_completeKey, 'Complete the sale', _notReady ? null : _done),
+      ],
+      child: window,
     );
   }
 
@@ -2250,7 +2326,18 @@ class _MethodTile extends StatelessWidget {
               ),
               child: short
                   ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [icon, const SizedBox(width: 10), Flexible(child: label)])
-                  : Column(mainAxisAlignment: MainAxisAlignment.center, children: [icon, const SizedBox(height: 5), label]),
+                  : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      // Its keys beside the icon, at a computer.
+                      if (ShortcutHint.shows(context))
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [icon, const SizedBox(width: 8), Keycaps(_payKeys[way.index].label)]),
+                        )
+                      else
+                        icon,
+                      const SizedBox(height: 5),
+                      label,
+                    ]),
             ),
           ),
         ),
@@ -2425,11 +2512,11 @@ class _CustomLineDialogState extends State<_CustomLineDialog> {
     return PosDialog(
       icon: Icons.add_rounded,
       title: 'Something else',
-      subtitle: "Not in Items & prices: say what it is and what it costs. It's sold this once.",
+      subtitle: "Not in Items & stock: say what it is and what it costs. It's sold this once.",
       width: 440,
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        PosPrimaryButton(label: 'Add to sale', expand: false, height: 48, onPressed: _add),
+        TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        PosPrimaryButton(label: 'Add to sale', submits: true, expand: false, height: 48, onPressed: _add),
       ],
       child: Form(
         key: _form,

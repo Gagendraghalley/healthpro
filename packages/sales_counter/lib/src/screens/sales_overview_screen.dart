@@ -172,7 +172,7 @@ class _OverviewState extends ConsumerState<_Overview> {
               const SaleTableHeader(showDate: true, flush: true),
               for (final (i, s) in all.take(8).indexed) ...[
                 if (i > 0) Divider(height: 1, color: context.brand.glassBorder),
-                SaleRow(sale: s, showDate: true, flush: true, onTap: () => openSale(s)),
+                SaleRow(serial: i + 1, sale: s, showDate: true, flush: true, onTap: () => openSale(s)),
               ],
             ]),
     );

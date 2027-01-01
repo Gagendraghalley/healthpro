@@ -5,6 +5,8 @@ import 'dashboard_kit.dart';
 import 'motion.dart';
 import 'paging.dart';
 import 'pinned_header.dart';
+import 'serial_row.dart';
+import 'shortcuts.dart';
 
 /// The parts of a back-office list, shared by Sales & counter and Office's
 /// Stock: the figures at the top, the tabs and search, and the table's panel.
@@ -268,6 +270,8 @@ class PosCategoryTab extends StatelessWidget {
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
     final text = selected ? Colors.white : ink.heading;
+    // The open tab has no key to show: there's nowhere to go.
+    final keys = selected ? null : TabKeys.of(context);
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: AnimatedContainer(
@@ -288,7 +292,7 @@ class PosCategoryTab extends StatelessWidget {
             customBorder: const StadiumBorder(),
             onTap: onTap,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, count == null ? 16 : 8, 0),
+              padding: EdgeInsets.fromLTRB(16, 0, count == null && (keys == null || !ShortcutHint.shows(context)) ? 16 : 8, 0),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: text)),
                 // Its height, in a Wrap too.
@@ -309,6 +313,7 @@ class PosCategoryTab extends StatelessWidget {
                           fontSize: 12, fontWeight: FontWeight.w800, color: selected ? Colors.white : brand.muted, fontFeatures: const [FontFeature.tabularFigures()])),
                 ),
                 ],
+                if (keys != null) ShortcutHint(keys),
               ]),
             ),
           ),
@@ -328,13 +333,22 @@ class PosFinder extends StatelessWidget {
 
   /// After the search: how the list is sorted or shown.
   final List<Widget> trailing;
+  final FocusNode? focus;
 
-  const PosFinder({super.key, required this.search, required this.hint, required this.onSearch, required this.tabs, this.trailing = const []});
+  /// The key that goes to the search ([PageShortcuts]), shown in it.
+  final String? shortcut;
+
+  /// The page has another row of tabs, with the plain digits: these take Shift ([TabKeys]).
+  final bool secondTabs;
+
+  const PosFinder(
+      {super.key, required this.search, required this.hint, required this.onSearch, required this.tabs, this.trailing = const [], this.focus, this.shortcut, this.secondTabs = false});
 
   @override
   Widget build(BuildContext context) {
     final field = TextField(
       controller: search,
+      focusNode: focus,
       onChanged: (_) => onSearch(),
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
@@ -342,7 +356,7 @@ class PosFinder extends StatelessWidget {
         prefixIcon: const Icon(Icons.search_rounded, size: 20),
         hintText: hint,
         suffixIcon: search.text.isEmpty
-            ? null
+            ? (shortcut == null ? null : ShortcutHint.inField(context, shortcut!))
             : IconButton(
                 tooltip: 'Clear the search',
                 icon: const Icon(Icons.close_rounded, size: 18),
@@ -354,7 +368,7 @@ class PosFinder extends StatelessWidget {
       ),
     );
     if (tabs.isEmpty) return Align(alignment: Alignment.centerLeft, child: SizedBox(width: 340, child: field));
-    final row = SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, clipBehavior: Clip.none, children: tabs));
+    final row = TabKeys(tabs: tabs, second: secondTabs);
     return LayoutBuilder(
       builder: (context, c) => c.maxWidth >= 760
           ? Row(children: [
@@ -489,11 +503,13 @@ class PosColumn<T> {
 /// no column names and they fold under the first. Ten at a time: give it a key
 /// of the tab and search to start again from the top.
 class PosTable<T> extends StatefulWidget {
-  /// The width of the arrow that ends each row, and the padding around one.
+  /// The width of the arrow that ends each row, and the padding around one: at
+  /// its start, the room for its serial number ([SerialRow]).
   static const openWidth = 34.0;
-  static const rowPadding = EdgeInsets.fromLTRB(18, 10, 14, 10);
-  static const wideFrom = 720.0;
-  static const fullFrom = 900.0;
+  static const serialWidth = 76.0;
+  static const rowPadding = EdgeInsets.fromLTRB(serialWidth, 10, 14, 10);
+  static const wideFrom = 780.0;
+  static const fullFrom = 960.0;
 
   /// One of them, for a band's count: 'item'.
   final String noun;
@@ -605,7 +621,8 @@ class _PosTableState<T> extends State<PosTable<T>> {
             for (final (n, r) in shown.indexed) ...[
               if (n > 0) line,
               if (_by == null && (n == 0 || widget.band(shown[n - 1]) != widget.band(r))) ...[band(widget.band(r)), line],
-              widget.row(r, wide, full),
+              // Counts on across pages, in the order shown.
+              SerialRow(serial: _page * _size + n + 1, inTable: wide, child: widget.row(r, wide, full)),
             ],
             if (rows.length > listPageSizes.first) ...[
               line,
@@ -626,8 +643,10 @@ class _PosTableState<T> extends State<PosTable<T>> {
           return PinnedHeader(
             header: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 0, 14, 0),
+                padding: const EdgeInsets.fromLTRB(SerialHeading.inset, 0, 14, 0),
                 child: Row(children: [
+                  const SizedBox(width: SerialHeading.width, child: SerialHeading()),
+                  const SizedBox(width: PosTable.serialWidth - SerialHeading.inset - SerialHeading.width),
                   for (final c in widget.columns) if (full || !c.fullOnly) name(c),
                   const SizedBox(width: PosTable.openWidth, height: 40),
                 ]),

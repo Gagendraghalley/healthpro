@@ -33,6 +33,18 @@ class SalesRepository {
 
   Future<void> deleteItem(String itemId) => _client.rpc('sales_delete_item', params: {'item_id': itemId});
 
+  /// [venueId]'s categories, A to Z (20270101000004_sales_categories.sql).
+  Future<List<SalesCategory>> categories(String venueId) async {
+    final rows = await everyRow((from, to) => _client.from('sales_categories').select('id, name').eq('venue_id', venueId).order('name').order('id').range(from, to));
+    return [for (final r in rows) SalesCategory(id: r['id'] as String, name: r['name'] as String)];
+  }
+
+  /// A new one, or another name for [categoryId]: its items follow.
+  Future<void> saveCategory(String venueId, String name, {String? categoryId}) =>
+      _client.rpc('sales_save_category', params: {'venue_id': venueId, 'category_id': categoryId, 'name': name});
+
+  Future<void> deleteCategory(String categoryId) => _client.rpc('sales_delete_category', params: {'category_id': categoryId});
+
   /// GST at [venueId]'s organisation (20261222000001_sales_gst.sql).
   Future<SalesGst> gst(String venueId) async =>
       SalesGst.fromJson(Map<String, dynamic>.from(await _client.rpc('sales_gst', params: {'venue_id': venueId}) as Map));
@@ -189,8 +201,13 @@ class SalesRepository {
 
 final salesRepositoryProvider = Provider<SalesRepository>((ref) => SalesRepository(ref.watch(supabaseProvider)));
 
+/// A branch's price list. Read again each time a page opens: Stock and received
+/// purchases (the office package) add items and change what is left.
 final salesItemsProvider =
-    FutureProvider.family<List<SalesItem>, String>((ref, venueId) => ref.watch(salesRepositoryProvider).items(venueId));
+    FutureProvider.autoDispose.family<List<SalesItem>, String>((ref, venueId) => ref.watch(salesRepositoryProvider).items(venueId));
+
+final salesCategoriesProvider =
+    FutureProvider.autoDispose.family<List<SalesCategory>, String>((ref, venueId) => ref.watch(salesRepositoryProvider).categories(venueId));
 
 /// GST at a branch's organisation: whether the till adds it, and the TPN.
 final salesGstProvider =

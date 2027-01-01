@@ -33,10 +33,6 @@ abstract final class OfficeRoutes {
   /// Each branch's stock of what it uses up.
   static const stock = '/office/:id/assets/stock';
 
-  /// A branch's stock of what it sells: a page of Sales & counter's menu
-  /// (SalesRoutes.stock), kept here with the rest of the stock.
-  static const goodsStock = '/sales/:id/stock';
-
   /// Everyone who works here.
   static const staff = '/office/:id/staff';
 
@@ -53,7 +49,8 @@ abstract final class OfficeRoutes {
   static String cashFor(String id) => '/office/$id/cash';
   static String accountsFor(String id) => '/office/$id/accounts';
   static String stockFor(String id, {bool add = false}) => add ? '/office/$id/assets/stock?new=1' : '/office/$id/assets/stock';
-  static String goodsStockFor(String id) => '/sales/$id/stock';
+  /// What is sold, with its stock: Sales & counter → Items & stock.
+  static String goodsFor(String id) => '/sales/$id/items';
   static String assetsFor(String id, {bool add = false}) => add ? '/office/$id/assets?new=1' : '/office/$id/assets';
   static String assetReportsFor(String id) => '/office/$id/assets/reports';
   static String purchasesFor(String id, {bool add = false}) => add ? '/office/$id/assets/purchases?new=1' : '/office/$id/assets/purchases';

@@ -8,6 +8,7 @@ import 'motion.dart';
 import 'paging.dart';
 import 'pinned_header.dart';
 import 'pos_list.dart';
+import 'serial_row.dart';
 
 // A data table in the manner of Material UI's data grid: a header row whose
 // columns sort when tapped (up, down, then as it came), rows that light up
@@ -297,12 +298,6 @@ class _Header<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 'Sl. No.' (a phone has no serial column), centred over the numbers.
-    final serial = Semantics(
-      label: 'Serial number',
-      excludeSemantics: true,
-      child: const Center(child: PosColumnName('Sl. No.')),
-    );
     return Padding(
       padding: _rowPadding,
       child: ConstrainedBox(
@@ -310,7 +305,7 @@ class _Header<T> extends StatelessWidget {
         child: _cells<T>(
           columns,
           wide,
-          serial,
+          const SerialHeading(),
           (c) => Padding(
             padding: _cellPadding,
             child: c.sortBy == null
@@ -362,7 +357,7 @@ class _RowState<T> extends State<_Row<T>> {
           child: _cells<T>(
             widget.columns,
             widget.wide,
-            _SerialBadge(serial: widget.serial, lit: _hover),
+            SerialBadge(serial: widget.serial, lit: _hover),
             (c) => Padding(
               padding: _cellPadding.add(const EdgeInsets.symmetric(vertical: 10)),
               child: Align(
@@ -388,56 +383,6 @@ class _RowState<T> extends State<_Row<T>> {
         onExit: (_) => setState(() => _hover = false),
         // As the page builds itself up, the rows come in one after another.
         child: StepIn(offset: 10, child: content),
-      ),
-    );
-  }
-}
-
-/// A row's serial number: plain and quiet in the light theme (in a tile it
-/// looked like a button), in a small rounded tile in the dark; taking the
-/// brand's colour, in its tile, while the mouse is over its row, so a row is
-/// easy to follow across a wide table.
-class _SerialBadge extends StatelessWidget {
-  final int serial;
-  final bool lit;
-
-  const _SerialBadge({required this.serial, required this.lit});
-
-  @override
-  Widget build(BuildContext context) {
-    final brand = context.brand;
-    final tint = brand.highlight;
-    return Center(
-      child: AnimatedContainer(
-        duration: Motion.hover,
-        curve: Motion.ease,
-        constraints: const BoxConstraints(minWidth: 30, minHeight: 28),
-        padding: const EdgeInsets.symmetric(horizontal: 7),
-        decoration: BoxDecoration(
-          color: lit ? tint.withValues(alpha: 0.12) : (brand.isLight ? Colors.transparent : brand.subtle),
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(
-              color: lit
-                  ? tint.withValues(alpha: 0.4)
-                  : (brand.isLight ? Colors.transparent : brand.fieldBorder.withValues(alpha: 0.7))),
-        ),
-        // Sized to the number, at least the tile's square, and centred in it.
-        child: Align(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: AnimatedDefaultTextStyle(
-            duration: Motion.hover,
-            style: TextStyle(
-              fontFamily: brandFont,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w800,
-              height: 1,
-              color: lit ? tint : (brand.isLight ? brand.muted : brand.body),
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-            child: Text('$serial', maxLines: 1),
-          ),
-        ),
       ),
     );
   }

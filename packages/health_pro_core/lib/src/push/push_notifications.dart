@@ -17,6 +17,7 @@ import '../theme/brand.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/feedback.dart';
 import '../widgets/motion.dart';
+import '../widgets/shortcuts.dart';
 import 'native_push.dart';
 import 'web_push_stub.dart' if (dart.library.js_interop) 'web_push_web.dart';
 
@@ -160,8 +161,8 @@ abstract final class PushNotifications {
           'even when the app is closed. You can turn them off any time under Notifications.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Not now')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Turn on')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const ShortcutLabel('Not now', WindowKeys.close)),
+          SubmitButton('Turn on', onPressed: () => Navigator.pop(context, true)),
         ],
       ),
     );

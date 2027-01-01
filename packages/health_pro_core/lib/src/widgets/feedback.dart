@@ -6,6 +6,7 @@ import '../theme/brand.dart';
 import '../utils/friendly_error.dart';
 import 'app_dialog.dart';
 import 'motion.dart';
+import 'shortcuts.dart';
 
 /// Runs [action], then shows [success] (if given) or what went wrong.
 /// Returns whether it worked.
@@ -116,11 +117,11 @@ Future<bool> confirmAction(
       title: Text(title),
       content: message == null ? null : Text(message),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(cancelLabel)),
-        FilledButton(
+        TextButton(onPressed: () => Navigator.pop(context, false), child: ShortcutLabel(cancelLabel, WindowKeys.close)),
+        SubmitButton(
+          confirmLabel,
           style: destructive ? FilledButton.styleFrom(backgroundColor: context.brand.danger) : null,
           onPressed: () => Navigator.pop(context, true),
-          child: Text(confirmLabel),
         ),
       ],
     ),
@@ -146,14 +147,14 @@ Future<String?> askText(BuildContext context,
         decoration: InputDecoration(hintText: hint),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
+        TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(
+          confirmLabel,
           onPressed: () {
             final text = controller.text.trim();
             if (required && text.isEmpty) return;
             Navigator.pop(context, text);
           },
-          child: Text(confirmLabel),
         ),
       ],
     ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/brand.dart';
 import 'motion.dart';
+import 'shortcuts.dart';
 
 /// One of [ViewTabs]: its [label], an [icon], and a [count] beside it
 /// (null for none).
@@ -27,7 +28,8 @@ BoxDecoration _raised(Brand brand) => BoxDecoration(
 /// each with its count. On a phone ([compactBelow]) the tabs share the width
 /// and drop their icons (and their counts, where even that is too narrow).
 /// The view picked builds itself up from its side ([PageReveal.restart]).
-/// Instant with Reduce motion.
+/// Instant with Reduce motion. 1 to 9 open them, each but the open one
+/// showing its key at a computer ([TabKeys]).
 class ViewTabs<T> extends StatefulWidget {
   final List<ViewTab<T>> tabs;
   final T selected;
@@ -88,6 +90,7 @@ class _ViewTabsState<T> extends State<ViewTabs<T>> {
         Widget tab(int i, ViewTab<T> t, {required bool compact, required bool counts}) => _Tab(
             key: _keys[i],
             tab: t,
+            keys: t.value == widget.selected ? null : TabKeys.keysAt(i)?.label,
             selected: t.value == widget.selected,
             raised: pill == null,
             compact: compact,
@@ -126,7 +129,17 @@ class _ViewTabsState<T> extends State<ViewTabs<T>> {
             ],
           ),
         );
-        return Semantics(container: true, explicitChildNodes: true, child: compact ? track : Align(alignment: Alignment.centerLeft, child: track));
+        return PageShortcuts(
+          group: 'Tabs on the page',
+          shortcuts: [
+            for (final (i, t) in tabs.indexed)
+              if (TabKeys.keysAt(i) case final keys?) PageShortcut(keys, t.label, t.value == widget.selected ? null : () => pick(t.value)),
+          ],
+          child: Semantics(container: true, explicitChildNodes: true, child: compact
+                ? track
+                // A little smaller where the names and their keys don't quite fit.
+                : Align(alignment: Alignment.centerLeft, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: track))),
+        );
       },
     );
   }
@@ -134,6 +147,7 @@ class _ViewTabsState<T> extends State<ViewTabs<T>> {
 
 class _Tab<T> extends StatelessWidget {
   final ViewTab<T> tab;
+  final String? keys;
   final bool selected;
 
   /// The open tab raised on its own (before the gliding pill is placed).
@@ -145,6 +159,7 @@ class _Tab<T> extends StatelessWidget {
   const _Tab(
       {super.key,
       required this.tab,
+      required this.keys,
       required this.selected,
       required this.raised,
       required this.compact,
@@ -218,6 +233,7 @@ class _Tab<T> extends StatelessWidget {
                       ),
                     ),
                   ],
+                  if (keys != null && !compact) ShortcutHint(keys!),
                 ],
               ),
             ),

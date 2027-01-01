@@ -71,6 +71,7 @@ class _Assets extends ConsumerStatefulWidget {
 class _AssetsState extends ConsumerState<_Assets> {
   _Show _show = _Show.held;
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
 
   String get _org => widget.scope.organisationId;
 
@@ -83,6 +84,7 @@ class _AssetsState extends ConsumerState<_Assets> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -135,7 +137,7 @@ class _AssetsState extends ConsumerState<_Assets> {
           // Each card is the summary; a tap shows all that's behind it.
           void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
           void reports() => context.go(OfficeRoutes.assetReportsFor(scope.venueId));
-          return RefreshIndicator(
+          final page = RefreshIndicator(
             onRefresh: () async => _refreshAssets(ref, _org),
             child: ListView(
               padding: pagePadding(context, top: 16, bottom: 40),
@@ -148,12 +150,12 @@ class _AssetsState extends ConsumerState<_Assets> {
                         onPressed: reports,
                         style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
                         icon: const Icon(Icons.build_circle_outlined, size: 18),
-                        label: const Text('Reports'),
+                        label: ShortcutLabel('Reports', OfficeKeys.reports.label),
                       )
                     else
                       IconButton(tooltip: 'Reports', onPressed: reports, icon: const Icon(Icons.build_circle_outlined)),
                     ExportButton(
-                      compact: !wide,
+                      compact: MediaQuery.sizeOf(context).width < officeExportNamed,
                       fileName: '${scope.organisationName} assets ${isoDay(today)}',
                       load: () async => _sheet(assets),
                     ),
@@ -162,7 +164,7 @@ class _AssetsState extends ConsumerState<_Assets> {
                       onPressed: _edit,
                       style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: Text(wide ? 'Add asset' : 'Add'),
+                      label: ShortcutLabel(wide ? 'Add asset' : 'Add', OfficeKeys.add.label),
                     ),
                   ],
                 ),
@@ -212,6 +214,9 @@ class _AssetsState extends ConsumerState<_Assets> {
                   PosFinder(
                     search: _search,
                     hint: 'Name, tag, serial or supplier',
+                    focus: _searchFocus,
+                    shortcut: OfficeKeys.find.label,
+                    trailing: [if (ShortcutHint.shows(context)) const ShortcutsButton()],
                     onSearch: () => setState(() {}),
                     tabs: [
                       for (final (show, label, n) in [
@@ -263,6 +268,16 @@ class _AssetsState extends ConsumerState<_Assets> {
                 ],
               ],
             ),
+          );
+          return PageShortcuts(
+            title: 'Asset register',
+            shortcuts: [
+              PageShortcut(OfficeKeys.find, 'Find an asset', assets.isEmpty ? null : _searchFocus.requestFocus),
+              PageShortcut(OfficeKeys.add, 'Add asset', _edit),
+              PageShortcut(OfficeKeys.reports, 'Asset reports', reports),
+            ],
+            guides: [officeWindowGuide('With an asset or a form open', change: 'Change details', remove: 'Remove the asset')],
+            child: page,
           );
         },
       ),
@@ -390,14 +405,22 @@ class _AssetRow extends StatelessWidget {
 
 /// An asset: its details and condition, what has happened to it, and the
 /// way to record more.
-class AssetDialog extends ConsumerWidget {
+class AssetDialog extends ConsumerStatefulWidget {
   final OfficeScope scope;
   final String assetId;
 
   const AssetDialog({super.key, required this.scope, required this.assetId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AssetDialog> createState() => _AssetDialogState();
+}
+
+class _AssetDialogState extends ConsumerState<AssetDialog> {
+  final _events = GlobalKey<PopupMenuButtonState<AssetEventKind>>();
+
+  @override
+  Widget build(BuildContext context) {
+    final AssetDialog(:scope, :assetId) = widget;
     final org = scope.organisationId;
     final asset = ref.watch(assetsProvider(org)).valueOrNull?.where((a) => a.id == assetId).firstOrNull;
     final events = [
@@ -410,7 +433,7 @@ class AssetDialog extends ConsumerWidget {
         icon: Icons.inventory_2_outlined,
         title: const Text('Asset'),
         content: const Text('This asset isn\'t there any more.'),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close))],
       );
     }
     final brand = context.brand;
@@ -452,24 +475,20 @@ class AssetDialog extends ConsumerWidget {
             ]),
           );
 
-    return AppDialog(
+    final window = AppDialog(
       scrollable: true,
       leading: AppDialogIcon(_iconOf(asset.category), color: brand.accent),
       title: Text(asset.name),
       subtitle: [asset.category.label, if (scope.manyBranches) scope.branchName(asset.venueId)].join(' · '),
       width: 620,
-      footerStart: TextButton.icon(
-        onPressed: delete,
-        style: TextButton.styleFrom(foregroundColor: brand.danger),
-        icon: const Icon(Icons.delete_outline_rounded, size: 19),
-        label: const Text('Remove'),
-      ),
+      footerStart: RemoveButton(onPressed: delete),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           AssetStatusChip(asset.status),
           const Spacer(),
           if (asset.nextEvents.isNotEmpty)
             PopupMenuButton<AssetEventKind>(
+              key: _events,
               tooltip: 'Record what happened',
               onSelected: record,
               itemBuilder: (_) => [
@@ -480,7 +499,7 @@ class AssetDialog extends ConsumerWidget {
                 child: FilledButton.icon(
                   onPressed: () {},
                   icon: const Icon(Icons.add_task_rounded, size: 18),
-                  label: const Text('Record what happened'),
+                  label: ShortcutLabel('Record what happened', OfficeKeys.reports.label),
                 ),
               ),
             ),
@@ -508,9 +527,9 @@ class AssetDialog extends ConsumerWidget {
         if (events.isEmpty)
           Text('Nothing recorded yet.', style: TextStyle(color: brand.muted))
         else
-          PagedList(items: events, builder: (context, page) => Column(children: [
-          for (final e in page)
-            ListTile(
+          PagedList(items: events.indexed.toList(), builder: (context, page) => Column(children: [
+          for (final (i, e) in page)
+            SerialRow(serial: i + 1, child: ListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
               leading: Icon(_eventIcon(e.kind), color: brand.muted),
@@ -523,14 +542,18 @@ class AssetDialog extends ConsumerWidget {
                 if (e.note != null) e.note!,
                 if (e.expenseId != null) 'in Expenses',
               ].join(' · ')),
-            ),
+            )),
           ])),
       ]),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
-        OutlinedButton.icon(onPressed: edit, icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Change details')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close)),
+        OutlinedButton.icon(onPressed: edit, icon: const Icon(Icons.edit_outlined, size: 18), label: ShortcutLabel('Change details', OfficeKeys.change.label)),
       ],
     );
+    return PageShortcuts(shortcuts: [
+      PageShortcut(OfficeKeys.change, 'Change details', edit),
+      PageShortcut(OfficeKeys.reports, 'Record what happened', asset.nextEvents.isEmpty ? null : () => _events.currentState?.showButtonMenu()),
+    ], child: window);
   }
 }
 
@@ -637,7 +660,7 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
     final brand = context.brand;
     final today = BhutanTime.today();
     final branches = widget.scope.branches;
-    return AppDialog(
+    final window = AppDialog(
       scrollable: true,
       icon: Icons.inventory_2_outlined,
       title: Text(_editing ? _old!.name : 'New asset'),
@@ -776,10 +799,11 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
         ]),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(_editing ? 'Save' : 'Add')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        FilledButton(onPressed: _saving ? null : _save, child: ShortcutLabel(_editing ? 'Save' : 'Add', OfficeKeys.save.label)),
       ],
     );
+    return PageShortcuts(shortcuts: [PageShortcut(OfficeKeys.save, 'Save', _saving ? null : _save)], child: window);
   }
 }
 
@@ -921,7 +945,7 @@ class _AssetEventDialogState extends ConsumerState<AssetEventDialog> {
       _ => 'Reported by',
     };
     final count = _count;
-    return AppDialog(
+    final window = AppDialog(
       scrollable: true,
       leading: AppDialogIcon(_eventIcon(_kind), color: _kind == AssetEventKind.damaged || _kind == AssetEventKind.lost ? brand.danger : brand.accent),
       title: Text(_kind.label),
@@ -1025,10 +1049,11 @@ class _AssetEventDialogState extends ConsumerState<AssetEventDialog> {
         ]),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: const Text('Record')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        FilledButton(onPressed: _saving ? null : _save, child: ShortcutLabel('Record', OfficeKeys.save.label)),
       ],
     );
+    return PageShortcuts(shortcuts: [PageShortcut(OfficeKeys.save, 'Record', _saving ? null : _save)], child: window);
   }
 }
 
@@ -1437,10 +1462,10 @@ class _AssetLines extends StatelessWidget {
     if (assets.isEmpty) return Padding(padding: const EdgeInsets.all(18), child: Text(empty, style: TextStyle(fontSize: 13, color: brand.muted)));
     return Material(
       type: MaterialType.transparency,
-      child: PagedList(items: assets, builder: (context, page) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (final (n, a) in page.indexed) ...[
+      child: PagedList(items: assets.indexed.toList(), builder: (context, page) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final (n, (i, a)) in page.indexed) ...[
           if (n > 0) Divider(height: 1, thickness: 1, color: brand.glassBorder),
-          InkWell(
+          SerialRow(serial: i + 1, child: InkWell(
             onTap: () => onOpen(a.id),
             hoverColor: brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08),
             child: Padding(
@@ -1462,7 +1487,7 @@ class _AssetLines extends StatelessWidget {
                 trailing(a),
               ]),
             ),
-          ),
+          )),
         ],
       ])),
     );

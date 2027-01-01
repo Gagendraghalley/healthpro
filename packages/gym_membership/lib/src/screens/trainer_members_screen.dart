@@ -46,11 +46,11 @@ class TrainerMembersScreen extends ConsumerWidget {
                   SectionCard(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: PagedList(
-                      items: gym.value,
+                      items: gym.value.indexed.toList(),
                       builder: (context, page) => Column(
                         children: [
-                          for (final m in page)
-                            ListTile(
+                          for (final (i, m) in page)
+                            SerialRow(serial: i + 1, child: ListTile(
                               onTap: () => context.push(GymRoutes.trainerMemberFor(m.gymMemberId)),
                               leading: CircleAvatar(
                                 backgroundColor: brand.highlight.withValues(alpha: 0.12),
@@ -67,7 +67,7 @@ class TrainerMembersScreen extends ConsumerWidget {
                                 m.activePlans == 0 ? 'no plan' : '${m.activePlans} ${m.activePlans == 1 ? 'plan' : 'plans'}',
                               ].join(' · ')),
                               trailing: Icon(Icons.chevron_right_rounded, color: brand.muted),
-                            ),
+                            )),
                         ],
                       ),
                     ),

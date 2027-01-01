@@ -22,6 +22,7 @@ import '../widgets/form_fields.dart';
 import '../widgets/loader.dart';
 import '../widgets/motion.dart';
 import '../widgets/responsive.dart';
+import '../widgets/shortcuts.dart';
 import 'venue.dart';
 import 'venue_repository.dart';
 import 'venue_type.dart';
@@ -521,10 +522,7 @@ class _VenueFormScreenState extends ConsumerState<VenueFormScreen> {
             ),
             if (!_editing) ..._planStep(context),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _busy ? null : () => _submit(type),
-              child: Text(_editing ? 'Save' : 'Send for verification'),
-            ),
+            SubmitButton(_editing ? 'Save' : 'Send for verification', onPressed: _busy ? null : () => _submit(type)),
           ],
         ),
       ),
@@ -707,8 +705,8 @@ class _PromoVideoEditorState extends ConsumerState<_PromoVideoEditor> {
         title: const Text('Remove the video?'),
         content: const Text("It will no longer show on this organisation's page."),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep it')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Remove')),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const ShortcutLabel('Keep it', WindowKeys.close)),
+          SubmitButton('Remove', onPressed: () => Navigator.of(context).pop(true)),
         ],
       ),
     );

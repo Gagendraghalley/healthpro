@@ -178,22 +178,18 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
                                 message: 'No classes on the timetable in the last two weeks or the next two.',
                               )
                             else ...[
-                              SizedBox(
-                                height: 42,
-                                child: ListView(
-                                  controller: _days,
-                                  clipBehavior: Clip.none,
-                                  scrollDirection: Axis.horizontal,
-                                  children: [
-                                    for (final d in classDays)
-                                      PosCategoryTab(
-                                        key: d == lastPast ? _lastPast : null,
-                                        label: bookedOn(d) == 0 ? classDayLabel(d, today) : '${classDayLabel(d, today)} · ${bookedOn(d)} booked',
-                                        selected: d == day,
-                                        onTap: () => setState(() => _picked = d),
-                                      ),
-                                  ],
-                                ),
+                              TabKeys(
+                                second: true,
+                                tabs: [
+                                  for (final d in classDays)
+                                    PosCategoryTab(
+                                      key: d == lastPast ? _lastPast : null,
+                                      label: bookedOn(d) == 0 ? classDayLabel(d, today) : '${classDayLabel(d, today)} · ${bookedOn(d)} booked',
+                                      selected: d == day,
+                                      onTap: () => setState(() => _picked = d),
+                                    ),
+                                ],
+                                controller: _days,
                               ),
                               const SizedBox(height: 14),
                               _SessionsTable(
@@ -463,6 +459,7 @@ class _RegisteredToDateState extends ConsumerState<_RegisteredToDate> {
           search: _find,
           hint: 'Name, phone, email or code',
           onSearch: () => setState(() {}),
+          secondTabs: true,
           tabs: [
             for (final (value, label, count) in [(null, 'Everyone', r.people), (true, 'Members', r.members), (false, 'Non-members', r.nonMembers)])
               PosCategoryTab(label: label, count: count, selected: _members == value, onTap: () => setState(() => _members = value)),
@@ -1064,7 +1061,7 @@ class _PickMemberDialogState extends ConsumerState<_PickMemberDialog> {
           ],
         ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close))],
     );
   }
 }
@@ -1260,8 +1257,8 @@ class _ClassDialogState extends ConsumerState<_ClassDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(_old == null ? 'Add' : 'Save')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(_old == null ? 'Add' : 'Save', onPressed: _saving ? null : _save),
       ],
     );
   }
@@ -1423,10 +1420,10 @@ class _ClassDayDialogState extends ConsumerState<_ClassDayDialog> {
           onPressed: _saving ? null : () => Navigator.pop(context, false),
           child: Text(widget.cancel ? 'Keep it' : 'Cancel'),
         ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
+        SubmitButton(
+          widget.cancel ? 'Cancel this date' : 'Save for $_day',
           style: widget.cancel ? FilledButton.styleFrom(backgroundColor: brand.danger) : null,
-          child: Text(widget.cancel ? 'Cancel this date' : 'Save for $_day'),
+          onPressed: _saving ? null : _save,
         ),
       ],
     );

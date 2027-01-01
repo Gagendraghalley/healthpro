@@ -262,12 +262,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                         _GroupHeader(title: title, note: note, amount: group.fold(0, (sum, e) => sum + e.amount)),
                         PagedList(
                           key: ValueKey('$_month $title'),
-                          items: group,
+                          items: group.indexed.toList(),
                           builder: (context, page) => Column(
                             children: [
-                              for (final e in page) ...[
+                              for (final (i, e) in page) ...[
                                 const Divider(height: 1),
-                                _ExpenseRow(expense: e, onTap: () => _edit(e)),
+                                SerialRow(serial: i + 1, child: _ExpenseRow(expense: e, onTap: () => _edit(e))),
                               ],
                             ],
                           ),
@@ -762,8 +762,8 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
             style: TextButton.styleFrom(foregroundColor: brand.danger),
             child: const Text('Delete'),
           ),
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(_editing ? 'Save' : 'Add')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(_editing ? 'Save' : 'Add', onPressed: _saving ? null : _save),
       ],
     );
   }

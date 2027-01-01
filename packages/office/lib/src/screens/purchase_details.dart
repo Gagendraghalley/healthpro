@@ -69,6 +69,11 @@ class _OrdersDetails extends StatelessWidget {
   }
 }
 
+/// An open purchase's own keys; the rest are [OfficeKeys].
+final _invoiceKey = ShortcutKeys.character('I');
+final _backKey = ShortcutKeys.character('B');
+final _salesReturnKey = ShortcutKeys.character('T');
+
 /// One purchase from its order to the end: each paper with what it says,
 /// what comes next, and printing the organisation's own vouchers.
 class PurchaseDialog extends ConsumerWidget {
@@ -87,7 +92,7 @@ class PurchaseDialog extends ConsumerWidget {
         icon: Icons.local_shipping_outlined,
         title: const Text('Purchase'),
         content: const Text('This purchase isn\'t there any more.'),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close))],
       );
     }
     final brand = context.brand;
@@ -110,28 +115,60 @@ class PurchaseDialog extends ConsumerWidget {
       if (await runAction(context, action, success: done)) _refreshPurchases(ref, scope);
     }
 
-    void print(String Function() html) => printOfficePage(context, html);
-    Widget printButton(String Function() html) => TextButton.icon(
-        onPressed: () => print(html), icon: const Icon(Icons.print_outlined, size: 18), label: const Text('Print'));
-    Widget removeButton(VoidCallback onPressed) => TextButton.icon(
-        onPressed: onPressed,
-        style: TextButton.styleFrom(foregroundColor: brand.danger),
-        icon: const Icon(Icons.undo_rounded, size: 18),
-        label: const Text('Remove'));
+    // The order until the supplier confirms it, then their sales order until the invoice.
+    final change = !open || invoiced
+        ? null
+        : () => form(confirmed ? SalesOrderDialog(scope: scope, order: o) : PurchaseOrderDialog(scope: scope, order: o));
 
-    return AppDialog(
+    // The next paper to record, by the key on its button.
+    final confirm = open && !confirmed ? () => form(SalesOrderDialog(scope: scope, order: o)) : null;
+    final invoice = open && confirmed && !invoiced ? () => form(PurchaseInvoiceDialog(scope: scope, order: o)) : null;
+    final pay = o.toPay != null && mayPay
+        ? () => form(PayPurchaseDialog(scope: scope, branchId: o.venueId, supplier: name, payment: o.toPay!))
+        : null;
+    final receive = open && confirmed && o.toCome > 0 ? () => form(PurchaseGoodsDialog(order: o)) : null;
+    final sendBack = invoiced && o.canReturn > 0 ? () => form(PurchaseGoodsDialog(order: o, returning: true)) : null;
+    // The first one still waiting; once it is recorded, the next has the key.
+    final waiting = o.returns.where((r) => r.waiting).firstOrNull;
+    void salesReturn(PurchaseVoucher v) => form(SalesReturnDialog(order: o, voucher: v));
+    final receiveLabel = o.receipts.isEmpty ? 'Record received' : 'Record more';
+
+    void print(String Function() html) => printOfficePage(context, html);
+    void sendOrder() => openWhatsApp(context, supplier!.phone!, message: purchaseOrderMessage(scope, o));
+    void printOrder() => print(() => purchaseOrderHtml(scope, o, supplier));
+    // The vouchers, numbered down the window: 1 to 9 print one, with Shift remove it.
+    Widget printVoucher(int at, PurchaseVoucher v, String Function() html) {
+      final keys = TabKeys.keysAt(at);
+      final button = TextButton.icon(
+          onPressed: () => print(html),
+          icon: const Icon(Icons.print_outlined, size: 18),
+          label: keys == null ? const Text('Print') : ShortcutLabel('Print', keys.label));
+      return keys == null ? button : WithShortcut(keys: keys, label: 'Print ${v.code}', onPressed: () => print(html), child: button);
+    }
+
+    Widget removeVoucher(int at, VoidCallback onPressed) {
+      final keys = TabKeys.keysAt(at, second: true);
+      return keys == null
+          ? TextButton.icon(
+              onPressed: onPressed,
+              style: TextButton.styleFrom(foregroundColor: brand.danger),
+              icon: const Icon(Icons.undo_rounded, size: 19),
+              label: const Text('Remove'))
+          : RemoveButton(icon: Icons.undo_rounded, keys: keys, onPressed: onPressed);
+    }
+
+    final window = AppDialog(
       scrollable: true,
       icon: Icons.local_shipping_outlined,
       title: Text('${o.code} · $name'),
       subtitle: [o.category.label, if (scope.manyBranches) scope.branchName(o.venueId)].join(' · '),
       width: 680,
       footerStart: o.canCancel
-          ? TextButton.icon(
+          ? RemoveButton(
+              label: 'Cancel order',
+              icon: Icons.block_rounded,
               onPressed: () => ask('Cancel ${o.code}?', 'Nothing was received or invoiced yet. The order stays in the list as cancelled.',
                   'Cancel order', () => repo().cancelPurchase(o.id), 'Order cancelled'),
-              style: TextButton.styleFrom(foregroundColor: brand.danger),
-              icon: const Icon(Icons.block_rounded, size: 18),
-              label: const Text('Cancel order'),
             )
           : null,
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -167,18 +204,23 @@ class PurchaseDialog extends ConsumerWidget {
             if (o.note != null) o.note!,
           ],
           actions: [
-            printButton(() => purchaseOrderHtml(scope, o, supplier)),
+            TextButton.icon(onPressed: printOrder, icon: const Icon(Icons.print_outlined, size: 18), label: ShortcutLabel('Print', OfficeKeys.print.label)),
             if (open && !confirmed && supplier?.phone != null)
-              TextButton.icon(
-                onPressed: () => openWhatsApp(context, supplier!.phone!, message: purchaseOrderMessage(scope, o)),
-                icon: const Icon(Icons.send_outlined, size: 18),
-                label: const Text('WhatsApp'),
+              WithShortcut(
+                keys: WindowKeys.whatsApp,
+                label: 'WhatsApp',
+                onPressed: sendOrder,
+                child: TextButton.icon(
+                  onPressed: sendOrder,
+                  icon: const Icon(Icons.send_outlined, size: 18),
+                  label: ShortcutLabel('WhatsApp', WindowKeys.whatsApp.label),
+                ),
               ),
             if (open && !confirmed)
               TextButton.icon(
-                onPressed: () => form(PurchaseOrderDialog(scope: scope, order: o)),
+                onPressed: change,
                 icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('Change'),
+                label: ShortcutLabel('Change', OfficeKeys.change.label),
               ),
           ],
         ),
@@ -194,13 +236,13 @@ class PurchaseDialog extends ConsumerWidget {
                 'What the supplier agrees to supply, and at what price.',
             ],
             actions: [
-              if (open && !confirmed)
-                FilledButton(onPressed: () => form(SalesOrderDialog(scope: scope, order: o)), child: const Text('Record sales order'))
+              if (confirm != null)
+                FilledButton(onPressed: confirm, child: ShortcutLabel('Record sales order', OfficeKeys.suppliers.label))
               else if (open && !invoiced)
                 TextButton.icon(
-                  onPressed: () => form(SalesOrderDialog(scope: scope, order: o)),
+                  onPressed: change,
                   icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('Change'),
+                  label: ShortcutLabel('Change', OfficeKeys.change.label),
                 ),
             ],
           ),
@@ -225,13 +267,13 @@ class PurchaseDialog extends ConsumerWidget {
               ],
             ],
             actions: [
-              if (open && confirmed && !invoiced)
-                FilledButton(onPressed: () => form(PurchaseInvoiceDialog(scope: scope, order: o)), child: const Text('Record invoice')),
-              if (o.toPay != null && mayPay)
-                FilledButton.tonal(onPressed: () => form(PayPurchaseDialog(scope: scope, branchId: o.venueId, supplier: name, payment: o.toPay!)), child: const Text('Pay supplier')),
+              if (invoice != null) FilledButton(onPressed: invoice, child: ShortcutLabel('Record invoice', _invoiceKey.label)),
+              if (pay != null) FilledButton.tonal(onPressed: pay, child: ShortcutLabel('Pay supplier', OfficeKeys.pay.label)),
               if (invoiced && o.returns.isEmpty && !o.payments.any((p) => p.paidAt != null))
-                removeButton(() => ask('Remove invoice ${o.invoiceNo}?', 'For one typed wrong: it leaves Expenses, Payables and the bank book.', 'Remove',
-                    () => repo().removePurchaseInvoice(o.id), 'Invoice removed')),
+                RemoveButton(
+                    icon: Icons.undo_rounded,
+                    onPressed: () => ask('Remove invoice ${o.invoiceNo}?', 'For one typed wrong: it leaves Expenses, Payables and the bank book.', 'Remove',
+                        () => repo().removePurchaseInvoice(o.id), 'Invoice removed')),
             ],
           ),
         if (open || o.receipts.isNotEmpty)
@@ -249,23 +291,22 @@ class PurchaseDialog extends ConsumerWidget {
               if (o.receipts.isNotEmpty && o.toCome > 0) '${o.toCome} still to come',
             ],
             vouchers: [
-              for (final v in o.receipts)
+              for (final (i, v) in o.receipts.indexed)
                 _VoucherRow(
                   voucher: v,
                   text: [formatDate(v.day), 'received by ${v.person}', if (v.supplierRef != null) 'supplier\'s voucher ${v.supplierRef}', if (v.note != null) v.note!]
                       .join(' · '),
                   actions: [
-                    printButton(() => receivedVoucherHtml(scope, o, supplier, v)),
+                    printVoucher(i, v, () => receivedVoucherHtml(scope, o, supplier, v)),
                     if (o.returns.isEmpty)
-                      removeButton(() => ask('Remove ${v.code}?',
+                      removeVoucher(i, () => ask('Remove ${v.code}?',
                           'For one typed wrong: ${o.category == PurchaseCategory.assets ? 'its assets leave the register, and it' : o.lines.any((l) => l.toStock) ? 'its items leave the stock, and it' : 'it'} can be recorded again.',
                           'Remove', () => repo().removePurchaseReceipt(v.id), 'Voucher removed')),
                   ],
                 ),
             ],
             actions: [
-              if (open && confirmed && o.toCome > 0)
-                FilledButton(onPressed: () => form(PurchaseGoodsDialog(order: o)), child: Text(o.receipts.isEmpty ? 'Record received' : 'Record more')),
+              if (receive != null) FilledButton(onPressed: receive, child: ShortcutLabel(receiveLabel, OfficeKeys.reports.label)),
             ],
           ),
         if (o.received > 0)
@@ -280,7 +321,7 @@ class PurchaseDialog extends ConsumerWidget {
                     : 'To send something back, record the supplier\'s invoice first: it comes off it.',
             ],
             vouchers: [
-              for (final v in o.returns)
+              for (final (i, v) in o.returns.indexed)
                 _VoucherRow(
                   voucher: v,
                   text: [
@@ -297,21 +338,31 @@ class PurchaseDialog extends ConsumerWidget {
                     ],
                   ].join(' · '),
                   actions: [
-                    printButton(() => purchaseReturnHtml(scope, o, supplier, v)),
+                    printVoucher(o.receipts.length + i, v, () => purchaseReturnHtml(scope, o, supplier, v)),
                     if (v.waiting)
                       FilledButton.tonal(
-                          onPressed: () => form(SalesReturnDialog(order: o, voucher: v)), child: const Text('Record sales return')),
+                          onPressed: () => salesReturn(v),
+                          child: v == waiting ? ShortcutLabel('Record sales return', _salesReturnKey.label) : const Text('Record sales return')),
                   ],
                 ),
             ],
             actions: [
-              if (invoiced && o.canReturn > 0)
-                OutlinedButton(onPressed: () => form(PurchaseGoodsDialog(order: o, returning: true)), child: const Text('Send something back')),
+              if (sendBack != null) OutlinedButton(onPressed: sendBack, child: ShortcutLabel('Send something back', _backKey.label)),
             ],
           ),
       ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close))],
     );
+    return PageShortcuts(shortcuts: [
+      PageShortcut(OfficeKeys.change, 'Change', change),
+      PageShortcut(OfficeKeys.print, 'Print the order', printOrder),
+      PageShortcut(OfficeKeys.suppliers, 'Record sales order', confirm),
+      PageShortcut(_invoiceKey, 'Record invoice', invoice),
+      PageShortcut(OfficeKeys.pay, 'Pay supplier', pay),
+      PageShortcut(OfficeKeys.reports, receiveLabel, receive),
+      PageShortcut(_backKey, 'Send something back', sendBack),
+      PageShortcut(_salesReturnKey, 'Record sales return', waiting == null ? null : () => salesReturn(waiting)),
+    ], child: window);
   }
 }
 
@@ -401,14 +452,14 @@ class SuppliersDialog extends ConsumerWidget {
       if (id != null) ref.invalidate(purchasesProvider(scope.venueId));
     }
 
-    return DetailsDialog(
+    final window = DetailsDialog(
       icon: Icons.storefront_outlined,
       color: context.brand.accent,
       title: 'Suppliers',
       subtitle: 'Who ${scope.organisationName} buys from',
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
-        FilledButton.icon(onPressed: edit, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Add supplier')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close)),
+        FilledButton.icon(onPressed: edit, icon: const Icon(Icons.add_rounded, size: 18), label: ShortcutLabel('Add supplier', OfficeKeys.add.label)),
       ],
       children: [
         if (all.suppliers.isEmpty)
@@ -430,6 +481,7 @@ class SuppliersDialog extends ConsumerWidget {
           ]),
       ],
     );
+    return PageShortcuts(shortcuts: [PageShortcut(OfficeKeys.add, 'Add supplier', edit)], child: window);
   }
 }
 

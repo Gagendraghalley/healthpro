@@ -193,8 +193,8 @@ class _OpenShiftDialogState extends ConsumerState<_OpenShiftDialog> {
       subtitle: 'Count the cash in the drawer before your first sale. When you close it, Health Pro works out what should be there.',
       busy: _saving,
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        PosPrimaryButton(label: 'Open cash drawer', expand: false, height: 48, busy: _saving, onPressed: ready ? _open : null),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        PosPrimaryButton(label: 'Open cash drawer', submits: true, expand: false, height: 48, busy: _saving, onPressed: ready ? _open : null),
       ],
       child: Form(
         key: _form,
@@ -404,8 +404,8 @@ class _SetPinDialogState extends ConsumerState<_SetPinDialog> {
       width: 440,
       busy: _saving,
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        PosPrimaryButton(label: 'Save PIN', expand: false, height: 48, busy: _saving, onPressed: _save),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        PosPrimaryButton(label: 'Save PIN', submits: true, expand: false, height: 48, busy: _saving, onPressed: _save),
       ],
       child: Form(
         key: _form,
@@ -481,7 +481,7 @@ class _DrawerPinsDialog extends ConsumerWidget {
       title: 'Cash drawer PINs',
       subtitle: 'Everyone who sells here opens and closes a cash drawer with their own 4-digit PIN. Only you set them.',
       width: 580,
-      actions: [PosPrimaryButton(label: 'Done', expand: false, height: 48, onPressed: () => Navigator.pop(context))],
+      actions: [PosPrimaryButton(label: 'Done', expand: false, shortcut: WindowKeys.close, height: 48, onPressed: () => Navigator.pop(context))],
       child: AsyncValueView<List<DrawerPin>>(
         value: ref.watch(drawerPinsProvider(venueId)),
         onRetry: () => ref.invalidate(drawerPinsProvider(venueId)),
@@ -650,9 +650,10 @@ class _CloseShiftDialogState extends ConsumerState<_CloseShiftDialog> {
       width: 480,
       busy: _saving,
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
         PosPrimaryButton(
           label: 'Close cash drawer',
+          submits: true,
           expand: false,
           height: 48,
           busy: _saving,
@@ -886,13 +887,9 @@ class _SaleDialog extends ConsumerWidget {
               else
                 Row(children: [
                   if (canVoid && !sale.isVoided)
-                    TextButton(
-                      onPressed: () => _void(context, ref),
-                      style: TextButton.styleFrom(foregroundColor: brand.danger),
-                      child: const Text('Void sale'),
-                    ),
+                    RemoveButton(label: 'Void sale', icon: null, onPressed: () => _void(context, ref)),
                   const Spacer(),
-                  PosPrimaryButton(label: 'Done', expand: false, height: 48, onPressed: () => Navigator.pop(context, false)),
+                  PosPrimaryButton(label: 'Done', expand: false, shortcut: WindowKeys.close, height: 48, onPressed: () => Navigator.pop(context, false)),
                 ]),
             ],
           ),
@@ -1078,6 +1075,7 @@ class _ReceiptShare extends ConsumerWidget {
     final ink = ConsoleInk.of(context);
     final phone = sale.customerPhone;
     final who = phone == null ? null : (sale.customerName == null ? localPhone(phone) : firstWord(sale.customerName!));
+    void print() => printReceipt(context, ref, salePrinted(place, sale, cashGiven: cashGiven, contact: contact.isEmpty ? null : contact));
     const height = 46.0;
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
     final side = BorderSide(color: brand.fieldBorder);
@@ -1092,11 +1090,13 @@ class _ReceiptShare extends ConsumerWidget {
     return Row(children: [
       if (PagePrinter.available) ...[
         Expanded(
-          child: OutlinedButton.icon(
-            style: style,
-            onPressed: () => printReceipt(context, ref, salePrinted(place, sale, cashGiven: cashGiven, contact: contact.isEmpty ? null : contact)),
-            icon: const Icon(Icons.print_outlined, size: 19),
-            label: const Text('Print'),
+          flex: 2,
+          child: WithShortcut(
+            keys: WindowKeys.print,
+            label: 'Print',
+            onPressed: print,
+            child: OutlinedButton.icon(
+                style: style, onPressed: print, icon: const Icon(Icons.print_outlined, size: 19), label: ShortcutLabel('Print', WindowKeys.print.label)),
           ),
         ),
         const SizedBox(width: 8),
@@ -1108,14 +1108,21 @@ class _ReceiptShare extends ConsumerWidget {
         ),
         const SizedBox(width: 8),
       ],
+      // The wider of the two: its name is the longer.
       Expanded(
+        flex: 3,
         child: Tooltip(
           message: who == null ? 'Send the receipt on WhatsApp' : 'Send to $who on WhatsApp',
-          child: OutlinedButton.icon(
-            style: style,
+          child: WithShortcut(
+            keys: WindowKeys.whatsApp,
+            label: 'WhatsApp',
             onPressed: () => _send(context),
-            icon: const Icon(Icons.chat_outlined, size: 19),
-            label: const Text('WhatsApp', maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: OutlinedButton.icon(
+              style: style,
+              onPressed: () => _send(context),
+              icon: const Icon(Icons.chat_outlined, size: 19),
+              label: ShortcutLabel('WhatsApp', WindowKeys.whatsApp.label),
+            ),
           ),
         ),
       ),
@@ -1177,7 +1184,7 @@ class _WhatsAppNumberDialogState extends State<_WhatsAppNumberDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, ''), child: const Text('Choose in WhatsApp')),
-        FilledButton(onPressed: _send, child: const Text('Send')),
+        SubmitButton('Send', onPressed: _send),
       ],
     );
   }
@@ -1456,7 +1463,7 @@ class _CustomerBill extends StatelessWidget {
                 const SizedBox(height: 16),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: PosPrimaryButton(label: 'Back to the sale', expand: false, height: 48, onPressed: () => Navigator.pop(context)),
+                  child: PosPrimaryButton(label: 'Back to the sale', expand: false, shortcut: WindowKeys.close, height: 48, onPressed: () => Navigator.pop(context)),
                 ),
               ],
             );
@@ -1588,7 +1595,7 @@ abstract final class _SaleColumns {
 /// Wide enough ([wideFrom]), it lines up under a [SaleTableHeader]; voided,
 /// it is struck through.
 class SaleRow extends StatelessWidget {
-  static const wideFrom = 720.0;
+  static const wideFrom = 780.0;
 
   final Sale sale;
   final VoidCallback onTap;
@@ -1597,7 +1604,11 @@ class SaleRow extends StatelessWidget {
   /// In a table that runs to its card's edges: more room at the sides.
   final bool flush;
 
-  const SaleRow({super.key, required this.sale, required this.onTap, this.showDate = false, this.flush = false});
+  /// Its serial number in a [flush] table, from 1.
+  final int? serial;
+
+  const SaleRow({super.key, required this.sale, required this.onTap, this.showDate = false, this.flush = false, this.serial})
+      : assert(serial == null || flush);
 
   @override
   Widget build(BuildContext context) {
@@ -1624,8 +1635,8 @@ class SaleRow extends StatelessWidget {
       hoverColor: flush ? brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08) : null,
       child: LayoutBuilder(builder: (context, c) {
         if (c.maxWidth >= wideFrom) {
-          return Padding(
-            padding: EdgeInsets.symmetric(vertical: 12, horizontal: flush ? 18 : 8),
+          final row = Padding(
+            padding: flush ? const EdgeInsets.fromLTRB(PosTable.serialWidth, 12, 18, 12) : const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
             child: Row(children: [
               SizedBox(width: _SaleColumns.receipt, child: Align(alignment: Alignment.centerLeft, child: ReceiptNo(sale.receiptNo))),
               SizedBox(
@@ -1649,8 +1660,9 @@ class SaleRow extends StatelessWidget {
               SizedBox(width: _SaleColumns.chevron, child: Icon(Icons.chevron_right_rounded, size: 20, color: brand.muted)),
             ]),
           );
+          return serial == null ? row : SerialRow(serial: serial!, inTable: true, child: row);
         }
-        return Padding(
+        final row = Padding(
           padding: EdgeInsets.symmetric(vertical: flush ? 12 : 10, horizontal: flush ? 14 : 4),
           child: Row(children: [
             ReceiptNo(sale.receiptNo),
@@ -1670,6 +1682,7 @@ class SaleRow extends StatelessWidget {
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [total, const SizedBox(height: 4), how]),
           ]),
         );
+        return serial == null ? row : SerialRow(serial: serial!, child: row);
       }),
     );
   }
@@ -1689,9 +1702,13 @@ class SaleTableHeader extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         if (c.maxWidth < SaleRow.wideFrom) return const SizedBox.shrink();
         return Container(
-          padding: flush ? const EdgeInsets.fromLTRB(18, 13, 18, 13) : const EdgeInsets.fromLTRB(8, 4, 8, 8),
+          padding: flush ? const EdgeInsets.fromLTRB(SerialHeading.inset, 13, 18, 13) : const EdgeInsets.fromLTRB(8, 4, 8, 8),
           decoration: flush ? BoxDecoration(border: Border(bottom: BorderSide(color: context.brand.glassBorder))) : null,
           child: Row(children: [
+            if (flush) ...const [
+              SizedBox(width: SerialHeading.width, child: SerialHeading()),
+              SizedBox(width: PosTable.serialWidth - SerialHeading.inset - SerialHeading.width),
+            ],
             const SizedBox(width: _SaleColumns.receipt, child: PosColumnName('Receipt')),
             SizedBox(width: showDate ? _SaleColumns.moment : _SaleColumns.time, child: PosColumnName(showDate ? 'When' : 'Time')),
             const Expanded(child: PosColumnName('Items')),

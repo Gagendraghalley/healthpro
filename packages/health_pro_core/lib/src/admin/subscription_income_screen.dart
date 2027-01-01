@@ -25,6 +25,7 @@ import '../widgets/motion.dart';
 import '../widgets/pos_list.dart';
 import '../widgets/page_actions.dart';
 import '../widgets/searchable_dropdown.dart';
+import '../widgets/shortcuts.dart';
 
 part 'subscription_income_details.dart';
 
@@ -795,12 +796,8 @@ class _VoidSubscriptionPaymentDialogState extends ConsumerState<VoidSubscription
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(
-          onPressed: _saving ? null : _void,
-          style: FilledButton.styleFrom(backgroundColor: brand.danger),
-          child: const Text('Void'),
-        ),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton('Void', style: FilledButton.styleFrom(backgroundColor: brand.danger), onPressed: _saving ? null : _void),
       ],
     );
   }
@@ -1089,8 +1086,8 @@ class _RecordSubscriptionPaymentDialogState extends ConsumerState<RecordSubscrip
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: const Text('Record')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton('Record', onPressed: _saving ? null : _save),
       ],
     );
   }

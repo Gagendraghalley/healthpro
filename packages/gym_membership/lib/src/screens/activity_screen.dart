@@ -93,20 +93,15 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    SizedBox(
-                      height: 42,
-                      child: ListView(
-                        clipBehavior: Clip.none,
-                        scrollDirection: Axis.horizontal,
-                        children: [
-                          for (final area in <AuditArea?>[null, ...AuditArea.values])
-                            PosCategoryTab(
-                              label: area?.label ?? 'Everything',
-                              selected: _area == area,
-                              onTap: () => setState(() => _area = area),
-                            ),
-                        ],
-                      ),
+                    TabKeys(
+                      tabs: [
+                        for (final area in <AuditArea?>[null, ...AuditArea.values])
+                          PosCategoryTab(
+                            label: area?.label ?? 'Everything',
+                            selected: _area == area,
+                            onTap: () => setState(() => _area = area),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     if (all.isEmpty)
@@ -123,12 +118,12 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
                     else
                       PagedList(
                         key: ValueKey('$_area $_by'),
-                        items: shown,
+                        items: shown.indexed.toList(),
                         builder: (context, page) {
                           // Each day's entries on this page; its count is the whole day's.
-                          final onPage = <DateTime, List<AuditEntry>>{};
-                          for (final e in page) {
-                            onPage.putIfAbsent(_dayOf(e), () => []).add(e);
+                          final onPage = <DateTime, List<(int, AuditEntry)>>{};
+                          for (final (n, e) in page) {
+                            onPage.putIfAbsent(_dayOf(e), () => []).add((n, e));
                           }
                           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                             for (final day in onPage.entries) ...[
@@ -138,12 +133,12 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
                                 padding: EdgeInsets.zero,
                                 child: Column(
                                   children: [
-                                    for (final (i, e) in day.value.indexed) ...[
+                                    for (final (i, (n, e)) in day.value.indexed) ...[
                                       if (i > 0) const Divider(height: 1),
-                                      AuditEntryTile(
+                                      SerialRow(serial: n + 1, child: AuditEntryTile(
                                         entry: e,
                                         onTap: e.gymMemberId == null ? null : () => context.push(GymRoutes.memberFor(id, e.gymMemberId!)),
-                                      ),
+                                      )),
                                     ],
                                   ],
                                 ),
@@ -223,12 +218,12 @@ class MemberActivity extends ConsumerWidget {
     return SectionCard(
       padding: EdgeInsets.zero,
       child: PagedList(
-        items: entries,
+        items: entries.indexed.toList(),
         builder: (context, page) => Column(
           children: [
-            for (final (i, e) in page.indexed) ...[
+            for (final (i, (n, e)) in page.indexed) ...[
               if (i > 0) const Divider(height: 1),
-              AuditEntryTile(entry: e, withDate: true),
+              SerialRow(serial: n + 1, child: AuditEntryTile(entry: e, withDate: true)),
             ],
           ],
         ),

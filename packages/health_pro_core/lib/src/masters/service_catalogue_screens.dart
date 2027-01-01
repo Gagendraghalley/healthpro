@@ -13,6 +13,8 @@ import '../widgets/common.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/searchable_dropdown.dart';
+import '../widgets/serial_row.dart';
+import '../widgets/shortcuts.dart';
 import 'master_tabs.dart';
 import 'service_catalogue.dart';
 
@@ -185,8 +187,8 @@ class _CategoryCard extends StatelessWidget {
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: EmptyNote(icon: Icons.medical_services_outlined, art: Art3D.cardFileBox, message: 'No services in this group yet.'),
                 ),
-              for (final o in c.offerings)
-                ListTile(
+              for (final (i, o) in c.offerings.indexed)
+                SerialRow(serial: i + 1, child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                   dense: true,
                   leading: Icon(o.isActive ? Icons.check_circle_outline_rounded : Icons.block_rounded,
@@ -199,7 +201,7 @@ class _CategoryCard extends StatelessWidget {
                     style: TextStyle(color: brand.muted, fontSize: 12.5),
                   ),
                   onTap: () => onOpen(o),
-                ),
+                )),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
@@ -418,8 +420,8 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
             style: TextButton.styleFrom(foregroundColor: context.brand.danger),
             child: const Text('Delete'),
           ),
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(editing ? 'Save' : 'Add')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(editing ? 'Save' : 'Add', onPressed: _saving ? null : _save),
       ],
     );
   }
@@ -554,8 +556,8 @@ class _OfferingDialogState extends ConsumerState<_OfferingDialog> {
             style: TextButton.styleFrom(foregroundColor: context.brand.danger),
             child: const Text('Delete'),
           ),
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(editing ? 'Save' : 'Add')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(editing ? 'Save' : 'Add', onPressed: _saving ? null : _save),
       ],
     );
   }

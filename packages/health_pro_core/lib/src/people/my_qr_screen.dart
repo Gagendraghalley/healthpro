@@ -29,6 +29,7 @@ import '../widgets/dashboard_kit.dart';
 import '../widgets/feedback.dart';
 import '../widgets/logo.dart';
 import '../widgets/motion.dart';
+import '../widgets/shortcuts.dart';
 import '../widgets/welcome_band.dart';
 import 'person_qr.dart';
 
@@ -264,7 +265,7 @@ class _QrPassState extends State<_QrPass> {
                 TextButton(
                   onPressed: () => Navigator.pop(context),
                   style: TextButton.styleFrom(foregroundColor: _ink),
-                  child: const Text('Close'),
+                  child: const ShortcutLabel('Close', WindowKeys.close),
                 ),
               ],
             ),

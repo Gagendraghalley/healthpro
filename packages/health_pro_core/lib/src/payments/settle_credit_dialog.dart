@@ -6,6 +6,7 @@ import '../utils/formatters.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
+import '../widgets/shortcuts.dart';
 import 'part_amount_field.dart';
 import 'payment.dart';
 import 'payment_repository.dart';
@@ -141,8 +142,8 @@ class _SettleCreditDialogState extends ConsumerState<_SettleCreditDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(_some ? 'Record ${formatNu(_amount)}' : 'Mark as paid')),
+        TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(_some ? 'Record ${formatNu(_amount)}' : 'Mark as paid', onPressed: _saving ? null : _save),
       ],
     );
   }

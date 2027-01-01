@@ -136,7 +136,7 @@ class _ExpensesDetails extends StatelessWidget {
                 },
                 child: const Text('Open Payables'),
               ),
-              FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+              FilledButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close)),
             ],
       children: [
         DetailFacts([
@@ -217,7 +217,7 @@ class _KeptDetails extends StatelessWidget {
       color: brand.accent,
       title: e.category.label,
       subtitle: e.isMoney ? '${e.source!.label} · ${formatDate(e.spentOn)}' : '${e.source!.label} · ${formatMonth(e.spentOn)}',
-      actions: [if (e.isMoney) voucher, FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Close'))],
+      actions: [if (e.isMoney) voucher, FilledButton(onPressed: () => Navigator.pop(context, false), child: const ShortcutLabel('Close', WindowKeys.close))],
       children: [
         if (e.isMoney) ...[
           DetailFacts([(formatNu(e.amount), 'Amount'), (formatDate(e.spentOn), 'Day it was spent')]),
@@ -288,7 +288,7 @@ class _HowItIsCounted extends StatelessWidget {
       color: brand.accent,
       title: 'How it is counted',
       subtitle: 'Expenses & profit',
-      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close))],
       children: [
         part(Icons.calculate_outlined, 'Profit or loss', 'Payments in less expenses. When more was spent than came in, it is a loss.'),
         part(Icons.build_outlined, ExpenseKind.direct.label, 'What it takes to give the service: ${_namesOf(ExpenseKind.direct)}.'),

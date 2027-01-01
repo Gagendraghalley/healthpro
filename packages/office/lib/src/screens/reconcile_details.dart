@@ -378,7 +378,15 @@ class _NoteField extends StatelessWidget {
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: TextField(controller: controller, maxLength: 200, decoration: const InputDecoration(labelText: 'Note', counterText: ''))),
           const SizedBox(width: 8),
-          Padding(padding: const EdgeInsets.only(top: 4), child: OutlinedButton(onPressed: onSave, child: const Text('Save note'))),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: WithShortcut(
+              keys: OfficeKeys.saveNote,
+              label: 'Save note',
+              onPressed: onSave,
+              child: OutlinedButton(onPressed: onSave, child: ShortcutLabel('Save note', OfficeKeys.saveNote.label)),
+            ),
+          ),
         ]),
       ]);
 }
@@ -453,6 +461,21 @@ class _StatementLineDialogState extends _OpenLineState<_StatementLineDialog> {
     // What the ticked lines should come to: the book's, less a reversal's.
     final sum = book.fold<int>(0, (s, k) => s + k.net) - bank.fold<int>(0, (s, b) => s + b.net);
     final same = chosen.isNotEmpty && (l.net - sum).abs() < (book.isEmpty ? 1 : 100);
+    final change = saving ? null : () => over(_LineForm(account: widget.account, first: widget.all.start!, month: l.onDay, line: l));
+    final remove = saving
+        ? null
+        : () async {
+            final sure = await confirmAction(context,
+                title: 'Remove this statement line?', message: '${l.title}, ${formatChhetrum(l.net.abs())}. Only when it isn\'t on the bank\'s statement.',
+                confirmLabel: 'Remove', destructive: true);
+            if (sure && mounted) await act(() => repo.deleteStatementLine(l.id), 'Removed');
+          };
+    final addToBook = saving || !widget.account.isActive
+        ? null
+        : () => l.plainEntry != null
+            ? act(() => repo.addToBook(l.id, {'kind': l.plainEntry!.value}), 'Added to the book')
+            : over(_EntryDialog(account: widget.account, others: widget.others, branches: widget.branches, statement: l));
+    final addLabel = l.plainEntry != null ? 'Add to the book as ${l.plainEntry!.label.toLowerCase()}' : 'Add to the book';
     return AppDialog(
       scrollable: true,
       icon: Icons.receipt_long_outlined,
@@ -463,22 +486,23 @@ class _StatementLineDialogState extends _OpenLineState<_StatementLineDialog> {
       footerStart: locked
           ? null
           : Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(
-                  tooltip: 'Change this line',
-                  onPressed: saving ? null : () => over(_LineForm(account: widget.account, first: widget.all.start!, month: l.onDay, line: l)),
-                  icon: const Icon(Icons.edit_outlined)),
-              IconButton(
-                  tooltip: 'Remove this line',
-                  color: brand.danger,
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          final sure = await confirmAction(context,
-                              title: 'Remove this statement line?', message: '${l.title}, ${formatChhetrum(l.net.abs())}. Only when it isn\'t on the bank\'s statement.',
-                              confirmLabel: 'Remove', destructive: true);
-                          if (sure && mounted) await act(() => repo.deleteStatementLine(l.id), 'Removed');
-                        },
-                  icon: const Icon(Icons.delete_outline_rounded)),
+              WithShortcut(
+                keys: OfficeKeys.change,
+                label: 'Change this line',
+                onPressed: change,
+                child: IconButton(
+                    tooltip: shortcutTip(context, 'Change this line', OfficeKeys.change.label), onPressed: change, icon: const Icon(Icons.edit_outlined)),
+              ),
+              WithShortcut(
+                keys: WindowKeys.remove,
+                label: 'Remove this line',
+                onPressed: remove,
+                child: IconButton(
+                    tooltip: shortcutTip(context, 'Remove this line', WindowKeys.remove.label),
+                    color: brand.danger,
+                    onPressed: remove,
+                    icon: const Icon(Icons.delete_outline_rounded)),
+              ),
             ]),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('${l.moneyIn > 0 ? 'Money in' : 'Money out'} ${formatChhetrum(l.net.abs())}', style: listType(context).strong.copyWith(fontSize: 20)),
@@ -490,14 +514,12 @@ class _StatementLineDialogState extends _OpenLineState<_StatementLineDialog> {
           const DetailHeading('Not in the book yet?'),
           Align(
             alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: saving || !widget.account.isActive
-                  ? null
-                  : () => l.plainEntry != null
-                      ? act(() => repo.addToBook(l.id, {'kind': l.plainEntry!.value}), 'Added to the book')
-                      : over(_EntryDialog(account: widget.account, others: widget.others, branches: widget.branches, statement: l)),
-              icon: const Icon(Icons.playlist_add_rounded, size: 18),
-              label: Text(l.plainEntry != null ? 'Add to the book as ${l.plainEntry!.label.toLowerCase()}' : 'Add to the book'),
+            child: WithShortcut(
+              keys: OfficeKeys.add,
+              label: addLabel,
+              onPressed: addToBook,
+              child: OutlinedButton.icon(
+                  onPressed: addToBook, icon: const Icon(Icons.playlist_add_rounded, size: 18), label: ShortcutLabel(addLabel, OfficeKeys.add.label)),
             ),
           ),
           DetailHeading('Already in the book?', trailing: 'Tick one, or several that add up'),
@@ -511,13 +533,13 @@ class _StatementLineDialogState extends _OpenLineState<_StatementLineDialog> {
         ],
       ]),
       actions: [
-        TextButton(onPressed: saving ? null : () => Navigator.pop(context, false), child: const Text('Close')),
+        TextButton(onPressed: saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Close', WindowKeys.close)),
         if (!locked)
-          FilledButton(
+          SubmitButton(
+            'Match',
             onPressed: saving || !same
                 ? null
                 : () => act(() => repo.matchLines(widget.account.id, [(bank: [l, ...bank], book: book)], how: MatchHow.manual), 'Matched'),
-            child: const Text('Match'),
           ),
       ],
     );
@@ -571,6 +593,12 @@ class _BookLineDialogState extends _OpenLineState<_BookLineDialog> {
     final book = [for (final b in _reversed) if (chosen.contains(b.key)) b];
     final sum = bank.fold<int>(0, (s, b) => s + b.net) - book.fold<int>(0, (s, b) => s + b.net);
     final same = chosen.isNotEmpty && (k.net - sum).abs() < (bank.isEmpty ? 1 : 100);
+    final changeLabel = l.canMove ? 'Move account' : 'Change entry';
+    final change = saving
+        ? null
+        : () => over(l.canMove
+            ? _MoveDialog(venueId: widget.venueId, line: l, from: widget.account, accounts: widget.others)
+            : _EntryDialog(account: widget.account, others: widget.others, line: l, branches: widget.branches));
     return AppDialog(
       scrollable: true,
       icon: Icons.menu_book_outlined,
@@ -581,14 +609,14 @@ class _BookLineDialogState extends _OpenLineState<_BookLineDialog> {
       // The same forms as the Bank book's.
       footerStart: locked
           ? null
-          : TextButton.icon(
-              onPressed: saving
-                  ? null
-                  : () => over(l.canMove
-                      ? _MoveDialog(venueId: widget.venueId, line: l, from: widget.account, accounts: widget.others)
-                      : _EntryDialog(account: widget.account, others: widget.others, line: l, branches: widget.branches)),
-              icon: Icon(l.canMove ? Icons.swap_horiz_rounded : Icons.edit_outlined, size: 18),
-              label: Text(l.canMove ? 'Move account' : 'Change entry'),
+          : WithShortcut(
+              keys: OfficeKeys.change,
+              label: changeLabel,
+              onPressed: change,
+              child: TextButton.icon(
+                  onPressed: change,
+                  icon: Icon(l.canMove ? Icons.swap_horiz_rounded : Icons.edit_outlined, size: 18),
+                  label: ShortcutLabel(changeLabel, OfficeKeys.change.label)),
             ),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('${l.moneyIn > 0 ? 'Money in' : 'Money out'} ${formatChhetrum(k.net.abs())}', style: listType(context).strong.copyWith(fontSize: 20)),
@@ -608,13 +636,13 @@ class _BookLineDialogState extends _OpenLineState<_BookLineDialog> {
         ],
       ]),
       actions: [
-        TextButton(onPressed: saving ? null : () => Navigator.pop(context, false), child: const Text('Close')),
+        TextButton(onPressed: saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Close', WindowKeys.close)),
         if (!locked)
-          FilledButton(
+          SubmitButton(
+            'Match',
             onPressed: saving || !same
                 ? null
                 : () => act(() => repo.matchLines(widget.account.id, [(bank: bank, book: [k, ...book])], how: MatchHow.manual), 'Matched'),
-            child: const Text('Match'),
           ),
       ],
     );
@@ -636,6 +664,12 @@ class _MatchDialogState extends _OpenLineState<_MatchDialog> {
   @override
   Widget build(BuildContext context) {
     final m = widget.match;
+    Future<void> undo() async {
+      final sure = await confirmAction(context,
+          title: 'Undo this match?', message: 'Its lines are not matched any more. You can match them again.', confirmLabel: 'Undo match', destructive: true);
+      if (sure && mounted) await act(() => ref.read(officeRepositoryProvider).undoMatch(m.id), 'Match undone');
+    }
+
     return AppDialog(
       scrollable: true,
       icon: Icons.link_rounded,
@@ -663,9 +697,8 @@ class _MatchDialogState extends _OpenLineState<_MatchDialog> {
       ]),
       actions: [
         if (!widget.finished)
-          TextButton(
-              onPressed: saving ? null : () => act(() => ref.read(officeRepositoryProvider).undoMatch(m.id), 'Match undone'), child: const Text('Undo match')),
-        FilledButton(onPressed: saving ? null : () => Navigator.pop(context, false), child: const Text('Close')),
+          RemoveButton(label: 'Undo match', icon: Icons.link_off_rounded, onPressed: saving ? null : undo),
+        FilledButton(onPressed: saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Close', WindowKeys.close)),
       ],
     );
   }

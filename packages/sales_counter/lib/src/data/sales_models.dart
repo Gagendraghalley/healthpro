@@ -18,7 +18,7 @@ class SalesItem {
   /// No GST on it (an exempt supply, e.g. medical treatment).
   final bool gstExempt;
 
-  /// How many are left at the branch (Sales & counter → Stock); below 0 when more were
+  /// How many are left at the branch (Sales & counter → Items & stock); below 0 when more were
   /// sold than counted, null when no stock is kept of it.
   final int? inStock;
 
@@ -47,10 +47,25 @@ class SalesItem {
   /// '3 left', 'Out of stock'; null when no stock is kept.
   String? get stockText => inStock == null ? null : inStock! > 0 ? '$inStock left' : 'Out of stock';
 
-  /// What sales_save_item takes.
+  /// What sales_save_item takes. [trackStock]: its stock is counted, in
+  /// [unit]s, with word when [lowAt] are left, starting at [quantity] that cost
+  /// [unitCost] each if it wasn't before; false stops it, null leaves it.
   static Map<String, dynamic> details(
-          {required String name, String? category, required int price, bool isActive = true, bool gstExempt = false}) =>
-      {'name': name.trim(), 'category': category?.trim() ?? '', 'price': price, 'is_active': isActive, 'gst_exempt': gstExempt};
+          {required String name, String? category, required int price, bool isActive = true, bool gstExempt = false,
+          bool? trackStock, int quantity = 0, int unitCost = 0, String? unit, int? lowAt}) =>
+      {
+        'name': name.trim(), 'category': category?.trim() ?? '', 'price': price, 'is_active': isActive, 'gst_exempt': gstExempt,
+        if (trackStock != null) 'track_stock': trackStock,
+        if (trackStock ?? false) ...{'opening_quantity': quantity, 'opening_cost': unitCost, 'unit': unit?.trim() ?? '', 'low_at': '${lowAt ?? ''}'},
+      };
+}
+
+/// What a branch's items are grouped by (sales_categories).
+class SalesCategory {
+  final String id;
+  final String name;
+
+  const SalesCategory({required this.id, required this.name});
 }
 
 /// GST at an organisation (sales_gst): whether it is on, its TPN, its

@@ -543,8 +543,8 @@ class _MeasurementDialogState extends ConsumerState<_MeasurementDialog> {
             style: TextButton.styleFrom(foregroundColor: brand.danger),
             child: const Text('Remove'),
           ),
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(_warnings.isEmpty ? 'Save' : 'Save anyway')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(_warnings.isEmpty ? 'Save' : 'Save anyway', onPressed: _saving ? null : _save),
       ],
     );
   }
@@ -1119,8 +1119,8 @@ class _PlanDialogState extends ConsumerState<_PlanDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(widget.plan == null ? 'Give the plan' : 'Save')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(widget.plan == null ? 'Give the plan' : 'Save', onPressed: _saving ? null : _save),
       ],
     );
   }
@@ -1173,8 +1173,8 @@ class _DraftNoteDialogState extends State<_DraftNoteDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, _note.text), child: const Text('Draft')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton('Draft', onPressed: () => Navigator.pop(context, _note.text)),
       ],
     );
   }

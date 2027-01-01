@@ -14,6 +14,7 @@ import 'screens/payroll_screen.dart';
 import 'screens/purchase_screens.dart';
 import 'screens/staff_screens.dart';
 import 'screens/stock_screens.dart';
+import 'shell/office_goods_stock.dart';
 import 'shell/office_navigation.dart';
 
 /// Office: every organisation's back office, whatever its type. Its bank
@@ -61,10 +62,6 @@ class OfficeModule extends HealthProModule {
           path: OfficeRoutes.stock,
           builder: (_, s) => StockScreen(venueId: s.pathParameters['id']!, add: s.uri.queryParameters['new'] == '1'),
         ),
-        GoRoute(
-          path: OfficeRoutes.goodsStock,
-          builder: (_, s) => StockScreen(venueId: s.pathParameters['id']!, add: s.uri.queryParameters['new'] == '1', goods: true),
-        ),
         GoRoute(path: OfficeRoutes.assetReports, builder: (_, s) => AssetReportsScreen(venueId: s.pathParameters['id']!)),
         GoRoute(
           path: OfficeRoutes.purchases,
@@ -82,6 +79,9 @@ class OfficeModule extends HealthProModule {
         GoRoute(path: OfficeRoutes.payroll, builder: (_, s) => PayrollScreen(venueId: s.pathParameters['id']!)),
         GoRoute(path: OfficeRoutes.home, builder: (_, s) => OfficeHome(venueId: s.pathParameters['id']!)),
       ];
+
+  @override
+  GoodsStockBook? get goodsStock => const OfficeGoodsStock();
 
   @override
   ServiceNav? navigation(WidgetRef ref, String location) =>

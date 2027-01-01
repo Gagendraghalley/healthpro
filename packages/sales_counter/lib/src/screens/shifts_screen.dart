@@ -220,15 +220,15 @@ class _ShiftsState extends ConsumerState<_Shifts> {
                           header: const _ClosedHeader(),
                           child: PagedList(
                             key: ValueKey(_result),
-                            items: [for (final m in months.entries) for (final s in m.value) (m.key, s)],
+                            items: [for (final m in months.entries) for (final s in m.value) (m.key, s)].indexed.toList(),
                             builder: (context, page) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                              for (final (n, (month, s)) in page.indexed) ...[
-                                if (n == 0 || page[n - 1].$1 != month) ...[
+                              for (final (n, (i, (month, s))) in page.indexed) ...[
+                                if (n == 0 || page[n - 1].$2.$1 != month) ...[
                                   if (n > 0) line,
                                   _MonthBand(month: month, drawers: months[month]!),
                                 ],
                                 line,
-                                _ClosedRow(shift: s),
+                                _ClosedRow(serial: i + 1, shift: s),
                               ],
                               line,
                             ]),
@@ -358,7 +358,7 @@ class _OpenDrawer extends ConsumerWidget {
 
 /// The widths of the closed cash drawers' columns.
 abstract final class _Columns {
-  static const wideFrom = 860.0;
+  static const wideFrom = 920.0;
   static const opened = 144.0;
   static const closed = 136.0;
   static const money = 100.0;
@@ -373,9 +373,11 @@ class _ClosedHeader extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         if (c.maxWidth < _Columns.wideFrom) return const SizedBox.shrink();
         return Container(
-          padding: const EdgeInsets.fromLTRB(18, 13, 18, 13),
+          padding: const EdgeInsets.fromLTRB(SerialHeading.inset, 13, 18, 13),
           decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.brand.glassBorder))),
           child: const Row(children: [
+            SizedBox(width: SerialHeading.width, child: SerialHeading()),
+            SizedBox(width: PosTable.serialWidth - SerialHeading.inset - SerialHeading.width),
             Expanded(child: PosColumnName('Who')),
             SizedBox(width: _Columns.opened, child: PosColumnName('Opened')),
             SizedBox(width: _Columns.closed, child: PosColumnName('Closed')),
@@ -439,9 +441,11 @@ class _MonthBand extends StatelessWidget {
 /// A closed cash drawer: who, when, the cash expected and counted, whether it
 /// matched, and its note.
 class _ClosedRow extends StatelessWidget {
+  /// Its serial number, from 1.
+  final int serial;
   final SalesShift shift;
 
-  const _ClosedRow({required this.shift});
+  const _ClosedRow({required this.serial, required this.shift});
 
   @override
   Widget build(BuildContext context) {
@@ -473,8 +477,8 @@ class _ClosedRow extends StatelessWidget {
     Text money(int? v) => Text(formatNu(v ?? 0), textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w700, color: ink.heading, fontFeatures: figures));
     return LayoutBuilder(builder: (context, c) {
       if (c.maxWidth >= _Columns.wideFrom) {
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        final row = Padding(
+          padding: const EdgeInsets.fromLTRB(PosTable.serialWidth, 12, 18, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: who),
@@ -487,8 +491,9 @@ class _ClosedRow extends StatelessWidget {
             if (note != null) note,
           ]),
         );
+        return SerialRow(serial: serial, inTable: true, child: row);
       }
-      return Padding(
+      final row = Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [Expanded(child: who), const SizedBox(width: 8), CashResultChip(shift.difference ?? 0)]),
@@ -503,6 +508,7 @@ class _ClosedRow extends StatelessWidget {
           if (note != null) note,
         ]),
       );
+      return SerialRow(serial: serial, child: row);
     });
   }
 }

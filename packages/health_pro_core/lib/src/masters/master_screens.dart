@@ -14,6 +14,7 @@ import '../widgets/data_grid.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/searchable_dropdown.dart';
+import '../widgets/shortcuts.dart';
 import 'location.dart';
 import 'master_tabs.dart';
 import 'master_repository.dart';
@@ -530,8 +531,8 @@ class _LocationEditDialogState extends ConsumerState<LocationEditDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(editing ? 'Save' : 'Add')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(editing ? 'Save' : 'Add', onPressed: _saving ? null : _save),
       ],
     );
   }

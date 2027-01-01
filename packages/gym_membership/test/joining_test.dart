@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_membership/gym_membership.dart';
 import 'package:gym_membership/src/data/joining.dart';
@@ -460,7 +461,9 @@ void main() {
       await tester.tap(find.widgetWithText(CheckboxListTile, 'Personal Training'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Save services'));
-      await tester.tap(find.text('Save services'));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
       expect(saved, hasLength(1));
       expect((saved.single.$1, saved.single.$2), (gym.id, 'fit'));

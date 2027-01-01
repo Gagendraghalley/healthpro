@@ -1146,12 +1146,12 @@ class _MemberFormState extends ConsumerState<_MemberForm> {
                   : GymRoutes.classesFor(widget.venueId)),
       child: const Text('Cancel'),
     );
-    final submit = FilledButton.icon(
-      onPressed: _saving ? null : _save,
+    final submit = SubmitButton(
+      _editing ? 'Save changes' : 'Register member',
       icon: _saving
           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
           : Icon(_editing ? Icons.save_outlined : Icons.how_to_reg_rounded),
-      label: Text(_editing ? 'Save changes' : 'Register member', overflow: TextOverflow.ellipsis),
+      onPressed: _saving ? null : _save,
     );
 
     final wide = MediaQuery.sizeOf(context).width >= 1280;
@@ -1681,8 +1681,8 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
           ),
           if (subs.isNotEmpty) ...[
             const SizedBox(height: 10),
-            for (final s in subs.take(6))
-              ListTile(
+            for (final (i, s) in subs.take(6).indexed)
+              SerialRow(serial: i + 1, child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 title: Text('${s.planName} · ${s.price == 0 ? 'Free' : formatNu(s.price)}'),
@@ -1697,7 +1697,7 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
                     ],
                   ],
                 ),
-              ),
+              )),
           ],
         ],
       ),
@@ -1887,8 +1887,9 @@ class _RenewDialogState extends ConsumerState<_RenewDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(
+          'Save package',
           onPressed: _saving
               ? null
               : () async {
@@ -1904,7 +1905,6 @@ class _RenewDialogState extends ConsumerState<_RenewDialog> {
                   setState(() => _saving = false);
                   if (ok) Navigator.pop(context, paymentId ?? '');
                 },
-          child: const Text('Save package'),
         ),
       ],
     );

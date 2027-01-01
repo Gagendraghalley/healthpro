@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/brand.dart';
 import '../widgets/dashboard_kit.dart';
 import '../widgets/feedback.dart';
+import '../widgets/shortcuts.dart';
 import 'app_reviews.dart';
 
 /// [rating] of five as stars, the logo's gold ([color] when given).
@@ -152,10 +153,10 @@ class _ReviewHealthProCardState extends ConsumerState<ReviewHealthProCard> {
           spacing: 10,
           runSpacing: 8,
           children: [
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
+            SubmitButton(
+              review == null ? 'Send review' : 'Save changes',
               icon: const Icon(Icons.send_rounded, size: 18),
-              label: Text(review == null ? 'Send review' : 'Save changes'),
+              onPressed: _saving ? null : _save,
             ),
             if (review != null)
               TextButton(onPressed: _saving ? null : () => setState(() => _editing = false), child: const Text('Cancel')),

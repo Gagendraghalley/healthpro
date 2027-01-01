@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health_pro_core/health_pro_core.dart';
@@ -93,7 +94,10 @@ void main() {
       expect(reviews.saved, isEmpty);
 
       await tester.enterText(find.byType(TextField), '  Booking and check-in are so easy now.  ');
-      await tester.tap(find.text('Send review'));
+      // Still in the words: Ctrl Enter sends.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
       expect(reviews.saved, [(4, 'Booking and check-in are so easy now.')]);
       expect(tester.takeException(), isNull);

@@ -82,7 +82,7 @@ class StockItem {
   int get cost => quantity > 0 ? (value / quantity).round() : lastCost;
   int get profit => takings - costSold;
 
-  /// Sold at the counter (Sales & counter → Stock); else used up at the branch (Office → Supplies stock).
+  /// Sold at the counter (Sales & counter → Items & stock); else used up at the branch (Office → Supplies stock).
   bool get isGoods => salesItemId != null;
 
   bool get isOut => isActive && quantity <= 0;

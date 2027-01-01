@@ -50,6 +50,8 @@ class SalesModule extends HealthProModule {
           path: SalesRoutes.items,
           builder: (_, s) => ItemsScreen(venueId: s.pathParameters['id']!, add: s.uri.queryParameters['new'] == '1'),
         ),
+        // Stock was a page of its own: its links (notifications too) open Items & stock.
+        GoRoute(path: SalesRoutes.stock, redirect: (_, s) => SalesRoutes.itemsFor(s.pathParameters['id']!)),
         GoRoute(path: SalesRoutes.settings, builder: (_, s) => GstSettingsScreen(venueId: s.pathParameters['id']!)),
         GoRoute(path: SalesRoutes.overview, builder: (_, s) => SalesOverviewScreen(venueId: s.pathParameters['id']!)),
       ];
@@ -79,19 +81,12 @@ class SalesModule extends HealthProModule {
             icon: Icons.point_of_sale_rounded,
             route: SalesRoutes.counterFor(venue.id),
           ),
-        if (access.can(SalesPermission.manage))
+        if (access.can(SalesPermission.manage) || SalesPermission.canStock(access))
           ModuleMenuItem(
-            title: 'Items & prices',
-            subtitle: 'What the counter sells, and the prices',
-            icon: Icons.sell_outlined,
+            title: 'Items & stock',
+            subtitle: 'What the counter sells, the prices and how many are left',
+            icon: Icons.inventory_2_outlined,
             route: SalesRoutes.itemsFor(venue.id),
-          ),
-        if (SalesPermission.canStock(access))
-          ModuleMenuItem(
-            title: 'Stock',
-            subtitle: 'What is left of what the counter sells, and what it earned',
-            icon: Icons.inventory_outlined,
-            route: SalesRoutes.stockFor(venue.id),
           ),
       ];
 }

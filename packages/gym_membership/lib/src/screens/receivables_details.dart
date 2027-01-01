@@ -127,7 +127,7 @@ class _CreditEntryDialog extends ConsumerWidget {
             DetailRow(title: 'The account expenses use', onTap: () => Navigator.of(context).pop((null,))),
           ]),
         ),
-        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel'))],
+        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const ShortcutLabel('Cancel', WindowKeys.close))],
       ),
     );
     if (picked == null || !context.mounted) return;
@@ -147,7 +147,7 @@ class _CreditEntryDialog extends ConsumerWidget {
     final accounts = _settingsOf(ref, venueId).accounts;
     final data = ref.watch(_creditProvider(side, venueId));
     final e = data.valueOrNull?.where((e) => e.paymentId == paymentId).firstOrNull;
-    final close = FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'));
+    final close = FilledButton(onPressed: () => Navigator.of(context).pop(), child: const ShortcutLabel('Close', WindowKeys.close));
     if (e == null) {
       return DetailsDialog(
         icon: Icons.account_balance_wallet_rounded,
@@ -352,7 +352,7 @@ class _CreditDetails extends ConsumerWidget {
             },
             child: Text(action!.$1),
           ),
-        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(), child: const ShortcutLabel('Close', WindowKeys.close)),
       ],
       children: [
         if (data.isLoading && !data.hasValue)

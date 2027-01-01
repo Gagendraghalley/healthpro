@@ -1,6 +1,7 @@
 import 'package:archive/archive.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health_pro_core/health_pro_core.dart';
@@ -9,6 +10,7 @@ import 'package:office/src/screens/accounts_screens.dart';
 import 'package:office/src/screens/cash_screens.dart';
 import 'package:office/src/screens/stock_import.dart';
 import 'package:office/src/screens/stock_screens.dart';
+import 'package:office/src/shell/office_goods_stock.dart';
 import 'package:office/src/shell/office_navigation.dart';
 
 // Stock, the cash book and the accounts (the database side: tests/database/stock_test.sql, accounts_test.sql).
@@ -26,6 +28,16 @@ XFile _filled(ImportTemplate template, List<List<Object?>> rows) {
         : ArchiveFile.bytes(f.name, f.content as List<int>));
   }
   return XFile.fromData(ZipEncoder().encodeBytes(out), name: 'filled.xlsx');
+}
+
+/// A page with one button, which does what Items & stock asks of the stock.
+class _Book extends ConsumerWidget {
+  final Future<void> Function(BuildContext context, WidgetRef ref) go;
+
+  const _Book(this.go);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(body: Center(child: TextButton(onPressed: () => go(context, ref), child: const Text('go'))));
 }
 
 class _FakeRepo extends Fake implements OfficeRepository {
@@ -181,50 +193,56 @@ void main() {
   }
 
   for (final (name, size, dark) in [('computer', const Size(1440, 1800), false), ('phone', const Size(390, 2600), true)]) {
-    testWidgets('Stock on a $name: figures, items, and one opened', (tester) async {
-      await show(tester, const StockScreen(venueId: _venueId, goods: true), size: size, dark: dark);
-      expect(find.text('Bottled water'), findsOneWidget);
-      expect(find.text('Hand towels'), findsNothing, reason: 'used up, not sold: Office\'s');
-      expect(find.text('Elsewhere'), findsNothing, reason: 'each branch its own');
-      expect(find.text('Old shake'), findsNothing);
-      for (final label in ['Stock value', 'Low stock', 'Sales', 'Gross profit']) {
-        await tap(tester, find.descendant(of: find.byType(PosStat), matching: find.text(label)).first);
-        expect(find.byType(DetailsDialog), findsOneWidget, reason: label);
-        expect(tester.takeException(), isNull);
-        await close(tester);
-      }
-      await tap(tester, find.text('Bottled water'));
+  testWidgets("the stock's shortcuts: find, add, change an item", (tester) async {
+    Future<void> press(LogicalKeyboardKey key, {String? character, LogicalKeyboardKey? held}) async {
+      if (held != null) await tester.sendKeyDownEvent(held);
+      await tester.sendKeyEvent(key, character: character);
+      if (held != null) await tester.sendKeyUpEvent(held);
+      await tester.pumpAndSettle();
+    }
+
+    for (final size in [const Size(1000, 800), const Size(1440, 1000)]) {
+      await show(tester, const StockScreen(venueId: _venueId), size: size);
+      expect(find.byType(ShortcutsButton), findsOneWidget);
+      expect(find.text('G'), findsOneWidget, reason: 'Goods to sell');
+      expect(tester.takeException(), isNull, reason: '$size');
+    }
+    await press(LogicalKeyboardKey.slash, character: '/');
+    await press(LogicalKeyboardKey.keyN, character: 'n');
+    expect(find.byType(StockItemDialog), findsNothing, reason: 'typing in the search');
+    await press(LogicalKeyboardKey.escape);
+    await press(LogicalKeyboardKey.keyN, character: 'n');
+    expect(find.byType(StockItemDialog), findsOneWidget);
+    await press(LogicalKeyboardKey.enter, held: LogicalKeyboardKey.controlLeft);
+    expect(find.text('Fill this in'), findsWidgets, reason: 'Save, which checks the form');
+    await press(LogicalKeyboardKey.escape);
+    await tester.tap(find.text(_items.firstWhere((i) => !i.isGoods && i.isActive && i.venueId == _venueId).name).first);
+    await tester.pumpAndSettle();
+    await press(LogicalKeyboardKey.keyE, character: 'e');
+    expect(find.byType(StockItemDialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+    testWidgets('an item sold, in its window on a $name: its stock, its price, its seller\'s form, or moved to supplies', (tester) async {
+      final repo = _FakeRepo();
+      var changed = 0;
+      await show(tester, _Book((context, ref) => const OfficeGoodsStock().open(context,
+          venueId: _venueId, stockId: 'w', facts: (_) => const [('Nu. 30', 'Price'), ('Drinks', 'Category')], onChange: () async {
+            changed++;
+            return false;
+          })), size: size, dark: dark, repo: repo);
+      await tap(tester, find.text('go'));
       expect(inDialog(find.textContaining('Nu. 600 profit')), findsOneWidget);
+      expect(inDialog(find.text('Drinks')), findsOneWidget);
       expect(inDialog(find.byTooltip('Undo')), findsOneWidget);
       expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('Stock on a $name: what to reorder first, by tab, by name, sorted', (tester) async {
-      await show(tester, const StockScreen(venueId: _venueId, goods: true), size: size, dark: dark);
-      double top(String text) => tester.getTopLeft(find.text(text)).dy;
-      expect(top('Protein bar'), lessThan(top('Bottled water')), reason: 'out of stock before low');
-      if (size.width > 700) {
-        await tap(tester, find.text('ITEM'));
-        expect(top('Bottled water'), lessThan(top('Protein bar')), reason: 'by name');
-        await tap(tester, find.text('ITEM'));
-        expect(top('Protein bar'), lessThan(top('Bottled water')), reason: 'and down');
-        await tap(tester, find.text('ON HAND'));
-        expect(top('Protein bar'), lessThan(top('Bottled water')), reason: '-2 before 3');
-      }
-      await tap(tester, find.text('Inactive'));
-      expect(find.text('Nothing here.'), findsOneWidget, reason: 'the inactive one is a supply');
-      expect(find.text('Bottled water'), findsNothing);
-      // On a phone the tabs scroll sideways: back to the first.
-      await tester.drag(find.text('Inactive'), const Offset(300, 0));
-      await tester.pumpAndSettle();
-      await tap(tester, find.widgetWithText(PosCategoryTab, 'All'));
-      await tester.enterText(find.byType(TextField), 'water');
-      await tester.pumpAndSettle();
-      expect(find.text('Protein bar'), findsNothing);
-      await tester.enterText(find.byType(TextField), 'zzz');
-      await tester.pumpAndSettle();
-      await tap(tester, find.text('Clear the search'));
-      expect(find.text('Protein bar'), findsOneWidget);
+      await tap(tester, inDialog(find.text('Change item')));
+      expect(changed, 1);
+      expect(find.byType(StockItemDialog), findsNothing, reason: 'the seller\'s own form');
+      await tap(tester, inDialog(find.text('Move to supplies')));
+      await tap(tester, find.text('Move'));
+      expect(repo.sent, allOf(containsPair('name', 'Bottled water'), containsPair('low_at', '5'), isNot(contains('sales_item_id'))));
+      expect(find.byType(StockDialog), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -236,8 +254,8 @@ void main() {
       expect(size.width < 700 ? find.byTooltip('Goods to sell') : find.text('Goods to sell'), findsOneWidget);
       await tap(tester, find.text('Hand towels'));
       await tap(tester, inDialog(find.text('Change item')));
-      await tap(tester, find.text('In Items & prices'));
-      expect(find.text('It moves to Sales & counter → Stock.'), findsOneWidget);
+      await tap(tester, find.text('In Items & stock'));
+      expect(find.text('It moves to Sales & counter → Items & stock.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -278,23 +296,50 @@ void main() {
       expect(find.text('Total debit'), findsOneWidget);
       await tap(tester, find.text('Journal'));
       await tap(tester, find.text('Entry 1 · Rent not billed'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      expect(find.text('Remove this entry?'), findsOneWidget);
+      expect(repo.removed, isNull, reason: 'asked first');
       await tap(tester, inDialog(find.text('Remove')));
       expect(repo.removed, 'j2');
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('a manager with goods stock: that page, not the supplies, and an item stays sold', (tester) async {
+  testWidgets('a manager with goods stock: not the supplies, and an item stays sold', (tester) async {
     const rights = {OfficePermission.goodsStock};
     await show(tester, const StockScreen(venueId: _venueId), rights: rights);
     expect(find.text('Hand towels'), findsNothing);
     expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
-    await show(tester, const StockScreen(venueId: _venueId, goods: true), rights: rights);
-    await tap(tester, find.text('Bottled water'));
+    await show(tester, _Book((context, ref) => const OfficeGoodsStock().open(context, venueId: _venueId, stockId: 'w')), rights: rights);
+    await tap(tester, find.text('go'));
+    expect(find.text('Move to supplies'), findsNothing);
     await tap(tester, inDialog(find.text('Change item')));
-    expect(find.text('In Items & prices'), findsOneWidget);
+    expect(find.text('In Items & stock'), findsOneWidget);
     expect(find.text('No, used here'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('more of an item in, from its row on Items & stock', (tester) async {
+    final repo = _FakeRepo();
+    await show(tester, _Book((context, ref) => const OfficeGoodsStock().stockIn(context, ref, venueId: _venueId, stockId: 'w')),
+        rights: const {OfficePermission.goodsStock}, repo: repo);
+    await tap(tester, find.text('go'));
+    await tester.enterText(find.widgetWithText(TextFormField, 'How many *'), '20');
+    await tester.enterText(find.widgetWithText(TextFormField, 'What they cost in all *'), '300');
+    await tap(tester, inDialog(find.byType(FilledButton)).last);
+    expect(repo.sent, allOf(containsPair('kind', 'bought'), contains('quantity')));
+    expect(find.byType(StockRecordDialog), findsNothing);
+  });
+
+  testWidgets('an item with a price, tracked by someone who can\'t change prices', (tester) async {
+    final repo = _FakeRepo();
+    await show(tester, _Book((context, ref) => const OfficeGoodsStock().track(context, ref, venueId: _venueId, itemId: 'p9', name: 'Swim cap')),
+        rights: const {OfficePermission.goodsStock}, repo: repo);
+    await tap(tester, find.text('go'));
+    await tester.enterText(find.widgetWithText(TextFormField, 'Quantity'), '4');
+    await tap(tester, find.widgetWithText(FilledButton, 'Track'));
+    expect(repo.sent, allOf(containsPair('sales_item_id', 'p9'), containsPair('name', 'Swim cap'), containsPair('opening_quantity', '4')));
   });
 
   testWidgets('a new stock item, linked to this branch\'s price list', (tester) async {
@@ -304,7 +349,7 @@ void main() {
     expect(find.textContaining('Not here'), findsNothing);
     await tap(tester, find.textContaining('Swim cap · Nu. 120').last);
     await tester.enterText(find.widgetWithText(TextFormField, 'Quantity'), '12');
-    await tap(tester, find.widgetWithText(FilledButton, 'Add'));
+    await tap(tester, find.widgetWithText(FilledButton, 'Track'));
     expect(repo.sent, allOf(containsPair('sales_item_id', 'p9'), containsPair('name', 'Swim cap'), containsPair('opening_quantity', '12'), containsPair('branch_id', _venueId)));
   });
 
@@ -317,12 +362,12 @@ void main() {
         ['Swim cap', null, null, 1, null, 99],
         ['Goggles'],
       ]);
-      await show(tester, const StockScreen(venueId: _venueId, goods: true), size: size, dark: dark, repo: repo, file: () => file);
-      await tap(tester, find.byIcon(Icons.upload_file_outlined));
+      await show(tester, _Book((context, ref) => const OfficeGoodsStock().import(context, ref, _venueId)), size: size, dark: dark, repo: repo, file: () => file);
+      await tap(tester, find.text('go'));
       await tester.runAsync(() => tester.tap(find.text('Choose file')));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pumpAndSettle();
-      for (final text in ['already in this branch\'s stock', 'supplies stock', 'Swim cap is Nu. 120', 'Goggles isn\'t in Items & prices yet']) {
+      for (final text in ['already in this branch\'s stock', 'supplies stock', 'Swim cap is Nu. 120', 'Goggles isn\'t in Items & stock yet']) {
         expect(inDialog(find.textContaining(text)), findsOneWidget, reason: text);
       }
       expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Import')).onPressed, isNull);
@@ -370,6 +415,68 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, find.text('Clear the search'));
     expect(find.text('Entry 1 · Rent not billed'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("the cash book's shortcuts: find, add, count", (tester) async {
+    Future<void> press(LogicalKeyboardKey key, {String? character, LogicalKeyboardKey? held}) async {
+      if (held != null) await tester.sendKeyDownEvent(held);
+      await tester.sendKeyEvent(key, character: character);
+      if (held != null) await tester.sendKeyUpEvent(held);
+      await tester.pumpAndSettle();
+    }
+
+    for (final size in [const Size(1000, 800), const Size(1440, 1800)]) {
+      await show(tester, const CashBookScreen(venueId: _venueId), size: size);
+      expect(find.byType(ShortcutsButton), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '$size');
+    }
+    await press(LogicalKeyboardKey.slash, character: '/');
+    await press(LogicalKeyboardKey.keyC, character: 'c');
+    expect(find.byType(CashCountDialog), findsNothing, reason: 'typing in the search');
+    await press(LogicalKeyboardKey.escape);
+    await press(LogicalKeyboardKey.keyC, character: 'c');
+    expect(find.byType(CashCountDialog), findsOneWidget);
+    await press(LogicalKeyboardKey.escape);
+    await press(LogicalKeyboardKey.keyN, character: 'n');
+    expect(find.byType(CashEntryDialog), findsOneWidget);
+    await press(LogicalKeyboardKey.enter, held: LogicalKeyboardKey.controlLeft);
+    expect(find.byType(CashEntryDialog), findsOneWidget, reason: 'an empty form is not saved');
+    await press(LogicalKeyboardKey.escape);
+    expect(find.byType(CashEntryDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("the accounts' shortcuts: the statements, the journal and its search, an entry", (tester) async {
+    Future<void> press(LogicalKeyboardKey key, {String? character, LogicalKeyboardKey? held}) async {
+      if (held != null) await tester.sendKeyDownEvent(held);
+      await tester.sendKeyEvent(key, character: character);
+      if (held != null) await tester.sendKeyUpEvent(held);
+      await tester.pumpAndSettle();
+    }
+
+    for (final size in [const Size(1000, 800), const Size(1440, 1800)]) {
+      await show(tester, const AccountsScreen(venueId: _venueId), size: size);
+      expect(find.byType(ShortcutsButton), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '$size');
+    }
+    await press(LogicalKeyboardKey.digit2, character: '2');
+    expect(find.text('Goods paid for, on the way'), findsOneWidget);
+    await press(LogicalKeyboardKey.digit3, character: '3');
+    expect(find.text('Both sides agree'), findsOneWidget);
+    await press(LogicalKeyboardKey.digit1, character: '1');
+    expect(find.text('Gross profit'), findsOneWidget);
+    // From another statement: the journal opens, ready to type in.
+    await press(LogicalKeyboardKey.slash, character: '/');
+    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
+    await press(LogicalKeyboardKey.digit3, character: '3');
+    expect(find.text('Both sides agree'), findsNothing, reason: 'typing in the search');
+    await press(LogicalKeyboardKey.escape);
+    await press(LogicalKeyboardKey.keyN, character: 'n');
+    expect(find.byType(JournalEntryDialog), findsOneWidget);
+    await press(LogicalKeyboardKey.digit3, character: '3');
+    await press(LogicalKeyboardKey.escape);
+    expect(find.text('Both sides agree'), findsNothing, reason: 'the form was open over the page');
     expect(tester.takeException(), isNull);
   });
 

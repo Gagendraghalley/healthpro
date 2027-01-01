@@ -5,6 +5,7 @@ import 'app_dialog.dart';
 import 'dashboard_kit.dart';
 import 'motion.dart';
 import 'paging.dart';
+import 'serial_row.dart';
 
 /// What's behind a summary card, in a dialog: the card shows the figure, a
 /// tap opens all of it. These are its parts: the frame ([DetailsDialog]), a
@@ -403,7 +404,8 @@ class DetailLine extends StatelessWidget {
   }
 }
 
-/// Rows in one bordered box, a line between each.
+/// Rows in one bordered box, a line between each, and each with its serial
+/// number; figures that add up ([DetailLine], [DetailShare]) have none.
 class DetailRows extends StatefulWidget {
   final List<Widget> rows;
 
@@ -429,6 +431,7 @@ class _DetailRowsState extends State<DetailRows> {
     final radius = BorderRadius.circular(14);
     final all = widget.rows;
     final rows = all.skip(_page * _size).take(_size).toList();
+    final numbered = !all.any((r) => r is DetailLine || r is DetailShare);
     return Container(
       decoration: BoxDecoration(borderRadius: radius, border: Border.all(color: context.brand.glassBorder)),
       child: ClipRRect(
@@ -439,7 +442,7 @@ class _DetailRowsState extends State<DetailRows> {
             children: [
               for (var i = 0; i < rows.length; i++) ...[
                 if (i > 0) const Divider(height: 1),
-                rows[i],
+                if (numbered) SerialRow(serial: _page * _size + i + 1, child: rows[i]) else rows[i],
               ],
               if (all.length > _size) ...[
                 const Divider(height: 1),

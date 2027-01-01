@@ -739,34 +739,68 @@ class _Footer extends StatelessWidget {
   }
 }
 
-/// A key on the keyboard, drawn small: 'Esc', '⌘', 'K'.
+/// A key on the keyboard, drawn small: 'Esc', '⌘', 'K'. A real key's look: a
+/// raised face, light at the top, standing on a darker edge. The same on
+/// every surface, a coloured button too, so it always reads as a key.
 class Keycap extends StatelessWidget {
   final String label;
 
-  /// The key's face; the theme's soft grey when null.
-  final Color? fill;
-
-  const Keycap(this.label, {super.key, this.fill});
+  const Keycap(this.label, {super.key});
 
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
     return Container(
       constraints: const BoxConstraints(minWidth: 22),
-      height: 22,
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 7),
+      height: 23,
+      // The key's side, showing under its face.
+      padding: const EdgeInsets.fromLTRB(1, 1, 1, 3),
       decoration: BoxDecoration(
-        color: fill ?? brand.surfaceAlt,
+        color: brand.pick(const Color(0xFFA9B5AD), const Color(0xFF6B7A99)),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: brand.fieldBorder.withValues(alpha: 0.8)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: brand.isLight ? 0.14 : 0.35), blurRadius: 2, offset: const Offset(0, 1))],
       ),
-      child: Text(
-        label,
-        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, letterSpacing: 0.2, color: brand.muted, height: 1.1),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: brand.isLight ? const [Colors.white, Color(0xFFF1F4F1)] : const [Color(0xFF3B4866), Color(0xFF2A3550)],
+          ),
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                  fontFamily: brandFont,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0,
+                  color: brand.pick(const Color(0xFF26332B), Colors.white),
+                  height: 1.1),
+            ),
+          ),
+        ),
       ),
     );
   }
+}
+
+/// Keys pressed together, a key cap each: 'Ctrl Enter', 'F2'.
+class Keycaps extends StatelessWidget {
+  final String keys;
+
+  const Keycaps(this.keys, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final (i, key) in keys.split(' ').indexed) ...[if (i > 0) const SizedBox(width: 3), Keycap(key)],
+      ]);
 }
 
 /// Whether the keyboard's shortcut key is ⌘ (Apple) rather than Ctrl.
@@ -897,10 +931,7 @@ class _GlobalSearchBoxState extends State<GlobalSearchBox> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                for (final (i, key) in searchShortcutKeys.indexed) ...[
-                  if (i > 0) const SizedBox(width: 4),
-                  Keycap(key, fill: brand.pick(LightColors.card, brand.surfaceAlt)),
-                ],
+                Keycaps(searchShortcutKeys.join(' ')),
               ],
             ),
           ),

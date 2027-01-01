@@ -423,12 +423,7 @@ class _EmployeeDialogState extends ConsumerState<EmployeeDialog> {
       busy: _saving,
       // Someone on the team leaves it on the App access page, not here.
       footerStart: _editing && !(_old!.onTeam && _old.leftOn == null)
-          ? TextButton.icon(
-              onPressed: _saving ? null : _delete,
-              style: TextButton.styleFrom(foregroundColor: brand.danger),
-              icon: const Icon(Icons.delete_outline_rounded, size: 19),
-              label: const Text('Remove'),
-            )
+          ? RemoveButton(onPressed: _saving ? null : _delete)
           : null,
       content: Form(
         key: _form,
@@ -584,8 +579,8 @@ class _EmployeeDialogState extends ConsumerState<EmployeeDialog> {
         ]),
       ),
       actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(_editing ? 'Save' : 'Add')),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
+        SubmitButton(_editing ? 'Save' : 'Add', onPressed: _saving ? null : _save),
       ],
     );
   }
@@ -733,12 +728,11 @@ class _AttendanceState extends ConsumerState<_Attendance> {
               flush: true,
               // Marks on another page are kept until they are saved.
               child: PagedList(
-                items: working,
+                items: working.indexed.toList(),
                 builder: (context, page) => Column(children: [
-                  for (final (i, e) in page.indexed) ...[
+                  for (final (i, (n, e)) in page.indexed) ...[
                     if (i > 0) Divider(height: 1, thickness: 1, color: brand.glassBorder),
-                    _RegisterRow(
-                      key: ValueKey(e.id),
+                    SerialRow(key: ValueKey(e.id), serial: n + 1, child: _RegisterRow(
                       employee: e,
                       branch: widget.scope.manyBranches ? widget.scope.branchName(e.venueId) : null,
                       mark: markOf(e.id),
@@ -750,7 +744,7 @@ class _AttendanceState extends ConsumerState<_Attendance> {
                           _changes[e.id] = s;
                         }
                       }),
-                    ),
+                    )),
                   ],
                 ]),
               ),
@@ -771,11 +765,15 @@ class _AttendanceState extends ConsumerState<_Attendance> {
               ),
             if (_changes.isNotEmpty)
               TextButton(onPressed: _saving ? null : () => setState(_changes.clear), child: const Text('Undo changes')),
-            FilledButton.icon(
-              onPressed: _saving || _changes.isEmpty ? null : _save,
-              icon: const Icon(Icons.save_outlined, size: 18),
-              label: Text(_changes.isEmpty ? 'Saved' : 'Save ${_changes.length} ${_changes.length == 1 ? 'mark' : 'marks'}'),
-            ),
+            // Nothing to save: no key to show.
+            if (_changes.isEmpty)
+              FilledButton.icon(onPressed: null, icon: const Icon(Icons.save_outlined, size: 18), label: const Text('Saved'))
+            else
+              SubmitButton(
+                'Save ${_changes.length} ${_changes.length == 1 ? 'mark' : 'marks'}',
+                icon: const Icon(Icons.save_outlined, size: 18),
+                onPressed: _saving ? null : _save,
+              ),
           ]),
         ]);
       },
@@ -797,6 +795,7 @@ class _AttendanceState extends ConsumerState<_Attendance> {
         final month = AttendanceMonth(marks);
         const cell = 30.0;
         const nameWidth = 190.0;
+        const serialWidth = 66.0;
         Widget head(String text, {double width = cell, Color? color}) => SizedBox(
               width: width,
               child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color ?? brand.muted)),
@@ -838,21 +837,23 @@ class _AttendanceState extends ConsumerState<_Attendance> {
               note: working.length == 1 ? '1 employee' : '${working.length} employees',
               flush: true,
               child: PagedList(
-                items: working,
+                items: working.indexed.toList(),
                 builder: (context, page) => SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
                   child: PinnedHeader(
                     header: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+                      const SizedBox(width: serialWidth, child: SerialHeading()),
                       head('Name', width: nameWidth),
                       for (final d in days) head('${d.day}', color: d.weekday == DateTime.sunday ? brand.danger : null),
                       for (final s in AttendanceStatus.values) head(s.letter, width: 34, color: brand.readable(attendanceColor(context, s))),
                     ])),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      for (final e in page)
+                      for (final (n, e) in page)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 2),
                           child: Row(children: [
+                            SizedBox(width: serialWidth, child: SerialBadge(serial: n + 1)),
                             SizedBox(
                               width: nameWidth,
                               child: Text(e.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -914,7 +915,7 @@ class _RegisterRow extends StatelessWidget {
   final bool changed;
   final ValueChanged<AttendanceStatus?> onChanged;
 
-  const _RegisterRow({super.key, required this.employee, required this.mark, required this.changed, required this.onChanged, this.branch});
+  const _RegisterRow({required this.employee, required this.mark, required this.changed, required this.onChanged, this.branch});
 
   @override
   Widget build(BuildContext context) {

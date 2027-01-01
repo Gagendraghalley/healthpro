@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health_pro_core/health_pro_core.dart';
@@ -431,6 +432,100 @@ void main() {
       await tester.tap(find.text('Clear the search'));
       await tester.pumpAndSettle();
       expect(find.text('Dumbbells 10 kg'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("the asset register's shortcuts: find, add, change details, save", (tester) async {
+      Future<void> press(LogicalKeyboardKey key, {String? character, LogicalKeyboardKey? held}) async {
+        if (held != null) await tester.sendKeyDownEvent(held);
+        await tester.sendKeyEvent(key, character: character);
+        if (held != null) await tester.sendKeyUpEvent(held);
+        await tester.pumpAndSettle();
+      }
+
+      for (final size in [const Size(1440, 1000), const Size(1000, 800)]) {
+        await show(tester, const AssetsScreen(venueId: _venueId), size);
+        expect(find.byType(ShortcutsButton), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: '$size');
+      }
+      await press(LogicalKeyboardKey.slash, character: '?');
+      expect(find.text('Keyboard shortcuts'), findsOneWidget);
+      await press(LogicalKeyboardKey.keyN, character: 'n');
+      expect(find.byType(AssetFormDialog), findsNothing, reason: 'the list is open over the page');
+      await press(LogicalKeyboardKey.escape);
+
+      await press(LogicalKeyboardKey.slash, character: '/');
+      await press(LogicalKeyboardKey.keyN, character: 'n');
+      expect(find.byType(AssetFormDialog), findsNothing, reason: 'typing in the search');
+      await press(LogicalKeyboardKey.escape);
+      await press(LogicalKeyboardKey.keyN, character: 'n');
+      expect(find.byType(AssetFormDialog), findsOneWidget);
+      await press(LogicalKeyboardKey.enter, held: LogicalKeyboardKey.controlLeft);
+      expect(find.text('Give it a name (2 characters or more)'), findsOneWidget, reason: 'Save, which checks the form');
+      await press(LogicalKeyboardKey.escape);
+      expect(find.byType(AssetFormDialog), findsNothing);
+
+      await tester.tap(find.textContaining('Treadmill').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(AssetDialog), findsOneWidget);
+      await press(LogicalKeyboardKey.keyE, character: 'e');
+      expect(find.byType(AssetFormDialog), findsOneWidget);
+      await press(LogicalKeyboardKey.escape);
+      expect(find.byType(AssetFormDialog), findsNothing);
+      expect(find.byType(AssetDialog), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Every button of the window says its key: Remove asks first, Esc closes one window at a time.
+      for (final keys in ['Del', 'Esc', 'E', 'R']) {
+        expect(find.descendant(of: find.byType(AssetDialog), matching: find.byWidgetPredicate((w) => w is Keycaps && w.keys == keys)), findsOneWidget, reason: keys);
+      }
+      await press(LogicalKeyboardKey.keyR, character: 'r');
+      expect(find.byType(PopupMenuItem<AssetEventKind>), findsWidgets);
+      await press(LogicalKeyboardKey.escape);
+      expect(find.byType(PopupMenuItem<AssetEventKind>), findsNothing);
+      await press(LogicalKeyboardKey.delete);
+      expect(find.textContaining('leaves the register'), findsOneWidget);
+      await press(LogicalKeyboardKey.escape);
+      expect(find.textContaining('leaves the register'), findsNothing);
+      expect(find.byType(AssetDialog), findsOneWidget);
+      await press(LogicalKeyboardKey.escape);
+      expect(find.byType(AssetDialog), findsNothing);
+    });
+
+    testWidgets("the bank book's shortcuts: accounts, entries, change, save", (tester) async {
+      Future<void> press(LogicalKeyboardKey key, {String? character, LogicalKeyboardKey? held}) async {
+        if (held != null) await tester.sendKeyDownEvent(held);
+        await tester.sendKeyEvent(key, character: character);
+        if (held != null) await tester.sendKeyUpEvent(held);
+        await tester.pumpAndSettle();
+      }
+
+      await show(tester, const BankScreen(venueId: _venueId), const Size(1000, 800));
+      expect(find.byType(ShortcutsButton), findsOneWidget);
+      await press(LogicalKeyboardKey.keyN, character: 'n');
+      expect(find.text('New bank account'), findsOneWidget);
+      await press(LogicalKeyboardKey.escape);
+      expect(find.text('New bank account'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      for (final size in [const Size(1000, 800), const Size(1440, 1000)]) {
+        await show(tester, const BankBookScreen(venueId: _venueId, accountId: 'bob'), size);
+        expect(tester.takeException(), isNull, reason: '$size');
+      }
+      await press(LogicalKeyboardKey.slash, character: '/');
+      await press(LogicalKeyboardKey.keyN, character: 'n');
+      expect(find.text('New entry'), findsNothing, reason: 'typing in the search');
+      await press(LogicalKeyboardKey.escape);
+      await press(LogicalKeyboardKey.keyN, character: 'n');
+      expect(find.text('New entry'), findsOneWidget);
+      await press(LogicalKeyboardKey.enter, held: LogicalKeyboardKey.controlLeft);
+      expect(find.text('New entry'), findsOneWidget, reason: 'an empty form is not saved');
+      await press(LogicalKeyboardKey.escape);
+      await press(LogicalKeyboardKey.keyE, character: 'e');
+      expect(find.byType(BankAccountDialog), findsOneWidget);
+      await press(LogicalKeyboardKey.escape);
+      await press(LogicalKeyboardKey.slash, character: '?');
+      expect(find.text('Keyboard shortcuts'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

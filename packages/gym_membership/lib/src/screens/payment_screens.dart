@@ -614,11 +614,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: const Icon(Icons.check_rounded),
-              label: const Text('Save settings'),
-            ),
+            SubmitButton('Save settings', icon: const Icon(Icons.check_rounded), onPressed: _saving ? null : _save),
           ],
         ),
       ),
