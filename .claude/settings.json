@@ -203,7 +203,12 @@
       "Bash(python3 /private/tmp/claude-501/s/278384130285/scratchpad/e10.py)",
       "Bash(python3 /private/tmp/claude-501/s/278384130285/scratchpad/e14.py)",
       "Bash(python3 /private/tmp/claude-501/s/278384130285/scratchpad/audit.py)",
-      "Bash(python3 /private/tmp/claude-501/s/670401615951/scratchpad/e.py)"
+      "Bash(python3 /private/tmp/claude-501/s/670401615951/scratchpad/e.py)",
+      "Bash(xargs wc -l)",
+      "Bash(python3 \"/private/tmp/claude-501/s/807068991721/scratchpad/make.py\")",
+      "Bash(bash \"/private/tmp/claude-501/s/807068991721/scratchpad/probe.sh\" \"/private/tmp/claude-501/s/807068991721/scratchpad/probe.sql\")",
+      "Bash(sed 's#^db -f tests/database/purchases_test.sql.*#db -f tests/database/accounts_test.sql 2>\\\\&1 | grep -E \"FAIL|ERROR|PASSED\"#' \"/private/tmp/claude-501/s/807068991721/scratchpad/probe.sh\")",
+      "Bash(bash \"/private/tmp/claude-501/s/807068991721/scratchpad/acc.sh\" x)"
     ],
     "deny": [
       "Read(**/*.docx)",

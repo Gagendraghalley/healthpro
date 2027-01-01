@@ -150,6 +150,28 @@ select public.office_save_cash_entry(:'gym', null, jsonb_build_object('branch_id
 select t.eq(pg_temp.acc(:'gym', '1300'), 0::bigint, 'it came in');
 select pg_temp.agree(:'gym', 'asset sold');
 
+-- Assets sent back to the supplier are not sold (20270101000009): one with a rate, and part of a set without.
+select pg_temp.acc(:'gym', '4020') as other_before, pg_temp.acc(:'gym', '1500') as assets_before, pg_temp.acc(:'gym', '5130') as spent_before \gset
+select public.office_save_purchase_order(:'gym', null, jsonb_build_object('supplier_id', :'sup', 'category', 'equipment', 'ordered_on', :'today', 'lines',
+  '[{"name":"Rower","asset_category":"machine","quantity":1,"unit_price":6000,"depreciation_rate":"10"},{"name":"Pad","asset_category":"equipment","quantity":4,"unit_price":100}]'::jsonb)) as po2 \gset
+select pg_temp.line(:'gym', :'po2', 1) as r1, pg_temp.line(:'gym', :'po2', 2) as r2 \gset
+select public.office_confirm_purchase(:'po2', jsonb_build_object('confirmed_on', :'today', 'lines', jsonb_build_array(
+  jsonb_build_object('line_id', :'r1', 'quantity', 1, 'unit_price', 6000), jsonb_build_object('line_id', :'r2', 'quantity', 4, 'unit_price', 100))));
+select public.office_invoice_purchase(:'po2', jsonb_build_object('invoiced_on', :'today', 'invoice_no', 'B-2', 'method', 'bank'));
+select public.office_receive_purchase(:'po2', jsonb_build_object('on_day', :'today', 'person', 'Choki', 'lines', jsonb_build_array(
+  jsonb_build_object('line_id', :'r1', 'quantity', 1), jsonb_build_object('line_id', :'r2', 'quantity', 4))));
+select public.office_return_purchase(:'po2', jsonb_build_object('on_day', :'today', 'person', 'Choki', 'note', 'Faulty', 'lines', jsonb_build_array(
+  jsonb_build_object('line_id', :'r1', 'quantity', 1), jsonb_build_object('line_id', :'r2', 'quantity', 2)))) as pr2 \gset
+select public.office_credit_purchase_return(:'pr2', jsonb_build_object('credited_on', :'today', 'amount', 6200, 'refund_method', 'bank'));
+select t.eq(pg_temp.acc(:'gym', '4020') - :other_before || ' ' || pg_temp.acc(:'gym', '1300'), '0 0', 'sent back: no income, nothing more to come in');
+select t.eq(pg_temp.acc(:'gym', '1500') - :assets_before || ' ' || pg_temp.acc(:'gym', '5130') - :spent_before || ' ' || pg_temp.acc(:'gym', '2050'), '0 200 0', 'only the two pads kept cost anything');
+select pg_temp.agree(:'gym', 'assets sent back');
+-- One of those kept, sold later, is still income.
+select public.office_record_asset_event((select id from public.office_assets where purchase_line_id = :'r2' and status = 'in_use'),
+  jsonb_build_object('kind', 'disposed', 'happened_on', :'today', 'quantity', 1, 'amount', 50, 'note', 'Sold'));
+select t.eq(pg_temp.acc(:'gym', '4020') - :other_before || ' ' || pg_temp.acc(:'gym', '1300'), '-50 50', 'a kept one sold is income');
+select public.office_save_cash_entry(:'gym', null, jsonb_build_object('branch_id', :'gym', 'kind', 'asset_sale_in', 'amount', 50, 'on_day', :'today'));
+
 -- One without a rate was an expense; what it is sold for is income (20270101000005).
 select public.office_save_asset_rated(:'gym', null, jsonb_build_object('name', 'Table', 'category', 'machine', 'quantity', 1, 'unit_cost', 5000,
   'bought_on', :'today'::date - 20, 'record_expense', true, 'method', 'bank')) as tbl \gset

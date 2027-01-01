@@ -1561,7 +1561,8 @@ year; past days aren't locked (a late change shows in them).
 - Income counts the day it was sold (on credit: Owed by customers until paid), without GST (GST to pay). GST claimed on
   purchases comes off GST to pay and off the expenses (GST claimed back on purchases, 5970). Expenses & profit leaves GST out of the profit too (`gym_gst`: counter and fees), but its Payments in has it. Voided and refunded payments are left out.
 - An asset with a depreciation rate is on the balance sheet and wears off; one without is an expense, as in Expenses & profit,
-  and what it is sold for is Other income.
+  and what it is sold for is Other income. One sent back to its supplier isn't sold: only the supplier's refund counts
+  (migration 20270101000009).
 - Stock is on the balance sheet until sold or used (Cost of goods). Received before the invoice is owed; invoiced and not
   yet received is Goods paid for, on the way.
 - A bank's opening balance, starting cash, opening stock and assets with no expense are Capital. Money before a book's first day is too.
@@ -2086,8 +2087,9 @@ All in `supabase/migrations/`, applied in order.
 | 28 Dec | `expenses_every_money_out` |
 | 29 Dec | `income_book` |
 | 31 Dec | `split_payments`, `receivables`, `split_by_method`, `payables`, `discount_percent`, `credit_details`, `credit_by_account`, `problem_reports`, `asset_depreciation`, `purchases`, `stock`, `accounts`, `stock_pages`, `goods_stock_right`, `purchases_to_sell`, `part_payments`, `part_payment_due`, `excel_import`, `asset_import`, `app_access_name`, `app_access_permission`, `long_lists` |
+| 1 Jan 2027 | `items_track_stock`, `items_unit_and_reorder`, `items_and_stock`, `sales_categories`, `gst_reports`, `gst_memberships`, `gst_in_prices`, `raise_prices_by_gst`, `returned_assets_not_sold` |
 
-118 files. The next one takes the next timestamp after `20270101000004`.
+123 files. The next one takes the next timestamp after `20270101000009`.
 
 ---
 
