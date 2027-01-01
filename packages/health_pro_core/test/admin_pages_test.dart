@@ -23,7 +23,7 @@ final gym = Venue.fromJson({
 const permissions = [
   AppPermission(key: 'users.manage', scope: 'platform', name: 'Users', description: 'Make accounts, give roles', sortOrder: 10),
   AppPermission(key: 'masters.manage', scope: 'platform', name: 'Master data', description: 'Dzongkhags, gewogs and villages', sortOrder: 30),
-  AppPermission(key: 'venue.edit', scope: 'venue', name: 'Venue details', description: 'Change details and photos', sortOrder: 10),
+  AppPermission(key: 'venue.edit', scope: 'venue', name: 'Organisation details', description: 'Change details and photos', sortOrder: 10),
   AppPermission(key: 'venue.staff', scope: 'venue', name: 'App access', sortOrder: 20),
   AppPermission(key: 'gym.members', scope: 'venue', moduleKey: 'gym_membership', name: 'Members', sortOrder: 110),
   AppPermission(key: 'gym.check_in', scope: 'venue', moduleKey: 'gym_membership', name: 'Check-in', sortOrder: 130),
@@ -31,7 +31,7 @@ const permissions = [
 
 final roles = [
   const AppRole(id: 'r-admin', key: 'platform_admin', scope: 'platform', name: 'Administrator', isSystem: true,
-      description: 'Runs Health Pro day to day: users, roles, masters, venues and modules',
+      description: 'Runs Health Pro day to day: users, roles, master data, organisations and modules',
       permissions: {'users.manage', 'masters.manage'}),
   const AppRole(id: 'r-masters', key: 'masters_officer', scope: 'platform', name: 'Masters officer', permissions: {'masters.manage'}),
   const AppRole(id: 'r-owner', key: 'owner', scope: 'venue', name: 'Owner', isSystem: true, permissions: {}),
@@ -147,6 +147,22 @@ void main() {
     expect(find.byType(AppDialog), findsOneWidget);
   });
 
+  testWidgets('beside a long list of permissions the role stays in sight, and its switch still works', (tester) async {
+    await show(tester, const RoleEditorScreen(roleId: 'r-staff'), const Size(1280, 900), extra: [
+      permissionsProvider.overrideWith((ref) async => [
+            for (var i = 0; i < 30; i++) AppPermission(key: 'venue.p$i', scope: 'venue', name: 'Permission $i', sortOrder: i),
+          ]),
+    ]);
+    final before = tester.getTopLeft(find.text('Role details'));
+    await tester.drag(find.text('Permission 5'), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(find.text('Permission 5').hitTestable(), findsNothing);
+    expect(tester.getTopLeft(find.text('Role details')).dy, closeTo(before.dy, 1));
+    await tester.tap(find.widgetWithText(SwitchListTile, 'On'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nobody gets its permissions'), findsOneWidget);
+  });
+
   for (final size in [phone, laptop]) {
     final at = size == phone ? 'phone' : 'laptop';
 
@@ -193,6 +209,43 @@ void main() {
       expect(find.byType(TextFormField).first.hitTestable(), findsOneWidget, reason: 'the form shows above it');
       await show(tester, const RoleEditorScreen(roleId: 'r-owner'), size);
       expect(find.textContaining("can't be changed"), findsOneWidget);
+    });
+
+    testWidgets('a role\'s permissions: search, allow all, changes counted and discarded, on a $at', (tester) async {
+      await show(tester, const RoleEditorScreen(roleId: 'r-staff'), size);
+      FilledButton save() => tester.widget(find.widgetWithText(FilledButton, 'Save'));
+      bool allowed(String name) => tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, name)).value;
+      expect(save().onPressed, isNull, reason: 'nothing to save yet');
+      expect(find.text('2 of 4 permissions'), findsOneWidget);
+
+      await centre(tester, find.text('Allow all'));
+      await tester.tap(find.text('Allow all'));
+      await tester.pumpAndSettle();
+      expect(allowed('Organisation details') && allowed('App access'), isTrue);
+      expect(find.text('2 changes not saved'), findsOneWidget);
+      expect(find.text('Everything is allowed'), findsOneWidget);
+      expect(save().onPressed, isNotNull);
+
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(allowed('Organisation details'), isFalse);
+      expect(find.textContaining('not saved'), findsNothing);
+
+      await centre(tester, find.text('Not allowed'));
+      await tester.tap(find.text('Not allowed'));
+      await tester.pumpAndSettle();
+      expect(find.text('Check-in'), findsNothing);
+      await tester.tap(find.text('App access'));
+      await tester.pumpAndSettle();
+      expect(allowed('App access'), isTrue, reason: 'it stays in the list, to be switched back');
+
+      await tester.enterText(find.widgetWithText(TextField, 'Find a permission'), 'zzz');
+      await tester.pumpAndSettle();
+      await centre(tester, find.text('Show all'));
+      await tester.tap(find.text('Show all'));
+      await tester.pumpAndSettle();
+      expect(find.text('Check-in'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('master data fits a $at, every level', (tester) async {

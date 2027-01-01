@@ -107,4 +107,10 @@ select t.as_user('00000000-0000-0000-0000-0000000dd002');
 select public.gym_decline_join_request(:'kezang_req', 'Full this month');
 select t.eq((select status from public.gym_join_requests where id = :'kezang_req'), 'declined', '...and the desk answers it');
 
+-- People read "organisation" and "branch" on Roles & permissions, never "venue".
+select t.eq((select count(*) from public.permissions where concat_ws(' ', name, description) ~* '\mvenues?\M|\mthe gym\M'), 0::bigint,
+            'no permission says venue or the gym');
+select t.eq((select count(*) from public.roles where is_system and concat_ws(' ', name, description) ~* '\mvenues?\M'), 0::bigint,
+            'no role that comes with Health Pro says venue');
+
 do $$ begin raise notice 'ALL ROLES BY PERMISSION CHECKS PASSED'; end $$;

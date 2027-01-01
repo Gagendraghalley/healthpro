@@ -448,6 +448,9 @@ any branch counts for the whole organisation's office.
   "Use Health Pro's" goes back. An organisation can also have **its own** roles (`organisation_id` set).
 - The team manages roles under Admin → Roles and permissions ("Whose roles"). An organisation's people manage its
   roles from a venue's Roles & permissions page if they have `venue.roles` at **every** one of its venues.
+- A role's page (`role_editor_kit.dart`): its details and an Access summary (how many permissions, by area; an area goes
+  to its card) stay in sight beside the permissions. Each permission is a switch; Allow all / Clear all per area; search
+  and All / Allowed / Not allowed. The bottom bar counts what isn't saved, with Discard.
 - The database works out what a role allows (`has_venue_permission`, `role_permission_keys`); the app reads it
   through `my_venues()` and `organisation_roles()`, and checks with `access.can(...)`.
 - **Roles go by their rights, never their name.** Only the Owner is special. Nothing checks for Manager, Front desk or
