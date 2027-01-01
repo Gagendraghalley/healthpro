@@ -131,7 +131,7 @@ class _StockPageState extends ConsumerState<_StockPage> {
                     ),
                   ExportButton(
                       compact: MediaQuery.sizeOf(context).width < officeExportNamed, fileName: '${_scope.branchName(_branch)} supplies ${isoDay(BhutanTime.today())}', load: () async => _sheet(items)),
-                  ImportButton(compact: MediaQuery.sizeOf(context).width < 1000, onPressed: () => _import(stock)),
+                  ImportButton(compact: MediaQuery.sizeOf(context).width < 1100, onPressed: () => _import(stock)),
                   FilledButton.icon(
                     onPressed: _edit,
                     style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
@@ -463,8 +463,12 @@ class StockDialog extends ConsumerWidget {
               label: ShortcutLabel(k.label, TabKeys.keysAt(i)!.label),
             ),
           if (onChange != null && item.isGoods && scope.can(OfficePermission.assets))
-            OutlinedButton.icon(
-                onPressed: toSupplies, icon: const Icon(Icons.drive_file_move_outlined, size: 18), label: const Text('Move to supplies')),
+            ButtonShortcut(
+              'M',
+              label: 'Move to supplies',
+              child: OutlinedButton.icon(
+                  onPressed: toSupplies, icon: const Icon(Icons.drive_file_move_outlined, size: 18), label: ShortcutLabel('Move to supplies', 'M')),
+            ),
         ]),
         const DetailHeading('Stock movements'),
         moves.when(

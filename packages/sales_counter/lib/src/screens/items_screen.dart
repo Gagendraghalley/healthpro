@@ -22,14 +22,17 @@ class ItemsScreen extends StatelessWidget {
   /// Opens the form for a new item ('Add an item').
   final bool add;
 
-  const ItemsScreen({super.key, required this.venueId, this.add = false});
+  /// Opens on this category's items (from Categories).
+  final String? category;
+
+  const ItemsScreen({super.key, required this.venueId, this.add = false, this.category});
 
   @override
   Widget build(BuildContext context) => SalesStaffPage(
         venueId: venueId,
         title: 'Items & stock',
         allow: (a) => a.can(SalesPermission.manage) || SalesPermission.canStock(a),
-        builder: (context, access) => _Items(access: access, add: add),
+        builder: (context, access) => _Items(key: ValueKey(category), access: access, add: add, category: category),
       );
 }
 
@@ -78,8 +81,9 @@ final _addKey = ShortcutKeys.character('N');
 class _Items extends ConsumerStatefulWidget {
   final VenueAccess access;
   final bool add;
+  final String? category;
 
-  const _Items({required this.access, required this.add});
+  const _Items({super.key, required this.access, required this.add, this.category});
 
   @override
   ConsumerState<_Items> createState() => _ItemsState();
@@ -92,7 +96,7 @@ class _ItemsState extends ConsumerState<_Items> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   _Show _show = _Show.all;
-  String? _category;
+  late String? _category = widget.category;
 
   /// The stock as last read; null without the right to it.
   GoodsStockView? _stock;
@@ -145,7 +149,7 @@ class _ItemsState extends ConsumerState<_Items> {
           facts: (ref) {
             final item = ref.watch(salesItemsProvider(_id)).valueOrNull?.where((i) => i.id == line.item.id).firstOrNull ?? line.item;
             return [
-              (formatNu(item.price), (gst?.charged ?? false) ? 'Price before GST' : 'Price'),
+              (formatNu(item.price), !(gst?.charged ?? false) ? 'Price' : gst!.included ? 'Price with GST' : 'Price before GST'),
               if (_canPrice) (_Line(item, null).category, 'Category'),
               if (_canPrice) (item.isActive ? 'On sale' : 'Not on sale', 'Counter'),
             ];
@@ -166,9 +170,6 @@ class _ItemsState extends ConsumerState<_Items> {
     if (!_canPrice) return _open(line);
     await _edit(line.item.id, true);
   }
-
-  void _categories() =>
-      showAppDialog<void>(context: context, builder: (_) => CategoriesDialog(venueId: _id, venueName: widget.access.venue.name));
 
   Future<void> _stockIn(_Line line) async {
     await _book?.stockIn(context, ref, venueId: _id, stockId: line.stock!.id);
@@ -211,13 +212,14 @@ class _ItemsState extends ConsumerState<_Items> {
 
   List<_Line> _lines(List<SalesItem> items, GoodsStockView? view) {
     final stock = {for (final s in view?.items ?? const <GoodsStock>[]) s.itemId: s};
-    if (_canPrice || view == null) return [for (final list in itemsByCategory(items).values) for (final i in list) _Line(i, stock[i.id])];
+    int byName(_Line a, _Line b) => a.item.name.toLowerCase().compareTo(b.item.name.toLowerCase());
+    if (_canPrice || view == null) return [for (final i in items) _Line(i, stock[i.id])]..sort(byName);
     // The price list is Sales management's: the rest know it by its stock.
     SalesItem item(String id, String name, int price) => SalesItem(id: id, venueId: _id, name: name, price: price);
     return [
       for (final s in view.items) _Line(item(s.itemId, s.name, s.price), s),
       for (final p in view.untracked) _Line(item(p.id, p.name, p.price), null),
-    ]..sort((a, b) => a.item.name.toLowerCase().compareTo(b.item.name.toLowerCase()));
+    ]..sort(byName);
   }
 
   Widget _page(BuildContext context, List<SalesItem> items, GoodsStockView? view, SalesGst? gst) {
@@ -225,7 +227,8 @@ class _ItemsState extends ConsumerState<_Items> {
     final width = MediaQuery.sizeOf(context).width;
     final lines = _lines(items, view);
     final gstRate = (gst?.charged ?? false) ? gst!.rate : 0;
-    final categories = _canPrice ? {for (final l in lines) l.category}.toList() : const <String>[];
+    final included = gst?.included ?? false;
+    final categories = _canPrice ? itemsByCategory(items).keys.toList() : const <String>[];
     // A category whose last item was moved or removed is no longer picked.
     final category = categories.contains(_category) ? _category : null;
     bool has(_Show show, _Line l) => switch (show) {
@@ -244,22 +247,12 @@ class _ItemsState extends ConsumerState<_Items> {
       children: [
         PageActions(
           text: 'What ${widget.access.venue.name} sells, the prices and how many are left.'
-              '${gstRate > 0 ? ' The counter adds $gstRate% GST to these prices.' : ''}',
+              '${gstRate == 0 ? '' : included ? ' These prices have $gstRate% GST in them.' : ' The counter adds $gstRate% GST to these prices.'}',
           children: [
             ExportButton(
                 compact: width < 1200,
                 fileName: '${widget.access.venue.name} items and stock ${BhutanTime.formatIsoDate(BhutanTime.today())}',
-                load: () async => _sheet(lines, gstRate, withStock: view != null)),
-            // On a phone it starts the row of categories.
-            if (_canPrice && width >= 700 && width < 1000)
-              IconButton(tooltip: 'Categories', onPressed: _categories, icon: const Icon(Icons.category_outlined))
-            else if (_canPrice && width >= 1000)
-              OutlinedButton.icon(
-                onPressed: _categories,
-                style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                icon: const Icon(Icons.category_outlined, size: 18),
-                label: const Text('Categories'),
-              ),
+                load: () async => _sheet(lines, gstRate, included: included, withStock: view != null)),
             ImportButton(compact: width < 1000, onPressed: () => _import(items)),
             if (_canPrice)
               FilledButton.icon(
@@ -288,7 +281,24 @@ class _ItemsState extends ConsumerState<_Items> {
             hint: 'Find an item',
             focus: _searchFocus,
             shortcut: _findKey.label,
-            trailing: [if (ShortcutHint.shows(context)) const ShortcutsButton()],
+            searchWidth: categories.length > 1 ? 230 : null,
+            trailing: [
+              if (categories.length > 1)
+                SizedBox(
+                  width: 168,
+                  child: SearchableDropdown<String>(
+                    options: [const DropdownOption('', 'All categories'), for (final c in categories) DropdownOption(c, c)],
+                    value: category ?? '',
+                    onChanged: (c) => setState(() => _category = c == null || c.isEmpty ? null : c),
+                    decoration: const InputDecoration(
+                        isDense: true,
+                        contentPadding: EdgeInsets.fromLTRB(14, 12, 0, 12),
+                        suffixIconConstraints: BoxConstraints(minWidth: 34, minHeight: 40)),
+                    searchHint: 'Find a category',
+                  ),
+                ),
+              if (ShortcutHint.shows(context)) const ShortcutsButton(),
+            ],
             onSearch: () => setState(() {}),
             tabs: [
               for (final s in _Show.values)
@@ -296,26 +306,6 @@ class _ItemsState extends ConsumerState<_Items> {
                   PosCategoryTab(label: s.label, count: lines.where((l) => has(s, l)).length, selected: _show == s, onTap: () => setState(() => _show = s)),
             ],
           ),
-          if (categories.length > 1 || (_canPrice && width < 700)) ...[
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                if (_canPrice && width < 700)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ActionChip(
-                        tooltip: 'Categories', onPressed: _categories, avatar: const Icon(Icons.category_outlined, size: 18), label: const Text('Edit')),
-                  ),
-                for (final c in [null, ...categories])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                        label: Text(c ?? 'Every category'), selected: category == c, showCheckmark: false, onSelected: (_) => setState(() => _category = c)),
-                  ),
-              ]),
-            ),
-          ],
           const SizedBox(height: 14),
           if (shown.isEmpty && q.isNotEmpty)
             EmptyState(
@@ -336,7 +326,7 @@ class _ItemsState extends ConsumerState<_Items> {
                 })
           else
             _ItemsTable(
-                key: ValueKey('${_show.name}-$category-$q'), lines: shown, gstRate: gstRate, withStock: view != null, byCategory: _canPrice, onTap: _open, onTrack: _track, onStockIn: _stockIn),
+                key: ValueKey('${_show.name}-$category-$q'), lines: shown, gstRate: gstRate, gstIncluded: included, withStock: view != null, byCategory: categories.length > 1, onTap: _open, onTrack: _show == _Show.untracked ? _track : null, onStockIn: _stockIn),
         ],
       ],
     );
@@ -350,16 +340,16 @@ class _ItemsState extends ConsumerState<_Items> {
     );
   }
 
-  Spreadsheet _sheet(List<_Line> lines, int gstRate, {required bool withStock}) => Spreadsheet(
+  Spreadsheet _sheet(List<_Line> lines, int gstRate, {required bool included, required bool withStock}) => Spreadsheet(
         sheetName: 'Items',
         headings: [
-          'Item', if (_canPrice) 'Category', gstRate > 0 ? 'Selling price before GST' : 'Selling price', if (gstRate > 0 && _canPrice) 'With GST', if (_canPrice) 'On sale', 'On hand',
+          'Item', if (_canPrice) 'Category', gstRate == 0 ? 'Selling price' : 'Selling price ${included ? 'with' : 'before'} GST', if (gstRate > 0 && _canPrice) included ? 'Before GST' : 'With GST', if (_canPrice) 'On sale', 'On hand',
           if (withStock) ...['Unit', 'Reorder level', 'Unit cost (average)', 'Stock value', 'Units sold this month', 'Sales this month', 'Cost of goods this month', 'Gross profit this month'],
         ],
         rows: [
           for (final l in lines)
             [
-              l.item.name, if (_canPrice) l.category, l.item.price, if (gstRate > 0 && _canPrice) _withGst(l.item, gstRate), if (_canPrice) l.item.isActive ? 'Yes' : 'No', l.quantity,
+              l.item.name, if (_canPrice) l.category, l.item.price, if (gstRate > 0 && _canPrice) included ? l.item.price - _gstIn(l.item, gstRate) : _withGst(l.item, gstRate), if (_canPrice) l.item.isActive ? 'Yes' : 'No', l.quantity,
               if (withStock) ...[
                 l.counted?.unit, l.counted?.lowAt, l.counted?.cost, l.counted?.value, l.counted?.sold, l.counted?.takings, l.counted?.costSold, l.counted?.profit,
               ],
@@ -367,6 +357,12 @@ class _ItemsState extends ConsumerState<_Items> {
         ],
       );
 }
+
+/// ' (with GST)' or ' (before GST)'; nothing where none is charged.
+String _gstWord(SalesGst? gst) => !(gst?.charged ?? false) ? '' : gst!.included ? ' (with GST)' : ' (before GST)';
+
+/// The GST in its price, when prices have it in them.
+int _gstIn(SalesItem i, int rate) => i.gstExempt ? 0 : gstInside(i.price, rate);
 
 int _withGst(SalesItem i, int rate) => i.price + (i.gstExempt ? 0 : gstOn(subtotal: i.price, taxable: i.price, discount: 0, rate: rate));
 
@@ -453,74 +449,72 @@ class _StockFigures extends StatelessWidget {
 const _statusWidth = 126.0;
 const _handWidth = 104.0;
 const _priceWidth = 124.0;
-const _moneyWidth = 104.0;
-const _profitWidth = 120.0;
+const _categoryWidth = 140.0;
+const _moneyWidth = 112.0;
 const _actionWidth = 116.0;
 
-/// Room for what it cost and earned too; narrower, they are in its window.
-const _roomyFrom = 1100.0;
-
-/// The items as one table, each category a band; on a phone the columns fold.
+/// The items as one plain table, A to Z; on a phone the columns fold. What one
+/// cost and earned is in its window, the figures and Excel.
 class _ItemsTable extends StatelessWidget {
   final List<_Line> lines;
 
   /// 0 where no GST is charged.
   final int gstRate;
+  final bool gstIncluded;
 
-  /// What it cost and earned, for those with the right to stock.
+  /// What it is worth, for those with the right to stock.
   final bool withStock;
+
+  /// Says each one's category.
   final bool byCategory;
   final ValueChanged<_Line> onTap;
-  final ValueChanged<_Line> onTrack;
+
+  /// Starts counting one that isn't; null (but on Not tracked) leaves it to its form.
+  final ValueChanged<_Line>? onTrack;
   final ValueChanged<_Line> onStockIn;
 
   const _ItemsTable(
-      {super.key, required this.lines, required this.gstRate, required this.withStock, required this.byCategory, required this.onTap, required this.onTrack, required this.onStockIn});
+      {super.key, required this.lines, required this.gstRate, required this.gstIncluded, required this.withStock, required this.byCategory, required this.onTap, required this.onTrack, required this.onStockIn});
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) => _table(withStock && c.maxWidth >= _roomyFrom));
-
-  Widget _table(bool roomy) => PosTable<_Line>(
+  Widget build(BuildContext context) => PosTable<_Line>(
         noun: 'item',
         rows: lines,
-        band: (l) => byCategory ? l.category : 'Items',
-        bandTotal: (list) => withStock && list.any((l) => l.tracked) ? 'Stock value ${_balance(list.fold(0, (n, l) => n + (l.counted?.value ?? 0)))}' : '',
         columns: [
           PosColumn('Item', sortBy: (l) => l.item.name.toLowerCase()),
+          if (byCategory) PosColumn('Category', width: _categoryWidth, fullOnly: true, sortBy: (l) => l.category.toLowerCase()),
           PosColumn('Status', width: _statusWidth, sortBy: (l) => l.level.index),
           PosColumn('On hand', width: _handWidth, right: true, sortBy: (l) => l.quantity ?? 1 << 30),
           PosColumn('Selling price', width: _priceWidth, right: true, sortBy: (l) => l.item.price),
-          if (roomy) ...[
-            PosColumn('Unit cost', width: _moneyWidth, right: true, sortBy: (l) => l.counted?.cost ?? 0),
-            PosColumn('Gross profit', width: _profitWidth, right: true, sortBy: (l) => l.stock?.profit ?? 0),
-          ],
           if (withStock) PosColumn('Stock value', width: _moneyWidth, right: true, fullOnly: true, sortBy: (l) => l.counted?.value ?? 0),
           if (withStock) const PosColumn('', width: _actionWidth),
         ],
         row: (l, wide, full) => _ItemRow(
-            line: l, wide: wide, full: full, roomy: roomy, gstRate: gstRate, withStock: withStock, onTap: () => onTap(l), onAction: withStock ? () => l.tracked ? onStockIn(l) : onTrack(l) : null),
+            line: l, wide: wide, full: full, gstRate: gstRate, gstIncluded: gstIncluded, withStock: withStock, byCategory: byCategory, onTap: () => onTap(l),
+            onAction: !withStock ? null : l.tracked ? () => onStockIn(l) : onTrack == null ? null : () => onTrack!(l)),
       );
 }
 
 /// An item: its initials (as at the counter), its name, how it stands, how
-/// many are left, its price (and with the GST the counter adds), and what the
-/// stock cost and earned.
+/// many are left, its price (and with the GST the counter adds, or the GST in it), and what the
+/// stock is worth.
 class _ItemRow extends StatelessWidget {
   final _Line line;
   final bool wide;
 
-  /// Room for what it is worth ([full]), and what it cost and earned ([roomy]).
+  /// Room for its category and what it is worth.
   final bool full;
-  final bool roomy;
   final int gstRate;
+  final bool gstIncluded;
   final bool withStock;
+  final bool byCategory;
   final VoidCallback onTap;
 
-  /// More came in, or starts counting one that isn't; null without the right to stock.
+  /// More came in, or starts counting one that isn't; null for no button.
   final VoidCallback? onAction;
 
   const _ItemRow(
-      {required this.line, required this.wide, required this.full, required this.roomy, required this.gstRate, required this.withStock, required this.onTap, this.onAction});
+      {required this.line, required this.wide, required this.full, required this.gstRate, required this.gstIncluded, required this.withStock, required this.byCategory, required this.onTap, this.onAction});
 
   @override
   Widget build(BuildContext context) {
@@ -532,10 +526,17 @@ class _ItemRow extends StatelessWidget {
     const figures = [FontFeature.tabularFigures()];
     final small = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: brand.muted, fontFeatures: figures);
     final strong = TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: on ? ink.heading : brand.muted, fontFeatures: figures);
-    final plain = strong.copyWith(fontWeight: FontWeight.w500, color: on ? ink.body : brand.muted);
     final mark = Opacity(opacity: on ? 1 : 0.55, child: PosMonogram(name: item.name));
-    final name = Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: strong);
-    final tax = gstRate == 0 ? null : item.gstExempt ? 'No GST' : '${formatNu(_withGst(item, gstRate))} with GST';
+    final title = Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: strong);
+    // Under its name where its column has no room.
+    final name = !byCategory || (wide && full)
+        ? title
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            title,
+            const SizedBox(height: 2),
+            Text(line.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: small.copyWith(fontSize: 11.5)),
+          ]);
+    final tax = gstRate == 0 ? null : item.gstExempt ? 'No GST' : gstIncluded ? 'Incl. ${formatNu(_gstIn(item, gstRate))} GST' : '${formatNu(_withGst(item, gstRate))} with GST';
     final open = Icon(Icons.chevron_right_rounded, size: 20, color: brand.muted);
     // A quiet dot for the usual, so what to reorder stands out.
     final status = switch (line.level) {
@@ -574,15 +575,6 @@ class _ItemRow extends StatelessWidget {
                     minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 6), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                 child: const Text('Start tracking', maxLines: 1, style: compact),
               );
-    final month = line.stock;
-    final sold = month != null && (month.sold != 0 || month.takings != 0);
-    final profit = Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-      Text(sold || stock != null ? _balance(month!.profit) : '–', maxLines: 1, overflow: TextOverflow.ellipsis, style: sold || stock != null ? plain : none),
-      if (sold || stock != null) ...[
-        const SizedBox(height: 2),
-        Text('${sold ? month.sold : 'None'} sold this month', maxLines: 1, overflow: TextOverflow.ellipsis, style: small.copyWith(fontSize: 11.5)),
-      ],
-    ]);
     return InkWell(
       onTap: onTap,
       hoverColor: brand.accent.withValues(alpha: brand.isLight ? 0.04 : 0.08),
@@ -598,13 +590,17 @@ class _ItemRow extends StatelessWidget {
                     child: name,
                   ),
                 ),
+                if (byCategory && full)
+                  SizedBox(
+                    width: _categoryWidth,
+                    child: Padding(
+                        padding: const EdgeInsets.only(right: 12), child: Text(line.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: small.copyWith(fontSize: 13))),
+                  ),
                 SizedBox(width: _statusWidth, child: Align(alignment: Alignment.centerLeft, child: status)),
                 SizedBox(width: _handWidth, child: onHand),
                 SizedBox(width: _priceWidth, child: price),
-                if (roomy) cell(stock == null ? '–' : formatNu(stock.cost), stock == null ? none : plain, _moneyWidth),
-                if (roomy) SizedBox(width: _profitWidth, child: profit),
                 if (withStock && full) cell(stock == null ? '–' : _balance(stock.value), stock == null ? none : strong, _moneyWidth),
-                if (action != null) SizedBox(width: _actionWidth, child: Align(alignment: Alignment.centerRight, child: action)),
+                if (withStock) SizedBox(width: _actionWidth, child: Align(alignment: Alignment.centerRight, child: action)),
                 SizedBox(width: PosTable.openWidth, child: Align(alignment: Alignment.centerRight, child: open)),
               ]),
             )
@@ -734,7 +730,7 @@ class _ItemDialogState extends ConsumerState<_ItemDialog> {
       leading: PosMonogram(name: _name.text, size: 44, lit: true),
       title: _editing ? widget.item!.name : 'New item',
       subtitle: _editing
-          ? 'Its name, price (before GST), whether the counter sells it${widget.canStock ? ', and its stock' : ''}.'
+          ? 'Its name, price${_gstWord(ref.watch(salesGstProvider(widget.venueId)).valueOrNull)}, whether the counter sells it${widget.canStock ? ', and its stock' : ''}.'
           : 'A product or a service the counter sells.',
       width: 500,
       busy: _saving,

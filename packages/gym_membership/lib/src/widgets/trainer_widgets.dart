@@ -144,12 +144,16 @@ class MemberTrainerPicker extends ConsumerWidget {
   /// Under a check-in: a slim line.
   final bool compact;
 
+  /// The key that opens the choice: on their page, never at Check-in, where a scanner types.
+  final String? shortcut;
+
   const MemberTrainerPicker({
     super.key,
     required this.venueId,
     required this.gymMemberId,
     this.canChange = false,
     this.compact = false,
+    this.shortcut,
   });
 
   Future<void> _set(BuildContext context, WidgetRef ref, String? trainerId, String label) async {
@@ -183,11 +187,16 @@ class MemberTrainerPicker extends ConsumerWidget {
             child: const Text('No trainer'),
           ),
       ],
-      builder: (context, controller, _) => TextButton.icon(
-        onPressed: () => controller.isOpen ? controller.close() : controller.open(),
-        icon: Icon(now == null ? Icons.person_add_alt_1_rounded : Icons.swap_horiz_rounded, size: 18),
-        label: Text(now == null ? 'Assign a trainer' : 'Change'),
-      ),
+      builder: (context, controller, _) {
+        final label = now == null ? 'Assign a trainer' : 'Change';
+        final key = shortcut;
+        final button = TextButton.icon(
+          onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+          icon: Icon(now == null ? Icons.person_add_alt_1_rounded : Icons.swap_horiz_rounded, size: 18),
+          label: key == null ? Text(label) : ShortcutLabel(label, key),
+        );
+        return key == null ? button : ButtonShortcut(key, label: now == null ? label : 'Change their trainer', child: button);
+      },
     );
     final line = Row(
       children: [

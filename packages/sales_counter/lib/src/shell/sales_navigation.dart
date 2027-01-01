@@ -82,9 +82,18 @@ ServiceNav? salesNavigation(WidgetRef ref, String location,
           NavDestination(
               label: 'Sales reports', icon: Icons.insights_rounded, art: Art3D.chartIncreasing, route: SalesRoutes.overviewFor(id), exact: true),
       ]),
-      if (manage || stock)
-        NavDestination(label: 'Items & stock', icon: Icons.inventory_2_outlined, art: Art3D.package, route: SalesRoutes.itemsFor(id)),
-      if (manage) NavDestination(label: 'GST settings', icon: Icons.percent_rounded, art: Art3D.gear, route: SalesRoutes.settingsFor(id)),
+      ...NavDestination.tabbed(label: 'Inventory', icon: Icons.inventory_2_outlined, art: Art3D.package, tabs: [
+        if (manage || stock)
+          NavDestination(label: 'Items & stock', icon: Icons.inventory_2_outlined, art: Art3D.package, route: SalesRoutes.itemsFor(id)),
+        if (manage)
+          NavDestination(label: 'Categories', icon: Icons.category_outlined, art: Art3D.cardFileBox, route: SalesRoutes.categoriesFor(id)),
+      ]),
+      ...NavDestination.tabbed(label: 'GST', icon: Icons.percent_rounded, art: Art3D.classicalBuilding, tabs: [
+        if (manage) ...[
+          NavDestination(label: 'GST report', icon: Icons.summarize_outlined, art: Art3D.classicalBuilding, route: SalesRoutes.gstFor(id)),
+          NavDestination(label: 'GST settings', icon: Icons.percent_rounded, art: Art3D.gear, route: SalesRoutes.settingsFor(id)),
+        ],
+      ]),
     ]),
   ];
   return ServiceNav(

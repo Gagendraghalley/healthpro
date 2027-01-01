@@ -44,11 +44,15 @@ class AskScreen extends ConsumerWidget {
                   text: '${access.venue.name} · your service\'s records',
                   bottom: 12,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: chat.busy ? null : ref.read(askChatProvider(venueId).notifier).startAgain,
-                      style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                      icon: const Icon(Icons.restart_alt_rounded, size: 20),
-                      label: const Text('Start again'),
+                    ButtonShortcut(
+                      'N',
+                      label: 'Start again',
+                      child: OutlinedButton.icon(
+                        onPressed: chat.busy ? null : ref.read(askChatProvider(venueId).notifier).startAgain,
+                        style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                        icon: const Icon(Icons.restart_alt_rounded, size: 20),
+                        label: ShortcutLabel('Start again', 'N'),
+                      ),
                     ),
                   ],
                 ),

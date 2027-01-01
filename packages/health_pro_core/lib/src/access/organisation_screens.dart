@@ -53,10 +53,14 @@ class _AdminOrganisationsScreenState extends ConsumerState<AdminOrganisationsScr
       permission: PlatformPermission.organisations,
       builder: (context, access) => AppPage(
         title: 'Master data',
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => _new(access.can(PlatformPermission.revenueRecord)),
-          icon: const Icon(Icons.add_business_outlined),
-          label: const Text('New organisation'),
+        floatingActionButton: ButtonShortcut(
+          'N',
+          label: 'New organisation',
+          child: FloatingActionButton.extended(
+            onPressed: () => _new(access.can(PlatformPermission.revenueRecord)),
+            icon: const Icon(Icons.add_business_outlined),
+            label: ShortcutLabel('New organisation', 'N'),
+          ),
         ),
         body: AsyncValueView<List<Organisation>>(
           value: ref.watch(organisationsProvider),
@@ -78,10 +82,16 @@ class _AdminOrganisationsScreenState extends ConsumerState<AdminOrganisationsScr
                     'permissions are the same at all of them.',
                   ),
                   const SizedBox(height: 12),
-                  TextField(
-                    decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search_rounded), hintText: 'Find an organisation'),
-                    onChanged: (v) => setState(() => _search = v.trim()),
+                  FindShortcut(
+                    builder: (context, focus) => TextField(
+                      focusNode: focus,
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        hintText: 'Find an organisation',
+                        suffixIcon: _search.isEmpty ? FindShortcut.hint(context) : null,
+                      ),
+                      onChanged: (v) => setState(() => _search = v.trim()),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   if (shown.isEmpty)
@@ -253,19 +263,26 @@ class AdminOrganisationScreen extends ConsumerWidget {
                 children: [
                   PageActions(
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: () => _edit(context, ref, org),
-                        style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                        icon: const Icon(Icons.edit_outlined, size: 20),
-                        label: const Text('Edit'),
+                      ButtonShortcut(
+                        'E',
+                        label: 'Edit',
+                        child: OutlinedButton.icon(
+                          onPressed: () => _edit(context, ref, org),
+                          style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                          icon: const Icon(Icons.edit_outlined, size: 20),
+                          label: ShortcutLabel('Edit', 'E'),
+                        ),
                       ),
                       if (org.venueCount == 0)
-                        OutlinedButton.icon(
-                          onPressed: () => _delete(context, ref, org),
-                          style: OutlinedButton.styleFrom(
-                              minimumSize: PageActions.buttonSize, foregroundColor: context.brand.danger),
-                          icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                          label: const Text('Delete organisation'),
+                        ButtonShortcut.remove(
+                          label: 'Delete organisation',
+                          child: OutlinedButton.icon(
+                            onPressed: () => _delete(context, ref, org),
+                            style: OutlinedButton.styleFrom(
+                                minimumSize: PageActions.buttonSize, foregroundColor: context.brand.danger),
+                            icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                            label: ShortcutLabel('Delete organisation', WindowKeys.remove.label),
+                          ),
                         ),
                     ],
                   ),
@@ -293,10 +310,14 @@ class AdminOrganisationScreen extends ConsumerWidget {
                   ),
                   SectionTitle(
                     'Branches',
-                    trailing: TextButton.icon(
-                      onPressed: () => _bringIn(context, ref, org),
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text('Add a branch'),
+                    trailing: ButtonShortcut(
+                      'N',
+                      label: 'Add a branch',
+                      child: TextButton.icon(
+                        onPressed: () => _bringIn(context, ref, org),
+                        icon: const Icon(Icons.add_rounded),
+                        label: ShortcutLabel('Add a branch', 'N'),
+                      ),
                     ),
                   ),
                   AsyncValueView<List<Venue>>(
@@ -568,18 +589,26 @@ class _PlanCard extends ConsumerWidget {
               const SizedBox(height: 12),
               Wrap(spacing: 10, runSpacing: 10, children: [
                 if (canEdit)
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final saved = await showAppDialog<bool>(context: context, builder: (_) => SetOrganisationPlanDialog(organisation: org));
-                      if (saved == true) ref.invalidate(organisationBillingProvider);
-                    },
-                    icon: const Icon(Icons.workspace_premium_outlined, size: 18),
-                    label: Text(org.hasPlan ? 'Change plan' : 'Set plan'),
+                  ButtonShortcut(
+                    'L',
+                    label: org.hasPlan ? 'Change plan' : 'Set plan',
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final saved = await showAppDialog<bool>(context: context, builder: (_) => SetOrganisationPlanDialog(organisation: org));
+                        if (saved == true) ref.invalidate(organisationBillingProvider);
+                      },
+                      icon: const Icon(Icons.workspace_premium_outlined, size: 18),
+                      label: ShortcutLabel(org.hasPlan ? 'Change plan' : 'Set plan', 'L'),
+                    ),
                   ),
-                TextButton.icon(
-                  onPressed: () => context.push(CoreRoutes.adminBilling),
-                  icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                  label: Text(org.openInvoices == 0 ? 'Plans & invoices' : '${org.openInvoices} open ${org.openInvoices == 1 ? 'invoice' : 'invoices'}'),
+                ButtonShortcut(
+                  'I',
+                  label: org.openInvoices == 0 ? 'Plans & invoices' : '${org.openInvoices} open ${org.openInvoices == 1 ? 'invoice' : 'invoices'}',
+                  child: TextButton.icon(
+                    onPressed: () => context.push(CoreRoutes.adminBilling),
+                    icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                    label: ShortcutLabel(org.openInvoices == 0 ? 'Plans & invoices' : '${org.openInvoices} open ${org.openInvoices == 1 ? 'invoice' : 'invoices'}', 'I'),
+                  ),
                 ),
               ]),
             ],

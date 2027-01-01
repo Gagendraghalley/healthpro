@@ -6,6 +6,7 @@ import 'package:health_pro_core/health_pro_core.dart';
 import '../data/gym_models.dart';
 import '../data/gym_repository.dart';
 import '../data/registered_member.dart';
+import 'gym_widgets.dart';
 
 /// '20 Nov to 3 Dec 2026 (14 days)'.
 String pauseSpan(GymPause p) => '${formatDate(p.startDate)} to ${formatDate(p.endDate)} (${_days(p.days)})';
@@ -87,9 +88,13 @@ class MemberPauses extends ConsumerWidget {
                   ),
                 ),
                 if (canChange)
-                  TextButton(
-                    onPressed: () => resume(open),
-                    child: Text(open.isUpcomingOn(today) ? 'Take back' : 'Resume'),
+                  PageShortcuts(
+                    group: PageShortcuts.ownPage,
+                    shortcuts: [PageShortcut(gymPauseKey, open.isUpcomingOn(today) ? 'Take back the pause' : 'Resume', () => resume(open))],
+                    child: TextButton(
+                      onPressed: () => resume(open),
+                      child: ShortcutLabel(open.isUpcomingOn(today) ? 'Take back' : 'Resume', gymPauseKey.label),
+                    ),
                   ),
               ],
             ),

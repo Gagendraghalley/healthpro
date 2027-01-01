@@ -313,11 +313,15 @@ class _ProblemReportsScreenState extends ConsumerState<ProblemReportsScreen> {
                             ? 'What people report by scanning the code on your wall.'
                             : (fresh == 0 ? 'No new reports' : '$fresh new ${fresh == 1 ? 'report' : 'reports'}'),
                         children: [
-                          FilledButton.icon(
-                            onPressed: qr,
-                            style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                            icon: const Icon(Icons.qr_code_2_rounded, size: 20),
-                            label: const Text('QR code to print'),
+                          ButtonShortcut(
+                            'Q',
+                            label: 'QR code to print',
+                            child: FilledButton.icon(
+                              onPressed: qr,
+                              style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                              icon: const Icon(Icons.qr_code_2_rounded, size: 20),
+                              label: ShortcutLabel('QR code to print', 'Q'),
+                            ),
                           ),
                         ],
                       ),
@@ -482,8 +486,12 @@ class _ProblemDialogState extends ConsumerState<_ProblemDialog> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                OutlinedButton.icon(
-                    onPressed: () => callPhone(context, phone), icon: const Icon(Icons.call_outlined, size: 18), label: const Text('Call')),
+                ButtonShortcut(
+                  'C',
+                  label: 'Call',
+                  child: OutlinedButton.icon(
+                      onPressed: () => callPhone(context, phone), icon: const Icon(Icons.call_outlined, size: 18), label: ShortcutLabel('Call', 'C')),
+                ),
                 WithShortcut(
                   keys: WindowKeys.whatsApp,
                   label: 'WhatsApp',

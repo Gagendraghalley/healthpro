@@ -186,10 +186,14 @@ class _ProfileHero extends StatelessWidget {
             ],
           ],
         );
-        final edit = FilledButton.icon(
-          onPressed: () => context.push(CoreRoutes.editProfile),
-          icon: const Icon(Icons.edit_outlined, size: 18),
-          label: const Text('Edit profile'),
+        final edit = ButtonShortcut(
+          'E',
+          label: 'Edit profile',
+          child: FilledButton.icon(
+            onPressed: () => context.push(CoreRoutes.editProfile),
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: ShortcutLabel('Edit profile', 'E'),
+          ),
         );
         return Container(
           clipBehavior: Clip.antiAlias,

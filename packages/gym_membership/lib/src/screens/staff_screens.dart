@@ -151,11 +151,15 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                     PageActions(
                       text: 'What the front desk sells, and how each is doing.',
                       children: [
-                        FilledButton.icon(
-                          onPressed: () => _edit(null),
-                          style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                          icon: const Icon(Icons.add_rounded, size: 20),
-                          label: const Text('Add package'),
+                        PageShortcuts(
+                          group: PageShortcuts.ownPage,
+                          shortcuts: [PageShortcut(gymAddKey, 'Add package', () => _edit(null))],
+                          child: FilledButton.icon(
+                            onPressed: () => _edit(null),
+                            style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                            icon: const Icon(Icons.add_rounded, size: 20),
+                            label: ShortcutLabel('Add package', gymAddKey.label),
+                          ),
                         ),
                       ],
                     ),

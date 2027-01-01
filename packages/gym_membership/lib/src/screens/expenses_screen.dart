@@ -102,13 +102,18 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               data: (expenses) => AsyncValueView<List<Payment>>(
                 value: ref.watch(venuePaymentsProvider(query)),
                 onRetry: () => ref.invalidate(venuePaymentsProvider(query)),
-                data: (payments) => !counterOn
-                    ? _content(context, access, expenses, payments, today, wide)
-                    : AsyncValueView<List<Payment>>(
-                        value: ref.watch(venuePaymentsProvider(counterQuery)),
-                        onRetry: () => ref.invalidate(venuePaymentsProvider(counterQuery)),
-                        data: (sales) => _content(context, access, expenses, [...payments, ...sales], today, wide),
-                      ),
+                // Membership fees can have GST in them too, counter or not.
+                data: (payments) => AsyncValueView<List<GstMonth>>(
+                  value: ref.watch(gymGstProvider(id)),
+                  onRetry: () => ref.invalidate(gymGstProvider(id)),
+                  data: (gst) => !counterOn
+                      ? _content(context, access, expenses, payments, gst, today, wide)
+                      : AsyncValueView<List<Payment>>(
+                          value: ref.watch(venuePaymentsProvider(counterQuery)),
+                          onRetry: () => ref.invalidate(venuePaymentsProvider(counterQuery)),
+                          data: (sales) => _content(context, access, expenses, [...payments, ...sales], gst, today, wide),
+                        ),
+                ),
               ),
             ),
           ),
@@ -118,9 +123,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   }
 
   Widget _content(
-      BuildContext context, VenueAccess access, List<GymExpense> expenses, List<Payment> payments, DateTime today, bool wide) {
+      BuildContext context, VenueAccess access, List<GymExpense> expenses, List<Payment> payments, List<GstMonth> gst, DateTime today, bool wide) {
     final brand = context.brand;
-    final months = moneyByMonth(payments, expenses, today);
+    final months = moneyByMonth(payments, expenses, today, gst: gst);
+    final tax = gst.where((g) => g.month == _month).firstOrNull;
     final month = months.firstWhere((m) => m.month == _month, orElse: () => months.last);
     final first = months.first.month;
     final thisMonth = DateTime(today.year, today.month);
@@ -160,6 +166,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(gymExpensesProvider(widget.venueId));
+        ref.invalidate(gymGstProvider(widget.venueId));
         ref.invalidate(venuePaymentsProvider(_paymentsQuery(today)));
         ref.invalidate(venuePaymentsProvider(_paymentsQuery(today, counterModuleKey)));
       },
@@ -175,11 +182,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 fileName: '${access.venue.name} expenses ${isoDateOf(today)}',
                 load: () async => expensesSheet(expenses),
               ),
-              FilledButton.icon(
-                onPressed: _edit,
-                style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: const Text('Add expense'),
+              PageShortcuts(
+                group: PageShortcuts.ownPage,
+                shortcuts: [PageShortcut(gymAddKey, 'Add expense', _edit)],
+                child: FilledButton.icon(
+                  onPressed: _edit,
+                  style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                  icon: const Icon(Icons.add_rounded, size: 20),
+                  label: ShortcutLabel('Add expense', gymAddKey.label),
+                ),
               ),
             ],
           ),
@@ -189,10 +200,14 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
             runSpacing: 4,
             children: [
               picker,
-              TextButton.icon(
-                onPressed: () => details(const _HowItIsCounted()),
-                icon: const Icon(Icons.help_outline_rounded, size: 18),
-                label: const Text('How it is counted'),
+              ButtonShortcut(
+                'H',
+                label: 'How it is counted',
+                child: TextButton.icon(
+                  onPressed: () => details(const _HowItIsCounted()),
+                  icon: const Icon(Icons.help_outline_rounded, size: 18),
+                  label: ShortcutLabel('How it is counted', 'H'),
+                ),
               ),
             ],
           ),
@@ -207,7 +222,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 count: month.income,
                 format: (v) => formatNu(v.round()),
                 label: 'Payments in',
-                note: formatMonth(_month),
+                note: tax == null || tax.charged == 0 ? formatMonth(_month) : 'Incl. ${formatNu(tax.charged)} GST',
                 onTap: () => details(_PaymentsDetails(month: month, payments: paymentsIn(payments, _month))),
               ),
               PosStat(
@@ -224,16 +239,18 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 icon: month.profit < 0 ? Icons.trending_down_rounded : Icons.trending_up_rounded,
                 value: month.profit < 0 ? '- ${formatNu(-month.profit)}' : formatNu(month.profit),
                 label: month.profit < 0 ? 'Loss' : 'Profit',
-                note: month.income == 0 ? 'No payments in ${formatMonth(_month)}' : month.profit < 0 ? 'More spent than came in' : '${(month.profit * 100 / month.income).round()}% of payments kept',
+                note: month.income == 0 ? 'No payments in ${formatMonth(_month)}' : month.profit < 0 ? 'More spent than came in' : '${(month.profit * 100 / month.income).round()}% of payments kept${month.gst > 0 ? ', GST left out' : ''}',
                 onTap: () => details(_ProfitDetails(
                   month: month,
                   months: months,
                   payments: paymentsIn(payments, _month),
                   spent: spent,
+                  tax: tax,
                 )),
               ),
             ],
           ),
+          if (month.gst != 0) ...[const SizedBox(height: 14), _Explain(_gstText(tax!), icon: Icons.percent_rounded)],
           if (noMoney.isNotEmpty) ...[
             const SizedBox(height: 14),
             _Explain(_noMoneyText(noMoney)),
@@ -315,8 +332,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                         month: months.last.month,
                         income: months.fold(0, (sum, m) => sum + m.income),
                         expenses: months.fold(0, (sum, m) => sum + m.expenses),
+                        gst: months.fold(0, (sum, m) => sum + m.gst),
                       ),
                     ),
+                    if (months.any((m) => m.gst != 0))
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                        child: Text('Payments in have GST in them; the profit leaves it out (${_signedNu(months.fold(0, (sum, m) => sum + m.gst))} in all).',
+                            style: TextStyle(color: brand.muted, fontSize: 12.5, height: 1.35)),
+                      ),
                   ],
                 ),
               ),
@@ -334,6 +358,12 @@ List<(String, String?, List<GymExpense>)> _groupsOf(List<GymExpense> list) => [
       for (final kind in ExpenseKind.values) (kind.label, null, [for (final e in list) if (!e.spread && e.category.kind == kind) e]),
       ('Assets and stock bought', 'Paid for, but not counted in this month\'s expenses: assets count a little each month as depreciation, stock when it is sold or used.', [for (final e in list) if (e.spread) e]),
     ].where((g) => g.$3.isNotEmpty).toList();
+
+/// Why the month's profit isn't simply payments in less expenses.
+String _gstText(GstMonth g) => [
+      if (g.charged > 0) '${formatNu(g.charged)} of the payments in is GST. It is owed to the tax office, so it is not in the profit.',
+      if (g.claimed > 0) '${formatNu(g.claimed)} of GST claimed back on purchases is put back.',
+    ].join(' ');
 
 /// Why some of the month's expenses, [lines], took no money out.
 String _noMoneyText(List<GymExpense> lines) {
@@ -755,12 +785,19 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
       ),
       actions: [
         if (_editing) _voucher(widget.expense!),
-        if (widget.expense?.isOwed ?? false) TextButton(onPressed: _saving ? null : _settle, child: const Text('Mark as paid')),
+        if (widget.expense?.isOwed ?? false) ButtonShortcut(
+          'Y',
+          label: 'Mark as paid',
+          child: TextButton(onPressed: _saving ? null : _settle, child: ShortcutLabel('Mark as paid', 'Y')),
+        ),
         if (_editing)
-          TextButton(
-            onPressed: _saving ? null : _delete,
-            style: TextButton.styleFrom(foregroundColor: brand.danger),
-            child: const Text('Delete'),
+          ButtonShortcut.remove(
+            label: 'Delete',
+            child: TextButton(
+              onPressed: _saving ? null : _delete,
+              style: TextButton.styleFrom(foregroundColor: brand.danger),
+              child: ShortcutLabel('Delete', WindowKeys.remove.label),
+            ),
           ),
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
         SubmitButton(_editing ? 'Save' : 'Add', onPressed: _saving ? null : _save),

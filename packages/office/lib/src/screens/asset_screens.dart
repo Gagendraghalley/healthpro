@@ -1146,6 +1146,7 @@ class _ReportsState extends ConsumerState<_Reports> {
                 if (q.isEmpty || '${nameOf(e)} ${e.doneBy ?? ''} ${e.note ?? ''} ${e.kind.label}'.toLowerCase().contains(q)) e,
             ]..sort((a, b) => a.kind != b.kind ? a.kind.index.compareTo(b.kind.index) : b.happenedOn.compareTo(a.happenedOn));
             void open(String id) => showAppDialog<void>(context: context, builder: (_) => AssetDialog(scope: scope, assetId: id));
+            void print() => printOfficePage(context, () => _printHtml(totals, inPeriod, nameOf));
             // Each card is the summary; a tap shows all that's behind it, and
             // can show its records in the list as the card used to.
             void details(AssetEventKind kind, String title, IconData icon, Color color) => showAppDialog<void>(
@@ -1165,7 +1166,7 @@ class _ReportsState extends ConsumerState<_Reports> {
                     onFilter: () => setState(() => _kind = kind),
                   ),
                 );
-            return RefreshIndicator(
+            final page = RefreshIndicator(
               onRefresh: () async => _refreshAssets(ref, org),
               child: ListView(
                 padding: pagePadding(context, top: 16, bottom: 40),
@@ -1174,10 +1175,10 @@ class _ReportsState extends ConsumerState<_Reports> {
                     text: 'Maintenance, damage and loss at ${scope.organisationName}.',
                     children: [
                       OutlinedButton.icon(
-                        onPressed: () => printOfficePage(context, () => _printHtml(totals, inPeriod, nameOf)),
+                        onPressed: print,
                         style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
                         icon: const Icon(Icons.print_outlined, size: 18),
-                        label: const Text('Print'),
+                        label: ShortcutLabel('Print', OfficeKeys.print.label),
                       ),
                       ExportButton(
                         compact: !wide,
@@ -1345,6 +1346,12 @@ class _ReportsState extends ConsumerState<_Reports> {
                   }),
                 ],
               ),
+            );
+            return PageShortcuts(
+              title: 'Asset reports',
+              shortcuts: [PageShortcut(OfficeKeys.print, 'Print', print)],
+              guides: [officeWindowGuide('With a window open')],
+              child: page,
             );
           },
         ),

@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:gym_membership/src/data/classes.dart';
 import 'package:gym_membership/src/data/coaching.dart';
+import 'package:gym_membership/src/data/nutrition.dart';
+import 'package:gym_membership/src/gym_routes.dart';
 import 'package:gym_membership/src/screens/classes_screen.dart';
 import 'package:gym_membership/src/screens/trainer_members_screen.dart';
 import 'package:gym_membership/src/widgets/class_widgets.dart';
@@ -234,6 +238,231 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Change'), findsOneWidget);
       expect(find.text('Put away'), findsOneWidget);
+    });
+
+    testWidgets('G gives a plan; the member has no such key', (tester) async {
+      final cap = find.byWidgetPredicate((w) => w is Keycaps && w.keys == 'G');
+      final with_ = [memberPlansProvider.overrideWith((ref, id) async => plans)];
+      Future<void> press() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyG, character: 'g');
+        await tester.pumpAndSettle();
+      }
+
+      await pump(tester, const MemberPlans(gymMemberId: 'm1'), with_);
+      expect(cap, findsNothing);
+      await press();
+      expect(find.text('New plan'), findsNothing);
+
+      await pump(tester, const MemberPlans(gymMemberId: 'm1', coach: true), with_);
+      expect(cap, findsOneWidget);
+      await press();
+      expect(find.text('New plan'), findsOneWidget);
+      await press();
+      expect(find.text('New plan'), findsOneWidget, reason: 'once: its window is open');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('H changes and V removes the plan opened last', (tester) async {
+      Finder cap(String key) => find.byWidgetPredicate((w) => w is Keycaps && w.keys == key);
+      Future<void> press(LogicalKeyboardKey key, String character) async {
+        await tester.sendKeyEvent(key, character: character);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tap(String text) async {
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> removes(String title) async {
+        await press(LogicalKeyboardKey.keyV, 'v');
+        expect(find.text('Remove "$title"?'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(AppDialog), findsNothing);
+      }
+
+      await pump(tester, const MemberPlans(gymMemberId: 'm1', coach: true), [memberPlansProvider.overrideWith((ref, id) async => plans)]);
+      await press(LogicalKeyboardKey.keyH, 'h');
+      await press(LogicalKeyboardKey.keyV, 'v');
+      expect(find.byType(AppDialog), findsNothing, reason: 'no plan is open');
+
+      await tap('Strength, 3 days');
+      await removes('Strength, 3 days');
+      await tap('Earlier plans (1)');
+      await tap('Old diet');
+      expect(cap('H'), findsOneWidget, reason: 'two open, one with the keys');
+      expect(cap('V'), findsOneWidget);
+      await removes('Old diet');
+      await tap('Earlier plans (1)');
+      await removes('Strength, 3 days');
+
+      await press(LogicalKeyboardKey.keyH, 'h');
+      expect(find.descendant(of: find.byType(AppDialog), matching: find.text('Strength, 3 days')), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('A puts the open plan away, and uses an earlier one again', (tester) async {
+      final repo = _PlansRepo();
+      Future<void> press() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyA, character: 'a');
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tap(String text) async {
+        await tester.tap(find.text(text));
+        await tester.pumpAndSettle();
+      }
+
+      await pump(tester, const MemberPlans(gymMemberId: 'm1', coach: true), [
+        memberPlansProvider.overrideWith((ref, id) async => plans),
+        gymCoachingRepositoryProvider.overrideWithValue(repo),
+      ]);
+      await press();
+      expect(repo.saved, isEmpty, reason: 'no plan is open');
+      await tap('Strength, 3 days');
+      await press();
+      expect(repo.saved, [('p1', false)]);
+      await tap('Earlier plans (1)');
+      await tap('Old diet');
+      await press();
+      expect(repo.saved, [('p1', false), ('p2', true)]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('on the trainer\'s page the keys work from the top, before scrolling to their buttons', (tester) async {
+      await show(tester, const TrainerMemberScreen(gymMemberId: 'm1'), size: const Size(1200, 420), with_: [
+        ...overrides(),
+        trainerMembersProvider.overrideWith((ref) async => [
+              TrainerMember(gymMemberId: 'm1', venueId: 'g1', venueName: 'Peak Fitness', fullName: 'Mindu Dema', code: 'ABC234', phone: '+97517700001', since: DateTime.utc(2026, 11, 1)),
+            ]),
+        memberMeasurementsProvider.overrideWith((ref, id) async => [for (var i = 0; i < 6; i++) measured('$i', i * 10, weight: 70, height: 172)]),
+        memberPlansProvider.overrideWith((ref, id) async => plans),
+        memberGoalProvider.overrideWith((ref, id) async => null),
+      ]);
+      await tester.pumpAndSettle();
+      final opened = <String>[];
+      const links = MethodChannel('plugins.flutter.io/url_launcher');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(links, (call) async {
+        if (call.method == 'launch') opened.add((call.arguments as Map)['url'] as String);
+        return true;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(links, null));
+      Future<void> press(LogicalKeyboardKey key, String character) async {
+        await tester.sendKeyEvent(key, character: character);
+        await tester.pumpAndSettle();
+      }
+
+      await press(LogicalKeyboardKey.keyC, 'c');
+      await press(LogicalKeyboardKey.keyW, 'w');
+      expect(opened, ['tel:+97517700001', 'https://wa.me/97517700001']);
+      expect(find.text('Give a plan').hitTestable(), findsNothing, reason: 'below the window');
+      for (final (key, character, title) in [
+        (LogicalKeyboardKey.keyM, 'm', 'New measurement'),
+        (LogicalKeyboardKey.keyT, 't', 'Set a goal'),
+        (LogicalKeyboardKey.keyG, 'g', 'New plan'),
+      ]) {
+        await press(key, character);
+        expect(find.descendant(of: find.byType(AppDialog), matching: find.text(title)), findsOneWidget, reason: character);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(AppDialog), findsNothing, reason: character);
+      }
+    });
+
+    testWidgets('M and T are their coach\'s, and T changes a goal already set; the member has no such keys', (tester) async {
+      final with_ = [
+        memberMeasurementsProvider.overrideWith((ref, id) async => [measured('1', 1, weight: 70, height: 172)]),
+        memberPlansProvider.overrideWith((ref, id) async => plans),
+        memberGoalProvider.overrideWith((ref, id) async => const MemberGoal(gymMemberId: 'm1', goal: GoalKind.loseFat)),
+      ];
+      Future<void> press(LogicalKeyboardKey key, String character) async {
+        await tester.sendKeyEvent(key, character: character);
+        await tester.pumpAndSettle();
+      }
+
+      await pump(tester, const MemberProgress(gymMemberId: 'm1', self: true), with_);
+      await press(LogicalKeyboardKey.keyM, 'm');
+      await press(LogicalKeyboardKey.keyT, 't');
+      expect(find.byType(AppDialog), findsNothing);
+
+      await pump(tester, const MemberProgress(gymMemberId: 'm1', coach: true), with_);
+      await press(LogicalKeyboardKey.keyT, 't');
+      expect(find.descendant(of: find.byType(AppDialog), matching: find.text('Goal')), findsWidgets);
+    });
+
+    testWidgets('1 to 9 open the members shown, with Shift for the second gym', (tester) async {
+      tester.view.physicalSize = const Size(1200, 420);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      TrainerMember of(String gym, int n) => TrainerMember(
+          gymMemberId: '$gym$n', venueId: gym, venueName: 'Gym $gym', fullName: 'Member $gym$n', code: 'ABC234', phone: '+97517700001', since: DateTime.utc(2026, 11, 1));
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          ...overrides(),
+          trainerMembersProvider.overrideWith((ref) async => [for (var n = 1; n <= 12; n++) of('a', n), of('b', 1), of('b', 2), of('c', 1)]),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.light,
+          routerConfig: GoRouter(routes: [
+            GoRoute(path: '/', builder: (_, __) => const TrainerMembersScreen()),
+            GoRoute(path: GymRoutes.trainerMember, builder: (_, s) => Scaffold(body: Text('Opened ${s.pathParameters['memberId']}'))),
+          ]),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      Finder cap(String keys) => find.byWidgetPredicate((w) => w is Keycaps && w.keys == keys, skipOffstage: false);
+      for (final keys in ['1', '9', 'Shift 1', 'Shift 2']) {
+        expect(cap(keys), findsOneWidget, reason: keys);
+      }
+      expect(cap('Shift 3'), findsNothing);
+
+      Future<void> opens(String id) async {
+        await tester.pumpAndSettle();
+        expect(find.text('Opened $id'), findsOneWidget);
+        // Open over the list, whose keys wait.
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit1, character: '1');
+        await tester.pumpAndSettle();
+        expect(find.text('Opened $id'), findsOneWidget);
+        tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+        await tester.pumpAndSettle();
+        expect(find.text('Opened $id'), findsNothing);
+      }
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2, character: '2');
+      await opens('a2');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2, character: '@');
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await opens('b2');
+
+      // / goes to the search: digits are typed there, and Esc gives the keys back, to those found.
+      await tester.sendKeyEvent(LogicalKeyboardKey.slash, character: '/');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
+      await tester.enterText(find.byType(TextField), 'member B');
+      await tester.pumpAndSettle();
+      expect(find.text('Member a1'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2, character: '2');
+      await tester.pumpAndSettle();
+      expect(find.text('Opened b2'), findsNothing, reason: 'typing');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2, character: '2');
+      await opens('b2');
+
+      await tester.enterText(find.byType(TextField), '17 70 00 01');
+      await tester.pumpAndSettle();
+      expect(find.text('Member a1'), findsOneWidget, reason: 'by phone, spaced or not');
+      await tester.enterText(find.byType(TextField), 'nobody');
+      await tester.pumpAndSettle();
+      expect(find.text('No member found'), findsOneWidget);
+      await tester.ensureVisible(find.text('Clear the search'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear the search'));
+      await tester.pumpAndSettle();
+      expect(find.text('Member a1'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a trainer\'s members, gym by gym', (tester) async {
@@ -502,6 +731,57 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('the desk\'s keys: N a new class, / the search, and a class\'s window its own', (tester) async {
+      await show(tester, const ClassesScreen(venueId: 'g1'), size: const Size(1440, 900), with_: [
+        ...overrides(),
+        gymClassesProvider.overrideWith((ref, id) async => [yoga(capacity: 6)]),
+        gymClassPlacesProvider.overrideWith((ref, id) async => const []),
+        gymClassDaysProvider.overrideWith((ref, id) async => [
+              ClassDay(classId: 'yoga', date: day(1), hour: 10, minute: 0, durationMinutes: 60, capacity: 4),
+            ]),
+        gymClassBookingsProvider.overrideWith((ref, q) async => const []),
+        gymClassRegistrationsProvider.overrideWith((ref, id) async => ClassRegistrations(bookings: 1, people: 1, nonMembers: 1, registrants: [
+              ClassRegistrant(key: 'u:u1', name: 'Xo Out', isMember: false, bookings: 1, firstDate: day(-20), lastDate: day(0), lastClass: 'Yoga'),
+            ])),
+      ]);
+      await tester.pumpAndSettle();
+      Future<void> press(LogicalKeyboardKey key, [String? character]) async {
+        await tester.sendKeyEvent(key, character: character);
+        await tester.pumpAndSettle();
+      }
+
+      await press(LogicalKeyboardKey.keyN, 'n');
+      expect(find.byType(AppDialog), findsOneWidget);
+      expect(inDialog(find.text('Add')), findsOneWidget);
+      await press(LogicalKeyboardKey.escape);
+      expect(find.byType(AppDialog), findsNothing);
+
+      await tester.tap(find.byTooltip('Open').first);
+      await tester.pumpAndSettle();
+      for (final (key, character, shows) in [
+        (LogicalKeyboardKey.keyE, 'e', 'Yoga, tomorrow only'),
+        (LogicalKeyboardKey.delete, null, 'Cancel Yoga tomorrow?'),
+        (LogicalKeyboardKey.keyT, 't', 'Yoga tomorrow as the timetable has it?'),
+        (LogicalKeyboardKey.keyB, 'b', 'Book a member'),
+      ]) {
+        final before = find.text(shows).evaluate().length;
+        await press(key, character);
+        expect(find.text(shows).evaluate().length, before + 1, reason: shows);
+        await press(LogicalKeyboardKey.escape);
+        expect(find.text(shows).evaluate().length, before, reason: 'closed: $shows');
+      }
+      await press(LogicalKeyboardKey.escape);
+      expect(find.text('Change this date'), findsNothing);
+
+      // The Registered tab, by its key, and its search.
+      await press(LogicalKeyboardKey.digit2, '2');
+      await press(LogicalKeyboardKey.slash, '/');
+      expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
+      await press(LogicalKeyboardKey.keyN, 'n');
+      expect(find.byType(AppDialog), findsNothing, reason: 'typing');
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the desk: editing a class says it changes every week', (tester) async {
       await show(tester, const ClassesScreen(venueId: 'g1'), with_: [
         ...overrides(),
@@ -657,4 +937,22 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+}
+
+/// Keeps which plan was put away or used again.
+class _PlansRepo extends Fake implements GymCoachingRepository {
+  final saved = <(String?, bool)>[];
+
+  @override
+  Future<void> savePlan(String gymMemberId,
+      {String? planId,
+      required PlanKind kind,
+      required String title,
+      required String content,
+      List<DietMeal> meals = const [],
+      int? kcalTarget,
+      int? proteinTargetG,
+      bool isActive = true}) async {
+    saved.add((planId, isActive));
+  }
 }

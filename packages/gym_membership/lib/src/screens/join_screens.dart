@@ -51,11 +51,15 @@ class JoinRequestsScreen extends ConsumerWidget {
                     PageActions(
                       text: 'People who scanned the service\'s QR code and asked to join.',
                       children: [
-                        OutlinedButton.icon(
-                          onPressed: () => context.go(GymRoutes.gymQrFor(venueId)),
-                          style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                          icon: const Icon(Icons.qr_code_2_rounded, size: 20),
-                          label: const Text('Service QR code'),
+                        ButtonShortcut(
+                          'Q',
+                          label: 'Service QR code',
+                          child: OutlinedButton.icon(
+                            onPressed: () => context.go(GymRoutes.gymQrFor(venueId)),
+                            style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                            icon: const Icon(Icons.qr_code_2_rounded, size: 20),
+                            label: ShortcutLabel('Service QR code', 'Q'),
+                          ),
                         ),
                       ],
                     ),

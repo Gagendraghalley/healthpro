@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'gst_report.dart';
 import 'sales_models.dart';
 
 /// Every Supabase call of Sales & counter. Reads go to the tables (Row Level
@@ -49,15 +50,48 @@ class SalesRepository {
   Future<SalesGst> gst(String venueId) async =>
       SalesGst.fromJson(Map<String, dynamic>.from(await _client.rpc('sales_gst', params: {'venue_id': venueId}) as Map));
 
+  /// What a GST return needs for [period] (20270101000005_gst_reports.sql).
+  Future<GstReport> gstReport(String venueId, GstPeriod period) async => GstReport.fromJson(Map<String, dynamic>.from(
+      await _client.rpc('sales_gst_report', params: {'venue_id': venueId, 'from_on': period.fromIso, 'to_on': period.toIso}) as Map));
+
+  /// The receipts behind it, the latest first.
+  Future<List<GstReceipt>> gstReceipts(String venueId, GstPeriod period) async {
+    final rows = await everyRow((from, to) async => [
+          for (final r in await _client.rpc('sales_gst_lines',
+              params: {'venue_id': venueId, 'from_on': period.fromIso, 'to_on': period.toIso}).range(from, to) as List)
+            Map<String, dynamic>.from(r as Map),
+        ]);
+    return rows.map(GstReceipt.fromJson).toList();
+  }
+
+  /// A supplier's tax invoice ([purchaseId] null: a new one).
+  Future<void> saveGstPurchase(String venueId, Map<String, dynamic> details, {String? purchaseId}) =>
+      _client.rpc('sales_save_gst_purchase', params: {'venue_id': venueId, 'purchase_id': purchaseId, 'details': details});
+
+  Future<void> deleteGstPurchase(String purchaseId) => _client.rpc('sales_delete_gst_purchase', params: {'purchase_id': purchaseId});
+
   /// The owner turns GST on or off for the organisation (every branch), with
-  /// its TPN and its rate in whole percent (null keeps it).
-  Future<void> setGst(String venueId, {required bool registered, String? gstNumber, int? percent}) =>
+  /// its TPN, its rate in whole percent, whether membership fees have it too,
+  /// and whether counter prices have it in them (null keeps any of them;
+  /// 20270101000007_gst_in_prices.sql).
+  Future<void> setGst(String venueId, {required bool registered, String? gstNumber, int? percent, bool? memberships, bool? included}) =>
       _client.rpc('sales_set_gst', params: {
         'venue_id': venueId,
         'registered': registered,
         'gst_number': gstNumber?.trim() ?? '',
         'gst_rate': percent,
+        'memberships': memberships,
+        'included': included,
       });
+
+  /// What raising every counter price by GST would do (20270101000008_raise_prices_by_gst.sql).
+  Future<GstPrices> gstPrices(String venueId) async =>
+      GstPrices.fromJson(Map<String, dynamic>.from(await _client.rpc('sales_gst_prices', params: {'venue_id': venueId}) as Map));
+
+  /// Raises them by [rate]% and turns prices include GST on; [again] when it
+  /// was done before.
+  Future<void> raisePricesByGst(String venueId, {required int rate, bool again = false}) =>
+      _client.rpc('sales_raise_prices_by_gst', params: {'venue_id': venueId, 'rate': rate, 'again': again});
 
   /// Sales from [from] up to (not including) [to], newest first.
   Future<List<Sale>> sales(String venueId, {required DateTime from, required DateTime to}) async {
@@ -209,9 +243,19 @@ final salesItemsProvider =
 final salesCategoriesProvider =
     FutureProvider.autoDispose.family<List<SalesCategory>, String>((ref, venueId) => ref.watch(salesRepositoryProvider).categories(venueId));
 
-/// GST at a branch's organisation: whether the till adds it, and the TPN.
+/// GST at a branch's organisation: whether the till charges it, and the TPN.
 final salesGstProvider =
     FutureProvider.family<SalesGst, String>((ref, venueId) => ref.watch(salesRepositoryProvider).gst(venueId));
+
+typedef GstQuery = ({String venueId, GstPeriod period});
+
+/// Read again each time the page opens: sales go on at the counter.
+final gstReportProvider =
+    FutureProvider.autoDispose.family<GstReport, GstQuery>((ref, q) => ref.watch(salesRepositoryProvider).gstReport(q.venueId, q.period));
+final gstPricesProvider =
+    FutureProvider.autoDispose.family<GstPrices, String>((ref, venueId) => ref.watch(salesRepositoryProvider).gstPrices(venueId));
+final gstReceiptsProvider =
+    FutureProvider.autoDispose.family<List<GstReceipt>, GstQuery>((ref, q) => ref.watch(salesRepositoryProvider).gstReceipts(q.venueId, q.period));
 
 /// A venue's sales over Bhutan days [from] to [to], both included.
 final salesProvider = FutureProvider.family<List<Sale>, ({String venueId, DateTime from, DateTime to})>(

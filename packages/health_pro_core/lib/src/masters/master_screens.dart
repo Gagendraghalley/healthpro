@@ -70,10 +70,14 @@ class _AdminMastersScreenState extends ConsumerState<AdminMastersScreen> {
         final list = ref.watch(masterListProvider(_query));
         return AppPage(
           title: 'Master data',
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _edit(null),
-            icon: const Icon(Icons.add_rounded),
-            label: Text('Add ${_level.label.toLowerCase()}'),
+          floatingActionButton: ButtonShortcut(
+            'N',
+            label: 'Add ${_level.label.toLowerCase()}',
+            child: FloatingActionButton.extended(
+              onPressed: () => _edit(null),
+              icon: const Icon(Icons.add_rounded),
+              label: ShortcutLabel('Add ${_level.label.toLowerCase()}', 'N'),
+            ),
           ),
           body: RefreshIndicator(
             onRefresh: () async => ref.invalidate(masterListProvider(_query)),
@@ -157,23 +161,26 @@ class _AdminMastersScreenState extends ConsumerState<AdminMastersScreen> {
             value: _gewogId,
             onChanged: (id) => setState(() => _gewogId = id),
           );
-    final search = TextField(
-      controller: _searchField,
-      onChanged: _onSearch,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        hintText: 'Search ${_level.plural.toLowerCase()}',
-        prefixIcon: const Icon(Icons.search_rounded),
-        suffixIcon: _searchField.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Clear',
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () {
-                  _searchField.clear();
-                  _onSearch('');
-                },
-              ),
+    final search = FindShortcut(
+      builder: (context, focus) => TextField(
+        focusNode: focus,
+        controller: _searchField,
+        onChanged: _onSearch,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'Search ${_level.plural.toLowerCase()}',
+          prefixIcon: const Icon(Icons.search_rounded),
+          suffixIcon: _searchField.text.isEmpty
+              ? FindShortcut.hint(context)
+              : IconButton(
+                  tooltip: 'Clear',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () {
+                    _searchField.clear();
+                    _onSearch('');
+                  },
+                ),
+        ),
       ),
     );
     return LayoutBuilder(

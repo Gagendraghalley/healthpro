@@ -193,7 +193,17 @@
       "Bash(xargs -I{} stat -f '%Sm %N' -t '%H:%M:%S' {})",
       "Bash(bash /private/tmp/claude-501/s/592692309555/scratchpad/dash.sh dash0)",
       "Bash(python3 /private/tmp/claude-501/s/913335625284/scratchpad/f.py)",
-      "Bash(sips -c 620 390 --cropOffset 1700 0 x_phone.png --out crop.png)"
+      "Bash(sips -c 620 390 --cropOffset 1700 0 x_phone.png --out crop.png)",
+      "Bash(python3 /private/tmp/claude-501/s/278384130285/scratchpad/e.py)",
+      "Bash(sed -i '' \"s#^import 'package:flutter/material.dart';#&\\\\nimport 'package:flutter/services.dart';#\" test/pauses_receipts_exports_test.dart)",
+      "Bash(python3 /private/tmp/claude-501/s/278384130285/scratchpad/e2.py)",
+      "Bash(python3 /private/tmp/claude-501/s/278384130285/scratchpad/e4.py)",
+      "Bash(python3 /private/tmp/claude-501/s/278384130285/scratchpad/e8.py)",
+      "Bash(python3 /private/tmp/claude-501/s/278384130285/scratchpad/e9.py)",
+      "Bash(python3 /private/tmp/claude-501/s/278384130285/scratchpad/e10.py)",
+      "Bash(python3 /private/tmp/claude-501/s/278384130285/scratchpad/e14.py)",
+      "Bash(python3 /private/tmp/claude-501/s/278384130285/scratchpad/audit.py)",
+      "Bash(python3 /private/tmp/claude-501/s/670401615951/scratchpad/e.py)"
     ],
     "deny": [
       "Read(**/*.docx)",

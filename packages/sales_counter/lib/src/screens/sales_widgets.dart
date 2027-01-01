@@ -868,10 +868,14 @@ class _SaleDialog extends ConsumerWidget {
               ],
               const SizedBox(height: 12),
               if (canMarkPaid && !recorded) ...[
-                FilledButton.tonalIcon(
-                  onPressed: () => _markPaid(context, ref),
-                  icon: const Icon(Icons.price_check_rounded, size: 18),
-                  label: Text('Mark as paid · ${formatNu(sale.creditLeft)}'),
+                ButtonShortcut(
+                  'Y',
+                  label: 'Mark as paid · ${formatNu(sale.creditLeft)}',
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => _markPaid(context, ref),
+                    icon: const Icon(Icons.price_check_rounded, size: 18),
+                    label: ShortcutLabel('Mark as paid · ${formatNu(sale.creditLeft)}', 'Y'),
+                  ),
                 ),
                 const SizedBox(height: 10),
               ],
@@ -1426,7 +1430,7 @@ class _CustomerBill extends StatelessWidget {
           if (cart.discount > 0 || cart.withGst) ...[
             money('Subtotal', formatNu(cart.subtotal)),
             if (cart.discount > 0) money(cart.discountLabel, '− ${formatNu(cart.discount)}', color: brand.success),
-            if (cart.withGst) money('GST ${cart.gstRate}%', formatNu(cart.gst)),
+            if (cart.withGst) money(cart.gstLabel, formatNu(cart.gst)),
           ],
           money('TO PAY', formatNu(cart.total), strong: true),
         ],

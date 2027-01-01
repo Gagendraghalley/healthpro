@@ -492,6 +492,49 @@ void main() {
       expect(find.byType(AssetDialog), findsNothing);
     });
 
+    testWidgets('P prints the payroll and the asset report, not while typing or with a window open', (tester) async {
+      final said = find.textContaining('Printing is on the website');
+      Future<void> press() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyP, character: 'p');
+        await tester.pump();
+      }
+
+      for (final screen in const [PayrollScreen(venueId: _venueId), AssetReportsScreen(venueId: _venueId)]) {
+        for (final size in [const Size(1000, 800), const Size(1440, 1000)]) {
+          await show(tester, screen, size);
+          expect(find.byWidgetPredicate((w) => w is Keycaps && w.keys == 'P'), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: '$screen $size');
+        }
+        await tester.tap(find.byType(TextField).first);
+        await tester.pump();
+        await press();
+        expect(said, findsNothing, reason: 'typing');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.slash, character: '?');
+        await tester.pumpAndSettle();
+        expect(find.text('Keyboard shortcuts'), findsOneWidget);
+        await press();
+        expect(said, findsNothing, reason: 'the list is open');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        await press();
+        expect(said, findsOneWidget, reason: 'the print, which only a browser does');
+      }
+    });
+
+    testWidgets('payroll: W works the month out again at every computer width', (tester) async {
+      for (final width in [1000.0, 1100.0, 1200.0, 1280.0]) {
+        await show(tester, const PayrollScreen(venueId: _venueId), Size(width, 1000), repo: _FakeRepo());
+        for (final keys in ['P', 'X', 'W', 'Y']) {
+          expect(find.byWidgetPredicate((w) => w is Keycaps && w.keys == keys), findsOneWidget, reason: '$keys $width');
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyW, character: 'w');
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog).evaluate().isNotEmpty || find.byType(SnackBar).evaluate().isNotEmpty, isTrue, reason: '$width');
+      }
+    });
+
     testWidgets("the bank book's shortcuts: accounts, entries, change, save", (tester) async {
       Future<void> press(LogicalKeyboardKey key, {String? character, LogicalKeyboardKey? held}) async {
         if (held != null) await tester.sendKeyDownEvent(held);

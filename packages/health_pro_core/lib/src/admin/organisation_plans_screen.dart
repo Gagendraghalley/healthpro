@@ -17,6 +17,8 @@ import '../widgets/form_fields.dart';
 import '../widgets/page_actions.dart';
 import '../widgets/shortcuts.dart';
 
+final _addKey = ShortcutKeys.character('N');
+
 /// Admin -> Master data -> Organisation plans: the Welcome page's section for organisations,
 /// all of it kept here. The section (whether it shows, its words and its
 /// button), then the plans in their order (move one up or down), each with
@@ -78,17 +80,25 @@ class AdminOrganisationPlansScreen extends ConsumerWidget {
                       'charges.',
                   bottom: 12,
                   children: [
-                    FilledButton.icon(
-                      onPressed: () => _edit(context, ref, null, nextOrder: nextOrder),
-                      style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                      icon: const Icon(Icons.add_rounded, size: 20),
-                      label: const Text('Add a plan'),
+                    PageShortcuts(
+                      group: PageShortcuts.ownPage,
+                      shortcuts: [PageShortcut(_addKey, 'Add a plan', () => _edit(context, ref, null, nextOrder: nextOrder))],
+                      child: FilledButton.icon(
+                        onPressed: () => _edit(context, ref, null, nextOrder: nextOrder),
+                        style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                        icon: const Icon(Icons.add_rounded, size: 20),
+                        label: ShortcutLabel('Add a plan', _addKey.label),
+                      ),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: () => _editPage(context, ref, page),
-                      style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                      icon: const Icon(Icons.edit_note_rounded, size: 20),
-                      label: const Text("The section's words"),
+                    ButtonShortcut(
+                      'W',
+                      label: "The section's words",
+                      child: OutlinedButton.icon(
+                        onPressed: () => _editPage(context, ref, page),
+                        style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                        icon: const Icon(Icons.edit_note_rounded, size: 20),
+                        label: ShortcutLabel("The section's words", 'W'),
+                      ),
                     ),
                   ],
                 ),
@@ -578,10 +588,13 @@ class _OrganisationPlanDialogState extends ConsumerState<OrganisationPlanDialog>
       ),
       actions: [
         if (editing)
-          TextButton(
-            onPressed: _saving ? null : _delete,
-            style: TextButton.styleFrom(foregroundColor: brand.danger),
-            child: const Text('Delete'),
+          ButtonShortcut.remove(
+            label: 'Delete',
+            child: TextButton(
+              onPressed: _saving ? null : _delete,
+              style: TextButton.styleFrom(foregroundColor: brand.danger),
+              child: ShortcutLabel('Delete', WindowKeys.remove.label),
+            ),
           ),
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
         SubmitButton(editing ? 'Save' : 'Add', onPressed: _saving ? null : _save),

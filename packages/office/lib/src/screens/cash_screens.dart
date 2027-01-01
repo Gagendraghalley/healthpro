@@ -416,7 +416,11 @@ class _StartNotice extends StatelessWidget {
           ]),
         ),
         const SizedBox(width: 8),
-        OutlinedButton(onPressed: onSet, child: const Text('Set it')),
+        ButtonShortcut(
+          'S',
+          label: 'Set it',
+          child: OutlinedButton(onPressed: onSet, child: ShortcutLabel('Set it', 'S')),
+        ),
       ]),
     );
   }

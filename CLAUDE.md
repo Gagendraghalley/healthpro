@@ -10,8 +10,8 @@ Dart pub workspace (`flutter pub get` once, at the root):
 - `packages/health_pro_core`: the platform (auth, shell and menu, roles, venues, theme, widgets).
 - `packages/gym_membership`: the gym module. Imports only `health_pro_core`.
 - `packages/sales_counter`: Sales & counter (`/sales/:id...`). Imports only `health_pro_core`; never the gym module
-  (the gym Dashboard reads counter sales from `payments`, `module_key = 'sales_counter'`). Its Items & stock page
-  (`/sales/:id/items`) has prices and stock; the stock comes from `packages/office` through core's `GoodsStockBook`. What is used up is Office → Supplies stock.
+  (the gym Dashboard reads counter sales from `payments`, `module_key = 'sales_counter'`). Its menu entry Inventory has two tabs,
+  Items & stock (`/sales/:id/items`: prices and stock) and Categories (`/sales/:id/categories`); the stock comes from `packages/office` through core's `GoodsStockBook`. What is used up is Office → Supplies stock.
 - `packages/office`: Office (`/office/:id...`): bank book per bank account, its reconciliation with the bank's
   statement (statement money is in chhetrum), cash book, accounts (double entry, worked out by
   `office_journal` in SQL from everything recorded), assets, purchases from suppliers, each branch's stock, staff attendance

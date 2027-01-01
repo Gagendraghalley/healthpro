@@ -39,6 +39,10 @@ class MemberProgress extends ConsumerStatefulWidget {
 }
 
 class _MemberProgressState extends ConsumerState<MemberProgress> {
+  /// Of those who coach them: a new measurement, and the goal (their target).
+  static final _measureKey = ShortcutKeys.character('M');
+  static final _goalKey = ShortcutKeys.character('T');
+
   /// The measure the line shows.
   BodyMeasure _trend = BodyMeasure.weight;
 
@@ -110,13 +114,13 @@ class _MemberProgressState extends ConsumerState<MemberProgress> {
     final bmi = summary.bmi, bmiBand = summary.bmiBand;
     final waist = summary.waistToHeight, waistBand = summary.waistBand;
     final change = summary.change;
-    return SectionCard(
+    final card = SectionCard(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (goal != null) ...[
-            MemberGoalSection(gymMemberId: widget.gymMemberId, goal: goal, measurements: list, canEdit: canAdd),
+            MemberGoalSection(gymMemberId: widget.gymMemberId, goal: goal, measurements: list, canEdit: canAdd, editKeys: coach ? _goalKey.label : null),
             const SizedBox(height: 14),
           ],
           if (list.isEmpty)
@@ -261,19 +265,29 @@ class _MemberProgressState extends ConsumerState<MemberProgress> {
                 OutlinedButton.icon(
                   onPressed: () => _edit(),
                   icon: const Icon(Icons.monitor_weight_outlined),
-                  label: Text(self && !coach ? 'Log my weight' : 'Add measurement'),
+                  label: coach ? ShortcutLabel('Add measurement', _measureKey.label) : const Text('Log my weight'),
                 ),
                 if (goal == null && goalLoaded.hasValue)
                   OutlinedButton.icon(
                     onPressed: () => editGoal(context, ref, widget.gymMemberId, null),
                     icon: const Icon(Icons.flag_outlined),
-                    label: const Text('Set a goal'),
+                    label: coach ? ShortcutLabel('Set a goal', _goalKey.label) : const Text('Set a goal'),
                   ),
               ],
             ),
           ],
         ],
       ),
+    );
+    if (!coach) return card;
+    return PageShortcuts(
+      group: PageShortcuts.ownPage,
+      shortcuts: [
+        PageShortcut(_measureKey, 'Add measurement', () => _edit()),
+        if (goalLoaded.hasValue)
+          PageShortcut(_goalKey, goal == null ? 'Set a goal' : 'Change the goal', () => editGoal(context, ref, widget.gymMemberId, goal)),
+      ],
+      child: card,
     );
   }
 }
@@ -538,10 +552,13 @@ class _MeasurementDialogState extends ConsumerState<_MeasurementDialog> {
       ),
       actions: [
         if (widget.canDelete)
-          TextButton(
-            onPressed: _saving ? null : _delete,
-            style: TextButton.styleFrom(foregroundColor: brand.danger),
-            child: const Text('Remove'),
+          ButtonShortcut.remove(
+            label: 'Remove',
+            child: TextButton(
+              onPressed: _saving ? null : _delete,
+              style: TextButton.styleFrom(foregroundColor: brand.danger),
+              child: ShortcutLabel('Remove', WindowKeys.remove.label),
+            ),
           ),
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
         SubmitButton(_warnings.isEmpty ? 'Save' : 'Save anyway', onPressed: _saving ? null : _save),
@@ -556,20 +573,52 @@ class _MeasurementDialogState extends ConsumerState<_MeasurementDialog> {
 /// the plan itself, and the earlier ones folded away. [coach] (the gym's
 /// staff or their trainer) gives, changes, puts away and removes them, and
 /// with the gym's [venueId] starts from and keeps its templates.
-class MemberPlans extends ConsumerWidget {
+class MemberPlans extends ConsumerStatefulWidget {
   final String gymMemberId;
   final String? venueId;
   final bool coach;
 
   const MemberPlans({super.key, required this.gymMemberId, this.venueId, this.coach = false});
 
-  Future<void> _edit(BuildContext context, WidgetRef ref, [MemberPlan? plan]) async {
+  @override
+  ConsumerState<MemberPlans> createState() => _MemberPlansState();
+}
+
+class _MemberPlansState extends ConsumerState<MemberPlans> {
+  static final _giveKey = ShortcutKeys.character('G');
+
+  /// Of the plan opened last. Not E and Del: on the gym's page those are the member's.
+  static final _changeKey = ShortcutKeys.character('H');
+  static final _removeKey = ShortcutKeys.character('V');
+
+  /// Put away, or use again.
+  static final _awayKey = ShortcutKeys.character('A');
+
+  /// The plans open now, the last opened at the end: its buttons have the keys.
+  final _open = <String>[];
+
+  String get gymMemberId => widget.gymMemberId;
+  String? get venueId => widget.venueId;
+  bool get coach => widget.coach;
+
+  void _opened(String id, bool open) => setState(() {
+        _open.remove(id);
+        if (open) _open.add(id);
+      });
+
+  /// Put away, used again or removed: it is no longer open where it was.
+  void _moved(String id) {
+    _opened(id, false);
+    ref.invalidate(memberPlansProvider(gymMemberId));
+  }
+
+  Future<void> _edit(BuildContext context, [MemberPlan? plan]) async {
     final saved = await showAppDialog<bool>(
         context: context, builder: (_) => _PlanDialog(gymMemberId: gymMemberId, venueId: venueId, plan: plan));
     if (saved == true) ref.invalidate(memberPlansProvider(gymMemberId));
   }
 
-  Future<void> _setActive(BuildContext context, WidgetRef ref, MemberPlan p, bool active) async {
+  Future<void> _setActive(BuildContext context, MemberPlan p, bool active) async {
     final ok = await runAction(
       context,
       () => ref.read(gymCoachingRepositoryProvider).savePlan(gymMemberId,
@@ -582,19 +631,19 @@ class MemberPlans extends ConsumerWidget {
           proteinTargetG: p.proteinTargetG,
           isActive: active),
     );
-    if (ok) ref.invalidate(memberPlansProvider(gymMemberId));
+    if (ok && mounted) _moved(p.id);
   }
 
-  Future<void> _delete(BuildContext context, WidgetRef ref, MemberPlan p) async {
+  Future<void> _delete(BuildContext context, MemberPlan p) async {
     final sure = await confirmAction(context, title: 'Remove "${p.title}"?', confirmLabel: 'Remove', destructive: true,
         message: 'To keep it for later, put it away instead.');
     if (!sure || !context.mounted) return;
     final ok = await runAction(context, () => ref.read(gymCoachingRepositoryProvider).deletePlan(p.id));
-    if (ok) ref.invalidate(memberPlansProvider(gymMemberId));
+    if (ok && mounted) _moved(p.id);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final brand = context.brand;
     final loaded = ref.watch(memberPlansProvider(gymMemberId));
     final list = loaded.valueOrNull;
@@ -607,6 +656,8 @@ class MemberPlans extends ConsumerWidget {
     final earlier = list.where((p) => !p.isActive).toList();
 
     Widget tile(MemberPlan p) => ExpansionTile(
+          key: ValueKey(p.id),
+          onExpansionChanged: (open) => _opened(p.id, open),
           shape: const Border(),
           collapsedShape: const Border(),
           leading: Icon(p.kind == PlanKind.workout ? Icons.fitness_center_rounded : Icons.restaurant_outlined,
@@ -629,21 +680,36 @@ class MemberPlans extends ConsumerWidget {
             if (coach)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Wrap(
-                  spacing: 4,
-                  children: [
-                    TextButton.icon(
-                        onPressed: () => _edit(context, ref, p), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Change')),
-                    TextButton(
-                      onPressed: () => _setActive(context, ref, p, !p.isActive),
-                      child: Text(p.isActive ? 'Put away' : 'Use again'),
-                    ),
-                    TextButton(
-                      onPressed: () => _delete(context, ref, p),
-                      style: TextButton.styleFrom(foregroundColor: brand.danger),
-                      child: const Text('Remove'),
-                    ),
+                child: PageShortcuts(
+                  group: PageShortcuts.ownPage,
+                  shortcuts: [
+                    if (_open.lastOrNull == p.id) ...[
+                      PageShortcut(_changeKey, 'Change the open plan', () => _edit(context, p)),
+                      PageShortcut(_awayKey, p.isActive ? 'Put away the open plan' : 'Use the open plan again', () => _setActive(context, p, !p.isActive)),
+                      PageShortcut(_removeKey, 'Remove the open plan', () => _delete(context, p)),
+                    ],
                   ],
+                  child: Wrap(
+                    spacing: 4,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => _edit(context, p),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: _open.lastOrNull == p.id ? ShortcutLabel('Change', _changeKey.label) : const Text('Change'),
+                      ),
+                      TextButton(
+                        onPressed: () => _setActive(context, p, !p.isActive),
+                        child: _open.lastOrNull == p.id
+                            ? ShortcutLabel(p.isActive ? 'Put away' : 'Use again', _awayKey.label)
+                            : Text(p.isActive ? 'Put away' : 'Use again'),
+                      ),
+                      TextButton(
+                        onPressed: () => _delete(context, p),
+                        style: TextButton.styleFrom(foregroundColor: brand.danger),
+                        child: _open.lastOrNull == p.id ? ShortcutLabel('Remove', _removeKey.label) : const Text('Remove'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -667,6 +733,10 @@ class MemberPlans extends ConsumerWidget {
             ExpansionTile(
               shape: const Border(),
               collapsedShape: const Border(),
+              // Folded away, the ones in it close.
+              onExpansionChanged: (open) {
+                if (!open) setState(() => _open.removeWhere((id) => earlier.any((p) => p.id == id)));
+              },
               title: Text('Earlier plans (${earlier.length})', style: TextStyle(color: brand.muted, fontSize: 14)),
               children: [for (final p in earlier) tile(p)],
             ),
@@ -675,10 +745,14 @@ class MemberPlans extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: () => _edit(context, ref),
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Give a plan'),
+                child: PageShortcuts(
+                  group: PageShortcuts.ownPage,
+                  shortcuts: [PageShortcut(_giveKey, 'Give a plan', () => _edit(context))],
+                  child: OutlinedButton.icon(
+                    onPressed: () => _edit(context),
+                    icon: const Icon(Icons.add_rounded),
+                    label: ShortcutLabel('Give a plan', _giveKey.label),
+                  ),
                 ),
               ),
             ),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:health_pro_core/src/admin/organisation_plans_screen.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 import 'package:health_pro_core/src/access/organisation_screens.dart';
 import 'package:health_pro_core/src/access/role_screens.dart';
@@ -131,6 +133,20 @@ const phone = Size(360, 780);
 const laptop = Size(1280, 800);
 
 void main() {
+  testWidgets('N adds a plan on Organisation plans', (tester) async {
+    for (final width in [1100.0, 1440.0]) {
+      await show(tester, const AdminOrganisationPlansScreen(), Size(width, 900), extra: [
+        allOrganisationPlansProvider.overrideWith((ref) async => const []),
+        organisationPlansPageProvider.overrideWith((ref) async => const OrganisationPlansPage()),
+      ]);
+      expect(find.byWidgetPredicate((w) => w is Keycaps && w.keys == 'N'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '$width');
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN, character: 'n');
+    await tester.pumpAndSettle();
+    expect(find.byType(AppDialog), findsOneWidget);
+  });
+
   for (final size in [phone, laptop]) {
     final at = size == phone ? 'phone' : 'laptop';
 

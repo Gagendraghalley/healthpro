@@ -139,11 +139,15 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen> {
                               'Health Pro account, book them in the app.',
                       children: [
                         if (canEdit)
-                          FilledButton.icon(
-                            onPressed: _edit,
-                            style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                            icon: const Icon(Icons.add_rounded, size: 20),
-                            label: const Text('New class'),
+                          PageShortcuts(
+                            group: PageShortcuts.ownPage,
+                            shortcuts: [PageShortcut(gymAddKey, 'New class', _edit)],
+                            child: FilledButton.icon(
+                              onPressed: _edit,
+                              style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                              icon: const Icon(Icons.add_rounded, size: 20),
+                              label: ShortcutLabel('New class', gymAddKey.label),
+                            ),
                           ),
                       ],
                     ),
@@ -418,6 +422,7 @@ class _RegisteredToDate extends ConsumerStatefulWidget {
 
 class _RegisteredToDateState extends ConsumerState<_RegisteredToDate> {
   final _find = TextEditingController();
+  final _findFocus = FocusNode();
   String get _search => _find.text.trim().toLowerCase();
 
   /// Everyone (null), members (true) or non-members (false).
@@ -436,6 +441,7 @@ class _RegisteredToDateState extends ConsumerState<_RegisteredToDate> {
   @override
   void dispose() {
     _find.dispose();
+    _findFocus.dispose();
     super.dispose();
   }
 
@@ -455,15 +461,21 @@ class _RegisteredToDateState extends ConsumerState<_RegisteredToDate> {
           );
         }
         final people = r.registrants.where(_matches).toList();
-        final finder = PosFinder(
-          search: _find,
-          hint: 'Name, phone, email or code',
-          onSearch: () => setState(() {}),
-          secondTabs: true,
-          tabs: [
-            for (final (value, label, count) in [(null, 'Everyone', r.people), (true, 'Members', r.members), (false, 'Non-members', r.nonMembers)])
-              PosCategoryTab(label: label, count: count, selected: _members == value, onTap: () => setState(() => _members = value)),
-          ],
+        final finder = PageShortcuts(
+          group: PageShortcuts.ownPage,
+          shortcuts: [PageShortcut(gymFindKey, 'Find a person', _findFocus.requestFocus)],
+          child: PosFinder(
+            search: _find,
+            hint: 'Name, phone, email or code',
+            focus: _findFocus,
+            shortcut: gymFindKey.label,
+            onSearch: () => setState(() {}),
+            secondTabs: true,
+            tabs: [
+              for (final (value, label, count) in [(null, 'Everyone', r.people), (true, 'Members', r.members), (false, 'Non-members', r.nonMembers)])
+                PosCategoryTab(label: label, count: count, selected: _members == value, onTap: () => setState(() => _members = value)),
+            ],
+          ),
         );
         // Each number is the summary to date; a tap shows all that's behind it.
         void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
@@ -756,6 +768,9 @@ class _TimetableTable extends StatelessWidget {
 /// member),
 /// and booking a member in.
 class _SessionCard extends ConsumerWidget {
+  static final _bookKey = ShortcutKeys.character('B');
+  static final _timetableKey = ShortcutKeys.character('T');
+
   final String venueId;
 
   /// The class as the timetable has it; [session]: as it runs that day.
@@ -854,6 +869,9 @@ class _SessionCard extends ConsumerWidget {
     final started = session.startedBy(BhutanTime.now());
     final change = session.change;
     final nonMembers = bookings.where((b) => b.isNonMember).length;
+    final bookable = canBook && !ended && !session.isFull && !session.cancelled;
+    // This date only, before it starts; Edit on the timetable changes every week.
+    final dateOpen = canEdit && !started;
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -963,39 +981,48 @@ class _SessionCard extends ConsumerWidget {
                 ],
               ),
           const SizedBox(height: 6),
-          Wrap(
-            spacing: 4,
-            runSpacing: 2,
-            children: [
-              if (canBook && !ended && !session.isFull && !session.cancelled)
-                TextButton.icon(
-                  onPressed: () => _book(context, ref),
-                  icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-                  label: const Text('Book a member'),
-                ),
-              // This date only, before it starts; Edit on the timetable changes every week.
-              if (canEdit && !started) ...[
-                if (!session.cancelled) ...[
-                  TextButton.icon(
-                    onPressed: () => _changeDay(context, ref),
-                    icon: const Icon(Icons.edit_calendar_outlined, size: 18),
-                    label: const Text('Change this date'),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => _changeDay(context, ref, cancel: true),
-                    style: TextButton.styleFrom(foregroundColor: brand.danger),
-                    icon: const Icon(Icons.event_busy_outlined, size: 18),
-                    label: const Text('Cancel this date'),
-                  ),
-                ],
-                if (change != null)
-                  TextButton.icon(
-                    onPressed: () => _backToTimetable(context, ref),
-                    icon: const Icon(Icons.undo_rounded, size: 18),
-                    label: const Text('Back to the timetable'),
-                  ),
+          PageShortcuts(
+            shortcuts: [
+              if (bookable) PageShortcut(_bookKey, 'Book a member', () => _book(context, ref)),
+              if (dateOpen && !session.cancelled) ...[
+                PageShortcut(gymEditKey, 'Change this date', () => _changeDay(context, ref)),
+                PageShortcut(WindowKeys.remove, 'Cancel this date', () => _changeDay(context, ref, cancel: true)),
               ],
+              if (dateOpen && change != null) PageShortcut(_timetableKey, 'Back to the timetable', () => _backToTimetable(context, ref)),
             ],
+            child: Wrap(
+              spacing: 4,
+              runSpacing: 2,
+              children: [
+                if (bookable)
+                  TextButton.icon(
+                    onPressed: () => _book(context, ref),
+                    icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                    label: ShortcutLabel('Book a member', _bookKey.label),
+                  ),
+                if (dateOpen) ...[
+                  if (!session.cancelled) ...[
+                    TextButton.icon(
+                      onPressed: () => _changeDay(context, ref),
+                      icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+                      label: ShortcutLabel('Change this date', gymEditKey.label),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _changeDay(context, ref, cancel: true),
+                      style: TextButton.styleFrom(foregroundColor: brand.danger),
+                      icon: const Icon(Icons.event_busy_outlined, size: 18),
+                      label: ShortcutLabel('Cancel this date', WindowKeys.remove.label),
+                    ),
+                  ],
+                  if (change != null)
+                    TextButton.icon(
+                      onPressed: () => _backToTimetable(context, ref),
+                      icon: const Icon(Icons.undo_rounded, size: 18),
+                      label: ShortcutLabel('Back to the timetable', _timetableKey.label),
+                    ),
+                ],
+              ],
+            ),
           ),
         ],
       ),

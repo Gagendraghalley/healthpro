@@ -153,7 +153,10 @@ class _CounterState extends ConsumerState<_Counter> {
   }
 
   /// The ticket as the till charges it: with the organisation's GST, once known.
-  Cart get _till => _cart.withGstRate(ref.read(salesGstProvider(_id)).valueOrNull?.rate ?? 0);
+  Cart get _till {
+    final gst = ref.read(salesGstProvider(_id)).valueOrNull ?? SalesGst.none;
+    return _cart.withGstRate(gst.rate, included: gst.charged && gst.included);
+  }
 
   Future<void> _addCustom() async {
     final line = await showAppDialog<CartLine>(context: context, builder: (_) => _CustomLineDialog(withGst: _till.withGst));
@@ -1121,7 +1124,7 @@ class _TicketState extends State<_Ticket> {
                     money('Subtotal', formatNu(cart.subtotal)),
                     if (cart.discount > 0)
                       money(cart.discountLabel, '− ${formatNu(cart.discount)}', color: cart.discountFits ? brand.success : brand.danger),
-                    if (cart.withGst) money('GST ${cart.gstRate}%', formatNu(cart.gst)),
+                    if (cart.withGst) money(cart.gstLabel, formatNu(cart.gst)),
                   ]),
                 ),
                 const SizedBox(height: 10),
@@ -1910,12 +1913,15 @@ class _PayDialogState extends State<_PayDialog> {
       alignment: Alignment.topCenter,
       child: _details(context, wide),
     );
-    final complete = PosPrimaryButton(
-      label: _way == _PayWay.credit ? 'Complete sale on credit' : 'Complete sale',
-      icon: Icons.check_circle_rounded,
-      height: wide ? 50 : 52,
-      shortcut: _completeKey.label,
-      onPressed: _notReady ? null : _done,
+    // Its keys, like the ways to pay's, show on hover: the window stays clean.
+    final complete = KeyOnHover(
+      _completeKey.label,
+      child: PosPrimaryButton(
+        label: _way == _PayWay.credit ? 'Complete sale on credit' : 'Complete sale',
+        icon: Icons.check_circle_rounded,
+        height: wide ? 50 : 52,
+        onPressed: _notReady ? null : _done,
+      ),
     );
     final window = Dialog(
       insetPadding: EdgeInsets.symmetric(horizontal: wide ? 24 : 12, vertical: wide ? 24 : 16),
@@ -2074,7 +2080,7 @@ class _PayDialogState extends State<_PayDialog> {
         const SizedBox(height: 10),
         money('Subtotal', formatNu(cart.subtotal)),
         if (cart.discount > 0) money(cart.discountLabel, '− ${formatNu(cart.discount)}'),
-        if (cart.withGst) money('GST ${cart.gstRate}%', formatNu(cart.gst)),
+        if (cart.withGst) money(cart.gstLabel, formatNu(cart.gst)),
       ],
     ]);
   }
@@ -2168,7 +2174,6 @@ class _PayDialogState extends State<_PayDialog> {
               Expanded(
                 child: _NoteKey(
                   label: a == null ? 'Exact' : formatNu(a),
-                  note: wide,
                   selected: cash != null && cash == (a ?? _total),
                   onTap: () => _tender(a ?? _total),
                 ),
@@ -2274,7 +2279,8 @@ class _PayDialogState extends State<_PayDialog> {
 }
 
 /// A way to pay, as a big key: plain, outlined in the theme's colour when
-/// chosen; icon and name side by side when the key is short.
+/// chosen; icon and name side by side when the key is short. Its shortcut
+/// shows on hover, at a computer.
 class _MethodTile extends StatelessWidget {
   final _PayWay way;
   final double width;
@@ -2290,23 +2296,13 @@ class _MethodTile extends StatelessWidget {
     final ink = ConsoleInk.of(context);
     final tone = brand.accent;
     final short = height < 60;
-    final icon = AnimatedContainer(
-      duration: Motion.of(context, Motion.hover),
-      width: 30,
-      height: 30,
-      decoration: BoxDecoration(
-        gradient: selected ? posKeyFill(brand) : null,
-        color: selected ? null : ink.tint,
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Icon(way.icon, size: 17, color: selected ? Colors.white : brand.muted),
-    );
+    final icon = Icon(way.icon, size: short ? 20 : 22, color: selected ? brand.accentText : brand.muted);
     final label = FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(way.label,
           maxLines: 1, style: TextStyle(fontSize: short ? 14 : 12.5, fontWeight: FontWeight.w700, color: selected ? brand.accentText : ink.heading)),
     );
-    return SizedBox(
+    final tile = SizedBox(
       width: width,
       height: height,
       child: DecoratedBox(
@@ -2327,14 +2323,7 @@ class _MethodTile extends StatelessWidget {
               child: short
                   ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [icon, const SizedBox(width: 10), Flexible(child: label)])
                   : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      // Its keys beside the icon, at a computer.
-                      if (ShortcutHint.shows(context))
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [icon, const SizedBox(width: 8), Keycaps(_payKeys[way.index].label)]),
-                        )
-                      else
-                        icon,
+                      icon,
                       const SizedBox(height: 5),
                       label,
                     ]),
@@ -2343,18 +2332,17 @@ class _MethodTile extends StatelessWidget {
         ),
       ),
     );
+    return KeyOnHover(_payKeys[way.index].label, child: tile);
   }
 }
 
-/// A quick amount of cash: exact, or the next note up; a banknote beside it
-/// when there's room ([note]).
+/// A quick amount of cash: exact, or the next note up.
 class _NoteKey extends StatelessWidget {
   final String label;
-  final bool note;
   final bool selected;
   final VoidCallback onTap;
 
-  const _NoteKey({required this.label, required this.note, required this.selected, required this.onTap});
+  const _NoteKey({required this.label, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -2377,16 +2365,10 @@ class _NoteKey extends StatelessWidget {
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (note) ...[
-                Icon(Icons.payments_outlined, size: 16, color: selected ? brand.accentText : brand.muted),
-                const SizedBox(width: 6),
-              ],
-              Text(label,
-                  maxLines: 1,
-                  style: TextStyle(
-                      fontSize: 13.5, fontWeight: FontWeight.w700, color: selected ? brand.accentText : ink.heading, fontFeatures: const [FontFeature.tabularFigures()])),
-            ]),
+            child: Text(label,
+                maxLines: 1,
+                style: TextStyle(
+                    fontSize: 13.5, fontWeight: FontWeight.w700, color: selected ? brand.accentText : ink.heading, fontFeatures: const [FontFeature.tabularFigures()])),
           ),
         ),
       ),

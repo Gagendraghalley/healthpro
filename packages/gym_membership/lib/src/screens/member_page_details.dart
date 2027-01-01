@@ -269,6 +269,12 @@ class _PaidUntilDetails extends StatelessWidget {
     final discounts = paid.fold(0, (s, x) => s + x.discount);
     final ended = [for (final s in paid) if (s.endDate != null && s.endDate!.isBefore(today)) s.endDate!]..sort((a, b) => b.compareTo(a));
     final waiting = subs.where((s) => s.isPending).length;
+    final renewLabel = standing == MemberStanding.none ? 'Sell a package' : 'Renew';
+    void renew() {
+      Navigator.pop(context);
+      onRenew!();
+    }
+
     return DetailsDialog(
       icon: Icons.event_available_rounded,
       color: BrandColors.green,
@@ -276,12 +282,11 @@ class _PaidUntilDetails extends StatelessWidget {
       subtitle: member.fullName,
       actions: [
         if (onRenew != null)
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(context);
-              onRenew!();
-            },
-            child: Text(standing == MemberStanding.none ? 'Sell a package' : 'Renew'),
+          WithShortcut(
+            keys: gymRenewKey,
+            label: renewLabel,
+            onPressed: renew,
+            child: FilledButton(onPressed: renew, child: ShortcutLabel(renewLabel, gymRenewKey.label)),
           ),
       ],
       children: [

@@ -256,11 +256,15 @@ class _AdminSubscriptionIncomeScreenState extends ConsumerState<AdminSubscriptio
               load: () async => incomeSheet(inRange),
             ),
             if (canRecord)
-              FilledButton.icon(
-                onPressed: () => _record(all),
-                style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: const Text('Record a payment'),
+              ButtonShortcut(
+                'N',
+                label: 'Record a payment',
+                child: FilledButton.icon(
+                  onPressed: () => _record(all),
+                  style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                  icon: const Icon(Icons.add_rounded, size: 20),
+                  label: ShortcutLabel('Record a payment', 'N'),
+                ),
               ),
           ],
         ),
@@ -718,17 +722,20 @@ class _PaymentDetails extends ConsumerWidget {
             const SizedBox(height: 14),
             Align(
               alignment: Alignment.centerRight,
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  final voided = await showAppDialog<bool>(context: context, builder: (_) => VoidSubscriptionPaymentDialog(payment: p));
-                  if (voided == true && context.mounted) {
-                    _refresh(ref);
-                    Navigator.of(context).pop();
-                  }
-                },
-                style: OutlinedButton.styleFrom(foregroundColor: brand.danger, side: BorderSide(color: brand.danger.withValues(alpha: 0.5))),
-                icon: const Icon(Icons.block_rounded, size: 18),
-                label: const Text('Void this payment'),
+              child: ButtonShortcut.remove(
+                label: 'Void this payment',
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final voided = await showAppDialog<bool>(context: context, builder: (_) => VoidSubscriptionPaymentDialog(payment: p));
+                    if (voided == true && context.mounted) {
+                      _refresh(ref);
+                      Navigator.of(context).pop();
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(foregroundColor: brand.danger, side: BorderSide(color: brand.danger.withValues(alpha: 0.5))),
+                  icon: const Icon(Icons.block_rounded, size: 18),
+                  label: ShortcutLabel('Void this payment', WindowKeys.remove.label),
+                ),
               ),
             ),
           ],

@@ -123,11 +123,15 @@ class _EnquiriesScreenState extends ConsumerState<EnquiriesScreen> {
                               '${formatMonth(today)}: ${month.added} ${month.added == 1 ? 'enquiry' : 'enquiries'}, '
                               '${month.joined} joined',
                       children: [
-                        FilledButton.icon(
-                          onPressed: _edit,
-                          style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                          icon: const Icon(Icons.add_rounded, size: 20),
-                          label: const Text('Add enquiry'),
+                        ButtonShortcut(
+                          'N',
+                          label: 'Add enquiry',
+                          child: FilledButton.icon(
+                            onPressed: _edit,
+                            style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                            icon: const Icon(Icons.add_rounded, size: 20),
+                            label: ShortcutLabel('Add enquiry', 'N'),
+                          ),
                         ),
                       ],
                     ),
@@ -543,10 +547,13 @@ class _EnquiryDialogState extends ConsumerState<_EnquiryDialog> {
       ),
       actions: [
         if (_editing)
-          TextButton(
-            onPressed: _saving ? null : _delete,
-            style: TextButton.styleFrom(foregroundColor: brand.danger),
-            child: const Text('Delete'),
+          ButtonShortcut.remove(
+            label: 'Delete',
+            child: TextButton(
+              onPressed: _saving ? null : _delete,
+              style: TextButton.styleFrom(foregroundColor: brand.danger),
+              child: ShortcutLabel('Delete', WindowKeys.remove.label),
+            ),
           ),
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
         SubmitButton(_editing ? 'Save' : 'Add', onPressed: _saving ? null : _save),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_membership/gym_membership.dart';
+import 'package:gym_membership/src/data/money.dart' show GstMonth, gymGstProvider;
 import 'package:gym_membership/src/data/reports_data.dart';
 import 'package:gym_membership/src/screens/check_in_screen.dart';
 import 'package:gym_membership/src/screens/members_screens.dart';
@@ -86,6 +87,7 @@ List<Override> overrides(
       venueServicesProvider.overrideWith((ref, id) async => {'strength'}),
       gymPlansProvider.overrideWith((ref, q) async => q.all ? plans : plans.where((p) => p.isActive).toList()),
       gymSubscriptionsProvider.overrideWith((ref, id) async => subs),
+      gymGstProvider.overrideWith((ref, id) async => const <GstMonth>[]),
       gymMembersProvider.overrideWith((ref, id) async => const <GymMember>[]),
       gymCheckInsSinceProvider.overrideWith((ref, q) async => visits),
       gymCheckInsTodayProvider.overrideWith((ref, id) async => todays ?? visits.where((v) => v.id.contains('-0-')).toList()),

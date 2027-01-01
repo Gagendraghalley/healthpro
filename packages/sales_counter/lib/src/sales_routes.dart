@@ -14,11 +14,17 @@ abstract final class SalesRoutes {
   /// Cash shifts: open, closed, and any cash short or over.
   static const shifts = '/sales/:id/shifts';
 
-  /// The price list.
+  /// What the items are grouped by.
+  static const categories = '/sales/:id/categories';
+
+  /// The price list and its stock; ?category=Drinks for one category's.
   static const items = '/sales/:id/items';
 
   /// What the branch has left to sell (the page is the office package's).
   static const stock = '/sales/:id/stock';
+
+  /// What a GST return needs, a tax period at a time.
+  static const gst = '/sales/:id/gst';
 
   /// GST: on or off, its rate and the TPN (Back office).
   static const settings = '/sales/:id/settings';
@@ -27,7 +33,10 @@ abstract final class SalesRoutes {
   static String counterFor(String id) => '/sales/$id/counter';
   static String historyFor(String id) => '/sales/$id/history';
   static String shiftsFor(String id) => '/sales/$id/shifts';
-  static String itemsFor(String id, {bool add = false}) => add ? '/sales/$id/items?new=1' : '/sales/$id/items';
+  static String categoriesFor(String id) => '/sales/$id/categories';
+  static String itemsFor(String id, {bool add = false, String? category}) =>
+      '/sales/$id/items${add ? '?new=1' : category == null ? '' : '?category=${Uri.encodeQueryComponent(category)}'}';
+  static String gstFor(String id) => '/sales/$id/gst';
   static String settingsFor(String id) => '/sales/$id/settings';
 
   /// The venue of a Sales page's [path], if it is one.

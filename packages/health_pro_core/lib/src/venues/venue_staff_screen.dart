@@ -63,11 +63,15 @@ class VenueStaffScreen extends ConsumerWidget {
       child: AppPage(
       title: 'App access',
       floatingActionButton: canEdit
-          ? FloatingActionButton.extended(
-              onPressed: () => _add(context, ref, roles),
-              icon: const Icon(Icons.person_add_alt_1_rounded),
-              label: const Text('Add staff'),
-            )
+          ? ButtonShortcut(
+            'N',
+            label: 'Add staff',
+            child: FloatingActionButton.extended(
+                onPressed: () => _add(context, ref, roles),
+                icon: const Icon(Icons.person_add_alt_1_rounded),
+                label: ShortcutLabel('Add staff', 'N'),
+              ),
+          )
           : null,
       body: AsyncValueView<List<VenueStaffMember>>(
         value: ref.watch(venueStaffProvider(venueId)),

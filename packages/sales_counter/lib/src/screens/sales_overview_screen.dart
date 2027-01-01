@@ -201,11 +201,15 @@ class _OverviewState extends ConsumerState<_Overview> {
               onChanged: (p) => setState(() => _period = p),
             ),
             if (widget.access.can(SalesPermission.counter))
-              FilledButton.icon(
-                onPressed: () => context.go(SalesRoutes.counterFor(_id)),
-                style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                icon: const Icon(Icons.point_of_sale_rounded, size: 18),
-                label: const Text('Open the counter'),
+              ButtonShortcut(
+                'O',
+                label: 'Open the counter',
+                child: FilledButton.icon(
+                  onPressed: () => context.go(SalesRoutes.counterFor(_id)),
+                  style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                  icon: const Icon(Icons.point_of_sale_rounded, size: 18),
+                  label: ShortcutLabel('Open the counter', 'O'),
+                ),
               ),
           ],
         ),

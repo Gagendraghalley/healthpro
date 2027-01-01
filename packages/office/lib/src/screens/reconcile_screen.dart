@@ -292,8 +292,8 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
         venueId: widget.venueId, account: account, others: others, branches: scope.branches, line: l, all: r, suggested: suggestedBank[l.key], problem: problems[l.key]));
     void openMatch(BankMatch m) => _dialog(_MatchDialog(match: m, finished: r.finished));
 
-    Widget button(IconData icon, String label, VoidCallback? onPressed, {bool filled = false}) {
-      final child = Text(label);
+    Widget button(IconData icon, String label, VoidCallback? onPressed, {bool filled = false, ShortcutKeys? keys}) {
+      final child = keys == null ? Text(label) : ShortcutLabel(label, keys.label);
       final mark = Icon(icon, size: 18);
       return filled
           ? FilledButton.icon(onPressed: onPressed, style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize), icon: mark, label: child)
@@ -301,18 +301,25 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
     }
 
     // Only its icon on a phone.
-    Widget tool(IconData icon, String label, VoidCallback onPressed) =>
-        wide ? button(icon, label, onPressed) : IconButton(tooltip: label, onPressed: onPressed, icon: Icon(icon));
+    Widget tool(IconData icon, String label, VoidCallback onPressed, ShortcutKeys keys) => PageShortcuts(
+          group: PageShortcuts.ownPage,
+          shortcuts: [PageShortcut(keys, label, onPressed)],
+          child: wide ? button(icon, label, onPressed, keys: keys) : IconButton(tooltip: label, onPressed: onPressed, icon: Icon(icon)),
+        );
 
     return [
       PageActions(
         stretch: wide,
         text: wide ? 'Compare the bank\'s statement with your book, and settle what differs.' : null,
         children: [
-          tool(Icons.summarize_outlined, 'Reports', () => details(_ReportsDialog(scope: scope, account: account, month: _month, all: r))),
+          tool(Icons.summarize_outlined, 'Reports', () => details(_ReportsDialog(scope: scope, account: account, month: _month, all: r)), OfficeKeys.reports),
           if (!r.finished) ...[
-            tool(Icons.add_rounded, 'Add line', () => _dialog(_LineForm(account: account, first: _firstOpenDay(account, r), month: _month))),
-            button(Icons.upload_file_outlined, 'Import statement', _busy ? null : () => _import(account, r), filled: true),
+            tool(Icons.add_rounded, 'Add line', () => _dialog(_LineForm(account: account, first: _firstOpenDay(account, r), month: _month)), OfficeKeys.add),
+            PageShortcuts(
+              group: PageShortcuts.ownPage,
+              shortcuts: [PageShortcut(ImportButton.keys, 'Import statement', _busy ? null : () => _import(account, r))],
+              child: button(Icons.upload_file_outlined, 'Import statement', _busy ? null : () => _import(account, r), filled: true, keys: ImportButton.keys),
+            ),
           ],
         ],
       ),
@@ -327,7 +334,8 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
           StatusChip(label: 'Pending reconciliation', color: brand.warning, icon: Icons.hourglass_bottom_rounded),
       ]),
       const SizedBox(height: 14),
-      ConsoleCells(columns: width >= 1000 ? 4 : 2, spacing: 12, children: [
+      // Two a row until four have room for their titles beside the open side menu.
+      ConsoleCells(columns: width >= 1300 ? 4 : 2, spacing: 12, children: [
         PosStat(
             icon: Icons.account_balance_outlined, value: f.statement == null ? 'Not given' : formatChhetrum(f.statement!), label: 'Bank statement balance',
             note: r.finished ? 'On ${formatDate(monthEnd(_month))}' : (f.statement == null ? 'Tap to give it' : 'Tap to change it'),
@@ -567,7 +575,11 @@ class _ProgressPanel extends StatelessWidget {
                     '${formatChhetrum(f.book)} now. A payment or expense was changed. Reopen the month to settle it.'),
           ],
           if (onReopen != null)
-            Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: busy ? null : onReopen, icon: const Icon(Icons.lock_open_rounded, size: 18), label: const Text('Reopen'))),
+            Align(alignment: Alignment.centerLeft, child: ButtonShortcut(
+              'O',
+              label: 'Reopen',
+              child: TextButton.icon(onPressed: busy ? null : onReopen, icon: const Icon(Icons.lock_open_rounded, size: 18), label: ShortcutLabel('Reopen', 'O')),
+            )),
         ] else ...[
           for (final t in toDo)
             Padding(
@@ -582,8 +594,12 @@ class _ProgressPanel extends StatelessWidget {
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
-            child: FilledButton.icon(
-                onPressed: busy || toDo.isNotEmpty ? null : onFinish, icon: const Icon(Icons.verified_outlined, size: 18), label: const Text('Finish the month')),
+            child: ButtonShortcut(
+              'F',
+              label: 'Finish the month',
+              child: FilledButton.icon(
+                  onPressed: busy || toDo.isNotEmpty ? null : onFinish, icon: const Icon(Icons.verified_outlined, size: 18), label: ShortcutLabel('Finish the month', 'F')),
+            ),
           ),
         ],
       ]),

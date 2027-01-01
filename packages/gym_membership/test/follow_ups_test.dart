@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gym_membership/gym_membership.dart';
 import 'package:gym_membership/src/data/follow_ups.dart';
@@ -158,6 +160,36 @@ void main() {
       expect(find.text('Register'), findsOneWidget);
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('its keys: N adds one, / searches, and Del in one\'s window deletes, asking first', (tester) async {
+      await show(tester, const EnquiriesScreen(venueId: 'g1'), size: const Size(1440, 900), with_: [
+        ...overrides(),
+        gymEnquiriesProvider.overrideWith((ref, id) async => [enquiry('1', followUp: day(3))]),
+      ]);
+      await tester.pumpAndSettle();
+      Future<void> press(LogicalKeyboardKey key, [String? character]) async {
+        await tester.sendKeyEvent(key, character: character);
+        await tester.pumpAndSettle();
+      }
+
+      await press(LogicalKeyboardKey.keyN, 'n');
+      expect(find.byType(AppDialog), findsOneWidget);
+      await press(LogicalKeyboardKey.escape);
+      expect(find.byType(AppDialog), findsNothing);
+      await press(LogicalKeyboardKey.slash, '/');
+      expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
+      await press(LogicalKeyboardKey.keyN, 'n');
+      expect(find.byType(AppDialog), findsNothing, reason: 'typing');
+      await press(LogicalKeyboardKey.escape);
+
+      await tester.tap(find.byTooltip('Open').first);
+      await tester.pumpAndSettle();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await press(LogicalKeyboardKey.delete);
+      expect(find.textContaining('enquiry?'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

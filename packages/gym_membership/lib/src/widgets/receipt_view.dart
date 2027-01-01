@@ -81,17 +81,25 @@ class _ReceiptDialogState extends ConsumerState<ReceiptDialog> {
       ),
       actions: [
         if (canMarkPaid)
-          FilledButton.tonalIcon(
-            onPressed: () => _markPaid(r),
-            icon: const Icon(Icons.price_check_rounded, size: 18),
-            label: const Text('Mark as paid'),
+          ButtonShortcut(
+            'Y',
+            label: 'Mark as paid',
+            child: FilledButton.tonalIcon(
+              onPressed: () => _markPaid(r),
+              icon: const Icon(Icons.price_check_rounded, size: 18),
+              label: ShortcutLabel('Mark as paid', 'Y'),
+            ),
           ),
         if (r != null) ...[
           PrintReceiptButton(receipt: () => r.printed, pageHtml: () => r.html),
-          TextButton.icon(
-            onPressed: _busy ? null : () => _picture(r),
-            icon: Icon(kIsWeb ? Icons.download_rounded : Icons.ios_share_rounded, size: 18),
-            label: Text(kIsWeb ? 'Save picture' : 'Share'),
+          ButtonShortcut(
+            'S',
+            label: kIsWeb ? 'Save picture' : 'Share',
+            child: TextButton.icon(
+              onPressed: _busy ? null : () => _picture(r),
+              icon: Icon(kIsWeb ? Icons.download_rounded : Icons.ios_share_rounded, size: 18),
+              label: ShortcutLabel(kIsWeb ? 'Save picture' : 'Share', 'S'),
+            ),
           ),
           if (r.memberPhone != null && !widget.forMember)
             WithShortcut(
@@ -162,7 +170,7 @@ class ReceiptPaper extends StatelessWidget {
                 spacing: 12,
                 runSpacing: 2,
                 children: [
-                  Text('RECEIPT ${r.number}', style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.4)),
+                  Text('${r.withGst ? 'TAX INVOICE' : 'RECEIPT'} ${r.number}', style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.4)),
                   Text(formatMoment(r.paidAt), style: const TextStyle(color: _muted, fontSize: 12.5)),
                 ],
               ),

@@ -265,8 +265,8 @@ Cash drawer ends with the person's own drawer: a green dot and Open, or a grey d
 | Point of sale (the counter) | `sales.counter` |
 | Cash drawer | `sales.counter` or `sales.manage` |
 | Sales: Receipts, Sales reports | either right (at the counter: their own); `sales.manage` |
-| Items & stock | `sales.manage` (prices), `sales.stock` or `office.assets` (stock) |
-| GST settings | `sales.manage` |
+| Inventory: Items & stock, Categories | `sales.manage` (prices), `sales.stock` or `office.assets` (stock); `sales.manage`. With stock only, the entry is Items & stock |
+| GST: GST report, GST settings | `sales.manage` |
 
 Shortcuts: New sale (`sales.counter`), Add an item (`sales.manage`).
 
@@ -538,9 +538,11 @@ All URLs are under `/#/`.
 | `/sales/:id/counter` | Point of sale (the counter) |
 | `/sales/:id/history` | Receipts (the sales history) |
 | `/sales/:id/shifts` | Cash drawer (route name kept from "shifts") |
-| `/sales/:id/items` (`?new=1` opens the form) | Items & stock |
+| `/sales/:id/categories` | Inventory: Categories |
+| `/sales/:id/items` (`?new=1` opens the form, `?category=Drinks` shows one category) | Inventory: Items & stock |
 | `/sales/:id/stock` | Opens Items & stock (kept for old links and notifications) |
-| `/sales/:id/settings` | GST settings (Back office; only the owner changes them) |
+| `/sales/:id/gst` | GST: GST report, what a GST return needs, a month, quarter or year at a time |
+| `/sales/:id/settings` | GST: GST settings (Back office; only the owner changes them) |
 | `/office/:id` | Office: opens the first page the person may use |
 | `/office/:id/bank` | Bank book: every account, its balance, payments not yet in an account |
 | `/office/:id/bank/:accountId` | One account's book (a month or dates; Excel, Print) |
@@ -854,7 +856,7 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 - **My training**: the four numbers open their details: Active services (where you train, your times and members
   there; waiting and not active), Attendance days (the last 30 days, how often you came for each weekly time, every
   arrival), Current members (each one, since when, by place), Pending requests (waiting, and not verified with the note).
-- **My members**: each member you train (package, latest weight, plans); record measurements, set goals, give workout
+- **My members**: each member you train (package, latest weight, plans), searched by name, member code or phone; record measurements, set goals, give workout
   or diet plans (shared food list), start from or save gym templates, **Draft with AI** (10 a day). Told about new
   members, trainer changes, and a member's weight not moving toward the goal for 3 weeks.
 
@@ -1270,14 +1272,14 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
 
 ### 8.14 Sales & counter (`sales_counter`, every organisation)
 - **Items & stock** (`sales_items`; Items & prices and Stock were two pages until 1 Jan 2027): everything the counter sells, its price and how many are left, on
-  one page. An item: name (unique per branch), category, whole-Ngultrum price (before GST), on sale or not, No GST or not (shown only where GST is charged).
-  - **Categories** (`sales_categories`, each branch its own; migration 20270101000004) are a list, picked from on the item's form, where New adds one. The Categories button
-    (`sales.manage`) adds, renames (its items follow) and removes them (only an empty one; `sales_save_category`, `sales_delete_category`). Items keep the name; a trigger
+  one page. An item: name (unique per branch), category, whole-Ngultrum price (before GST, or with it: GST settings), on sale or not, No GST or not (shown only where GST is charged).
+  - **Categories** (`sales_categories`, each branch its own; migration 20270101000004) are a list, picked from on the item's form, where New adds one. **Inventory → Categories**
+    (`sales.manage`), the tab after Items & stock, lists each with its items and stock value (Other: items with none), opens its items, and adds, renames (its items follow) and removes them (only an empty one; `sales_save_category`, `sales_delete_category`). Items keep the name; a trigger
     spells it as the list does and adds one from Excel that isn't there.
   - Figures (with the right to stock, `sales.stock` or `office.assets`): Stock value, Low stock, Sales and Gross profit of tracked items; each opens its items.
-  - Tabs: All, Low stock, Not tracked (services, and goods not counted), Not on sale; then the categories. One table, a band per category with its stock value: status, on hand (its
-    reorder level under it), selling price (with GST under it), unit cost (average), this month's gross profit, stock value, and
-    a button: **Stock in** (more came in), or **Start tracking** on one that isn't counted. A column name sorts; ten at a time. `sales.manage` alone sees no costs.
+  - Tabs: All, Low stock, Not tracked (services, and goods not counted), Not on sale; beside them the search and a category filter. One plain table, A to Z: category, status, on hand (its
+    reorder level under it), selling price (with GST under it), stock value, and **Stock in** (more came in) on what is tracked; **Start tracking** shows on the Not tracked tab.
+    Unit cost and gross profit are in the item's window, the figures and Excel. A column name sorts; ten at a time. `sales.manage` alone sees no costs.
   - **Add item is the one place to add what is sold** (the counter's Add an item opens it too). **Track stock** (on for a new item, off for a service) keeps its stock:
     quantity now and unit cost the first time, unit and reorder level (`sales_save_item`: `track_stock`, `opening_quantity`, `opening_cost`, `unit`, `low_at`; migrations
     20270101000001 to 3). Turned off, it isn't counted and its movements are kept. Refused when the name is in Supplies stock.
@@ -1307,7 +1309,8 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   Enter completes). Bank shows the QR to pay. Then **Sale recorded**: a banner with the change to give, the
   receipt (torn paper), and Next sale (Enter presses it). The change is only shown, never stored.
   **Keyboard** (1 Jan 2027; 12 Keyboard shortcuts): `/` find an item, `F2` Charge, `F4` Something else, `F8` the customer's bill, `+` and `-`
-  one more or less of the last item (never below 1); on Take payment `Alt 1` to `Alt 5` the ways to pay, `Ctrl Enter` Complete sale, `Esc` back.
+  one more or less of the last item (never below 1); on Take payment `Alt 1` to `Alt 5` the ways to pay, `Ctrl Enter` Complete sale, `Esc` back
+  (Take payment's show on hover, `KeyOnHover`, and in the `?` list, not on its keys, to keep the window clean).
   Clear and Close cash drawer have none, on purpose.
 - **The till's look** (`screens/pos_kit.dart`, 11 Dec 2026, the user's call: premium, like a POS): one colour, the
   theme's (the one they picked), never one per category or per figure. The main keys (Charge, Complete sale, Next sale,
@@ -1371,6 +1374,16 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   out of it (`gym_expenses.drawer_id`, shown as "Bills paid out of it"); the closer enters what they counted
   (counted − expected: 0 matches, below 0 short). Its opener closes it, or anyone with `sales.manage` (left open).
   Refusals name the right (Sales management), never a role.
+- **GST report** (`/sales/:id/gst`, `sales.manage`; migration 20270101000005): what Bhutan's GST return asks for a tax period (GST on sales less GST on
+  purchases, GST Act 2020 s. 44; filed and paid within 30 days of its end, s. 38), by month or quarter, or a year to look back. Tabs, each with its own Excel; Print has it all:
+  - **GST return**: sales with and without GST (before GST, after discounts), GST on sales by rate, GST claimed, and what to pay or carry forward; by month and branch.
+  - **Sales**: every counter receipt and membership payment with its taxed and untaxed part (`sales_gst_lines`; a voided or refunded one is listed at 0).
+  - **Purchases**: suppliers' tax invoices (`gst_purchases`), typed in with **Add purchase**: supplier, TPN, invoice number, amount, GST, and how much is claimed. An invoice
+    can be claimed once in the organisation. The purchase itself stays in Expenses or Purchases with GST in its price: this doesn't add an expense.
+  - **Paid over** and **Still to pay** (only with `office.accounts`): the organisation's, the same as GST to pay in Accounts. Paid in Office (Bank book or Cash book, for GST).
+  - It covers the branches where the person manages sales, and says so when that isn't all. Membership fees are in it where the person also sees payments and income
+    (`venue.income`), and it says when some are left out, or when fees have no GST in them.
+  Check: GST on sales less claimed less paid is Still to pay, and Accounts agrees.
 - **GST** (20261222000001; Bhutan's GST is 5% from 1 January 2026, and only a registered business charges it): Back
   office → **GST settings** (`/sales/:id/settings`), one setting for every branch of the organisation
   (`sales_settings`): GST on or off, its rate in whole percent (5 until changed; 1 to 30) and the TPN (needed to turn
@@ -1385,6 +1398,16 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   INVOICE** with the TPN, Subtotal, Discount, Before GST, GST n% and the TOTAL, exempt lines marked "no GST". The
   overview's Takings and Receipts' Taken say the GST in them. The app sends the total it showed (`expected_total`);
   if the price list or GST changed meanwhile, the sale is refused with the new total and the ticket is repriced.
+  **Counter prices include GST** (20270101000007; optional, off at first, only while GST is on; `sales_settings.gst_included`): the customer pays the price shown and
+  the GST is the tax fraction of it, rate / (100 + rate), of the taxable lines after the discount (`sales_gst_in`; the app's `gstInPrice`). Turning it on changes no price in Items &
+  stock by itself: **Raise prices** under it (20270101000008; the owner only; there until prices include GST) adds the rate to every price at every branch, to the nearest Ngultrum, and
+  turns the switch on with it, both or neither (`sales_gst_prices` shows the new prices first, `sales_raise_prices_by_gst` does it). No GST items, packages and earlier sales are left
+  alone; doing it a second time is warned about. Each sale keeps how it was priced (`sales.gst_included`; then `total = subtotal - discount`), so earlier ones stay as they were. Its receipt
+  shows Subtotal, Before GST, GST and the TOTAL; the GST report, Accounts, profit and a stock item's sales leave the GST out.
+  **GST in membership fees** (20270101000006; optional, off at first, only while GST is on; `sales_settings.gst_memberships`): the GST is **inside** the fee (1,050 at 5%
+  is 1,000 + 50), so the member pays the price shown: the GST Act doesn't allow quoting a price without GST, and GST Rules 2026 rule 48 keeps fitness training out of the
+  medical exemption. Each membership payment keeps its own `payments.gst`, `gst_rate`, `gst_number`, set by the trigger `payments_set_gst` when it is taken, at the desk or online;
+  a change of setting touches only later payments, and a credit paid in parts shares its GST among them. All of it counts the day of the sale (Act s. 81). Its receipt becomes a TAX INVOICE with TPN, Before GST and GST.
   Check: the desk and managers can't change GST; another organisation can't read it; a voided sale leaves its GST
   out of every total.
 - The gym module reads counter sales from the shared `payments` (it never imports this module): the owner Dashboard,
@@ -1535,9 +1558,10 @@ paying, or later on its line): not more than the drawer holds, and not changed o
 recorded everywhere, never stored, so every entry balances and the accounts can't differ from the pages. Profit & loss,
 balance sheet, trial balance, journal; an account opens its ledger. The organisation's, all branches; the year is the calendar
 year; past days aren't locked (a late change shows in them).
-- Income counts the day it was sold (on credit: Owed by customers until paid), without GST (GST to pay). So a month can
-  differ from Expenses & profit, whose Payments in has GST in it. Voided and refunded payments are left out.
-- An asset with a depreciation rate is on the balance sheet and wears off; one without is an expense, as in Expenses & profit.
+- Income counts the day it was sold (on credit: Owed by customers until paid), without GST (GST to pay). GST claimed on
+  purchases comes off GST to pay and off the expenses (GST claimed back on purchases, 5970). Expenses & profit leaves GST out of the profit too (`gym_gst`: counter and fees), but its Payments in has it. Voided and refunded payments are left out.
+- An asset with a depreciation rate is on the balance sheet and wears off; one without is an expense, as in Expenses & profit,
+  and what it is sold for is Other income.
 - Stock is on the balance sheet until sold or used (Cost of goods). Received before the invoice is owed; invoiced and not
   yet received is Goods paid for, on the way.
 - A bank's opening balance, starting cash, opening stock and assets with no expense are Capital. Money before a book's first day is too.
@@ -1603,7 +1627,7 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Gym: classes | `gym_classes`, `gym_class_bookings`, `gym_class_days` |
 | Gym: coaching | `gym_body_measurements`, `gym_member_goals`, `gym_member_plans`, `gym_plan_templates`, `gym_coaching_nudges`, `diet_foods` |
 | Gym: audit | `gym_audit_log` |
-| Sales & counter | `sales_items`, `sales_shifts`, `sales`, `sale_lines`, `sales_settings` (GST, one row per organisation) |
+| Sales & counter | `sales_items`, `sales_shifts`, `sales`, `sale_lines`, `sales_settings` (GST, one row per organisation), `gst_purchases` (suppliers' tax invoices) |
 | Bank reconciliation | `office_bank_statement_lines` (chhetrum), `office_bank_matches`, `office_bank_match_lines`, `office_bank_remarks`, `office_bank_reconciliations` (a month's balance and finish), `office_bank_audit`; reached only through their functions; `office_bank_accounts.reconcile_from` |
 | Office | `office_bank_accounts`, `office_bank_entries` (plus `bank_account_id` on `payments` and `gym_expenses`; `source`/`source_id` on `gym_expenses` say which payslip, asset, entry or Health Pro payment a line came from), `office_assets` (`expense_id`: its purchase), `office_asset_events`, `office_employees`, `office_employee_pay`, `office_attendance`, `office_payslips` |
 | Trainers | `trainer_profiles`, `trainer_certificates`, `gym_trainers`, `trainer_slots`, `trainer_check_ins`, `trainer_links`, `trainer_reviews` |
@@ -1643,7 +1667,7 @@ PostgreSQL on Supabase, `public` and `private` schemas. Row Level Security is on
 | Subscription income | `record_subscription_payment` (numbers it, splits it 80/20, tells `revenue.view` and the owners; `invoice_id` pays that invoice), `void_subscription_payment` (reason required, once; its invoice opens again), `subscription_organisations`; a trigger (`subscription_payments_kept`) refuses every other change and every delete |
 | Organisation billing | `register_venue` (`plan_id`), `choose_organisation_plan` (owner, while none), `set_organisation_plan`, `organisation_billing`, `organisation_plan_of_venue`, `create_subscription_invoice`, `send_subscription_invoice`, `void_subscription_invoice`, `save_billing_settings`, `organisation_plan_reminders`; helpers `organisation_paid_until`, `organisation_plan_standing`, `notify_organisation_owners`; a trigger (`subscription_invoices_kept`) refuses other changes and every delete |
 | Push | `push_claim_notification` |
-| Sales & counter | `sales_save_item`, `sales_import_items` (from Excel), `sales_delete_item`, `sales_open_shift`, `sales_close_shift` (both take the PIN), `sales_record_sale` (member or phone, GST, `expected_total`), `sales_members`, `sales_gst`, `sales_set_gst` (owner), `sales_gst_of`, `sales_void_sale`, `sales_set_pin`, `sales_remove_pin`, `sales_drawer_pins`, `sales_my_pin` |
+| Sales & counter | `sales_save_item`, `sales_import_items` (from Excel), `sales_delete_item`, `sales_open_shift`, `sales_close_shift` (both take the PIN), `sales_record_sale` (member or phone, GST, `expected_total`), `sales_members`, `sales_gst`, `sales_set_gst` (owner), `sales_gst_of`, `sales_gst_report`, `sales_gst_lines`, `sales_save_gst_purchase`, `sales_delete_gst_purchase`, `gym_gst` (for Expenses & profit), `sales_void_sale`, `sales_set_pin`, `sales_remove_pin`, `sales_drawer_pins`, `sales_my_pin` |
 | Purchases | `office_purchases` (reads all), `office_save_supplier`, `office_save_purchase_order`, `office_cancel_purchase`, `office_confirm_purchase` (sales order), `office_invoice_purchase`, `office_remove_purchase_invoice`, `office_receive_purchase`, `office_remove_purchase_receipt`, `office_return_purchase`, `office_credit_purchase_return` (sales return) |
 | Stock | `office_stock` (reads all), `office_stock_moves_of`, `office_save_stock_item`, `office_import_stock` (from Excel), `office_record_stock`, `office_undo_stock_bought`, `gym_stock_costs` (`venue.income`); internal `office_stock_move`; triggers `office_stock_on_sale`, `office_stock_on_void`, `office_stock_on_voucher`, `office_stock_on_price` |
 | Cash book | `office_cash_book`, `office_save_cash_opening`, `office_save_cash_entry` (kind `count` too), `office_delete_cash_entry`, `office_open_drawers`, `office_pay_from_drawer`, `office_pay_expense` (a payable, out of a drawer if given), `cash_paid_out(shift)` for the counter |
@@ -1814,9 +1838,19 @@ No supplier system is connected (the test one was removed, 8.13).
 - **Keyboard shortcuts** (`widgets/shortcuts.dart`, 1 Jan 2027; buttons' keys on the Counter, and Office's Asset register, Stock, Supplies stock, Purchases, Bank book, Cash book and Accounts; tabs' keys everywhere): `PageShortcuts` round a page or a
   dialog, with its `PageShortcut`s (null while the button is off). They work only while nothing is open over it; plain characters not in a text
   field (`Esc` leaves the field). `?` or `ShortcutsButton` opens the list. Each button shows its key (`ShortcutHint`, `ShortcutLabel`,
-  `shortcutTip`) in windows 1000 px wide and up. Keys are always drawn with `Keycaps` (one raised key cap each, the same on every surface). A Mac shows ⌘ and ⌥. Never the browser's keys (Ctrl N, T, W, F5).
-  Office's keys are the same everywhere (`OfficeKeys`): `/` search, `N` the page's Add or New, `E` change what is open, `Ctrl Enter` save a form
-  (every `OfficeFormState` form), `P` print. Also `C` count the cash (Cash book), `1` to `4` the statements (Accounts, where `/` opens the journal), `R` asset reports, `S` suppliers (Purchases), `G` goods to sell (Supplies stock).
+  `shortcutTip`) in windows 1000 px wide and up; only Take payment says it on hover instead (`KeyOnHover`). Keys are always drawn with `Keycaps` (one raised key cap each, the same on every surface). A Mac shows ⌘ and ⌥. Never the browser's keys (Ctrl N, T, W, F5).
+  Office's keys are the same everywhere (`OfficeKeys`): `/` search, `N` the page's Add or New (the gym's Register member on Members, Add expense on Expenses and Add package on Memberships & packages too, `gymAddKey`; Admin's Add a plan). On Classes `N` is New class and `/` the search on Registered; in a class's window `B` is Book a member, `E` Change this date, `Del` Cancel this date (which asks first) and `T` Back to the timetable. A trainer's My members: `/` search (`gymFindKey`), `1` to `9` open the members shown, `Shift 1` to `Shift 9` those of a second gym. On a member's page, the gym's and their trainer's: `C` calls their number (`gymCallKey`), `W` is WhatsApp (on the gym's, the reminder or birthday wish when one is due), `M` is Add measurement, `T` sets or changes the goal, `G` is Give a plan, and, for the plan opened last, `H` is Change, `A` Put away or Use again and `V` Remove (which asks first); on the gym's too, `R` is Renew (or Sell a package; in the Paid until window too, `gymRenewKey`) and `P` is Pause, or Resume or Take back while there is a pause (`gymPauseKey`), `E` is Edit details (`gymEditKey`), `B` is Receivable report (`gymBalanceKey`), and `Del` is Delete member, which asks first. Check-in has `Enter` in its box, which keeps the cursor, and `/` to go back to it; no letters there, since a USB scanner types them, `E` change what is open, `Ctrl Enter` save a form
+  (every `OfficeFormState` form), `P` print (Payroll and Asset reports too). `X` is Export to Excel on every page and window that has it, the gym's and Admin's too (`ExportButton`; not the rows of the reconciliation's reports), `I` Import (`ImportButton`, and Import statement on Bank reconciliation); in the import window `D` downloads the template and `F` chooses the file. Also `C` count the cash (Cash book), `1` to `4` the statements (Accounts, where `/` opens the journal), `R` asset reports, `S` suppliers (Purchases), `G` goods to sell (Supplies stock).
+  **Every other page** (1 Jan 2027): a page's or window's own button takes `ButtonShortcut('N', label:, child: the button)` (`ButtonShortcut.remove` for Del, only when it
+  asks first), with `ShortcutLabel` on it; any `PosFinder` answers `/` by itself, another search field through `FindShortcut`. `N` is the page's New or Add everywhere: Enquiries, Offers,
+  Trainers, Employees, Bank reconciliation (Add line), and Admin's Users, Organisations, Roles, Locations, Services, Service types, Plans & invoices and Subscription income. Also:
+  Trainers' window `V` Verify, `D` Don't verify, `T` times, `R` Reactivate; a member's page `S` trainer, and their card `Q` copy the QR, `D` WhatsApp message, `K` New card; just
+  registered `N` another, `O` their page, `L` all members, `R` receipt; Join requests and Problem reports `Q` QR code (its page `D` download, `L` copy link); Expenses `H` how it is counted;
+  Receivables `B` bank accounts, and a credit `R` report, `P` print, `A` account; `Y` Mark as paid wherever it is; a receipt `S` Save picture; Activity log `O` Show older; Ask AI `N` Start
+  again. Sales overview `O` the counter; Cash shifts `O` Open my drawer, `D` Drawer PINs. Payroll `W` Work out again, `Y` Pay; Attendance `A` Mark the others present, `U` Undo; Bank
+  reconciliation `R` Reports, `F` Finish, `O` Reopen; Bank `F` File them; Cash book `S` Set it; a stock item `M` Move to supplies. An organisation in Admin `E`, `Del`, `N` Add a branch,
+  `L` its plan, `I` invoices; an invoice `D` PDF, `P` print, `W` WhatsApp, `Y` Record payment, `Del` Void; App errors and Reviews `R` Refresh; Notifications `R` Mark all read.
+  None for: what a list's rows repeat, pickers in a form, signing in, and what acts at once without asking (Mark arrived, Send to owners, clearing an app error).
   **Tabs, on every page** (1 Jan 2027): `Alt 1` to `Alt 9` (⌥ on a Mac) go to the pages side by side at the top (`PageTabs`, `MasterTabs`), `1` to `9`
   open the tabs on the page (`PosFinder`, `ViewTabs`, and any other row of `PosCategoryTab`s put in `TabKeys`). Where a page has two rows, the second
   takes `Shift 1` to `Shift 9` (`secondTabs`, `TabKeys(second: true)`): the Accounts journal, Classes, and Receivables by bank account. Only the tabs to
@@ -1830,6 +1864,7 @@ No supplier system is connected (the test one was removed, 8.13).
   `Del` cancel the order or, once invoiced, remove the invoice; its vouchers are numbered down the window: `1` to `9` print one, `Shift 1` to `Shift 9` remove it. A payslip: `P` print, `Y` pay. A statement line: `E` change, `N` add to the book, `Ctrl S` save the note (while typing it too).
 - **Top bar stays clear:** a page's own buttons go in `PageActions` at the top of its content, never
   `AppPage(actions:)`.
+  Its text goes above the buttons where it would get under 240 px (the side menu open), and buttons that don't fit one line wrap.
 - **Bands only on dashboards:** the deep green `WelcomeBand` is for the dashboards (Overview, My dashboard, the
   gym's Dashboard). Work pages (Members, Payments to confirm, Payments & income, Activity log...) open with a
   `PageActions` line (a short note, then their buttons): the bar already names the page and the gym (7 Dec 2026).

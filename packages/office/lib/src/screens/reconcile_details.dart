@@ -749,7 +749,7 @@ class _ReportsDialog extends ConsumerWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: type.strong), Text(about, style: type.small)]),
             ),
             IconButton(tooltip: 'Print $title', onPressed: () => printed(html), icon: const Icon(Icons.print_outlined, size: 20)),
-            ExportButton(compact: true, fileName: file(title), load: sheet),
+            ExportButton(compact: true, shortcut: false, fileName: file(title), load: sheet),
           ]),
         );
     }

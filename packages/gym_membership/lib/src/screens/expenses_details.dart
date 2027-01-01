@@ -291,6 +291,7 @@ class _HowItIsCounted extends StatelessWidget {
       actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close))],
       children: [
         part(Icons.calculate_outlined, 'Profit or loss', 'Payments in less expenses. When more was spent than came in, it is a loss.'),
+        part(Icons.percent_rounded, 'GST', 'GST charged at the counter and in membership fees is owed to the tax office, so it is left out of the profit. GST claimed back on purchases is put back.'),
         part(Icons.build_outlined, ExpenseKind.direct.label, 'What it takes to give the service: ${_namesOf(ExpenseKind.direct)}.'),
         part(Icons.home_work_outlined, ExpenseKind.indirect.label, 'What it takes to stay open: ${_namesOf(ExpenseKind.indirect)}.'),
         part(Icons.trending_down_rounded, 'Assets and depreciation',
@@ -317,7 +318,10 @@ class _ProfitDetails extends StatelessWidget {
   final List<Payment> payments;
   final List<(ExpenseCategory, int)> spent;
 
-  const _ProfitDetails({required this.month, required this.months, required this.payments, required this.spent});
+  /// The month's GST, if any.
+  final GstMonth? tax;
+
+  const _ProfitDetails({required this.month, required this.months, required this.payments, required this.spent, this.tax});
 
   static const _letters = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
@@ -356,11 +360,13 @@ class _ProfitDetails extends StatelessWidget {
         DetailBox([
           DetailLine('Payments in', _signedNu(month.income), bold: true),
           for (final (source, amount, count) in sources) DetailLine(source, _signedNu(amount), note: _plural(count, 'payment'), indent: true),
+          if ((tax?.charged ?? 0) > 0) DetailLine('GST in them', _signedNu(-tax!.charged), note: 'For the tax office', bold: true),
+          if ((tax?.claimed ?? 0) > 0) DetailLine('GST claimed back', _signedNu(tax!.claimed), note: 'On purchases', bold: true),
           for (final kind in ExpenseKind.values) ...[
             DetailLine(kind.label, _signedNu(-spentOfKind(spent, kind).$2), bold: true),
             for (final (category, amount) in spentOfKind(spent, kind).$1) DetailLine(category.label, _signedNu(-amount), indent: true),
             if (kind == ExpenseKind.direct)
-              DetailLine('Left after direct expenses', _signedNu(month.income - spentOfKind(spent, kind).$2), note: 'Gross profit', bold: true),
+              DetailLine('Left after direct expenses', _signedNu(month.earned - spentOfKind(spent, kind).$2), note: 'Gross profit', bold: true),
           ],
           const Divider(height: 14),
           DetailLine(loss ? 'Loss' : 'Profit', _signedNu(profit), bold: true, total: true, color: brand.readable(color)),

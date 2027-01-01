@@ -274,25 +274,28 @@ class _GymListScreenState extends ConsumerState<GymListScreen> {
     );
   }
 
-  Widget _searchBox({required String hint}) => TextField(
-        controller: _searchField,
-        onChanged: _onSearch,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: hint,
-          prefixIcon: const Icon(Icons.search_rounded),
-          suffixIcon: _searchField.text.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: 'Clear',
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () {
-                    _searchField.clear();
-                    _onSearch('');
-                  },
-                ),
+  Widget _searchBox({required String hint}) => FindShortcut(
+    builder: (context, focus) => TextField(
+      focusNode: focus,
+          controller: _searchField,
+          onChanged: _onSearch,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: hint,
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _searchField.text.isEmpty
+                ? FindShortcut.hint(context)
+                : IconButton(
+                    tooltip: 'Clear',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () {
+                      _searchField.clear();
+                      _onSearch('');
+                    },
+                  ),
+          ),
         ),
-      );
+  );
 
   /// The services we have, picked rather than typed: every kind with places
   /// (how many each), and all of them at once. Its list's search only

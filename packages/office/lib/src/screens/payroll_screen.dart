@@ -36,6 +36,9 @@ class PayrollScreen extends StatelessWidget {
       );
 }
 
+/// Works the month out again.
+final _againKey = ShortcutKeys.character('W');
+
 /// The widths of the columns at a computer.
 const _daysWidth = 110.0;
 const _moneyWidth = 126.0;
@@ -106,7 +109,8 @@ class _PayrollState extends ConsumerState<_Payroll> {
   @override
   Widget build(BuildContext context) {
     final scope = widget.scope;
-    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= 700;
     final query = (orgId: _org, month: _month);
     return AppPage(
       title: 'Payroll',
@@ -127,6 +131,7 @@ class _PayrollState extends ConsumerState<_Payroll> {
                     (q.isEmpty || '${p.fullName} ${p.position ?? ''} ${scope.manyBranches ? scope.branchName(p.venueId) : ''}'.toLowerCase().contains(q)))
                   p,
           ];
+          final again = _working ? null : () => _prepare(again: true);
           void print() => printOfficePage(context, () => _registerHtml(slips));
           // Each card is the month's summary; a tap shows all that's behind it.
           void details(Widget dialog) => showAppDialog<void>(context: context, builder: (_) => dialog);
@@ -149,27 +154,38 @@ class _PayrollState extends ConsumerState<_Payroll> {
                       else
                         IconButton(tooltip: 'Print', onPressed: print, icon: const Icon(Icons.print_outlined)),
                       ExportButton(
-                        compact: !wide,
+                        // Icons alone, with their keys, where the open side menu leaves no room for four buttons.
+                        compact: !wide || (width >= 1000 && width < 1100),
                         fileName: '${scope.organisationName} payroll ${formatMonth(_month)}',
                         load: () async => _sheet(slips),
                       ),
-                      if (wide)
-                        OutlinedButton.icon(
-                          onPressed: _working ? null : () => _prepare(again: true),
-                          style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                          icon: const Icon(Icons.refresh_rounded, size: 18),
-                          label: const Text('Work out again'),
-                        )
-                      else
-                        IconButton(
-                            tooltip: 'Work out again', onPressed: _working ? null : () => _prepare(again: true), icon: const Icon(Icons.refresh_rounded)),
+                      PageShortcuts(
+                        group: PageShortcuts.ownPage,
+                        shortcuts: [PageShortcut(_againKey, 'Work out again', again)],
+                        child: width >= 1280
+                            ? OutlinedButton.icon(
+                                onPressed: again,
+                                style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                                icon: const Icon(Icons.refresh_rounded, size: 18),
+                                label: ShortcutLabel('Work out again', _againKey.label),
+                              )
+                            : IconButton(
+                                tooltip: shortcutTip(context, 'Work out again', _againKey.label),
+                                onPressed: again,
+                                icon: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.refresh_rounded), ShortcutHint(_againKey.label)]),
+                              ),
+                      ),
                     ],
                     if (drafts.isNotEmpty && wide)
-                      FilledButton.icon(
-                        onPressed: () => _pay(drafts),
-                        style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                        icon: const Icon(Icons.payments_outlined, size: 18),
-                        label: Text(drafts.length == 1 ? 'Pay 1 payslip' : 'Pay ${drafts.length} payslips'),
+                      ButtonShortcut(
+                        'Y',
+                        label: drafts.length == 1 ? 'Pay 1 payslip' : 'Pay ${drafts.length} payslips',
+                        child: FilledButton.icon(
+                          onPressed: () => _pay(drafts),
+                          style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                          icon: const Icon(Icons.payments_outlined, size: 18),
+                          label: ShortcutLabel(drafts.length == 1 ? 'Pay 1 payslip' : 'Pay ${drafts.length} payslips', 'Y'),
+                        ),
                       )
                     else if (drafts.isNotEmpty)
                       IconButton.filled(

@@ -162,15 +162,23 @@ class _QrPosterViewState extends State<QrPosterView> {
                     ),
                     const SizedBox(height: 16),
                     LayoutBuilder(builder: (context, constraints) {
-                      final download = FilledButton.icon(
-                        onPressed: () => _download(gym.name),
-                        icon: const Icon(Icons.download_rounded),
-                        label: const Text('Download to print'),
+                      final download = ButtonShortcut(
+                        'D',
+                        label: 'Download to print',
+                        child: FilledButton.icon(
+                          onPressed: () => _download(gym.name),
+                          icon: const Icon(Icons.download_rounded),
+                          label: ShortcutLabel('Download to print', 'D'),
+                        ),
                       );
-                      final copy = OutlinedButton.icon(
-                        onPressed: () => _copy(link),
-                        icon: const Icon(Icons.copy_rounded, size: 18),
-                        label: const Text('Copy link'),
+                      final copy = ButtonShortcut(
+                        'L',
+                        label: 'Copy link',
+                        child: OutlinedButton.icon(
+                          onPressed: () => _copy(link),
+                          icon: const Icon(Icons.copy_rounded, size: 18),
+                          label: ShortcutLabel('Copy link', 'L'),
+                        ),
                       );
                       // Side by side when they fit, one above the other, full width, on a phone.
                       if (constraints.maxWidth < 380) {

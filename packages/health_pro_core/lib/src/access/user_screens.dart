@@ -100,10 +100,14 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         final venueRoleNames = {for (final r in roles) if (r.scope == 'venue') r.key: r.name};
         return AppPage(
           title: 'Users',
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _create(access),
-            icon: const Icon(Icons.person_add_alt_1_rounded),
-            label: const Text('New user'),
+          floatingActionButton: ButtonShortcut(
+            'N',
+            label: 'New user',
+            child: FloatingActionButton.extended(
+              onPressed: () => _create(access),
+              icon: const Icon(Icons.person_add_alt_1_rounded),
+              label: ShortcutLabel('New user', 'N'),
+            ),
           ),
           body: RefreshIndicator(
             onRefresh: () async => ref.invalidate(managedUsersProvider(_query)),
@@ -118,18 +122,22 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                     // The search and the organisation side by side; one
                     // under the other on a phone.
                     LayoutBuilder(builder: (context, box) {
-                      final search = TextField(
-                        controller: _searchField,
-                        textInputAction: TextInputAction.search,
-                        onChanged: (text) {
-                          _debounce?.cancel();
-                          _debounce = Timer(const Duration(milliseconds: 350), () {
-                            if (mounted) setState(() => _search = text.trim());
-                          });
-                        },
-                        decoration: const InputDecoration(
-                          hintText: 'Search name, email, phone or member code',
-                          prefixIcon: Icon(Icons.search_rounded),
+                      final search = FindShortcut(
+                        builder: (context, focus) => TextField(
+                          focusNode: focus,
+                          controller: _searchField,
+                          textInputAction: TextInputAction.search,
+                          onChanged: (text) {
+                            _debounce?.cancel();
+                            _debounce = Timer(const Duration(milliseconds: 350), () {
+                              if (mounted) setState(() => _search = text.trim());
+                            });
+                          },
+                          decoration: InputDecoration(
+                            hintText: 'Search name, email, phone or member code',
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            suffixIcon: _searchField.text.isEmpty ? FindShortcut.hint(context) : null,
+                          ),
                         ),
                       );
                       final organisation = _OrganisationFilter(

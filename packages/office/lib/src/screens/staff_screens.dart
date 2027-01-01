@@ -154,11 +154,15 @@ class _StaffState extends ConsumerState<_Staff> {
                       ),
                     ),
                     if (wide)
-                      FilledButton.icon(
-                        onPressed: _edit,
-                        style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                        icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-                        label: const Text('Add employee'),
+                      ButtonShortcut(
+                        'N',
+                        label: 'Add employee',
+                        child: FilledButton.icon(
+                          onPressed: _edit,
+                          style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                          icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                          label: ShortcutLabel('Add employee', 'N'),
+                        ),
                       )
                     else
                       IconButton.filled(tooltip: 'Add employee', onPressed: _edit, icon: const Icon(Icons.person_add_alt_1_outlined)),
@@ -752,19 +756,27 @@ class _AttendanceState extends ConsumerState<_Attendance> {
           const SizedBox(height: 14),
           Wrap(alignment: WrapAlignment.end, spacing: 10, runSpacing: 8, children: [
             if (unmarked > 0)
-              OutlinedButton.icon(
-                onPressed: _saving
-                    ? null
-                    : () => setState(() {
-                          for (final e in working) {
-                            if (markOf(e.id) == null) _changes[e.id] = AttendanceStatus.present;
-                          }
-                        }),
-                icon: const Icon(Icons.done_all_rounded, size: 18),
-                label: Text('Mark the other $unmarked present'),
+              ButtonShortcut(
+                'A',
+                label: 'Mark the other $unmarked present',
+                child: OutlinedButton.icon(
+                  onPressed: _saving
+                      ? null
+                      : () => setState(() {
+                            for (final e in working) {
+                              if (markOf(e.id) == null) _changes[e.id] = AttendanceStatus.present;
+                            }
+                          }),
+                  icon: const Icon(Icons.done_all_rounded, size: 18),
+                  label: ShortcutLabel('Mark the other $unmarked present', 'A'),
+                ),
               ),
             if (_changes.isNotEmpty)
-              TextButton(onPressed: _saving ? null : () => setState(_changes.clear), child: const Text('Undo changes')),
+              ButtonShortcut(
+                'U',
+                label: 'Undo changes',
+                child: TextButton(onPressed: _saving ? null : () => setState(_changes.clear), child: ShortcutLabel('Undo changes', 'U')),
+              ),
             // Nothing to save: no key to show.
             if (_changes.isEmpty)
               FilledButton.icon(onPressed: null, icon: const Icon(Icons.save_outlined, size: 18), label: const Text('Saved'))

@@ -66,11 +66,15 @@ class _GymTrainersScreenState extends ConsumerState<GymTrainersScreen> {
                   PageActions(
                     text: 'Trainers who work here: verify them, their times and attendance.',
                     children: [
-                      FilledButton.icon(
-                        onPressed: () => context.go(GymRoutes.addTrainerFor(venueId)),
-                        style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
-                        label: const Text('Add trainer'),
+                      ButtonShortcut(
+                        'N',
+                        label: 'Add trainer',
+                        child: FilledButton.icon(
+                          onPressed: () => context.go(GymRoutes.addTrainerFor(venueId)),
+                          style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                          icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                          label: ShortcutLabel('Add trainer', 'N'),
+                        ),
                       ),
                     ],
                   ),
@@ -585,13 +589,17 @@ class _TrainerDetails extends ConsumerWidget {
                           ),
                         ),
                         if (pending || verified)
-                          TextButton.icon(
-                            onPressed: () => _changeTimes(context, ref),
-                            icon: const Icon(Icons.edit_calendar_outlined, size: 16),
-                            label: const Text('Change times'),
-                            style: TextButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                              textStyle: const TextStyle(fontFamily: brandFont, fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ButtonShortcut(
+                            'T',
+                            label: 'Change times',
+                            child: TextButton.icon(
+                              onPressed: () => _changeTimes(context, ref),
+                              icon: const Icon(Icons.edit_calendar_outlined, size: 16),
+                              label: ShortcutLabel('Change times', 'T'),
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                textStyle: const TextStyle(fontFamily: brandFont, fontSize: 13.5, fontWeight: FontWeight.w700),
+                              ),
                             ),
                           ),
                       ],
@@ -614,15 +622,23 @@ class _TrainerDetails extends ConsumerWidget {
                     runSpacing: 8,
                     children: [
                       if (pending || rejected)
-                        FilledButton.icon(
-                          onPressed: () => _decide(context, ref, approve: true),
-                          icon: const Icon(Icons.verified_rounded, size: 18),
-                          label: const Text('Verify'),
+                        ButtonShortcut(
+                          'V',
+                          label: 'Verify',
+                          child: FilledButton.icon(
+                            onPressed: () => _decide(context, ref, approve: true),
+                            icon: const Icon(Icons.verified_rounded, size: 18),
+                            label: ShortcutLabel('Verify', 'V'),
+                          ),
                         ),
                       if (pending)
-                        OutlinedButton(
-                          onPressed: () => _decide(context, ref, approve: false),
-                          child: const Text('Don\'t verify'),
+                        ButtonShortcut(
+                          'D',
+                          label: 'Don\'t verify',
+                          child: OutlinedButton(
+                            onPressed: () => _decide(context, ref, approve: false),
+                            child: ShortcutLabel('Don\'t verify', 'D'),
+                          ),
                         ),
                       if (verified)
                         FilledButton.icon(
@@ -631,10 +647,14 @@ class _TrainerDetails extends ConsumerWidget {
                           label: Text(arrivedToday ? 'Already arrived today' : 'Mark arrived'),
                         ),
                       if (inactive)
-                        FilledButton.icon(
-                          onPressed: () => _reactivate(context, ref),
-                          icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                          label: const Text('Reactivate'),
+                        ButtonShortcut(
+                          'R',
+                          label: 'Reactivate',
+                          child: FilledButton.icon(
+                            onPressed: () => _reactivate(context, ref),
+                            icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                            label: ShortcutLabel('Reactivate', 'R'),
+                          ),
                         ),
                       OutlinedButton.icon(
                         onPressed: () {

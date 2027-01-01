@@ -38,7 +38,7 @@ class CategoryField extends ConsumerWidget {
         height: 48,
         child: OutlinedButton.icon(
           onPressed: () async {
-            final name = await showAppDialog<String>(context: context, builder: (_) => _CategoryDialog(venueId: venueId));
+            final name = await showCategoryForm(context, venueId: venueId);
             if (name != null) onChanged(name);
           },
           icon: const Icon(Icons.add_rounded, size: 18),
@@ -49,67 +49,10 @@ class CategoryField extends ConsumerWidget {
   }
 }
 
-/// The branch's categories: how many items each has; added, renamed, and
-/// removed when empty.
-class CategoriesDialog extends ConsumerWidget {
-  final String venueId;
-  final String venueName;
-
-  const CategoriesDialog({super.key, required this.venueId, required this.venueName});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final brand = context.brand;
-    final items = ref.watch(salesItemsProvider(venueId)).valueOrNull ?? const <SalesItem>[];
-    int count(String name) => items.where((i) => i.category?.toLowerCase() == name.toLowerCase()).length;
-    final without = items.where((i) => (i.category ?? '').trim().isEmpty).length;
-    void form([SalesCategory? category]) => showAppDialog<String>(context: context, builder: (_) => _CategoryDialog(venueId: venueId, category: category));
-
-    Future<void> remove(SalesCategory c) async {
-      final sure = await confirmAction(context, title: 'Remove ${c.name}?', message: 'No item is in it.', confirmLabel: 'Remove', destructive: true);
-      if (!sure || !context.mounted) return;
-      final ok = await runAction(context, () => ref.read(salesRepositoryProvider).deleteCategory(c.id), success: 'Removed');
-      if (ok) ref.invalidate(salesCategoriesProvider(venueId));
-    }
-
-    return DetailsDialog(
-      icon: Icons.category_outlined,
-      color: brand.accent,
-      title: 'Categories',
-      subtitle: 'What the items of $venueName are grouped by, here and at the counter.',
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
-        FilledButton.icon(onPressed: form, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Add category')),
-      ],
-      children: [
-        ref.watch(salesCategoriesProvider(venueId)).when(
-              loading: () => const Center(child: Padding(padding: EdgeInsets.all(20), child: HealthProLoader())),
-              error: (e, _) => DetailEmpty(friendlyError(e)),
-              data: (list) => list.isEmpty
-                  ? const DetailEmpty('None yet. Add one, like Drinks, Supplements or Clothing.')
-                  : DetailRows([
-                      for (final c in list)
-                        DetailRow(
-                          title: c.name,
-                          subtitle: detailCount(count(c.name), 'item'),
-                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                            IconButton(tooltip: 'Rename ${c.name}', icon: const Icon(Icons.edit_outlined, size: 20), onPressed: () => form(c)),
-                            IconButton(
-                                tooltip: count(c.name) == 0 ? 'Remove ${c.name}' : 'Move its items to another category first',
-                                icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                                onPressed: count(c.name) == 0 ? () => remove(c) : null),
-                          ]),
-                        ),
-                    ]),
-            ),
-        if (without > 0)
-          DetailNote(
-              icon: Icons.info_outline_rounded,
-              text: '${detailCount(without, 'item')} with no category ${without == 1 ? 'is' : 'are'} under Other. Open an item and press Change item to pick one.'),
-      ],
-    );
-  }
-}
+/// The form for a new category, or another name for [category]. Gives back its
+/// name once saved.
+Future<String?> showCategoryForm(BuildContext context, {required String venueId, SalesCategory? category}) =>
+    showAppDialog<String>(context: context, builder: (_) => _CategoryDialog(venueId: venueId, category: category));
 
 /// A new category, or another name for one. Gives back its name.
 class _CategoryDialog extends ConsumerStatefulWidget {

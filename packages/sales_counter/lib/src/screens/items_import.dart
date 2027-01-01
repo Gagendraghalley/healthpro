@@ -9,7 +9,7 @@ import '../data/sales_repository.dart';
 const itemsTemplate = ImportTemplate(id: 'sales-items', version: 3, sheetName: 'Items', columns: [
   ImportColumn('name', 'Name', help: 'The product or service the counter sells.', example: 'Bottled water', required: true, unique: true, min: 2, max: 80),
   ImportColumn('category', 'Category', help: 'The tab it is under at the counter. Empty puts it under Other; one that isn\'t in Categories yet is added there.', example: 'Drinks', max: 40),
-  ImportColumn('price', 'Price', help: 'Before GST, in whole Ngultrum.', example: '30', type: ImportType.whole, required: true, min: 1, max: 10000000),
+  ImportColumn('price', 'Price', help: 'In whole Ngultrum: before GST, or with it where GST settings has prices include GST.', example: '30', type: ImportType.whole, required: true, min: 1, max: 10000000),
   ImportColumn('on_sale', 'On sale', help: 'Yes or No. Empty means Yes: the counter shows it.', example: 'Yes', type: ImportType.yesNo),
   ImportColumn('no_gst', 'No GST', help: 'Yes or No. Yes leaves it out of GST, where GST is charged. Empty means No.', example: 'No', type: ImportType.yesNo),
   ImportColumn('track_stock', 'Track stock',

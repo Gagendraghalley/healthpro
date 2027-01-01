@@ -318,10 +318,14 @@ class TrainerHomeScreen extends ConsumerWidget {
                 ],
               ),
               Pressable(
-                child: FilledButton.tonalIcon(
-                  onPressed: () => _askGym(context, ref, mine),
-                  icon: const Icon(Icons.add_business_rounded, size: 18),
-                  label: const Text('Train at a service'),
+                child: ButtonShortcut(
+                  'N',
+                  label: 'Train at a service',
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => _askGym(context, ref, mine),
+                    icon: const Icon(Icons.add_business_rounded, size: 18),
+                    label: ShortcutLabel('Train at a service', 'N'),
+                  ),
                 ),
               ),
             ],

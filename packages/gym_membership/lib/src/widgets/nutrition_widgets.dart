@@ -40,7 +40,11 @@ class MemberGoalSection extends ConsumerWidget {
   final List<BodyMeasurement> measurements;
   final bool canEdit;
 
-  const MemberGoalSection({super.key, required this.gymMemberId, required this.goal, required this.measurements, this.canEdit = false});
+  /// The key that changes it, for its button to show.
+  final String? editKeys;
+
+  const MemberGoalSection(
+      {super.key, required this.gymMemberId, required this.goal, required this.measurements, this.canEdit = false, this.editKeys});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -97,7 +101,7 @@ class MemberGoalSection extends ConsumerWidget {
               Expanded(child: Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: brand.ink))),
               if (canEdit)
                 IconButton(
-                  tooltip: 'Change the goal',
+                  tooltip: editKeys == null ? 'Change the goal' : shortcutTip(context, 'Change the goal', editKeys!),
                   visualDensity: VisualDensity.compact,
                   onPressed: () => editGoal(context, ref, gymMemberId, goal),
                   icon: Icon(Icons.edit_outlined, size: 18, color: brand.muted),

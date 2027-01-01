@@ -71,6 +71,7 @@ export 'src/utils/launch.dart';
 export 'src/utils/print_stub.dart' if (dart.library.js_interop) 'src/utils/print_web.dart';
 export 'src/utils/receipt_print.dart';
 export 'src/utils/save_file.dart';
+export 'src/utils/report_print.dart';
 export 'src/utils/spreadsheet.dart';
 export 'src/utils/validators.dart';
 export 'src/venues/opening_hours.dart';

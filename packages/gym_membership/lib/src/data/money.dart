@@ -432,15 +432,38 @@ class MonthMoney {
   final int income;
   final int expenses;
 
-  const MonthMoney({required this.month, required this.income, required this.expenses});
+  /// The GST in [income] less what was claimed back on purchases ([GstMonth]):
+  /// the tax office's, not profit.
+  final int gst;
 
-  int get profit => income - expenses;
+  const MonthMoney({required this.month, required this.income, required this.expenses, this.gst = 0});
+
+  /// What of [income] is the organisation's own.
+  int get earned => income - gst;
+  int get profit => earned - expenses;
+}
+
+/// A month's GST at a branch (gym_gst): [charged] in its counter sales
+/// and membership fees, and [claimed] back on its purchases.
+class GstMonth {
+  final DateTime month;
+  final int charged;
+  final int claimed;
+
+  const GstMonth({required this.month, required this.charged, this.claimed = 0});
+
+  factory GstMonth.fromJson(Map<String, dynamic> json) => GstMonth(
+      month: BhutanTime.parseDate(json['month'] as String), charged: (json['charged'] as num).toInt(), claimed: (json['claimed'] as num).toInt());
+
+  int get net => charged - claimed;
 }
 
 /// The [months] months to [today]'s, oldest first: payments in (refunds
 /// left out) and expenses out (depreciation in; what was bought to be spread
-/// over it left out).
-List<MonthMoney> moneyByMonth(Iterable<Payment> payments, Iterable<GymExpense> expenses, DateTime today, {int months = 12}) {
+/// over it left out), with each month's [gst] out of the profit.
+List<MonthMoney> moneyByMonth(Iterable<Payment> payments, Iterable<GymExpense> expenses, DateTime today,
+    {int months = 12, Iterable<GstMonth> gst = const []}) {
+  final tax = {for (final g in gst) g.month: g.net};
   final first = DateTime(today.year, today.month - months + 1);
   final income = <DateTime, int>{};
   final spent = <DateTime, int>{};
@@ -458,7 +481,7 @@ List<MonthMoney> moneyByMonth(Iterable<Payment> payments, Iterable<GymExpense> e
     for (var i = 0; i < months; i++)
       () {
         final m = DateTime(first.year, first.month + i);
-        return MonthMoney(month: m, income: income[m] ?? 0, expenses: spent[m] ?? 0);
+        return MonthMoney(month: m, income: income[m] ?? 0, expenses: spent[m] ?? 0, gst: tax[m] ?? 0);
       }(),
   ];
 }
@@ -572,6 +595,12 @@ final gymExpensesProvider = FutureProvider.autoDispose.family<List<GymExpense>, 
   },
 );
 
+/// The GST in a branch's counter sales and membership fees over the last 12 months, by month.
+final gymGstProvider = FutureProvider.autoDispose.family<List<GstMonth>, String>((ref, venueId) {
+  final today = BhutanTime.today();
+  return ref.watch(gymMoneyRepositoryProvider).gst(venueId, since: DateTime(today.year, today.month - 11, 1));
+});
+
 /// The payments book a branch's organisation keeps (Together until the owner
 /// chooses).
 final gymIncomeBookProvider = FutureProvider.family<IncomeBook, String>(
@@ -655,6 +684,13 @@ class GymMoneyRepository {
       [for (final m in json['months'] as List) StockCost.fromJson(m as Map<String, dynamic>)],
       {for (final id in json['bought'] as List) id as String},
     );
+  }
+
+  /// The GST charged at the counter and in fees, and claimed back on purchases each month
+  /// from [since] (20270101000005_gst_reports.sql).
+  Future<List<GstMonth>> gst(String venueId, {required DateTime since}) async {
+    final json = await _client.rpc('gym_gst', params: {'venue_id': venueId, 'since': BhutanTime.formatIsoDate(since)});
+    return [for (final m in json as List) GstMonth.fromJson(m as Map<String, dynamic>)];
   }
 
   /// A new expense ([expenseId] null) or changes to one; its id.

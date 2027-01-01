@@ -6,6 +6,25 @@ import '../data/gym_models.dart';
 import '../data/gym_repository.dart';
 import '../shell/current_gym.dart';
 
+/// Adds what the page is for, as on every page: a member, an expense.
+final gymAddKey = ShortcutKeys.character('N');
+
+/// Goes to the page's search.
+final gymFindKey = ShortcutKeys.character('/');
+
+/// Renews a member's package (or sells their first), and pauses it (or ends the pause).
+final gymRenewKey = ShortcutKeys.character('R');
+final gymPauseKey = ShortcutKeys.character('P');
+
+/// Changes the details of what is open, as in Office.
+final gymEditKey = ShortcutKeys.character('E');
+
+/// A member's receivable report: their balance.
+final gymBalanceKey = ShortcutKeys.character('B');
+
+/// Calls them.
+final gymCallKey = ShortcutKeys.character('C');
+
 /// A package with its price (and an optional button).
 class PlanCard extends StatelessWidget {
   final GymPlan plan;

@@ -12,6 +12,7 @@ import '../widgets/art3d.dart';
 import '../widgets/common.dart';
 import '../widgets/feedback.dart';
 import '../widgets/motion.dart';
+import '../widgets/shortcuts.dart';
 import 'billing_widgets.dart';
 import 'invoice_print.dart';
 import 'invoice_view.dart';
@@ -247,13 +248,17 @@ class _PlanSummary extends StatelessWidget {
                   ),
                 ]);
                 if (email == null) return note;
-                final contact = TextButton.icon(
-                  onPressed: () => openExternal(
-                    context,
-                    Uri(scheme: 'mailto', path: email, query: 'subject=${Uri.encodeComponent('Plan for ${p.organisationName}')}'),
+                final contact = ButtonShortcut(
+                  'C',
+                  label: 'Contact the team',
+                  child: TextButton.icon(
+                    onPressed: () => openExternal(
+                      context,
+                      Uri(scheme: 'mailto', path: email, query: 'subject=${Uri.encodeComponent('Plan for ${p.organisationName}')}'),
+                    ),
+                    icon: const Icon(Icons.mail_outline_rounded, size: 18),
+                    label: ShortcutLabel('Contact the team', 'C'),
                   ),
-                  icon: const Icon(Icons.mail_outline_rounded, size: 18),
-                  label: const Text('Contact the team'),
                 );
                 // On a phone the button goes under the note, so the note keeps the width.
                 return c.maxWidth < 560

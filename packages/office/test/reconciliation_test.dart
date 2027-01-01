@@ -198,6 +198,30 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('I imports the statement, D and F in its window', (tester) async {
+      var chosen = 0;
+      for (final width in [1000.0, 1280.0]) {
+        await show(tester, _example, _FakeRepo(), size: Size(width, 1600), file: () {
+          chosen++;
+          return XFile.fromData(Uint8List(0), name: 'empty.xlsx');
+        });
+        expect(find.byWidgetPredicate((w) => w is Keycaps && w.keys == 'I'), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: '$width');
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyI, character: 'i');
+      await tester.pumpAndSettle();
+      expect(find.text('Import a bank statement'), findsOneWidget);
+      for (final keys in ['D', 'F']) {
+        expect(find.descendant(of: find.byType(ImportDialog), matching: find.byWidgetPredicate((w) => w is Keycaps && w.keys == keys)), findsOneWidget, reason: keys);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyI, character: 'i');
+      await tester.pumpAndSettle();
+      expect(find.text('Import a bank statement'), findsOneWidget, reason: 'once: the window is over the page');
+      await tester.runAsync(() => tester.sendKeyEvent(LogicalKeyboardKey.keyF, character: 'f'));
+      await tester.pumpAndSettle();
+      expect(chosen, 1);
+    });
+
     for (final (size, dark) in [(const Size(390, 1800), false), (const Size(390, 1800), true), (const Size(1280, 1600), true)]) {
       testWidgets('fits ${size.width.toInt()} wide${dark ? ', dark' : ''}, with each card\'s details', (tester) async {
         await show(tester, _example, _FakeRepo(), size: size, dark: dark);
@@ -214,6 +238,15 @@ void main() {
         }
       });
     }
+
+    testWidgets('its four cards are two a row below 1300', (tester) async {
+      for (final (width, oneRow) in [(1000.0, false), (1299.0, false), (1300.0, true)]) {
+        await show(tester, _example, _FakeRepo(), size: Size(width, 1600));
+        double top(String card) => tester.getTopLeft(find.widgetWithText(PosStat, card)).dy;
+        expect(top('Bank statement balance'), top('Bank book balance'), reason: '$width');
+        expect(top('Unmatched') == top('Bank statement balance'), oneRow, reason: '$width');
+      }
+    });
 
     testWidgets('charges and interest go into the book together', (tester) async {
       final repo = _FakeRepo();

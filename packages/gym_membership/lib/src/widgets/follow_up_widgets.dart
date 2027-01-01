@@ -37,6 +37,9 @@ class WhatsAppFollowUpButton extends ConsumerWidget {
   final MessageKind kind;
   final bool compact;
 
+  /// The key that presses it: only where it is the page's one, never in a list.
+  final ShortcutKeys? keys;
+
   const WhatsAppFollowUpButton({
     super.key,
     required this.venueId,
@@ -45,6 +48,7 @@ class WhatsAppFollowUpButton extends ConsumerWidget {
     required this.message,
     required this.kind,
     this.compact = false,
+    this.keys,
   });
 
   @override
@@ -68,11 +72,14 @@ class WhatsAppFollowUpButton extends ConsumerWidget {
         icon: Icon(icon, size: 20, color: lately ? brand.success : brand.muted),
       );
     }
-    return OutlinedButton.icon(
+    final keys = this.keys;
+    final button = OutlinedButton.icon(
       onPressed: send,
       icon: Icon(icon, color: lately ? brand.success : null),
-      label: Text(label),
+      label: keys == null ? Text(label) : ShortcutLabel(label, keys.label),
     );
+    if (keys == null) return button;
+    return PageShortcuts(group: PageShortcuts.ownPage, shortcuts: [PageShortcut(keys, label, send)], child: button);
   }
 }
 

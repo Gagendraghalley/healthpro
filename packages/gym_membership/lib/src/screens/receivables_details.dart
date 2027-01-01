@@ -178,27 +178,43 @@ class _CreditEntryDialog extends ConsumerWidget {
       ].join(' · '),
       actions: [
         if (report)
-          TextButton(
-            onPressed: () => showClientReport(context, venueId: venueId, clientKey: e.clientKey, side: side),
-            child: Text(side.report),
+          ButtonShortcut(
+            'R',
+            label: side.report,
+            child: TextButton(
+              onPressed: () => showClientReport(context, venueId: venueId, clientKey: e.clientKey, side: side),
+              child: ShortcutLabel(side.report, 'R'),
+            ),
           ),
         if (PagePrinter.available)
-          TextButton.icon(
-            onPressed: () => printReceipt(context, ref, creditVoucher(e.branch, e, side)),
-            icon: const Icon(Icons.print_outlined, size: 18),
-            label: const Text('Print voucher'),
+          ButtonShortcut(
+            'P',
+            label: 'Print voucher',
+            child: TextButton.icon(
+              onPressed: () => printReceipt(context, ref, creditVoucher(e.branch, e, side)),
+              icon: const Icon(Icons.print_outlined, size: 18),
+              label: ShortcutLabel('Print voucher', 'P'),
+            ),
           ),
         if (payable && accounts.length > 1 && _canSettle(ref, e, side))
-          TextButton.icon(
-            onPressed: () => _changeAccount(context, ref, e, accounts),
-            icon: const Icon(Icons.account_balance_outlined, size: 18),
-            label: const Text('Change account'),
+          ButtonShortcut(
+            'A',
+            label: 'Change account',
+            child: TextButton.icon(
+              onPressed: () => _changeAccount(context, ref, e, accounts),
+              icon: const Icon(Icons.account_balance_outlined, size: 18),
+              label: ShortcutLabel('Change account', 'A'),
+            ),
           ),
         if (_canSettle(ref, e, side))
-          TextButton.icon(
-            onPressed: () => _settle(context, ref, e, side),
-            icon: const Icon(Icons.price_check_rounded, size: 18),
-            label: const Text('Mark as paid'),
+          ButtonShortcut(
+            'Y',
+            label: 'Mark as paid',
+            child: TextButton.icon(
+              onPressed: () => _settle(context, ref, e, side),
+              icon: const Icon(Icons.price_check_rounded, size: 18),
+              label: ShortcutLabel('Mark as paid', 'Y'),
+            ),
           ),
         close,
       ],

@@ -5,15 +5,20 @@ import '../utils/friendly_error.dart';
 import '../utils/save_file.dart';
 import '../utils/spreadsheet.dart';
 import 'feedback.dart';
+import 'shortcuts.dart';
 
 /// 'Export to Excel': [load] gets everything from the database as a sheet,
 /// saved as [fileName] (a download in a browser, the share sheet on a
-/// phone). [compact]: the icon alone, for an app bar.
+/// phone). [compact]: the icon alone, for an app bar. X presses it too, unless
+/// it is one of several in a list ([shortcut] false).
 class ExportButton extends StatefulWidget {
   final String fileName;
   final Future<Spreadsheet> Function() load;
   final String label;
   final bool compact;
+  final bool shortcut;
+
+  static final keys = ShortcutKeys.character('X');
 
   const ExportButton({
     super.key,
@@ -21,6 +26,7 @@ class ExportButton extends StatefulWidget {
     required this.load,
     this.label = 'Export to Excel',
     this.compact = false,
+    this.shortcut = true,
   });
 
   @override
@@ -55,9 +61,23 @@ class _ExportButtonState extends State<ExportButton> {
     final icon = _busy
         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
         : const Icon(Icons.file_download_outlined, size: 20);
-    if (widget.compact) {
-      return IconButton(tooltip: widget.label, onPressed: _busy ? null : _export, icon: icon);
+    final onPressed = _busy ? null : _export;
+    final keys = ExportButton.keys;
+    if (!widget.shortcut) {
+      return widget.compact
+          ? IconButton(tooltip: widget.label, onPressed: onPressed, icon: icon)
+          : OutlinedButton.icon(onPressed: onPressed, icon: icon, label: Text(widget.label));
     }
-    return OutlinedButton.icon(onPressed: _busy ? null : _export, icon: icon, label: Text(widget.label));
+    return PageShortcuts(
+      group: PageShortcuts.ownPage,
+      shortcuts: [PageShortcut(keys, widget.label, onPressed)],
+      child: widget.compact
+          ? IconButton(
+              tooltip: shortcutTip(context, widget.label, keys.label),
+              onPressed: onPressed,
+              icon: Row(mainAxisSize: MainAxisSize.min, children: [icon, ShortcutHint(keys.label)]),
+            )
+          : OutlinedButton.icon(onPressed: onPressed, icon: icon, label: ShortcutLabel(widget.label, keys.label)),
+    );
   }
 }

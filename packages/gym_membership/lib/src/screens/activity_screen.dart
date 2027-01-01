@@ -80,12 +80,16 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: TextField(
-                            decoration: const InputDecoration(
-                              prefixIcon: Icon(Icons.search_rounded),
-                              hintText: 'Search by member, package or journal number',
+                          child: FindShortcut(
+                            builder: (context, focus) => TextField(
+                              focusNode: focus,
+                              decoration: InputDecoration(
+                                prefixIcon: const Icon(Icons.search_rounded),
+                                suffixIcon: _search.isEmpty ? FindShortcut.hint(context) : null,
+                                hintText: 'Search by member, package or journal number',
+                              ),
+                              onChanged: (v) => setState(() => _search = v.trim().toLowerCase()),
                             ),
-                            onChanged: (v) => setState(() => _search = v.trim().toLowerCase()),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -151,10 +155,14 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
                       Padding(
                         padding: const EdgeInsets.only(top: 16),
                         child: Center(
-                          child: OutlinedButton.icon(
-                            onPressed: () => setState(() => _limit += 1000),
-                            icon: const Icon(Icons.history_rounded),
-                            label: const Text('Show older'),
+                          child: ButtonShortcut(
+                            'O',
+                            label: 'Show older',
+                            child: OutlinedButton.icon(
+                              onPressed: () => setState(() => _limit += 1000),
+                              icon: const Icon(Icons.history_rounded),
+                              label: ShortcutLabel('Show older', 'O'),
+                            ),
                           ),
                         ),
                       ),

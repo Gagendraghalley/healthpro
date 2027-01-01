@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
+import '../data/gst_report.dart' show GstPrices;
 import '../data/sales_models.dart';
 import '../data/sales_repository.dart';
 import '../sales_permissions.dart';
@@ -11,8 +12,11 @@ import '../sales_routes.dart';
 import '../shell/sales_navigation.dart';
 import 'pos_kit.dart';
 
+part 'gst_raise_prices.dart';
+
 /// Back office → GST settings: GST on or off for the organisation (every
-/// branch), its rate (Bhutan's 5% unless set) and its TPN. Whoever manages
+/// branch), its rate (Bhutan's 5% unless set), its TPN, whether counter
+/// prices have it in them, and whether membership fees have it too. Whoever manages
 /// sales sees it; only the owner changes it (sales_set_gst).
 class GstSettingsScreen extends StatelessWidget {
   final String venueId;
@@ -32,7 +36,7 @@ class GstSettingsScreen extends StatelessWidget {
               onRetry: () => ref.invalidate(salesGstProvider(venueId)),
               // A fresh form whenever what's saved changes.
               data: (gst) => _GstForm(
-                key: ValueKey('${gst.registered}-${gst.percent}-${gst.gstNumber}'),
+                key: ValueKey('${gst.registered}-${gst.percent}-${gst.gstNumber}-${gst.memberships}-${gst.included}'),
                 access: access,
                 gst: gst,
               ),
@@ -55,6 +59,8 @@ class _GstForm extends ConsumerStatefulWidget {
 class _GstFormState extends ConsumerState<_GstForm> {
   final _form = GlobalKey<FormState>();
   late bool _on = widget.gst.registered;
+  late bool _fees = widget.gst.memberships;
+  late bool _included = widget.gst.included;
   late final _percent = TextEditingController(text: '${widget.gst.percent}');
   late final _number = TextEditingController(text: widget.gst.gstNumber ?? '');
   bool _saving = false;
@@ -70,6 +76,8 @@ class _GstFormState extends ConsumerState<_GstForm> {
 
   bool get _changed =>
       _on != widget.gst.registered ||
+      _fees != widget.gst.memberships ||
+      _included != widget.gst.included ||
       _typedPercent != widget.gst.percent ||
       _number.text.replaceAll(RegExp(r'\s+'), '').toUpperCase() != (widget.gst.gstNumber ?? '');
 
@@ -86,13 +94,25 @@ class _GstFormState extends ConsumerState<_GstForm> {
     setState(() => _saving = true);
     final ok = await runAction(
       context,
-      () => ref.read(salesRepositoryProvider).setGst(_id, registered: _on, gstNumber: _number.text, percent: percent),
-      success: _on ? 'GST is on: the counter adds $percent%' : 'GST is off: the counter adds none',
+      () => ref.read(salesRepositoryProvider).setGst(_id, registered: _on, gstNumber: _number.text, percent: percent, memberships: _fees, included: _included),
+      success: !_on ? 'GST is off: none is charged' : _fees ? 'GST is on: $percent% at the counter and in membership fees' : _included ? 'GST is on: $percent%, in the counter\'s prices' : 'GST is on: the counter adds $percent%',
     );
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) ref.invalidate(salesGstProvider);
   }
+
+  Future<void> _raisePrices() async {
+    final done = await showAppDialog<bool>(context: context, builder: (_) => _RaisePrices(venueId: _id));
+    if (done != true || !mounted) return;
+    ref
+      ..invalidate(salesGstProvider)
+      ..invalidate(salesItemsProvider);
+  }
+
+  /// Something besides Counter prices include GST isn't saved: raising would lose it.
+  bool get _otherChanges => _changed && (_included == widget.gst.included || _on != widget.gst.registered || _fees != widget.gst.memberships ||
+      _typedPercent != widget.gst.percent || _number.text.replaceAll(RegExp(r'\s+'), '').toUpperCase() != (widget.gst.gstNumber ?? ''));
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +123,8 @@ class _GstFormState extends ConsumerState<_GstForm> {
     final edit = _owner && !_saving;
     // An example sale, worked out as the till will.
     const example = 1000;
-    final exampleGst = _on ? gstOn(subtotal: example, taxable: example, discount: 0, rate: percent) : 0;
+    final feeGst = gstInside(example, percent);
+    final exampleGst = !_on ? 0 : _included ? feeGst : gstOn(subtotal: example, taxable: example, discount: 0, rate: percent);
 
     return LayoutBuilder(builder: (context, c) {
       final wide = c.maxWidth >= 960;
@@ -123,17 +144,17 @@ class _GstFormState extends ConsumerState<_GstForm> {
           PosEyebrow(_on ? 'GST IS ON' : 'GST IS OFF', color: PosDisplay.soft(context)),
           const SizedBox(height: 4),
           Text(
-            _on ? '$percent% on every sale' : 'Not charged',
+            _on ? '$percent% on ${_fees ? 'sales and fees' : 'every sale'}' : 'Not charged',
             style: TextStyle(
                 fontFamily: displayFont, fontSize: 22, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: PosDisplay.strong(context)),
           ),
           rule,
           sum('A sale of', formatNu(example)),
-          sum(_on ? 'GST $percent%' : 'GST', _on ? formatNu(exampleGst) : '–'),
+          sum(_on ? 'GST $percent%${_included ? ', included' : ''}' : 'GST', _on ? formatNu(exampleGst) : '–'),
           rule,
           Row(children: [
             Expanded(child: PosEyebrow('TO PAY', color: PosDisplay.soft(context))),
-            Text(formatNu(example + exampleGst),
+            Text(formatNu(_included ? example : example + exampleGst),
                 style: TextStyle(
                     fontFamily: displayFont,
                     fontSize: 26,
@@ -143,6 +164,12 @@ class _GstFormState extends ConsumerState<_GstForm> {
                     color: PosDisplay.strong(context),
                     fontFeatures: figures)),
           ]),
+          if (_on && _fees) ...[
+            rule,
+            sum('A membership fee of', formatNu(example)),
+            sum('GST in it', formatNu(feeGst)),
+            sum('You keep', formatNu(example - feeGst)),
+          ],
         ]),
       );
 
@@ -180,6 +207,27 @@ class _GstFormState extends ConsumerState<_GstForm> {
           ),
         ),
       );
+
+      // What is optional while GST is on.
+      Widget option(String title, String about, bool value, ValueChanged<bool> onChanged) => Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              value: _on && value,
+              onChanged: edit && _on ? (v) => setState(() => onChanged(v)) : null,
+              title: Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: ink.heading)),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(_on ? about : 'Optional. Turn on Charge GST first.', style: TextStyle(fontSize: 13, height: 1.4, color: brand.muted)),
+              ),
+            ),
+          );
+      final included = option('Counter prices include GST',
+          _included && !widget.gst.included
+              ? 'Your prices in Items & stock stay as they are. If they are before GST now, use Raise prices below instead, or you earn less on each sale.'
+              : 'Optional. Customers pay the price shown; the GST is counted as part of it. Off: it is added on top.',
+          _included, (v) => _included = v);
+      final fees = option('GST in membership fees', 'Optional. Members pay the same price; the GST is counted as part of it.', _fees, (v) => _fees = v);
 
       // The chip goes under the field when there's no room beside it.
       final rate = Wrap(spacing: 10, runSpacing: 4, children: [
@@ -245,7 +293,26 @@ class _GstFormState extends ConsumerState<_GstForm> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             charge,
             line,
-            setting('GST rate', 'Added to each sale at the counter, a whole percent.', rate),
+            included,
+            line,
+            // Gone once prices include it: not raised twice by mistake.
+            if (_owner && _on && !widget.gst.included) ...[
+              setting(
+                  'Raise prices by GST',
+                  _otherChanges ? 'Save your other changes first.' : 'Adds $percent% to every price in Items & stock and turns on Counter prices include GST. You see the new prices first.',
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: edit && !_otherChanges ? _raisePrices : null,
+                      icon: const Icon(Icons.trending_up_rounded, size: 18),
+                      label: const Text('Raise prices'),
+                    ),
+                  )),
+              line,
+            ],
+            fees,
+            line,
+            setting('GST rate', 'A whole percent of the price before GST.', rate),
             line,
             setting('Taxpayer number', 'Printed on every tax invoice.', tpn),
             line,
@@ -277,7 +344,9 @@ class _GstFormState extends ConsumerState<_GstForm> {
         title: 'How it works',
         trailing: ConsoleLink(label: 'Items & stock', onPressed: () => context.go(SalesRoutes.itemsFor(_id))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          point(Icons.sell_outlined, 'Added on top', 'Prices in Items & stock are before GST; the counter adds the rate to each sale.'),
+          point(Icons.sell_outlined, _included ? 'In the price' : 'Added on top',
+              _included ? 'Prices in Items & stock have the GST in them: customers pay the price shown.' : 'Prices in Items & stock are before GST; the counter adds the rate to each sale.'),
+          point(Icons.card_membership_rounded, 'Membership fees', 'When on, each fee has the GST in it: set package prices with GST included. Payments taken before stay as they were.'),
           point(Icons.receipt_long_outlined, 'Tax invoices',
               'Each receipt and bill shows the GST, and becomes a tax invoice with the TPN (printed and on WhatsApp too).'),
           point(Icons.money_off_rounded, 'Exempt items', 'Mark an exempt item (e.g. medical treatment) No GST in Items & stock.'),

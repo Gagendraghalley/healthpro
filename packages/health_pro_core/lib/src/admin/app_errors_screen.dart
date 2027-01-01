@@ -40,11 +40,15 @@ class AdminErrorsScreen extends ConsumerWidget {
                     'Clear one once it\'s fixed; it comes back if it happens again. Kept 90 days.',
                 bottom: 12,
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: () => ref.invalidate(appErrorsProvider),
-                    style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                    icon: const Icon(Icons.refresh_rounded, size: 20),
-                    label: const Text('Refresh'),
+                  ButtonShortcut(
+                    'R',
+                    label: 'Refresh',
+                    child: OutlinedButton.icon(
+                      onPressed: () => ref.invalidate(appErrorsProvider),
+                      style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                      label: ShortcutLabel('Refresh', 'R'),
+                    ),
                   ),
                 ],
               ),
@@ -220,15 +224,19 @@ class _ErrorDialog extends ConsumerWidget {
         ),
       ),
       actions: [
-        TextButton.icon(
-          onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: everything));
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied')));
-            }
-          },
-          icon: const Icon(Icons.copy_rounded, size: 18),
-          label: const Text('Copy'),
+        ButtonShortcut(
+          'C',
+          label: 'Copy',
+          child: TextButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: everything));
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied')));
+              }
+            },
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            label: ShortcutLabel('Copy', 'C'),
+          ),
         ),
         TextButton(
           onPressed: clear,

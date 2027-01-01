@@ -122,6 +122,9 @@ typedef ShortcutGuide = ({String title, List<(String keys, String label)> keys})
 class PageShortcuts extends StatefulWidget {
   final String? title;
 
+  /// The [group] of a button whose key is listed with the page's own.
+  static const ownPage = '';
+
   /// For a part of a page: what its keys go under in the page's list.
   final String? group;
   final List<PageShortcut> shortcuts;
@@ -216,10 +219,11 @@ class _PageShortcutsState extends State<PageShortcuts> {
         (parts[group] ??= []).addAll([for (final k in s.widget.shortcuts) (k.keys.label, k.label)]);
       }
     }
+    final own = [for (final s in widget.shortcuts) (s.keys.label, s.label), ...?parts.remove(PageShortcuts.ownPage)];
     showAppDialog<void>(
       context: context,
       builder: (_) => _ShortcutList(guides: [
-        if (widget.shortcuts.isNotEmpty) (title: widget.title ?? '', keys: [for (final s in widget.shortcuts) (s.keys.label, s.label)]),
+        if (own.isNotEmpty) (title: widget.title ?? '', keys: own),
         for (final e in parts.entries) (title: e.key, keys: e.value),
         ...widget.guides,
         (
@@ -305,6 +309,28 @@ class ShortcutHint extends StatelessWidget {
   }
 }
 
+/// [child] with its [keys] said on hover instead of on it, for a window that
+/// must stay clean (Take payment); null says nothing.
+class KeyOnHover extends StatefulWidget {
+  final String? keys;
+  final Widget child;
+
+  const KeyOnHover(this.keys, {super.key, required this.child});
+
+  @override
+  State<KeyOnHover> createState() => _KeyOnHoverState();
+}
+
+class _KeyOnHoverState extends State<KeyOnHover> {
+  // An empty tooltip isn't in the tree: with its own key the child keeps its
+  // state (a field its cursor) when the tooltip comes and goes.
+  final _child = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) =>
+      Tooltip(message: ShortcutHint.shows(context) ? widget.keys ?? '' : '', child: KeyedSubtree(key: _child, child: widget.child));
+}
+
 /// A button's [label] with its shortcut after it.
 class ShortcutLabel extends StatelessWidget {
   final String label;
@@ -330,6 +356,68 @@ class WithShortcut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PageShortcuts(shortcuts: [PageShortcut(keys, label, onPressed)], child: child);
+}
+
+/// [child], a button ([ButtonStyleButton], [FloatingActionButton]), pressed by
+/// its key too, and off when it is. Its own action, in a page's list as well:
+/// say the key on it ([ShortcutLabel]).
+class ButtonShortcut extends StatelessWidget {
+  final ShortcutKeys keys;
+  final String label;
+  final Widget child;
+
+  ButtonShortcut(String character, {super.key, required this.label, required this.child}) : keys = ShortcutKeys.character(character);
+
+  /// By Del: only for a button that asks first.
+  ButtonShortcut.remove({super.key, required this.label, required this.child}) : keys = WindowKeys.remove;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPressed = switch (child) {
+      final ButtonStyleButton b => b.onPressed,
+      final FloatingActionButton b => b.onPressed,
+      _ => throw FlutterError('ButtonShortcut is for a button, not ${child.runtimeType}'),
+    };
+    return PageShortcuts(group: PageShortcuts.ownPage, shortcuts: [PageShortcut(keys, label, onPressed)], child: child);
+  }
+}
+
+/// A page's search, gone to by /. [builder] puts the focus node on its field,
+/// and the key at its end while it is empty ([ShortcutHint.inField]).
+class FindShortcut extends StatefulWidget {
+  static final keys = ShortcutKeys.character('/');
+
+  /// The page's own, when it has one.
+  final FocusNode? focus;
+  final Widget Function(BuildContext context, FocusNode focus) builder;
+
+  const FindShortcut({super.key, this.focus, required this.builder});
+
+  /// What the field shows at its end.
+  static Widget? hint(BuildContext context) => ShortcutHint.inField(context, keys.label);
+
+  @override
+  State<FindShortcut> createState() => _FindShortcutState();
+}
+
+class _FindShortcutState extends State<FindShortcut> {
+  final _own = FocusNode();
+
+  @override
+  void dispose() {
+    _own.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final focus = widget.focus ?? _own;
+    return PageShortcuts(
+      group: PageShortcuts.ownPage,
+      shortcuts: [PageShortcut(FindShortcut.keys, 'Search the page', focus.requestFocus)],
+      child: widget.builder(context, focus),
+    );
+  }
 }
 
 /// The keys every window has: Esc closes it (the route's own), Del removes

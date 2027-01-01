@@ -40,12 +40,16 @@ class AdminRolesScreen extends ConsumerWidget {
         final whose = _WhoseRoles(organisationId: org);
         return AppPage(
           title: 'Roles and permissions',
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => org == null
-                ? _newRole(context)
-                : context.push(CoreRoutes.adminRoleNewFor(RoleScope.venue, organisation: org)),
-            icon: const Icon(Icons.add_moderator_outlined),
-            label: Text(org == null ? 'New role' : 'New own role'),
+          floatingActionButton: ButtonShortcut(
+            'N',
+            label: org == null ? 'New role' : 'New own role',
+            child: FloatingActionButton.extended(
+              onPressed: () => org == null
+                  ? _newRole(context)
+                  : context.push(CoreRoutes.adminRoleNewFor(RoleScope.venue, organisation: org)),
+              icon: const Icon(Icons.add_moderator_outlined),
+              label: ShortcutLabel(org == null ? 'New role' : 'New own role', 'N'),
+            ),
           ),
           body: org != null
               ? OrganisationRolesView(
@@ -589,11 +593,14 @@ class _RoleFormState extends ConsumerState<_RoleForm> {
             if (role != null && !role.isSystem && !_readOnly)
               PageActions(
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: _delete,
-                    style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize, foregroundColor: context.brand.danger),
-                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                    label: const Text('Delete role'),
+                  ButtonShortcut.remove(
+                    label: 'Delete role',
+                    child: OutlinedButton.icon(
+                      onPressed: _delete,
+                      style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize, foregroundColor: context.brand.danger),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                      label: ShortcutLabel('Delete role', WindowKeys.remove.label),
+                    ),
                   ),
                 ],
               ),
@@ -1022,11 +1029,15 @@ class VenueRolesScreen extends ConsumerWidget {
         return AppPage(
           title: 'Roles & permissions',
           floatingActionButton: canManage
-              ? FloatingActionButton.extended(
-                  onPressed: () => context.push(CoreRoutes.venueRoleNewFor(venueId)),
-                  icon: const Icon(Icons.add_moderator_outlined),
-                  label: const Text('New own role'),
-                )
+              ? ButtonShortcut(
+                'N',
+                label: 'New own role',
+                child: FloatingActionButton.extended(
+                    onPressed: () => context.push(CoreRoutes.venueRoleNewFor(venueId)),
+                    icon: const Icon(Icons.add_moderator_outlined),
+                    label: ShortcutLabel('New own role', 'N'),
+                  ),
+              )
               : null,
           body: OrganisationRolesView(
             organisationId: organisationId,

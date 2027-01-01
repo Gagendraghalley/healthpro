@@ -70,14 +70,21 @@ class SalesCategory {
 
 /// GST at an organisation (sales_gst): whether it is on, its TPN, its
 /// [percent] (Bhutan's 5% unless the owner set another) and the [rate] the
-/// till adds ([percent] when on, 0 when off).
+/// till charges ([percent] when on, 0 when off).
 class SalesGst {
   final bool registered;
   final String? gstNumber;
   final int percent;
   final int rate;
 
-  const SalesGst({this.registered = false, this.gstNumber, this.percent = bhutanGstRate, this.rate = 0});
+  /// Membership fees have GST in them too, while it is on.
+  final bool memberships;
+
+  /// The counter's prices have the GST in them; otherwise the till adds it.
+  final bool included;
+
+  const SalesGst(
+      {this.registered = false, this.gstNumber, this.percent = bhutanGstRate, this.rate = 0, this.memberships = false, this.included = false});
 
   static const none = SalesGst();
 
@@ -88,6 +95,8 @@ class SalesGst {
         gstNumber: json['gst_number'] as String?,
         percent: (json['gst_rate'] as num?)?.toInt() ?? bhutanGstRate,
         rate: (json['rate'] as num?)?.toInt() ?? 0,
+        memberships: json['memberships'] as bool? ?? false,
+        included: json['included'] as bool? ?? false,
       );
 }
 
@@ -108,6 +117,19 @@ int gstOn({required int subtotal, required int taxable, required int discount, r
   final whole = 100 * subtotal;
   return (2 * share + whole) ~/ (2 * whole);
 }
+
+/// The GST inside a sale whose prices have it in them, as [gstOn] is given it.
+/// As sales_gst_in() works it out.
+int gstInPrice({required int subtotal, required int taxable, required int discount, required int rate}) {
+  if (rate <= 0 || taxable <= 0 || subtotal <= 0 || discount >= subtotal) return 0;
+  final share = taxable * (subtotal - (discount < 0 ? 0 : discount)) * rate;
+  final whole = (100 + rate) * subtotal;
+  return (2 * share + whole) ~/ (2 * whole);
+}
+
+/// The GST inside a fee of [amount] at [rate]%: its tax fraction, to the nearest
+/// Ngultrum, half up. As payments_set_gst() works it out.
+int gstInside(int amount, int rate) => rate <= 0 || amount <= 0 ? 0 : (2 * amount * rate + 100 + rate) ~/ (2 * (100 + rate));
 
 /// The price list by category (no category last, as 'Other'), each A to Z.
 Map<String, List<SalesItem>> itemsByCategory(Iterable<SalesItem> items) {
@@ -164,8 +186,10 @@ class Sale {
   final int discountPercent;
 
   /// The GST charged (Nu.), its rate (5; 0 when none was charged) and the
-  /// organisation's TPN then. total = subtotal - discount + gst.
+  /// organisation's TPN then. total = subtotal - discount, and the GST on top
+  /// unless it was in the prices ([gstIncluded]).
   final int gst;
+  final bool gstIncluded;
   final int gstRate;
   final String? gstNumber;
   final int total;
@@ -209,6 +233,7 @@ class Sale {
     this.discount = 0,
     this.discountPercent = 0,
     this.gst = 0,
+    this.gstIncluded = false,
     this.gstRate = 0,
     this.gstNumber,
     this.receiptNo,
@@ -272,7 +297,7 @@ class Sale {
   List<(String, String)> get sums => [
         if (discount > 0 || withGst) ('Subtotal', formatNu(subtotal)),
         if (discount > 0) (discountLabel, '- ${formatNu(discount)}'),
-        if (withGst && discount > 0) ('Before GST', formatNu(subtotal - discount)),
+        if (withGst && (discount > 0 || gstIncluded)) ('Before GST', formatNu(total - gst)),
         if (withGst) ('GST $gstRate%', formatNu(gst)),
       ];
 
@@ -317,6 +342,7 @@ class Sale {
         discount: (json['discount'] as num?)?.toInt() ?? 0,
         discountPercent: (json['discount_percent'] as num?)?.toInt() ?? 0,
         gst: (json['gst'] as num?)?.toInt() ?? 0,
+        gstIncluded: json['gst_included'] as bool? ?? false,
         gstRate: (json['gst_rate'] as num?)?.toInt() ?? 0,
         gstNumber: json['gst_number'] as String?,
         total: (json['total'] as num).toInt(),
@@ -458,8 +484,9 @@ class CartLine {
 /// 'Discount', or 'Discount (10%)' given as [percent].
 String discountName(int percent) => percent > 0 ? 'Discount ($percent%)' : 'Discount';
 
-/// What's being rung up at the counter, and the GST the till adds
-/// ([gstRate]%, 0 when the organisation charges none).
+/// What's being rung up at the counter, and the GST ([gstRate]%, 0 when the
+/// organisation charges none): added by the till, or in the prices already
+/// ([gstIncluded]).
 class Cart {
   final List<CartLine> lines;
   final int _amountOff;
@@ -468,16 +495,17 @@ class Cart {
   /// 0 when it is an amount.
   final int discountPercent;
   final int gstRate;
+  final bool gstIncluded;
 
-  const Cart({this.lines = const [], int discount = 0, this.discountPercent = 0, this.gstRate = 0}) : _amountOff = discount;
+  const Cart({this.lines = const [], int discount = 0, this.discountPercent = 0, this.gstRate = 0, this.gstIncluded = false}) : _amountOff = discount;
 
   /// What comes off, in Ngultrum (a percentage rounded to the nearest).
   int get discount => discountPercent > 0 ? (subtotal * discountPercent / 100).round() : _amountOff;
 
   String get discountLabel => discountName(discountPercent);
 
-  Cart _with({List<CartLine>? lines, int? gstRate}) =>
-      Cart(lines: lines ?? this.lines, discount: _amountOff, discountPercent: discountPercent, gstRate: gstRate ?? this.gstRate);
+  Cart _with({List<CartLine>? lines, int? gstRate, bool? gstIncluded}) => Cart(
+      lines: lines ?? this.lines, discount: _amountOff, discountPercent: discountPercent, gstRate: gstRate ?? this.gstRate, gstIncluded: gstIncluded ?? this.gstIncluded);
 
   static const empty = Cart();
 
@@ -491,13 +519,17 @@ class Cart {
   bool get withGst => gstRate > 0;
 
   /// The GST on it, as the database will charge it.
-  int get gst => gstOn(subtotal: subtotal, taxable: taxable, discount: discount, rate: gstRate);
+  int get gst => (gstIncluded ? gstInPrice : gstOn)(subtotal: subtotal, taxable: taxable, discount: discount, rate: gstRate);
+
+  /// 'GST 5%', or 'GST 5%, included' when it is in the prices.
+  String get gstLabel => 'GST $gstRate%${gstIncluded ? ', included' : ''}';
 
   /// What they pay, GST and all: never below 0 (the database refuses a discount of it all).
-  int get total => subtotal - discount < 0 ? 0 : subtotal - discount + gst;
+  int get total => subtotal - discount < 0 ? 0 : subtotal - discount + (gstIncluded ? 0 : gst);
 
-  /// The same lines at [rate]% GST.
-  Cart withGstRate(int rate) => rate == gstRate ? this : _with(gstRate: rate);
+  /// The same lines at [rate]% GST, [included] in their prices or added.
+  Cart withGstRate(int rate, {bool included = false}) =>
+      rate == gstRate && included == gstIncluded ? this : _with(gstRate: rate, gstIncluded: included);
 
   /// One more of [item]: its line grows, or a new line.
   Cart add(SalesItem item) {
@@ -521,13 +553,13 @@ class Cart {
     } else {
       next[index] = next[index].withQuantity(quantity > 1000 ? 1000 : quantity);
     }
-    return next.isEmpty ? Cart(gstRate: gstRate) : _with(lines: next);
+    return next.isEmpty ? Cart(gstRate: gstRate, gstIncluded: gstIncluded) : _with(lines: next);
   }
 
-  Cart withDiscount(int amount) => Cart(lines: lines, discount: amount < 0 ? 0 : amount, gstRate: gstRate);
+  Cart withDiscount(int amount) => Cart(lines: lines, discount: amount < 0 ? 0 : amount, gstRate: gstRate, gstIncluded: gstIncluded);
 
   /// [percent]% off instead of an amount.
-  Cart withDiscountPercent(int percent) => Cart(lines: lines, discountPercent: percent < 0 ? 0 : percent, gstRate: gstRate);
+  Cart withDiscountPercent(int percent) => Cart(lines: lines, discountPercent: percent < 0 ? 0 : percent, gstRate: gstRate, gstIncluded: gstIncluded);
 
   /// Its price-list lines as [items] has them now (name, price, GST); the
   /// rest as they are.
@@ -734,6 +766,9 @@ class SalesSummary {
   /// The GST in [total]: what is owed to the Department of Revenue and Customs.
   final int gst;
 
+  /// What of it was added on top of the prices; the rest was in them.
+  final int gstAdded;
+
   const SalesSummary({
     required this.total,
     required this.count,
@@ -743,12 +778,13 @@ class SalesSummary {
     required this.items,
     this.owed = 0,
     this.gst = 0,
+    this.gstAdded = 0,
   });
 
   int get average => count == 0 ? 0 : (total / count).round();
 
   /// Of the list prices, how much the discounts took: 0 to 100.
-  int get discountShare => total - gst + discounts <= 0 ? 0 : (100 * discounts / (total - gst + discounts)).round();
+  int get discountShare => total - gstAdded + discounts <= 0 ? 0 : (100 * discounts / (total - gstAdded + discounts)).round();
 }
 
 SalesSummary summarizeSales(Iterable<Sale> sales) {
@@ -758,6 +794,7 @@ SalesSummary summarizeSales(Iterable<Sale> sales) {
   var voided = 0;
   var owed = 0;
   var gst = 0;
+  var gstAdded = 0;
   final byMethod = <PaymentMethod, int>{};
   final items = <String, (int, int)>{};
   for (final s in sales) {
@@ -769,6 +806,7 @@ SalesSummary summarizeSales(Iterable<Sale> sales) {
     count++;
     discounts += s.discount;
     gst += s.gst;
+    if (!s.gstIncluded) gstAdded += s.gst;
     for (final (method, amount) in s.parts) {
       byMethod[method] = (byMethod[method] ?? 0) + amount;
     }
@@ -781,7 +819,7 @@ SalesSummary summarizeSales(Iterable<Sale> sales) {
   final ranked = [for (final e in items.entries) ItemSales(name: e.key, quantity: e.value.$1, amount: e.value.$2)]
     ..sort((a, b) => b.amount != a.amount ? b.amount.compareTo(a.amount) : a.name.compareTo(b.name));
   return SalesSummary(
-      total: total, count: count, discounts: discounts, voided: voided, byMethod: byMethod, items: ranked, owed: owed, gst: gst);
+      total: total, count: count, discounts: discounts, voided: voided, byMethod: byMethod, items: ranked, owed: owed, gst: gst, gstAdded: gstAdded);
 }
 
 /// Sales (not voided) in [from] to [to] (Bhutan dates, both included).

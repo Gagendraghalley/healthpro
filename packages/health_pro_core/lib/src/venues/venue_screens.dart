@@ -777,10 +777,14 @@ class MyVenuesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return AppPage(
       title: 'Your organisations',
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push(CoreRoutes.registerVenue),
-        icon: const Icon(Icons.add_business_outlined),
-        label: const Text('Register an organisation'),
+      floatingActionButton: ButtonShortcut(
+        'N',
+        label: 'Register an organisation',
+        child: FloatingActionButton.extended(
+          onPressed: () => context.push(CoreRoutes.registerVenue),
+          icon: const Icon(Icons.add_business_outlined),
+          label: ShortcutLabel('Register an organisation', 'N'),
+        ),
       ),
       body: AsyncValueView<List<MyVenue>>(
         value: ref.watch(myVenuesProvider),

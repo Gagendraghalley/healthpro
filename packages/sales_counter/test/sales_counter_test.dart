@@ -8,6 +8,9 @@ import 'package:health_pro_core/health_pro_core.dart';
 import 'package:sales_counter/sales_counter.dart';
 import 'package:sales_counter/src/screens/counter_screen.dart';
 import 'package:sales_counter/src/screens/gst_settings_screen.dart';
+import 'package:sales_counter/src/screens/categories_screen.dart';
+import 'package:sales_counter/src/data/gst_report.dart';
+import 'package:sales_counter/src/screens/gst_report_screen.dart';
 import 'package:sales_counter/src/screens/items_import.dart';
 import 'package:sales_counter/src/screens/items_screen.dart';
 import 'package:sales_counter/src/screens/sales_widgets.dart' show MoneyField, SaleDayBand, SaleReceipt, SaleRow;
@@ -31,6 +34,23 @@ XFile _filled(ImportTemplate template, List<List<Object?>> rows) {
 
 /// Records the sale it's given and reads it back as receipt 7.
 /// The Office's stock: the water tracked, the cap once, the day pass never.
+/// A period with sales with and without GST, a purchase, and GST paid over.
+final gstSample = GstReport(
+  organisation: 'Druk Pool',
+  tpn: 'BAB12345',
+  registered: true,
+  sales: [
+    GstSales(month: DateTime(2026, 12), branch: 'Druk Pool', rate: 5, count: 2, taxable: 600, untaxed: 100, gst: 30),
+    GstSales(month: DateTime(2026, 12), branch: 'Druk Pool', membership: true, rate: 5, count: 1, taxable: 400, untaxed: 0, gst: 20),
+    GstSales(month: DateTime(2026, 12), branch: 'Druk Pool', membership: true, rate: 0, count: 1, taxable: 0, untaxed: 400, gst: 0),
+  ],
+  purchases: [
+    GstPurchase(id: 'p1', branchId: _venueId, branch: 'Druk Pool', onDay: DateTime(2026, 12, 4), supplier: 'Druk Traders', supplierTpn: 'TAC00012', invoiceNo: 'INV-6', amount: 400, gst: 20, claim: 20),
+  ],
+  account: GstAccount(
+      opening: 100, charged: 50, claimed: 20, paid: 100, closing: 30, lines: [(onDay: DateTime(2026, 12, 20), details: 'GST paid over', paid: 100)]),
+);
+
 class _FakeBook extends GoodsStockBook {
   final opened = <String>[];
   List<(String, String)> facts = const [];
@@ -78,6 +98,26 @@ class _FakeRepo implements SalesRepository {
   @override
   Future<List<SalesItem>> items(String venueId) async => priceList;
 
+  GstReport gstOf = const GstReport(organisation: 'Druk Pool');
+  List<GstPeriod> gstAsked = [];
+  Map<String, dynamic>? savedPurchase;
+
+  @override
+  Future<GstReport> gstReport(String venueId, GstPeriod period) async {
+    gstAsked.add(period);
+    return gstOf;
+  }
+
+  @override
+  Future<List<GstReceipt>> gstReceipts(String venueId, GstPeriod period) async => [
+        GstReceipt(id: 'a', branchId: _venueId, branch: 'Druk Pool', onDay: period.from, receiptNo: 41, customer: 'Karma Dorji', rate: 5, taxable: 1000, untaxed: 0, gst: 50),
+        GstReceipt(id: 'b', membership: true, branchId: _venueId, branch: 'Druk Pool', onDay: period.from, receiptNo: 42, rate: 5, taxable: 0, untaxed: 500, gst: 0),
+        GstReceipt(id: 'c', branchId: _venueId, branch: 'Druk Pool', onDay: period.from, receiptNo: 43, rate: 5, taxable: 0, untaxed: 0, gst: 0, voided: true),
+      ];
+
+  @override
+  Future<void> saveGstPurchase(String venueId, Map<String, dynamic> details, {String? purchaseId}) async => savedPurchase = details;
+
   Map<String, dynamic>? savedItem;
   final categoryList = [const SalesCategory(id: 'c1', name: 'Drinks'), const SalesCategory(id: 'c2', name: 'Services'), const SalesCategory(id: 'c3', name: 'Towels')];
 
@@ -111,11 +151,20 @@ class _FakeRepo implements SalesRepository {
   String? openedWithPin;
 
   /// What the owner last saved in GST settings.
-  ({bool registered, String? gstNumber, int? percent})? savedGst;
+  GstPrices prices = const GstPrices(rate: 5);
+  ({int rate, bool again})? raised;
 
   @override
-  Future<void> setGst(String venueId, {required bool registered, String? gstNumber, int? percent}) async =>
-      savedGst = (registered: registered, gstNumber: gstNumber, percent: percent);
+  Future<GstPrices> gstPrices(String venueId) async => prices;
+
+  @override
+  Future<void> raisePricesByGst(String venueId, {required int rate, bool again = false}) async => raised = (rate: rate, again: again);
+
+  ({bool registered, String? gstNumber, int? percent, bool? memberships, bool? included})? savedGst;
+
+  @override
+  Future<void> setGst(String venueId, {required bool registered, String? gstNumber, int? percent, bool? memberships, bool? included}) async =>
+      savedGst = (registered: registered, gstNumber: gstNumber, percent: percent, memberships: memberships, included: included);
 
   /// The PIN that opens the drawer; any other is refused.
   static const pin = '4826';
@@ -594,6 +643,7 @@ void main() {
     }
 
     testWidgets('Stock is in the menu for the owner and whoever has the right to it', (tester) async {
+      var inventory = const <String>[];
       Future<List<String>> menu(String role, Set<String> rights) async {
         List<String>? labels;
         await tester.pumpWidget(ProviderScope(
@@ -601,6 +651,7 @@ void main() {
           overrides: overrides(role: role, rights: rights),
           child: Consumer(builder: (context, ref, _) {
             final nav = salesNavigation(ref, SalesRoutes.counterFor(_venueId), name: 'Sales', icon: Icons.sell_outlined, color: Colors.green);
+            inventory = [for (final s in nav?.sections ?? const <NavSection>[]) for (final d in s.items) if (d.label == 'Inventory') for (final t in d.tabs) t.label];
             labels = [for (final s in nav?.sections ?? const <NavSection>[]) for (final d in s.items) d.label];
             return const SizedBox();
           }),
@@ -610,9 +661,10 @@ void main() {
       }
 
       expect(await menu(VenueRole.owner, const {}),
-          ['Point of sale', 'Cash drawer', 'Sales', 'Items & stock', 'GST settings']);
+          ['Point of sale', 'Cash drawer', 'Sales', 'Inventory', 'GST']);
+      expect(inventory, ['Items & stock', 'Categories'], reason: 'Inventory opens on the items');
       expect(await menu(VenueRole.staff, const {SalesPermission.counter}), isNot(contains('Items & stock')));
-      expect(await menu(VenueRole.staff, const {SalesPermission.manage}), contains('Items & stock'));
+      expect(await menu(VenueRole.staff, const {SalesPermission.manage}), contains('Inventory'));
       expect(await menu(VenueRole.staff, const {SalesPermission.counter, SalesPermission.stock}), ['Point of sale', 'Cash drawer', 'Receipts', 'Items & stock']);
       expect(await menu(VenueRole.staff, const {SalesPermission.stock}), ['Items & stock']);
       expect(await menu(VenueRole.staff, const {SalesPermission.counter, 'office.assets'}), contains('Items & stock'));
@@ -721,6 +773,7 @@ void main() {
       await press(LogicalKeyboardKey.slash, character: '/');
       await tester.enterText(find.widgetWithText(TextField, 'Find an item'), 'day');
       await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>(), isNotNull, reason: 'the cursor stays while typing');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(find.text('Charge Nu. 250'), findsOneWidget);
@@ -742,6 +795,8 @@ void main() {
 
       await press(LogicalKeyboardKey.f2);
       expect(find.text('Take payment'), findsOneWidget);
+      // Take payment alone says its keys on hover, to stay clean.
+      expect(find.descendant(of: find.byType(Dialog), matching: find.byType(Keycaps)), findsNothing);
       await press(LogicalKeyboardKey.escape);
       expect(find.text('Take payment'), findsNothing);
       await press(LogicalKeyboardKey.f2);
@@ -1226,6 +1281,14 @@ void main() {
 
       testWidgets('GST settings fit a $name: the owner turns GST on, with the TPN and the rate', (tester) async {
         final repo = _FakeRepo();
+        // In the middle of the screen: not under the top bar.
+        Future<void> press(String text) async {
+          await Scrollable.ensureVisible(tester.element(find.text(text)), alignment: 0.5);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(text));
+          await tester.pumpAndSettle();
+        }
+
         await show(tester, const GstSettingsScreen(venueId: _venueId), size, repo: repo);
         expect(find.text('GST IS OFF'), findsOneWidget);
         await tester.tap(find.text('Charge GST'));
@@ -1235,18 +1298,61 @@ void main() {
         for (final t in ['GST 5%', 'Nu. 50', 'TO PAY', 'Nu. 1,050', 'Changes not saved yet']) {
           expect(find.text(t), findsOneWidget, reason: t);
         }
-        await tester.tap(find.text('Save'));
-        await tester.pumpAndSettle();
+        await press('Save');
         expect(find.text('Enter the TPN: it goes on every tax invoice'), findsOneWidget);
         expect(repo.savedGst, isNull);
         await tester.enterText(find.widgetWithText(TextFormField, 'TPN *'), 'bab12345');
         await tester.enterText(find.widgetWithText(TextFormField, 'Percent *'), '7');
         await tester.pumpAndSettle();
         expect(find.text('7% on every sale'), findsOneWidget);
-        await tester.tap(find.text('Save'));
-        await tester.pumpAndSettle();
-        expect(repo.savedGst, (registered: true, gstNumber: 'bab12345', percent: 7));
+        await press('Save');
+        expect(repo.savedGst, (registered: true, gstNumber: 'bab12345', percent: 7, memberships: false, included: false));
+        // Membership fees too, if the owner wants: in the fee, not on top.
+        await press('GST in membership fees');
+        for (final t in ['7% on sales and fees', 'GST in it', 'Nu. 65', 'Nu. 935']) {
+          expect(find.text(t), findsOneWidget, reason: t);
+        }
+        await press('Save');
+        expect(repo.savedGst?.memberships, isTrue);
+        // And counter prices with GST in them: the example is what they pay.
+        await press('Counter prices include GST');
+        expect(find.textContaining('use Raise prices below'), findsOneWidget);
+        expect(find.text('GST 7%, included'), findsOneWidget);
+        expect(find.text('Nu. 1,070'), findsNothing);
+        await press('Save');
+        expect(repo.savedGst?.included, isTrue);
         expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final (name, size, dark) in [('computer', const Size(1440, 1100), false), ('phone', const Size(390, 1000), true)]) {
+      testWidgets('prices raised by GST on a $name: looked over first, gone once they include it', (tester) async {
+        final repo = _FakeRepo()
+          ..prices = GstPrices(rate: 5, raisedAt: DateTime.utc(2027, 1, 1, 6), exempt: 1, items: const [
+            (name: 'Bottled water', branch: 'Druk Pool', price: 30, newPrice: 32),
+            (name: 'Day pass', branch: 'Druk Pool Paro', price: 200, newPrice: 210),
+          ]);
+        await show(tester, const GstSettingsScreen(venueId: _venueId), size, dark: dark, repo: repo, gst: gstOn5);
+        await Scrollable.ensureVisible(tester.element(find.text('Raise prices')), alignment: 0.5);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Raise prices'));
+        await tester.pumpAndSettle();
+        for (final t in ['Nu. 32', 'Nu. 210', 'Raise 2 prices']) {
+          expect(find.text(t), findsOneWidget, reason: t);
+        }
+        expect(find.textContaining('already raised by GST on 1 Jan 2027'), findsOneWidget);
+        expect(find.textContaining('1 item marked No GST'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(repo.raised, isNull);
+        await tester.tap(find.text('Raise prices'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Raise 2 prices'));
+        await tester.pumpAndSettle();
+        expect(repo.raised, (rate: 5, again: true));
+        expect(tester.takeException(), isNull);
+        await show(tester, const GstSettingsScreen(venueId: _venueId), size, repo: repo, gst: const SalesGst(registered: true, gstNumber: 'BAB12345', rate: 5, included: true));
+        expect(find.text('Raise prices'), findsNothing);
       });
     }
 
@@ -1373,9 +1479,11 @@ void main() {
         await tap(find.widgetWithText(PosCategoryTab, 'Not on sale'));
         expect(find.text('Everything here is on sale.'), findsOneWidget);
         await tap(find.widgetWithText(PosCategoryTab, 'All'));
-        await tap(find.widgetWithText(ChoiceChip, 'Services'));
+        await tap(find.byType(SearchableDropdown<String>));
+        await tap(find.text('Services').last);
         expect((find.text('Bottled water').evaluate().length, find.text('Day pass').evaluate().length), (0, 1));
-        await tap(find.widgetWithText(ChoiceChip, 'Every category'));
+        await tap(find.byType(SearchableDropdown<String>));
+        await tap(find.text('All categories').last);
 
         // What is tracked opens its stock, with its price; Change is the one form.
         await tap(find.text('Bottled water'));
@@ -1394,12 +1502,13 @@ void main() {
         // One that isn't counted: its form with the stock turned on.
         await tap(find.text('Stock in'));
         expect(book.opened, ['s1', 'in s1'], reason: 'from its row, the one that is tracked');
+        expect(find.text('Start tracking'), findsNothing, reason: 'only on Not tracked');
         if (size.width > 1300) {
-          expect(find.text('Stock value Nu. 48'), findsOneWidget);
-          expect(find.text('10 sold this month'), findsOneWidget);
+          await tap(find.widgetWithText(PosCategoryTab, 'Not tracked'));
           await tap(find.text('Start tracking').first);
           expect(find.widgetWithText(TextFormField, 'Quantity now'), findsOneWidget);
           await tap(find.text('Cancel'));
+          await tap(find.widgetWithText(PosCategoryTab, 'All'));
         }
         // What never was goes straight to the form, its switch off.
         await tap(find.text('Day pass'));
@@ -1426,7 +1535,7 @@ void main() {
 
         await show(tester, const ItemsScreen(venueId: _venueId), size, repo: repo, book: _FakeBook());
         await tap(find.text('Day pass'));
-        await tap(find.byType(SearchableDropdown<String>));
+        await tap(find.byType(SearchableDropdown<String>).last);
         await tap(find.text('Towels').last);
         await tap(find.text('Save'));
         expect(repo.savedItem, containsPair('category', 'Towels'));
@@ -1436,9 +1545,10 @@ void main() {
         await tap(find.text('Save'));
         expect(repo.savedItem, containsPair('category', 'Passes'), reason: 'the new one is picked');
 
-        await tap(size.width > 1000 ? find.text('Categories') : find.byTooltip('Categories'));
+        await show(tester, const CategoriesScreen(venueId: _venueId), size, repo: repo, book: _FakeBook());
         expect(find.byTooltip('Move its items to another category first'), findsNWidgets(2), reason: 'Drinks and Services have items');
-        expect(find.textContaining('1 item with no category is under Other'), findsOneWidget);
+        expect(find.text('Items with no category'), findsOneWidget, reason: 'Other, for the one with none');
+        expect(find.textContaining('Nu. 48'), findsOneWidget, reason: 'what the drinks are worth');
         await tap(find.byTooltip('Rename Towels'));
         await nameIt('Gym towels', 'Rename');
         await tap(find.byTooltip('Remove Gym towels'));
@@ -1447,6 +1557,117 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    test('prices with GST in them: they pay the price, and every sum says what of it is GST', () {
+      const robe = SalesItem(id: 'r', venueId: _venueId, name: 'Robe', price: 1050);
+      var cart = Cart.empty.withGstRate(5, included: true).add(robe);
+      expect((cart.subtotal, cart.gst, cart.total, cart.gstLabel), (1050, 50, 1050, 'GST 5%, included'));
+      cart = cart.addCustom('Physio', 500, gstExempt: true).withDiscountPercent(10);
+      expect((cart.discount, cart.gst, cart.total), (155, 45, 1395));
+      expect(cart.setQuantity(1, 0).setQuantity(0, 0).gstIncluded, isTrue);
+      expect(cart.withGstRate(5).total, 1395 + 47, reason: 'on top: 5% of 945');
+      final sale = Sale(id: 's', venueId: _venueId, shiftId: 's1', subtotal: 1050, gst: 50, gstRate: 5, gstIncluded: true, gstNumber: 'X', total: 1050,
+          method: PaymentMethod.cash, createdAt: DateTime(2027));
+      expect(sale.sums, [('Subtotal', 'Nu. 1,050'), ('Before GST', 'Nu. 1,000'), ('GST 5%', 'Nu. 50')]);
+      final s = summarizeSales([sale]);
+      expect((s.total, s.gst, s.gstAdded), (1050, 50, 0));
+    });
+
+    test('the GST inside a fee: its tax fraction, as the database has it', () {
+      expect([gstInside(1050, 5), gstInside(1000, 7), gstInside(1000, 0), gstInside(10, 5), gstInside(11, 5)], [50, 65, 0, 0, 1]);
+      expect((gstSample.fees, gstSample.feesUntaxed, gstSample.feesGst, gstSample.charged), (800, 400, 20, 50));
+      expect(gstReturnSheet(gstSample, GstPeriod.of(GstSpan.month, DateTime(2026, 12))).rows, contains(equals(['Membership fees in them (before GST)', 800])));
+    });
+
+    test('a GST tax period: whole months, filed 30 days after it ends', () {
+      final month = GstPeriod.of(GstSpan.month, DateTime(2026, 12, 15));
+      expect((month.from, month.to, month.fileBy, month.label), (DateTime(2026, 12), DateTime(2026, 12, 31), DateTime(2027, 1, 30), 'December 2026'));
+      expect(month.after.from, DateTime(2027));
+      final quarter = GstPeriod.of(GstSpan.quarter, DateTime(2026, 12, 15));
+      expect((quarter.fromIso, quarter.toIso, quarter.label), ('2026-10-01', '2026-12-31', 'Oct to Dec 2026'));
+      expect(quarter.before, GstPeriod.of(GstSpan.quarter, DateTime(2026, 7)));
+      expect(GstPeriod.of(GstSpan.year, DateTime(2026, 5)).fileBy, isNull);
+    });
+
+    for (final (name, size, dark) in [('computer', const Size(1440, 1400), false), ('small computer', const Size(1000, 1400), false), ('phone', const Size(390, 1800), true)]) {
+      testWidgets('GST report on a $name: the return, its sales and purchases, and what was paid', (tester) async {
+        final repo = _FakeRepo()..gstOf = gstSample;
+        Future<void> tap(Finder f) async {
+          await tester.ensureVisible(f);
+          await tester.pumpAndSettle();
+          await tester.tap(f);
+          await tester.pumpAndSettle();
+        }
+
+        await show(tester, const GstReportScreen(venueId: _venueId), size, dark: dark, repo: repo);
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('Input tax credit', findRichText: true), findsOneWidget);
+        expect(find.textContaining('Nu. 400 of membership fees has no GST in it'), findsOneWidget);
+        expect(find.textContaining('67% of these sales had GST'), findsOneWidget);
+        for (final label in ['GST on sales', 'GST on purchases', 'This period', 'Still to pay']) {
+          await tap(find.descendant(of: find.byType(PosStat), matching: find.text(label)));
+          expect(find.byType(DetailsDialog), findsOneWidget, reason: label);
+          await tester.tapAt(const Offset(4, 4));
+          await tester.pumpAndSettle();
+        }
+        await tap(find.text('Sales').first);
+        expect(find.text('No. 41'), findsOneWidget);
+        await tap(find.widgetWithText(PosCategoryTab, 'Voided'));
+        expect((find.text('No. 41').evaluate().length, find.text('No. 43').evaluate().length), (0, 1));
+        await tap(find.text('Purchases'));
+        expect(find.text('Druk Traders'), findsOneWidget);
+        await tap(find.text(size.width > 700 ? 'Paid over' : 'Paid'));
+        expect(find.textContaining('GST paid over'), findsWidgets);
+        await tap(find.byTooltip('Month before'));
+        expect(repo.gstAsked.last, repo.gstAsked.first.before);
+        await tap(find.text('Quarter'));
+        expect(repo.gstAsked.last.span, GstSpan.quarter);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a purchase with GST: worked out at 5%, all claimed unless less is typed', (tester) async {
+      final repo = _FakeRepo()..gstOf = gstSample;
+      await show(tester, const GstReportScreen(venueId: _venueId), const Size(1440, 1200), repo: repo);
+      await tester.tap(find.text('Add purchase'));
+      await tester.pumpAndSettle();
+      Future<void> type(String label, String text) => tester.enterText(find.widgetWithText(TextFormField, label), text);
+      await type('Supplier *', 'Druk Traders');
+      await type('Supplier\'s TPN *', 'TAC00012');
+      await type('Invoice no. *', 'INV-7');
+      await type('Before GST (Nu.) *', '2050');
+      await type('You claim (Nu.) *', '200');
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(find.text('At most the GST'), findsOneWidget);
+      await type('You claim (Nu.) *', '60');
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(repo.savedPurchase, allOf(containsPair('amount', 2050), containsPair('gst', 103), containsPair('claim', 60), containsPair('invoice_no', 'INV-7')));
+    });
+
+    testWidgets('no GST yet: the way to turn it on', (tester) async {
+      await show(tester, const GstReportScreen(venueId: _venueId), const Size(1440, 1000), repo: _FakeRepo());
+      expect(find.text('GST settings'), findsOneWidget);
+      expect(find.byType(PosStat), findsNothing);
+    });
+
+    test('the GST report on paper and in Excel says the same', () {
+      final period = GstPeriod.of(GstSpan.month, DateTime(2026, 12));
+      final html = gstReportHtml(gstSample, period);
+      for (final text in ['GST to pay for the period', 'Nu. 30', '30 Jan 2027', 'BAB12345', 'Druk Traders', 'Still to pay']) {
+        expect(html, contains(text));
+      }
+      expect(gstReturnSheet(gstSample, period).rows.last, ['GST to pay for the period', 30]);
+    });
+
+    testWidgets('a category opens its own items; stock alone has no categories', (tester) async {
+      await show(tester, const ItemsScreen(venueId: _venueId, category: 'Drinks'), const Size(1440, 1000), book: _FakeBook());
+      expect((find.text('Bottled water').evaluate().length, find.text('Day pass').evaluate().length), (1, 0));
+      expect(SalesRoutes.itemsFor('v', category: 'Tea & snacks'), '/sales/v/items?category=Tea+%26+snacks');
+      await show(tester, const CategoriesScreen(venueId: _venueId), const Size(1440, 1000), role: VenueRole.staff, rights: const {SalesPermission.stock}, book: _FakeBook());
+      expect(find.text('Add category'), findsNothing);
+    });
 
     testWidgets('with the right to stock only: the stock, no prices to change, and a priced item tracked', (tester) async {
       final book = _FakeBook();
@@ -1481,15 +1702,15 @@ void main() {
         await show(tester, const ItemsScreen(venueId: _venueId), size, gst: gstOn5);
         expect(find.textContaining('Nu. 263'), findsOneWidget, reason: 'the day pass, 250 and 5% GST (12.5, half up)');
         expect(find.text('3 left'), findsOneWidget);
-        await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Drinks'));
+        await tester.tap(find.byType(SearchableDropdown<String>));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(ChoiceChip, 'Drinks'));
+        await tester.tap(find.text('Drinks').last);
         await tester.pumpAndSettle();
         expect(find.text('Bottled water'), findsOneWidget);
         expect(find.text('Day pass'), findsNothing);
-        await tester.ensureVisible(find.text('Every category'));
+        await tester.tap(find.byType(SearchableDropdown<String>));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Every category'));
+        await tester.tap(find.text('All categories').last);
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField), 'swim');
         await tester.pumpAndSettle();

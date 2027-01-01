@@ -94,17 +94,29 @@ class _Registered extends ConsumerWidget {
       runSpacing: 10,
       children: [
         if (access.can(GymPermission.register))
-          FilledButton.icon(
-            onPressed: () => context.go(GymRoutes.registerMemberFor(id)),
-            icon: const Icon(Icons.person_add_alt_1_rounded),
-            label: const Text('Register another'),
+          ButtonShortcut(
+            'N',
+            label: 'Register another',
+            child: FilledButton.icon(
+              onPressed: () => context.go(GymRoutes.registerMemberFor(id)),
+              icon: const Icon(Icons.person_add_alt_1_rounded),
+              label: ShortcutLabel('Register another', 'N'),
+            ),
           ),
-        OutlinedButton.icon(
-          onPressed: () => context.go(GymRoutes.memberFor(id, m.id)),
-          icon: const Icon(Icons.badge_outlined),
-          label: const Text('Open their page'),
+        ButtonShortcut(
+          'O',
+          label: 'Open their page',
+          child: OutlinedButton.icon(
+            onPressed: () => context.go(GymRoutes.memberFor(id, m.id)),
+            icon: const Icon(Icons.badge_outlined),
+            label: ShortcutLabel('Open their page', 'O'),
+          ),
         ),
-        TextButton(onPressed: () => context.go(GymRoutes.membersFor(id)), child: const Text('All members')),
+        ButtonShortcut(
+          'L',
+          label: 'All members',
+          child: TextButton(onPressed: () => context.go(GymRoutes.membersFor(id)), child: ShortcutLabel('All members', 'L')),
+        ),
       ],
     );
 
@@ -249,10 +261,14 @@ class _PackageSummary extends StatelessWidget {
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: () => showReceipt(context, sold.paymentId!),
-              icon: const Icon(Icons.receipt_long_outlined),
-              label: const Text('Receipt'),
+            child: ButtonShortcut(
+              'R',
+              label: 'Receipt',
+              child: OutlinedButton.icon(
+                onPressed: () => showReceipt(context, sold.paymentId!),
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: ShortcutLabel('Receipt', 'R'),
+              ),
             ),
           ),
         ],

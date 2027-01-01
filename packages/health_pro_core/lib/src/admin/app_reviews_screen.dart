@@ -12,6 +12,7 @@ import '../widgets/common.dart';
 import '../widgets/dashboard_kit.dart';
 import '../widgets/feedback.dart';
 import '../widgets/page_actions.dart';
+import '../widgets/shortcuts.dart';
 
 /// Admin -> Health Pro reviews: members' reviews of Health Pro itself, those
 /// waiting first, then the newest. Show one on the welcome page, or hide it;
@@ -41,11 +42,15 @@ class AdminAppReviewsScreen extends ConsumerWidget {
                       'first name and initial), or hide it. A review the member changes waits here again.',
                   bottom: 12,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: () => ref.invalidate(allAppReviewsProvider),
-                      style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                      icon: const Icon(Icons.refresh_rounded, size: 20),
-                      label: const Text('Refresh'),
+                    ButtonShortcut(
+                      'R',
+                      label: 'Refresh',
+                      child: OutlinedButton.icon(
+                        onPressed: () => ref.invalidate(allAppReviewsProvider),
+                        style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                        icon: const Icon(Icons.refresh_rounded, size: 20),
+                        label: ShortcutLabel('Refresh', 'R'),
+                      ),
                     ),
                   ],
                 ),

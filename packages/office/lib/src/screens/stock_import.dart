@@ -19,7 +19,7 @@ const goodsTemplate = ImportTemplate(id: 'stock-goods', sheetName: 'Stock', colu
   ImportColumn('name', 'Name', help: 'The item\'s name, as in Items & stock when it is there already.', example: 'Bottled water', required: true, unique: true, min: 2, max: 80),
   _unit, _low, _count, _cost,
   ImportColumn('price', 'Selling price',
-      help: 'What the counter sells one for, before GST, in whole Ngultrum. Needed for an item that isn\'t in Items & stock yet: it is added there. Leave it empty for one that is.',
+      help: 'What the counter sells one for, in whole Ngultrum: before GST, or with it where GST settings has prices include GST. Needed for an item that isn\'t in Items & stock yet: it is added there. Leave it empty for one that is.',
       example: '30', type: ImportType.whole, min: 1, max: 1000000),
 ]);
 

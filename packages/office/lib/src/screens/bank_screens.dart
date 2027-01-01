@@ -325,15 +325,19 @@ class _UnfiledNotice extends ConsumerWidget {
           ),
         ),
         const SizedBox(width: 8),
-        OutlinedButton(
-          onPressed: accounts.isEmpty
-              ? null
-              : () async {
-                  final done = await showAppDialog<bool>(
-                      context: context, builder: (_) => _FileLinesDialog(venueId: scope.venueId, accounts: accounts));
-                  if (done == true) _refreshBank(ref, scope.venueId);
-                },
-          child: const Text('File them'),
+        ButtonShortcut(
+          'F',
+          label: 'File them',
+          child: OutlinedButton(
+            onPressed: accounts.isEmpty
+                ? null
+                : () async {
+                    final done = await showAppDialog<bool>(
+                        context: context, builder: (_) => _FileLinesDialog(venueId: scope.venueId, accounts: accounts));
+                    if (done == true) _refreshBank(ref, scope.venueId);
+                  },
+            child: ShortcutLabel('File them', 'F'),
+          ),
         ),
       ]),
     );

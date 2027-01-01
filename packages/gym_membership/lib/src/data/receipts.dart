@@ -11,6 +11,11 @@ class Receipt {
   final int receiptNo;
   final DateTime paidAt;
   final int amount;
+
+  /// The GST in [amount], at [gstRate]% (0: none), and the gym's TPN with it.
+  final int gst;
+  final int gstRate;
+  final String? gstNumber;
   final PaymentMethod method;
   final String? reference;
   final String status;
@@ -52,6 +57,9 @@ class Receipt {
     required this.status,
     required this.gymName,
     required this.memberName,
+    this.gst = 0,
+    this.gstRate = 0,
+    this.gstNumber,
     this.reference,
     this.gymPhone,
     this.gymEmail,
@@ -72,6 +80,14 @@ class Receipt {
     this.dueOn,
     this.otherParts = const [],
   });
+
+  /// With GST it is a tax invoice, with the TPN.
+  bool get withGst => gstRate > 0;
+  String get title => withGst
+      ? 'Tax invoice'
+      : planName == null
+          ? 'Receipt'
+          : 'Package invoice';
 
   bool get isRefunded => status == 'refunded';
 
@@ -135,6 +151,7 @@ class Receipt {
         if (isOwed && dueOn != null) ('To be paid by', formatDate(dueOn!)),
         if (creditPaidLine != null) ('Credit paid', creditPaidLine!),
         if (receivedBy != null) ('Received by', receivedBy!),
+        if (withGst) ...[('TPN', gstNumber ?? '-'), ('Before GST', formatNu(amount - gst)), ('GST $gstRate%', formatNu(gst))],
       ];
 
   /// The file the picture is saved as.
@@ -153,6 +170,9 @@ class Receipt {
       receiptNo: (json['receipt_no'] as num).toInt(),
       paidAt: DateTime.parse(json['paid_at'] as String),
       amount: (json['amount'] as num).toInt(),
+      gst: (json['gst'] as num? ?? 0).toInt(),
+      gstRate: (json['gst_rate'] as num? ?? 0).toInt(),
+      gstNumber: text('gst_number'),
       method: PaymentMethod.from(json['method'] as String),
       reference: text('reference'),
       status: json['status'] as String? ?? 'completed',
@@ -184,7 +204,7 @@ class Receipt {
   /// The receipt as a WhatsApp message: for a package, its invoice (paid).
   String get message => [
         '*$gymName*',
-        '${planName == null ? 'Receipt' : 'Package invoice'} $number · ${formatDate(BhutanTime.toBhutan(paidAt))}, ${formatTime(paidAt)}',
+        '$title $number · ${formatDate(BhutanTime.toBhutan(paidAt))}, ${formatTime(paidAt)}',
         '',
         for (final (label, value) in lines) '$label: $value',
         'Amount: *${formatNu(amount)}*${isRefunded ? ' (refunded)' : ''}',
@@ -198,7 +218,7 @@ class Receipt {
   PrintedReceipt get printed => PrintedReceipt(
         place: gymName,
         contact: switch ([gymAddress, gymPhone, gymEmail].whereType<String>().join(' · ')) { '' => null, final c => c },
-        title: planName == null ? 'Receipt' : 'Package invoice',
+        title: title,
         number: receiptNumber(receiptNo),
         at: paidAt,
         details: lines,
@@ -236,7 +256,7 @@ class Receipt {
   @media print { .paper { border: none; margin: 0 auto; } }
 </style></head><body><div class="paper">
 ${printLogoImg(heightMm: 11)}<h1>${e(gymName)}</h1>${contact.isEmpty ? '' : '<div class="contact">$contact</div>'}
-<div class="title"><span>RECEIPT ${e(number)}</span><span>${e(formatMoment(paidAt))}</span></div>
+<div class="title"><span>${withGst ? 'TAX INVOICE' : 'RECEIPT'} ${e(number)}</span><span>${e(formatMoment(paidAt))}</span></div>
 <table>$rows</table>
 <div class="amount"><span>Amount</span><span>${e(formatNu(amount))}</span></div>
 ${isRefunded || isOwed ? '<div class="refunded">${e(statusLabel)}</div>' : ''}

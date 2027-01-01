@@ -24,25 +24,36 @@ final pickExcelFileProvider = Provider<Future<XFile?> Function()>((ref) => () =>
       ),
     ]));
 
-/// 'Import from Excel', beside a list's Add button. [compact]: the icon alone.
+/// 'Import from Excel', beside a list's Add button, by I too.
+/// [compact]: the icon alone.
 class ImportButton extends StatelessWidget {
   final VoidCallback onPressed;
   final bool compact;
 
+  static final keys = ShortcutKeys.character('I');
+
   const ImportButton({super.key, required this.onPressed, this.compact = false});
 
   @override
-  Widget build(BuildContext context) => compact
-      ? IconButton(tooltip: 'Import from Excel', onPressed: onPressed, icon: const Icon(Icons.upload_file_outlined, size: 20))
-      : Tooltip(
-          message: 'Import from Excel',
-          child: OutlinedButton.icon(
-            onPressed: onPressed,
-            style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-            icon: const Icon(Icons.upload_file_outlined, size: 18),
-            label: const Text('Import'),
-          ),
-        );
+  Widget build(BuildContext context) => PageShortcuts(
+        group: PageShortcuts.ownPage,
+        shortcuts: [PageShortcut(keys, 'Import from Excel', onPressed)],
+        child: compact
+            ? IconButton(
+                tooltip: shortcutTip(context, 'Import from Excel', keys.label),
+                onPressed: onPressed,
+                icon: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.upload_file_outlined, size: 20), ShortcutHint(keys.label)]),
+              )
+            : Tooltip(
+                message: shortcutTip(context, 'Import from Excel', keys.label),
+                child: OutlinedButton.icon(
+                  onPressed: onPressed,
+                  style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                  icon: const Icon(Icons.upload_file_outlined, size: 18),
+                  label: ShortcutLabel('Import', keys.label),
+                ),
+              ),
+      );
 }
 
 /// New items from Excel: download [template], fill it in, choose it. Shows
@@ -79,6 +90,9 @@ class ImportDialog extends ConsumerStatefulWidget {
 }
 
 class _ImportDialogState extends ConsumerState<ImportDialog> {
+  static final _downloadKey = ShortcutKeys.character('D');
+  static final _chooseKey = ShortcutKeys.character('F');
+
   String? _file;
   String? _refused;
   List<ImportRow> _rows = const [];
@@ -185,20 +199,30 @@ class _ImportDialogState extends ConsumerState<ImportDialog> {
           1,
           'Download the template',
           'Fill in one ${widget.template.noun} a row in Excel. Keep the heading row as it is.',
-          OutlinedButton.icon(
+          WithShortcut(
+            keys: _downloadKey,
+            label: 'Download template',
             onPressed: _saving ? null : _download,
-            icon: const Icon(Icons.file_download_outlined, size: 18),
-            label: const Text('Download template'),
+            child: OutlinedButton.icon(
+              onPressed: _saving ? null : _download,
+              icon: const Icon(Icons.file_download_outlined, size: 18),
+              label: ShortcutLabel('Download template', _downloadKey.label),
+            ),
           ),
         ),
         step(
           2,
           'Choose the filled template',
           _file ?? 'Only this template (.xlsx) can be imported.',
-          OutlinedButton.icon(
+          WithShortcut(
+            keys: _chooseKey,
+            label: 'Choose file',
             onPressed: _saving ? null : _choose,
-            icon: const Icon(Icons.folder_open_rounded, size: 18),
-            label: Text(_file == null ? 'Choose file' : 'Choose another file'),
+            child: OutlinedButton.icon(
+              onPressed: _saving ? null : _choose,
+              icon: const Icon(Icons.folder_open_rounded, size: 18),
+              label: ShortcutLabel(_file == null ? 'Choose file' : 'Choose another file', _chooseKey.label),
+            ),
           ),
         ),
         if (_refused != null) note(Icons.error_outline_rounded, brand.danger, _refused!),

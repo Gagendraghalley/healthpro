@@ -82,17 +82,21 @@ class _PdfButtonState extends State<_PdfButton> {
   bool _busy = false;
 
   @override
-  Widget build(BuildContext context) => TextButton.icon(
-        onPressed: _busy
-            ? null
-            : () async {
-                setState(() => _busy = true);
-                await downloadInvoice(context, widget.invoice, widget.from);
-                if (mounted) setState(() => _busy = false);
-              },
-        icon: Icon(kIsWeb ? Icons.picture_as_pdf_outlined : Icons.ios_share_rounded, size: 18),
-        label: Text(kIsWeb ? 'Download PDF' : 'Share PDF'),
-      );
+  Widget build(BuildContext context) => ButtonShortcut(
+    'D',
+    label: kIsWeb ? 'Download PDF' : 'Share PDF',
+    child: TextButton.icon(
+          onPressed: _busy
+              ? null
+              : () async {
+                  setState(() => _busy = true);
+                  await downloadInvoice(context, widget.invoice, widget.from);
+                  if (mounted) setState(() => _busy = false);
+                },
+          icon: Icon(kIsWeb ? Icons.picture_as_pdf_outlined : Icons.ios_share_rounded, size: 18),
+          label: ShortcutLabel(kIsWeb ? 'Download PDF' : 'Share PDF', 'D'),
+        ),
+  );
 }
 
 /// The invoice as paper, laid out as a receipt is (and as its print page and

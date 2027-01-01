@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:gym_membership/gym_membership.dart';
 import 'package:gym_membership/src/data/exports.dart';
 import 'package:gym_membership/src/data/receipts.dart';
+import 'package:gym_membership/src/data/follow_ups.dart';
+import 'package:gym_membership/src/data/receivables.dart';
 import 'package:gym_membership/src/screens/members_screens.dart';
+import 'package:gym_membership/src/widgets/delete_member_dialog.dart';
+import 'package:gym_membership/src/widgets/follow_up_widgets.dart';
 import 'package:gym_membership/src/widgets/receipt_view.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 
@@ -111,6 +117,14 @@ void main() {
       expect(r.period, '${formatDate(DateTime(2026, 11, 18))} to ${formatDate(DateTime(2027, 2, 18))}');
       expect(r.lines.map((l) => l.$1), ['Received from', 'Member code', 'Package', 'Valid', 'Paid by', 'Reference', 'Received by']);
       expect(r.fileName, isNot(contains('<')));
+    });
+
+    test('with GST in the fee: a tax invoice, with the TPN and the GST; the amount is the same', () {
+      final g = Receipt.fromJson({...receiptJson, 'gst': 214, 'gst_rate': 5, 'gst_number': 'BAB12345'});
+      expect(g.lines.sublist(g.lines.length - 3), [('TPN', 'BAB12345'), ('Before GST', formatNu(4286)), ('GST 5%', formatNu(214))]);
+      expect(g.message, allOf(contains('Tax invoice No. 000012'), contains('Amount: *${formatNu(4500)}*')));
+      expect(g.html, contains('TAX INVOICE No. 000012'));
+      expect(r.html, isNot(contains('TAX INVOICE')));
     });
 
     test("as a WhatsApp message: a package's invoice, paid", () {
@@ -266,12 +280,19 @@ void main() {
         gymSubscriptionsProvider.overrideWith((ref, id) async => [sub('s1', -10, 34, paymentId: 'pay1')]),
         gymMemberCheckInsProvider.overrideWith((ref, id) async => const <GymCheckIn>[]),
         gymMemberPausesProvider.overrideWith((ref, id) async => [pause(-2, 11, reason: 'Travelling')]),
+        gymReceivablesProvider.overrideWith((ref, id) async => const []),
         gymMemberClaimsProvider.overrideWith((ref, id) async => const []),
         gymVerifiedTrainersProvider.overrideWith((ref, id) async => const []),
         memberTrainerProvider.overrideWith((ref, id) async => null),
         unreadCountProvider.overrideWithValue(0),
       ],
-      child: MaterialApp(theme: AppTheme.light, home: const GymMemberScreen(venueId: 'g1', memberId: 'm1')),
+      child: MaterialApp.router(
+        theme: AppTheme.light,
+        routerConfig: GoRouter(routes: [
+          GoRoute(path: '/', builder: (_, __) => const GymMemberScreen(venueId: 'g1', memberId: 'm1')),
+          GoRoute(path: GymRoutes.editMemberFor('g1', 'm1'), builder: (_, __) => const Text('The edit page')),
+        ]),
+      ),
     ));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -282,6 +303,42 @@ void main() {
     expect(find.text('Pause'), findsNothing, reason: 'one pause at a time');
     expect(find.byTooltip('Receipt'), findsOneWidget);
     expect(find.text('Delete member'), findsOneWidget, reason: 'the owner can take them off the register');
+    // P, which pauses, resumes now: it asks first.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyP, character: 'p');
+    await tester.pumpAndSettle();
+    expect(find.text('Resume Karma Wangmo\'s membership today?'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    // W opens their chat, C calls, B their receivable report.
+    final opened = <String>[];
+    const links = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(links, (call) async {
+      if (call.method == 'launch') opened.add((call.arguments as Map)['url'] as String);
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(links, null));
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyW, character: 'w');
+    await tester.pumpAndSettle();
+    expect(opened, [whatsAppLink(member.phone).toString()]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC, character: 'c');
+    await tester.pumpAndSettle();
+    expect(opened.skip(1), ['tel:${member.phone}']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyB, character: 'b');
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailsDialog), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailsDialog), findsNothing);
+    // Del deletes, asking first; E edits.
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(find.byType(DeleteMemberDialog), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(DeleteMemberDialog), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE, character: 'e');
+    await tester.pumpAndSettle();
+    expect(find.text('The edit page'), findsOneWidget);
   });
 
   for (final (name, size) in [('computer', const Size(1440, 1200)), ('phone', const Size(390, 844))]) {
@@ -343,6 +400,57 @@ void main() {
       await open('Last visit', ['Today', 'THE LATEST DAYS THEY CAME', '2 days after']);
       // Two packages bought, at Nu. 1,500 each; Renew from here too.
       await open('Paid until', ['WHAT THEY HAVE PAID', 'EVERY PACKAGE', 'Nu. 3,000', 'Renew']);
+
+      // R renews and P pauses: one window each, and R in the Paid until window too.
+      Future<void> press(LogicalKeyboardKey key, String character) async {
+        await tester.sendKeyEvent(key, character: character);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> cancel() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(AppDialog), findsNothing);
+      }
+
+      await press(LogicalKeyboardKey.keyP, 'p');
+      expect(find.text('Pause Karma Wangmo\'s membership'), findsOneWidget);
+      await cancel();
+      await press(LogicalKeyboardKey.keyR, 'r');
+      expect(find.byType(AppDialog), findsOneWidget);
+      final renewing = tester.widget<Text>(find.descendant(of: find.byType(AppDialog), matching: find.byType(Text)).first).data;
+      await cancel();
+      await tester.tap(find.text('Paid until'));
+      await tester.pumpAndSettle();
+      await press(LogicalKeyboardKey.keyR, 'r');
+      expect(find.byType(DetailsDialog), findsNothing);
+      expect(find.descendant(of: find.byType(AppDialog), matching: find.text(renewing!)), findsWidgets);
+      expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('the reminder button is pressed by its key, and shows it, only when given one', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<void> show(ShortcutKeys? keys) => tester.pumpWidget(ProviderScope(
+          overrides: [gymMemberMessagesProvider.overrideWith((ref, id) async => const [])],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: WhatsAppFollowUpButton(
+                  venueId: 'g1', gymMemberId: 'm1', phone: member.phone, message: 'Hello', kind: MessageKind.renewal, keys: keys),
+            ),
+          ),
+        ));
+    await show(null);
+    await tester.pumpAndSettle();
+    expect(find.byType(PageShortcuts), findsNothing);
+    await show(WindowKeys.whatsApp);
+    await tester.pumpAndSettle();
+    expect(find.text('Remind on WhatsApp'), findsOneWidget);
+    final shortcut = tester.widget<PageShortcuts>(find.byType(PageShortcuts)).shortcuts.single;
+    expect(shortcut.keys.label, 'W');
+    expect(shortcut.onPressed, tester.widget<OutlinedButton>(find.bySubtype<OutlinedButton>()).onPressed);
+  });
 }

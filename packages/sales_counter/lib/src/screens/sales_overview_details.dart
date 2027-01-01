@@ -151,9 +151,10 @@ class _TakingsDetails extends StatelessWidget {
           DetailBox([
             DetailLine('List price', formatNu(listPrice), note: _count(summary.items.fold(0, (n, i) => n + i.quantity), 'item', 'items')),
             DetailLine('Discounts', '- ${formatNu(summary.discounts)}', indent: true),
-            if (summary.gst > 0) DetailLine('GST', '+ ${formatNu(summary.gst)}', indent: true),
+            if (summary.gstAdded > 0) DetailLine('GST', '+ ${formatNu(summary.gstAdded)}', indent: true),
             const Divider(height: 14),
             DetailLine('Takings', formatNu(total), bold: true, total: true, color: brand.readable(brand.success)),
+            if (summary.gst > summary.gstAdded) DetailLine('GST in the prices', formatNu(summary.gst - summary.gstAdded), note: 'For the tax office'),
           ]),
           if (period == SalesPeriod.today) ...[
             const DetailHeading('Hour by hour'),

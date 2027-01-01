@@ -62,6 +62,10 @@ class _CheckInBody extends ConsumerStatefulWidget {
 }
 
 class _CheckInBodyState extends ConsumerState<_CheckInBody> {
+  /// Enter checks in from the box. No plain letters here: a scanner types them.
+  static const _checkInKey = 'Enter';
+  static final _boxKey = ShortcutKeys.character('/');
+
   final _scanner = MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates, formats: [BarcodeFormat.qrCode]);
   final _code = TextEditingController();
 
@@ -235,29 +239,34 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: TextField(
-                  controller: _code,
-                  focusNode: _codeFocus,
-                  autofocus: _atCounter,
-                  textCapitalization: TextCapitalization.characters,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 2),
-                  decoration: InputDecoration(
-                    // 48 tall with its bigger letters, as the Check in key beside it.
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                    hintText: 'Code or phone',
-                    // Short and plain, so the whole hint fits a phone's narrow box.
-                    hintStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: 0, color: context.brand.muted),
-                    hintMaxLines: 1,
-                    helperText: _atCounter ? 'A USB QR scanner works here too: keep the cursor in this box.' : null,
+                child: ListenableBuilder(
+                  listenable: _codeFocus,
+                  builder: (context, _) => TextField(
+                    controller: _code,
+                    focusNode: _codeFocus,
+                    autofocus: _atCounter,
+                    textCapitalization: TextCapitalization.characters,
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 2),
+                    decoration: InputDecoration(
+                      // 48 tall with its bigger letters, as the Check in key beside it.
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                      hintText: 'Code or phone',
+                      // Short and plain, so the whole hint fits a phone's narrow box.
+                      hintStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: 0, color: context.brand.muted),
+                      hintMaxLines: 1,
+                      // The way back to the box, once the cursor has left it.
+                      suffixIcon: _codeFocus.hasFocus ? null : ShortcutHint.inField(context, _boxKey.label),
+                      helperText: _atCounter ? 'A USB QR scanner works here too: keep the cursor in this box.' : null,
+                    ),
+                    onSubmitted: (v) => _busy ? null : _checkIn(v, allowPhone: true),
                   ),
-                  onSubmitted: (v) => _checkIn(v, allowPhone: true),
                 ),
               ),
               const SizedBox(width: 10),
               FilledButton.icon(
                 onPressed: _busy ? null : () => _checkIn(_code.text, allowPhone: true),
                 icon: const Icon(Icons.login_rounded),
-                label: const Text('Check in'),
+                label: const ShortcutLabel('Check in', _checkInKey),
               ),
             ],
           ),
@@ -342,7 +351,7 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
 
     // The gym's New menu (register a member...), under the bar.
     final newMenu = ServiceActionsButton.onPage(context);
-    return ListView(
+    final page = ListView(
       padding: pagePadding(context),
       children: [
         if (newMenu != null)
@@ -381,6 +390,12 @@ class _CheckInBodyState extends ConsumerState<_CheckInBody> {
           ],
         ),
       ],
+    );
+    return PageShortcuts(
+      title: 'Check-in',
+      shortcuts: [PageShortcut(_boxKey, 'Type a code or phone', _codeFocus.requestFocus)],
+      guides: const [(title: 'In the box', keys: [(_checkInKey, 'Check in')])],
+      child: page,
     );
   }
 }

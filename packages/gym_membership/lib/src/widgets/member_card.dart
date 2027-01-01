@@ -77,21 +77,33 @@ class _MemberCardPanelState extends ConsumerState<MemberCardPanel> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            OutlinedButton.icon(
-              onPressed: ready ? _copyQrCode : null,
-              icon: const Icon(Icons.content_copy_rounded),
-              label: const Text('Copy QR code'),
+            ButtonShortcut(
+              'Q',
+              label: 'Copy QR code',
+              child: OutlinedButton.icon(
+                onPressed: ready ? _copyQrCode : null,
+                icon: const Icon(Icons.content_copy_rounded),
+                label: ShortcutLabel('Copy QR code', 'Q'),
+              ),
             ),
-            OutlinedButton.icon(
-              onPressed: () => openWhatsApp(context, m.phone, message: _message),
-              icon: const Icon(Icons.chat_outlined),
-              label: const Text('WhatsApp message'),
+            ButtonShortcut(
+              'D',
+              label: 'WhatsApp message',
+              child: OutlinedButton.icon(
+                onPressed: () => openWhatsApp(context, m.phone, message: _message),
+                icon: const Icon(Icons.chat_outlined),
+                label: ShortcutLabel('WhatsApp message', 'D'),
+              ),
             ),
             if (widget.canReissue)
-              TextButton.icon(
-                onPressed: _busy ? null : _reissue,
-                icon: const Icon(Icons.qr_code_2_rounded),
-                label: const Text('New card'),
+              ButtonShortcut(
+                'K',
+                label: 'New card',
+                child: TextButton.icon(
+                  onPressed: _busy ? null : _reissue,
+                  icon: const Icon(Icons.qr_code_2_rounded),
+                  label: ShortcutLabel('New card', 'K'),
+                ),
               ),
           ],
         ),

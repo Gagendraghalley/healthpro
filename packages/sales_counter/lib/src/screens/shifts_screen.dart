@@ -124,18 +124,26 @@ class _ShiftsState extends ConsumerState<_Shifts> {
                     children: [
                       // Only the owner sets who may open and close a drawer.
                       if (access.role == VenueRole.owner)
-                        OutlinedButton.icon(
-                          onPressed: () => showDrawerPins(context, _id),
-                          style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                          icon: const Icon(Icons.pin_outlined, size: 18),
-                          label: const Text('Drawer PINs'),
+                        ButtonShortcut(
+                          'D',
+                          label: 'Drawer PINs',
+                          child: OutlinedButton.icon(
+                            onPressed: () => showDrawerPins(context, _id),
+                            style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                            icon: const Icon(Icons.pin_outlined, size: 18),
+                            label: ShortcutLabel('Drawer PINs', 'D'),
+                          ),
                         ),
                       if (counter && mine?.valueOrNull == null && !(mine?.isLoading ?? false))
-                        FilledButton.icon(
-                          onPressed: () => openShift(context, ref, _id),
-                          style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                          icon: const Icon(Icons.lock_open_rounded, size: 18),
-                          label: const Text('Open my cash drawer'),
+                        ButtonShortcut(
+                          'O',
+                          label: 'Open my cash drawer',
+                          child: FilledButton.icon(
+                            onPressed: () => openShift(context, ref, _id),
+                            style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                            icon: const Icon(Icons.lock_open_rounded, size: 18),
+                            label: ShortcutLabel('Open my cash drawer', 'O'),
+                          ),
                         ),
                     ],
                   ),

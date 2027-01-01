@@ -329,11 +329,15 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                             load: () async => membersSheet(await ref.read(gymRepositoryProvider).membersExport(id), BhutanTime.today()),
                           ),
                         if (canRegister)
-                          FilledButton.icon(
-                            onPressed: () => context.go(GymRoutes.registerMemberFor(id)),
-                            style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                            icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
-                            label: const Text('Register member'),
+                          PageShortcuts(
+                            group: PageShortcuts.ownPage,
+                            shortcuts: [PageShortcut(gymAddKey, 'Register member', () => context.go(GymRoutes.registerMemberFor(id)))],
+                            child: FilledButton.icon(
+                              onPressed: () => context.go(GymRoutes.registerMemberFor(id)),
+                              style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                              icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                              label: ShortcutLabel('Register member', gymAddKey.label),
+                            ),
                           ),
                       ],
                     ),
@@ -1612,66 +1616,84 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
             icon: Icons.schedule_rounded,
           ),
       ],
-      actions: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          OutlinedButton.icon(
-            onPressed: () => callPhone(context, m.phone),
-            icon: const Icon(Icons.call_outlined),
-            label: Text(formatPhone(m.phone)),
-          ),
-          _whatsApp(today, subs, standing, until),
+      actions: PageShortcuts(
+        group: PageShortcuts.ownPage,
+        shortcuts: [
+          PageShortcut(gymCallKey, 'Call', () => callPhone(context, m.phone)),
           if (a.can(VenuePermission.income))
-            OutlinedButton.icon(
-              onPressed: () => showClientReport(context, venueId: _venueId, clientKey: m.id),
-              icon: const Icon(Icons.account_balance_wallet_outlined),
-              label: const Text('Receivable report'),
-            ),
-          if (a.can(GymPermission.register))
-            OutlinedButton.icon(
-              onPressed: () => context.go(GymRoutes.editMemberFor(_venueId, m.id)),
-              icon: const Icon(Icons.edit_outlined),
-              label: const Text('Edit details'),
-            ),
-          if (canDelete)
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(foregroundColor: context.brand.danger),
-              onPressed: () => _delete(context, until),
-              icon: const Icon(Icons.person_remove_outlined),
-              label: const Text('Delete member'),
-            ),
+            PageShortcut(gymBalanceKey, 'Receivable report', () => showClientReport(context, venueId: _venueId, clientKey: m.id)),
+          if (a.can(GymPermission.register)) PageShortcut(gymEditKey, 'Edit details', () => context.go(GymRoutes.editMemberFor(_venueId, m.id))),
+          if (canDelete) PageShortcut(WindowKeys.remove, 'Delete member', () => _delete(context, until)),
         ],
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => callPhone(context, m.phone),
+              icon: const Icon(Icons.call_outlined),
+              label: ShortcutLabel(formatPhone(m.phone), gymCallKey.label),
+            ),
+            _whatsApp(today, subs, standing, until),
+            if (a.can(VenuePermission.income))
+              OutlinedButton.icon(
+                onPressed: () => showClientReport(context, venueId: _venueId, clientKey: m.id),
+                icon: const Icon(Icons.account_balance_wallet_outlined),
+                label: ShortcutLabel('Receivable report', gymBalanceKey.label),
+              ),
+            if (a.can(GymPermission.register))
+              OutlinedButton.icon(
+                onPressed: () => context.go(GymRoutes.editMemberFor(_venueId, m.id)),
+                icon: const Icon(Icons.edit_outlined),
+                label: ShortcutLabel('Edit details', gymEditKey.label),
+              ),
+            if (canDelete)
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(foregroundColor: context.brand.danger),
+                onPressed: () => _delete(context, until),
+                icon: const Icon(Icons.person_remove_outlined),
+                label: ShortcutLabel('Delete member', WindowKeys.remove.label),
+              ),
+          ],
+        ),
       ),
     );
 
+    final renewLabel = standing == MemberStanding.none ? 'Sell a package' : 'Renew';
     final package = SectionCard(
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 200),
-                child: Text(packageLine(subs, today), style: context.text.titleMedium),
-              ),
-              if (canPause)
-                OutlinedButton.icon(
-                  onPressed: () => _pause(context),
-                  icon: const Icon(Icons.pause_circle_outline_rounded),
-                  label: const Text('Pause'),
-                ),
-              if (a.can(GymPermission.payments))
-                FilledButton.icon(
-                  onPressed: () => _renew(context),
-                  icon: const Icon(Icons.autorenew_rounded),
-                  label: Text(standing == MemberStanding.none ? 'Sell a package' : 'Renew'),
-                ),
+          PageShortcuts(
+            group: PageShortcuts.ownPage,
+            shortcuts: [
+              if (a.can(GymPermission.payments)) PageShortcut(gymRenewKey, renewLabel, () => _renew(context)),
+              if (canPause) PageShortcut(gymPauseKey, 'Pause', () => _pause(context)),
             ],
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 200),
+                  child: Text(packageLine(subs, today), style: context.text.titleMedium),
+                ),
+                if (canPause)
+                  OutlinedButton.icon(
+                    onPressed: () => _pause(context),
+                    icon: const Icon(Icons.pause_circle_outline_rounded),
+                    label: ShortcutLabel('Pause', gymPauseKey.label),
+                  ),
+                if (a.can(GymPermission.payments))
+                  FilledButton.icon(
+                    onPressed: () => _renew(context),
+                    icon: const Icon(Icons.autorenew_rounded),
+                    label: ShortcutLabel(renewLabel, gymRenewKey.label),
+                  ),
+              ],
+            ),
           ),
           MemberPauses(
             venueId: _venueId,
@@ -1734,7 +1756,7 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
                 MemberPaymentsWaiting(gymMemberId: m.id, canConfirm: a.can(GymPermission.payments)),
                 const SizedBox(height: 12),
                 // Trainers are their home branch's.
-                MemberTrainerPicker(venueId: m.venueId, gymMemberId: m.id, canChange: a.can(GymPermission.checkIn)),
+                MemberTrainerPicker(venueId: m.venueId, gymMemberId: m.id, canChange: a.can(GymPermission.checkIn), shortcut: 'S'),
                 const SectionTitle('Package'),
                 package,
                 const SectionTitle('Details'),
@@ -1789,6 +1811,7 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
         phone: m.phone,
         message: birthdayMessage(name: m.fullName, gym: gym),
         kind: MessageKind.birthday,
+        keys: WindowKeys.whatsApp,
       );
     }
     final last = latestPackage(subs);
@@ -1803,12 +1826,18 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
         phone: m.phone,
         message: renewalMessage(name: m.fullName, gym: gym, plan: last.planName, end: end, today: today),
         kind: MessageKind.renewal,
+        keys: WindowKeys.whatsApp,
       );
     }
-    return OutlinedButton.icon(
-      onPressed: () => openWhatsApp(context, m.phone),
-      icon: const Icon(Icons.chat_outlined),
-      label: const Text('WhatsApp'),
+    void chat() => openWhatsApp(context, m.phone);
+    return PageShortcuts(
+      group: PageShortcuts.ownPage,
+      shortcuts: [PageShortcut(WindowKeys.whatsApp, 'WhatsApp', chat)],
+      child: OutlinedButton.icon(
+        onPressed: chat,
+        icon: const Icon(Icons.chat_outlined),
+        label: ShortcutLabel('WhatsApp', WindowKeys.whatsApp.label),
+      ),
     );
   }
 

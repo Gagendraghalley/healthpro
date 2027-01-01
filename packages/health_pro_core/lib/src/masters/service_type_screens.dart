@@ -47,10 +47,14 @@ class _ServiceTypesScreenState extends ConsumerState<ServiceTypesScreen> {
       permission: PlatformPermission.masters,
       builder: (context, access) => AppPage(
         title: 'Master data',
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => _edit(null),
-          icon: const Icon(Icons.add_rounded),
-          label: const Text('Add a type'),
+        floatingActionButton: ButtonShortcut(
+          'N',
+          label: 'Add a type',
+          child: FloatingActionButton.extended(
+            onPressed: () => _edit(null),
+            icon: const Icon(Icons.add_rounded),
+            label: ShortcutLabel('Add a type', 'N'),
+          ),
         ),
         body: RefreshIndicator(
           onRefresh: () => ref.refresh(venueTypesProvider.future),
@@ -428,10 +432,13 @@ class _ServiceTypeDialogState extends ConsumerState<ServiceTypeDialog> {
       ),
       actions: [
         if (editing)
-          TextButton(
-            onPressed: _saving ? null : _delete,
-            style: TextButton.styleFrom(foregroundColor: brand.danger),
-            child: const Text('Delete'),
+          ButtonShortcut.remove(
+            label: 'Delete',
+            child: TextButton(
+              onPressed: _saving ? null : _delete,
+              style: TextButton.styleFrom(foregroundColor: brand.danger),
+              child: ShortcutLabel('Delete', WindowKeys.remove.label),
+            ),
           ),
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
         SubmitButton(editing ? 'Save' : 'Add', onPressed: _saving || _uploading ? null : _save),

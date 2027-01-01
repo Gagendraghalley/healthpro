@@ -335,17 +335,25 @@ class PosFinder extends StatelessWidget {
   final List<Widget> trailing;
   final FocusNode? focus;
 
-  /// The key that goes to the search ([PageShortcuts]), shown in it.
+  /// The key that goes to the search, shown in it, where the page answers it
+  /// ([PageShortcuts]); without one, / does ([FindShortcut]).
   final String? shortcut;
+
+  /// The search's width beside the tabs; narrower where [trailing] needs the room.
+  final double? searchWidth;
 
   /// The page has another row of tabs, with the plain digits: these take Shift ([TabKeys]).
   final bool secondTabs;
 
   const PosFinder(
-      {super.key, required this.search, required this.hint, required this.onSearch, required this.tabs, this.trailing = const [], this.focus, this.shortcut, this.secondTabs = false});
+      {super.key, required this.search, required this.hint, required this.onSearch, required this.tabs, this.trailing = const [], this.focus, this.shortcut, this.searchWidth, this.secondTabs = false});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => shortcut != null
+      ? _build(context, focus, shortcut!)
+      : FindShortcut(focus: focus, builder: (context, focus) => _build(context, focus, FindShortcut.keys.label));
+
+  Widget _build(BuildContext context, FocusNode? focus, String shortcut) {
     final field = TextField(
       controller: search,
       focusNode: focus,
@@ -356,7 +364,7 @@ class PosFinder extends StatelessWidget {
         prefixIcon: const Icon(Icons.search_rounded, size: 20),
         hintText: hint,
         suffixIcon: search.text.isEmpty
-            ? (shortcut == null ? null : ShortcutHint.inField(context, shortcut!))
+            ? ShortcutHint.inField(context, shortcut)
             : IconButton(
                 tooltip: 'Clear the search',
                 icon: const Icon(Icons.close_rounded, size: 18),
@@ -375,7 +383,7 @@ class PosFinder extends StatelessWidget {
               // The tabs stop at the search when they scroll, their glow uncut above and below.
               Expanded(child: ClipRect(clipper: const _SidesOnly(), child: row)),
               const SizedBox(width: 16),
-              SizedBox(width: c.maxWidth >= 960 ? 340 : 280, child: field),
+              SizedBox(width: searchWidth ?? (c.maxWidth >= 960 ? 340 : 280), child: field),
               for (final t in trailing) ...[const SizedBox(width: 10), t],
             ])
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -515,8 +523,10 @@ class PosTable<T> extends StatefulWidget {
   final String noun;
   final List<T> rows;
   final List<PosColumn<T>> columns;
-  final String Function(T row) band;
-  final String Function(List<T> rows) bandTotal;
+
+  /// The band a row is in and that band's total; none for one plain list.
+  final String Function(T row)? band;
+  final String Function(List<T> rows)? bandTotal;
   final Widget Function(T row, bool wide, bool full) row;
 
   const PosTable({
@@ -524,8 +534,8 @@ class PosTable<T> extends StatefulWidget {
     required this.noun,
     required this.rows,
     required this.columns,
-    required this.band,
-    required this.bandTotal,
+    this.band,
+    this.bandTotal,
     required this.row,
   });
 
@@ -578,9 +588,10 @@ class _PosTableState<T> extends State<PosTable<T>> {
     final rows = _rows;
     final shown = rows.skip(_page * _size).take(_size).toList();
     final bands = <String, List<T>>{};
-    if (_by == null) {
+    final bandOf = _by == null ? widget.band : null;
+    if (bandOf != null) {
       for (final r in rows) {
-        (bands[widget.band(r)] ??= []).add(r);
+        (bands[bandOf(r)] ??= []).add(r);
       }
     }
 
@@ -612,7 +623,7 @@ class _PosTableState<T> extends State<PosTable<T>> {
                     Text('${bands[title]!.length} ${widget.noun}${bands[title]!.length == 1 ? '' : 's'}',
                         style: TextStyle(fontSize: 12.5, color: brand.muted)),
                   ]),
-                  Text(widget.bandTotal(bands[title]!),
+                  Text(widget.bandTotal?.call(bands[title]!) ?? '',
                       style: TextStyle(
                           fontSize: 12.5, fontWeight: FontWeight.w700, color: ink.body, fontFeatures: const [FontFeature.tabularFigures()])),
                 ]),
@@ -620,7 +631,7 @@ class _PosTableState<T> extends State<PosTable<T>> {
           final list = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final (n, r) in shown.indexed) ...[
               if (n > 0) line,
-              if (_by == null && (n == 0 || widget.band(shown[n - 1]) != widget.band(r))) ...[band(widget.band(r)), line],
+              if (bandOf != null && (n == 0 || bandOf(shown[n - 1]) != bandOf(r))) ...[band(bandOf(r)), line],
               // Counts on across pages, in the order shown.
               SerialRow(serial: _page * _size + n + 1, inTable: wide, child: widget.row(r, wide, full)),
             ],

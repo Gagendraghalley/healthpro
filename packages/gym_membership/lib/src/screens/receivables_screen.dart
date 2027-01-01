@@ -191,18 +191,22 @@ class _ReceivablesScreenState extends ConsumerState<ReceivablesScreen> {
                         : 'What each client took on credit, has paid and still owes. Open a client for their own report and vouchers.',
                     children: [
                       if (settings.canEdit && access.venue.organisationId != null)
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            final saved = await showCreditReportSettings(context, organisationId: access.venue.organisationId!, settings: settings);
-                            if (saved) {
-                              ref
-                                ..invalidate(gymReceivablesProvider)
-                                ..invalidate(gymPayablesProvider);
-                            }
-                          },
-                          style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                          icon: const Icon(Icons.account_balance_outlined, size: 20),
-                          label: const Text('Bank accounts'),
+                        ButtonShortcut(
+                          'B',
+                          label: 'Bank accounts',
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final saved = await showCreditReportSettings(context, organisationId: access.venue.organisationId!, settings: settings);
+                              if (saved) {
+                                ref
+                                  ..invalidate(gymReceivablesProvider)
+                                  ..invalidate(gymPayablesProvider);
+                              }
+                            },
+                            style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                            icon: const Icon(Icons.account_balance_outlined, size: 20),
+                            label: ShortcutLabel('Bank accounts', 'B'),
+                          ),
                         ),
                       ExportButton(
                         fileName: '${access.venue.name} ${_side.title.toLowerCase()} $_rangeText',

@@ -150,6 +150,52 @@ select public.office_save_cash_entry(:'gym', null, jsonb_build_object('branch_id
 select t.eq(pg_temp.acc(:'gym', '1300'), 0::bigint, 'it came in');
 select pg_temp.agree(:'gym', 'asset sold');
 
+-- One without a rate was an expense; what it is sold for is income (20270101000005).
+select public.office_save_asset_rated(:'gym', null, jsonb_build_object('name', 'Table', 'category', 'machine', 'quantity', 1, 'unit_cost', 5000,
+  'bought_on', :'today'::date - 20, 'record_expense', true, 'method', 'bank')) as tbl \gset
+select pg_temp.acc(:'gym', '4020') as other_before \gset
+select public.office_record_asset_event(:'tbl', jsonb_build_object('kind', 'disposed', 'happened_on', :'today', 'amount', 3000, 'note', 'Sold'));
+select t.eq(pg_temp.acc(:'gym', '4020') - :other_before || ' ' || pg_temp.acc(:'gym', '1300'), '-3000 3000', 'sold without a rate: income, to come in');
+select public.office_save_cash_entry(:'gym', null, jsonb_build_object('branch_id', :'gym', 'kind', 'asset_sale_in', 'amount', 3000, 'on_day', :'today'));
+select t.eq(pg_temp.acc(:'gym', '1300'), 0::bigint, 'its money came in');
+select pg_temp.agree(:'gym', 'asset without a rate sold');
+
+-- ---- GST: the report is the account; a purchase's GST comes off; paid over (20270101000005) --------------------------------------
+create function pg_temp.gst(gym uuid) returns jsonb language sql as $$
+  select public.sales_gst_report(gym, date_trunc('month', public.bhutan_today())::date, public.bhutan_today()) $$;
+grant execute on function pg_temp.gst(uuid) to authenticated;
+select t.eq((pg_temp.gst(:'gym') -> 'account') - 'lines', '{"opening":0,"charged":15,"claimed":0,"paid":0,"closing":15}'::jsonb, 'GST charged is GST to pay');
+select public.sales_save_gst_purchase(:'gym', null, jsonb_build_object('on_day', :'today', 'supplier', 'Books  Traders', 'supplier_tpn', 'tac 0001', 'invoice_no', 'B-1',
+  'amount', 200, 'gst', 10, 'claim', 8)) as gp \gset
+select t.eq(pg_temp.acc(:'gym', '2100') || ' ' || pg_temp.acc(:'gym', '5970'), '-7 -8', 'claimed: less to pay, less spent');
+select public.office_save_cash_entry(:'gym', null, jsonb_build_object('branch_id', :'gym', 'kind', 'gst_out', 'amount', 5, 'on_day', :'today'));
+select t.eq((pg_temp.gst(:'gym') -> 'account') - 'lines', '{"opening":0,"charged":15,"claimed":8,"paid":5,"closing":2}'::jsonb, 'and what is paid over');
+select t.eq(pg_temp.acc(:'gym', '2100'), -2::bigint, 'as in the accounts');
+select pg_temp.agree(:'gym', 'GST');
+-- A membership fee with GST in it (20270101000006), put back after.
+begin;
+select public.sales_set_gst(:'gym', true, 'TPN00123', 5, true);
+select pg_temp.acc(:'gym', '4000') as fees_before \gset
+select public.gym_save_plan(:'gym', null, 'Fee with GST', null, 30, 2100, true) as fee_plan \gset
+select public.gym_register_member(:'gym', jsonb_build_object('full_name', 'Books Fee', 'phone', '17600772', 'joined_on', :'today'), :'fee_plan', 1, 2100, 'cash', null);
+select t.eq(pg_temp.acc(:'gym', '4000') - :fees_before || ' ' || pg_temp.acc(:'gym', '2100'), '-2000 -102', 'a fee of 2,100: 2,000 earned, 100 to pay over');
+select t.eq((pg_temp.gst(:'gym') -> 'account') - 'lines', '{"opening":0,"charged":115,"claimed":8,"paid":5,"closing":102}'::jsonb, 'the report has it');
+select pg_temp.agree(:'gym', 'a fee with GST');
+rollback;
+-- A counter price with GST in it (20270101000007), put back after.
+begin;
+select public.sales_set_gst(:'gym', true, 'TPN00123', 5, null, true);
+select pg_temp.acc(:'gym', '4010') as sales_before \gset
+select (i ->> 'takings')::bigint as takings_before from jsonb_array_elements(public.office_stock(:'gym') -> 'items') i where i ->> 'id' = :'st' \gset
+select t.as_user('00000000-0000-0000-0000-0000000e0c02');
+select public.sales_open_shift(:'gym', 0, '4826');
+select public.sales_record_sale(:'gym', format('{"lines":[{"item_id":"%s","quantity":1}],"method":"cash","expected_total":100}', :'shake')::jsonb);
+select t.as_user('00000000-0000-0000-0000-0000000e0c01');
+select t.eq(pg_temp.acc(:'gym', '4010') - :sales_before || ' ' || pg_temp.acc(:'gym', '2100'), '-95 -7', 'a price of 100: 95 earned, 5 to pay over');
+select t.eq((select (i ->> 'takings')::bigint from jsonb_array_elements(public.office_stock(:'gym') -> 'items') i where i ->> 'id' = :'st') - :takings_before, 95::bigint, 'the stock''s sales leave it out');
+select pg_temp.agree(:'gym', 'a price with GST');
+rollback;
+
 -- ---- The ledger and the accountant's entries -------------------------------------------------------------------------------
 select t.fails(format($$select public.office_save_journal_entry(%L, '{"on_day":"%s","debit":"1000","credit":"3100","amount":5,"note":"Test"}')$$, :'gym', :'today'), 'changed in the Cash book');
 select t.fails(format($$select public.office_save_journal_entry(%L, '{"on_day":"%s","debit":"5110","credit":"9","amount":5,"note":"Test"}')$$, :'gym', :'today'), 'Choose the account');

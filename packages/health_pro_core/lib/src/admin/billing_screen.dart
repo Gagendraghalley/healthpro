@@ -182,18 +182,26 @@ class _AdminBillingScreenState extends ConsumerState<AdminBillingScreen> {
           bottom: 12,
           children: [
             if (canEdit)
-              OutlinedButton.icon(
-                onPressed: () => showAppDialog<bool>(context: context, builder: (_) => const _BillingSettingsDialog()),
-                style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                icon: const Icon(Icons.tune_rounded, size: 20),
-                label: const Text('Invoice details'),
+              ButtonShortcut(
+                'D',
+                label: 'Invoice details',
+                child: OutlinedButton.icon(
+                  onPressed: () => showAppDialog<bool>(context: context, builder: (_) => const _BillingSettingsDialog()),
+                  style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                  icon: const Icon(Icons.tune_rounded, size: 20),
+                  label: ShortcutLabel('Invoice details', 'D'),
+                ),
               ),
             if (canEdit)
-              FilledButton.icon(
-                onPressed: () => newInvoice(context, ref, orgs, null),
-                style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: const Text('New invoice'),
+              ButtonShortcut(
+                'N',
+                label: 'New invoice',
+                child: FilledButton.icon(
+                  onPressed: () => newInvoice(context, ref, orgs, null),
+                  style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                  icon: const Icon(Icons.add_rounded, size: 20),
+                  label: ShortcutLabel('New invoice', 'N'),
+                ),
               ),
           ],
         ),
@@ -480,18 +488,26 @@ class _OrganisationDetails extends ConsumerWidget {
           if (canEdit) ...[
             const SizedBox(height: 14),
             Wrap(spacing: 10, runSpacing: 10, children: [
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final saved = await showAppDialog<bool>(context: context, builder: (_) => SetOrganisationPlanDialog(organisation: org));
-                  if (saved == true) _refresh(ref);
-                },
-                icon: const Icon(Icons.workspace_premium_outlined, size: 18),
-                label: Text(org.hasPlan ? 'Change plan' : 'Set plan'),
+              ButtonShortcut(
+                'L',
+                label: org.hasPlan ? 'Change plan' : 'Set plan',
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final saved = await showAppDialog<bool>(context: context, builder: (_) => SetOrganisationPlanDialog(organisation: org));
+                    if (saved == true) _refresh(ref);
+                  },
+                  icon: const Icon(Icons.workspace_premium_outlined, size: 18),
+                  label: ShortcutLabel(org.hasPlan ? 'Change plan' : 'Set plan', 'L'),
+                ),
               ),
-              FilledButton.icon(
-                onPressed: () => newInvoice(context, ref, orgs, org),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('New invoice'),
+              ButtonShortcut(
+                'N',
+                label: 'New invoice',
+                child: FilledButton.icon(
+                  onPressed: () => newInvoice(context, ref, orgs, org),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: ShortcutLabel('New invoice', 'N'),
+                ),
               ),
             ]),
           ],
@@ -558,23 +574,35 @@ class _InvoiceDetailsState extends ConsumerState<_InvoiceDetails> {
             runSpacing: 10,
             alignment: WrapAlignment.end,
             children: [
-              OutlinedButton.icon(
-                onPressed: _busy ? null : () => downloadInvoice(context, i, settings),
-                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                label: const Text('Download PDF'),
+              ButtonShortcut(
+                'D',
+                label: 'Download PDF',
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : () => downloadInvoice(context, i, settings),
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                  label: ShortcutLabel('Download PDF', 'D'),
+                ),
               ),
               // The invoice as paper, to print; and on WhatsApp, to the owner's phone when it is known.
-              OutlinedButton.icon(
-                onPressed: () => showInvoiceDocument(context, i, settings, whatsAppTo: i.billToPhone),
-                icon: const Icon(Icons.print_outlined, size: 18),
-                label: const Text('View & print'),
+              ButtonShortcut(
+                'P',
+                label: 'View & print',
+                child: OutlinedButton.icon(
+                  onPressed: () => showInvoiceDocument(context, i, settings, whatsAppTo: i.billToPhone),
+                  icon: const Icon(Icons.print_outlined, size: 18),
+                  label: ShortcutLabel('View & print', 'P'),
+                ),
               ),
-              OutlinedButton.icon(
-                onPressed: () => i.billToPhone == null
-                    ? shareOnWhatsApp(context, invoiceMessage(i, settings))
-                    : openWhatsApp(context, i.billToPhone!, message: invoiceMessage(i, settings)),
-                icon: const Icon(Icons.chat_outlined, size: 18),
-                label: const Text('WhatsApp'),
+              ButtonShortcut(
+                'W',
+                label: 'WhatsApp',
+                child: OutlinedButton.icon(
+                  onPressed: () => i.billToPhone == null
+                      ? shareOnWhatsApp(context, invoiceMessage(i, settings))
+                      : openWhatsApp(context, i.billToPhone!, message: invoiceMessage(i, settings)),
+                  icon: const Icon(Icons.chat_outlined, size: 18),
+                  label: ShortcutLabel('WhatsApp', 'W'),
+                ),
               ),
               if (widget.canEdit && i.isOpen) ...[
                 OutlinedButton.icon(
@@ -582,16 +610,23 @@ class _InvoiceDetailsState extends ConsumerState<_InvoiceDetails> {
                   icon: const Icon(Icons.send_rounded, size: 18),
                   label: Text(i.sentCount == 0 ? 'Send to owners' : 'Send again'),
                 ),
-                FilledButton.icon(
-                  onPressed: _busy ? null : () => _recordPayment(i),
-                  icon: const Icon(Icons.payments_outlined, size: 18),
-                  label: const Text('Record payment'),
+                ButtonShortcut(
+                  'Y',
+                  label: 'Record payment',
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : () => _recordPayment(i),
+                    icon: const Icon(Icons.payments_outlined, size: 18),
+                    label: ShortcutLabel('Record payment', 'Y'),
+                  ),
                 ),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _void(i),
-                  style: OutlinedButton.styleFrom(foregroundColor: brand.danger, side: BorderSide(color: brand.danger.withValues(alpha: 0.5))),
-                  icon: const Icon(Icons.block_rounded, size: 18),
-                  label: const Text('Void'),
+                ButtonShortcut.remove(
+                  label: 'Void',
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : () => _void(i),
+                    style: OutlinedButton.styleFrom(foregroundColor: brand.danger, side: BorderSide(color: brand.danger.withValues(alpha: 0.5))),
+                    icon: const Icon(Icons.block_rounded, size: 18),
+                    label: ShortcutLabel('Void', WindowKeys.remove.label),
+                  ),
                 ),
               ],
             ],
@@ -784,10 +819,13 @@ class _SetOrganisationPlanDialogState extends ConsumerState<SetOrganisationPlanD
       ),
       actions: [
         if (_org.hasPlan)
-          TextButton(
-            onPressed: _saving ? null : _end,
-            style: TextButton.styleFrom(foregroundColor: brand.danger),
-            child: const Text('Take it off its plan'),
+          ButtonShortcut.remove(
+            label: 'Take it off its plan',
+            child: TextButton(
+              onPressed: _saving ? null : _end,
+              style: TextButton.styleFrom(foregroundColor: brand.danger),
+              child: ShortcutLabel('Take it off its plan', WindowKeys.remove.label),
+            ),
           ),
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
         SubmitButton('Save', onPressed: _saving ? null : _save),

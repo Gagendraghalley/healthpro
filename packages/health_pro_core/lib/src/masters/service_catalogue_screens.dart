@@ -62,11 +62,15 @@ class _ServicesOfferedScreenState extends ConsumerState<ServicesOfferedScreen> {
         title: 'Master data',
         floatingActionButton: _whoOffers
             ? null
-            : FloatingActionButton.extended(
-                onPressed: () => _editCategory(null),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Add a group'),
-              ),
+            : ButtonShortcut(
+              'N',
+              label: 'Add a group',
+              child: FloatingActionButton.extended(
+                  onPressed: () => _editCategory(null),
+                  icon: const Icon(Icons.add_rounded),
+                  label: ShortcutLabel('Add a group', 'N'),
+                ),
+            ),
         body: RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(servicesOfferedProvider);
@@ -415,10 +419,13 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
       ),
       actions: [
         if (editing)
-          TextButton(
-            onPressed: _saving ? null : _delete,
-            style: TextButton.styleFrom(foregroundColor: context.brand.danger),
-            child: const Text('Delete'),
+          ButtonShortcut.remove(
+            label: 'Delete',
+            child: TextButton(
+              onPressed: _saving ? null : _delete,
+              style: TextButton.styleFrom(foregroundColor: context.brand.danger),
+              child: ShortcutLabel('Delete', WindowKeys.remove.label),
+            ),
           ),
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
         SubmitButton(editing ? 'Save' : 'Add', onPressed: _saving ? null : _save),
@@ -551,10 +558,13 @@ class _OfferingDialogState extends ConsumerState<_OfferingDialog> {
       ),
       actions: [
         if (editing)
-          TextButton(
-            onPressed: _saving ? null : _delete,
-            style: TextButton.styleFrom(foregroundColor: context.brand.danger),
-            child: const Text('Delete'),
+          ButtonShortcut.remove(
+            label: 'Delete',
+            child: TextButton(
+              onPressed: _saving ? null : _delete,
+              style: TextButton.styleFrom(foregroundColor: context.brand.danger),
+              child: ShortcutLabel('Delete', WindowKeys.remove.label),
+            ),
           ),
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const ShortcutLabel('Cancel', WindowKeys.close)),
         SubmitButton(editing ? 'Save' : 'Add', onPressed: _saving ? null : _save),

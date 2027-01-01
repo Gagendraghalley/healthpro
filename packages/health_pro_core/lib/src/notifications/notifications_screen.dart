@@ -15,6 +15,7 @@ import '../widgets/feedback.dart';
 import '../widgets/motion.dart';
 import '../widgets/page_actions.dart';
 import '../widgets/paging.dart';
+import '../widgets/shortcuts.dart';
 import 'app_notification.dart';
 import 'notification_repository.dart';
 
@@ -36,11 +37,15 @@ class NotificationsScreen extends ConsumerWidget {
               PageActions(
                 text: unread == 1 ? '1 unread' : '$unread unread',
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: () => runAction(context, () => ref.read(notificationRepositoryProvider).markAllRead()),
-                    style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                    icon: const Icon(Icons.done_all_rounded, size: 20),
-                    label: const Text('Mark all read'),
+                  ButtonShortcut(
+                    'R',
+                    label: 'Mark all read',
+                    child: OutlinedButton.icon(
+                      onPressed: () => runAction(context, () => ref.read(notificationRepositoryProvider).markAllRead()),
+                      style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                      icon: const Icon(Icons.done_all_rounded, size: 20),
+                      label: ShortcutLabel('Mark all read', 'R'),
+                    ),
                   ),
                 ],
               ),

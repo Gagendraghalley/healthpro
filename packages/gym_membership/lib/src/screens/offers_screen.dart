@@ -69,11 +69,15 @@ class _OffersScreenState extends ConsumerState<OffersScreen> {
                     PageActions(
                       text: 'Offers the front desk picks when selling a package, and every discount given, with why.',
                       children: [
-                        FilledButton.icon(
-                          onPressed: _edit,
-                          style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                          icon: const Icon(Icons.add_rounded, size: 20),
-                          label: const Text('New offer'),
+                        ButtonShortcut(
+                          'N',
+                          label: 'New offer',
+                          child: FilledButton.icon(
+                            onPressed: _edit,
+                            style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                            icon: const Icon(Icons.add_rounded, size: 20),
+                            label: ShortcutLabel('New offer', 'N'),
+                          ),
                         ),
                       ],
                     ),

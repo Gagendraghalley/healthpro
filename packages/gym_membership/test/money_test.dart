@@ -54,6 +54,20 @@ GymSubscription sold(String id, int price, int? list, {String? offer, String? re
     );
 
 /// Remembers the expense it was asked to save.
+/// Sales & counter, switched on.
+class _Counter extends HealthProModule {
+  const _Counter();
+
+  @override
+  String get key => counterModuleKey;
+  @override
+  String get name => 'Sales & counter';
+  @override
+  String get description => '';
+  @override
+  IconData get icon => Icons.point_of_sale_rounded;
+}
+
 class _MoneyRepo extends Fake implements GymMoneyRepository {
   ExpenseDetails? saved;
 
@@ -344,6 +358,12 @@ void main() {
       expect(months[10].profit, -2000, reason: 'October lost money');
     });
 
+    test('GST in the payments isn\'t profit; what is claimed back on purchases is put back', () {
+      final month = moneyByMonth([payment(10500, DateTime(2026, 11, 2))], [expense('r', ExpenseCategory.rent, 6000, DateTime(2026, 11, 1))], DateTime(2026, 11, 18),
+          gst: [GstMonth(month: DateTime(2026, 11), charged: 500, claimed: 200)]).last;
+      expect((month.income, month.gst, month.earned, month.profit), (10500, 300, 10200, 4200));
+    });
+
     test('what the money went on, the largest first', () {
       final month = DateTime(2026, 11);
       final spent = spentByCategory([
@@ -421,6 +441,25 @@ void main() {
       await open('Payments in', ['WHERE IT CAME FROM', 'HOW IT WAS PAID', 'EVERY PAYMENT']);
       await open('Expenses', ['INDIRECT EXPENSES', 'EVERY EXPENSE']);
       await open('Profit', ['HOW IT ADDS UP', 'THE LAST 12 MONTHS']);
+    });
+
+    testWidgets('with GST at the counter, the profit leaves it out and says so', (tester) async {
+      final today = BhutanTime.today();
+      await show(tester, const ExpensesScreen(venueId: 'g1'), with_: [
+        ...overrides(),
+        enabledModulesProvider.overrideWith((ref) async => const [_Counter()]),
+        gymExpensesProvider.overrideWith((ref, id) async => [expense('r', ExpenseCategory.rent, 6000, day(0))]),
+        venuePaymentsProvider.overrideWith((ref, q) async => q.moduleKey == counterModuleKey ? [payment(2100, day(0))] : [payment(8000, day(0))]),
+        gymGstProvider.overrideWith((ref, id) async => [GstMonth(month: DateTime(today.year, today.month), charged: 100)]),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Incl. Nu. 100 GST'), findsOneWidget);
+      expect(find.textContaining('owed to the tax office, so it is not in the profit'), findsOneWidget);
+      await tester.tap(find.descendant(of: find.byType(PosStat), matching: find.text('Profit')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('GST in them  ·', findRichText: true), findsOneWidget);
+      expect(find.text('Nu. 4,000'), findsWidgets, reason: '10,100 less 100 GST less 6,000');
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('an expense split two ways, with the rest owed to someone named', (tester) async {

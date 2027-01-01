@@ -1,6 +1,7 @@
 import 'package:archive/archive.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:health_pro_core/health_pro_core.dart';
@@ -70,14 +71,22 @@ void main() {
       ));
       await tester.pumpAndSettle();
       Future<void> choose(String button) async {
+        // At a computer, by the keys on the buttons.
         await tester.ensureVisible(find.text(button));
-        await tester.runAsync(() => tester.tap(find.text(button)));
+        await tester.runAsync(() => name == 'computer' ? tester.sendKeyEvent(LogicalKeyboardKey.keyF, character: 'f') : tester.tap(find.text(button)));
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
 
-      await tester.tap(find.byIcon(Icons.upload_file_outlined));
+      if (name == 'computer') {
+        for (final keys in ['X', 'I', 'N']) {
+          expect(find.byWidgetPredicate((w) => w is Keycaps && w.keys == keys), findsOneWidget, reason: keys);
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyI, character: 'i');
+      } else {
+        await tester.tap(find.byIcon(Icons.upload_file_outlined));
+      }
       await tester.pumpAndSettle();
       await choose('Choose file');
       for (final text in [

@@ -278,13 +278,17 @@ class _ServiceDueDetails extends StatelessWidget {
       title: 'Service due',
       subtitle: 'Overdue, or by ${formatDate(today.add(const Duration(days: 14)))}',
       actions: [
-        FilledButton(
-          onPressed: () {
-            final router = GoRouter.of(context);
-            Navigator.pop(context);
-            router.go(OfficeRoutes.assetReportsFor(scope.venueId));
-          },
-          child: const Text('Reports'),
+        ButtonShortcut(
+          'R',
+          label: 'Reports',
+          child: FilledButton(
+            onPressed: () {
+              final router = GoRouter.of(context);
+              Navigator.pop(context);
+              router.go(OfficeRoutes.assetReportsFor(scope.venueId));
+            },
+            child: ShortcutLabel('Reports', 'R'),
+          ),
         ),
       ],
       children: [
