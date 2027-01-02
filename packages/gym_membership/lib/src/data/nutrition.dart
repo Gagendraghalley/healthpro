@@ -380,12 +380,12 @@ class GymNutritionRepository {
       (await _client.rpc('gym_member_age', params: {'gym_member_id': gymMemberId}) as num?)?.toInt();
 
   Future<List<DietFood>> foods() async {
-    final rows = await _client.from('diet_foods').select().order('sort').order('name');
+    final rows = await _client.from('diet_foods').select().order('sort', ascending: true).order('name', ascending: true);
     return rows.map(DietFood.fromJson).toList();
   }
 
   Future<List<PlanTemplate>> templates(String venueId) async {
-    final rows = await _client.from('gym_plan_templates').select().eq('venue_id', venueId).order('title');
+    final rows = await _client.from('gym_plan_templates').select().eq('venue_id', venueId).order('title', ascending: true);
     return rows.map(PlanTemplate.fromJson).toList();
   }
 

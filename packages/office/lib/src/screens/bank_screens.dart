@@ -466,7 +466,7 @@ class _BankAccountDialogState extends ConsumerState<BankAccountDialog> {
   late final _name = TextEditingController(text: _old?.accountName ?? widget.organisationName);
   late final _number = TextEditingController(text: _old?.accountNumber ?? '');
   late final _branch = TextEditingController(text: _old?.branch ?? '');
-  late final _opening = TextEditingController(text: _old == null ? '' : '${_old.openingBalance}');
+  late final _opening = MoneyController(text: _old == null ? '' : '${_old.openingBalance}');
   late final _note = TextEditingController(text: _old?.note ?? '');
   late DateTime _openingOn = _old?.openingOn ?? BhutanTime.today();
   late bool _transfers = _old?.receivesTransfers ?? false;
@@ -797,11 +797,11 @@ class _BankBookScreenState extends State<BankBookScreen> {
                   MonthStepper(month: _from, onChanged: _setMonth, first: account.openingOn),
                   TextButton.icon(
                     onPressed: () async {
-                      final range = await showDateRangePicker(
-                        context: context,
-                        firstDate: account.openingOn,
-                        lastDate: today,
-                        initialDateRange: DateTimeRange(start: _from.isBefore(account.openingOn) ? account.openingOn : _from, end: _to),
+                      final range = await pickDayRange(
+                        context,
+                        first: account.openingOn,
+                        last: today,
+                        initial: DateTimeRange(start: _from.isBefore(account.openingOn) ? account.openingOn : _from, end: _to),
                       );
                       if (range == null) return;
                       setState(() {
@@ -1063,7 +1063,7 @@ class _EntryDialogState extends ConsumerState<_EntryDialog> {
   late final BankStatementLine? _said = widget.statement;
   late BankEntryKind? _kind = _old?.entryKind ?? _said?.likelyEntry;
   late DateTime _on = _old?.onDay ?? _said?.onDay ?? BhutanTime.today();
-  late final _amount = TextEditingController(text: _old == null ? '' : '${_old.moneyIn + _old.moneyOut}');
+  late final _amount = MoneyController(text: _old == null ? '' : '${_old.moneyIn + _old.moneyOut}');
   late final _ref = TextEditingController(text: _old?.ref ?? _said?.reference ?? _said?.chequeNo ?? '');
   late final _text = TextEditingController(
       text: _old == null ? _said?.description ?? '' : (_old.details == _old.entryKind?.label ? '' : _old.details));

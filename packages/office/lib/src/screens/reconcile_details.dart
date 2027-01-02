@@ -149,7 +149,7 @@ class _UnmatchedDetails extends StatelessWidget {
 
 /// Money with chhetrum in a form.
 class _ChhetrumField extends StatelessWidget {
-  final TextEditingController controller;
+  final MoneyController controller;
   final String label;
   final bool negative;
 
@@ -186,7 +186,7 @@ class _StatementBalanceDialog extends ConsumerStatefulWidget {
 }
 
 class _StatementBalanceDialogState extends OfficeFormState<_StatementBalanceDialog> {
-  late final _balance = TextEditingController(text: switch (widget.value ?? widget.suggested) { null => '', final v => _plainChhetrum(v) });
+  late final _balance = MoneyController(text: switch (widget.value ?? widget.suggested) { null => '', final v => _plainChhetrum(v) });
 
   @override
   void dispose() {
@@ -230,7 +230,7 @@ class _LineFormState extends OfficeFormState<_LineForm> {
   late DateTime? _on = _old?.onDay ?? _start;
   late bool _in = (_old?.moneyIn ?? 1) > 0;
   late StatementKind _kind = _old?.kind ?? StatementKind.other;
-  late final _amount = TextEditingController(text: _old == null ? '' : _plainChhetrum(_old.net.abs()));
+  late final _amount = MoneyController(text: _old == null ? '' : _plainChhetrum(_old.net.abs()));
   late final _text = TextEditingController(text: _old?.description ?? '');
   late final _ref = TextEditingController(text: _old?.reference ?? '');
   late final _cheque = TextEditingController(text: _old?.chequeNo ?? '');

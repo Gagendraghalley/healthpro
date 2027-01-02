@@ -512,7 +512,7 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
   late final _name = TextEditingController(text: widget.plan?.name ?? '');
   late final _description = TextEditingController(text: widget.plan?.description ?? '');
   late final _days = TextEditingController(text: '${widget.plan?.durationDays ?? 30}');
-  late final _price = TextEditingController(text: widget.plan == null ? '' : '${widget.plan!.price}');
+  late final _price = MoneyController(text: widget.plan == null ? '' : '${widget.plan!.price}');
   late bool _active = widget.plan?.isActive ?? true;
   bool _busy = false;
 
@@ -535,7 +535,7 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
             name: _name.text,
             description: _description.text,
             durationDays: int.parse(_days.text.trim()),
-            price: int.parse(_price.text.trim()),
+            price: _price.amount!,
             isActive: _active,
           ),
       success: 'Package saved',
@@ -549,7 +549,7 @@ class _PlanSheetState extends ConsumerState<_PlanSheet> {
   /// months Nu. 4,500'.
   String? _preview() {
     final days = int.tryParse(_days.text.trim());
-    final price = int.tryParse(_price.text.trim());
+    final price = _price.amount;
     if (days == null || days < 1 || price == null) return null;
     final plan = GymPlan(id: '', venueId: '', name: '', durationDays: days, price: price, isActive: true);
     final m = planMonths(plan);
@@ -977,11 +977,11 @@ class _IncomeScreenState extends ConsumerState<IncomeScreen> {
                             }
                             return;
                           }
-                          final picked = await showDateRangePicker(
-                            context: context,
-                            firstDate: DateTime(2000),
-                            lastDate: today,
-                            initialDateRange: DateTimeRange(
+                          final picked = await pickDayRange(
+                            context,
+                            first: DateTime(2000),
+                            last: today,
+                            initial: DateTimeRange(
                               start: _rangeStart ?? _month,
                               end: _rangeEnd ?? today,
                             ),

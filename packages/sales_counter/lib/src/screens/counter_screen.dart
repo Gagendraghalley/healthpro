@@ -57,7 +57,7 @@ class _CounterState extends ConsumerState<_Counter> {
   String? _category;
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
-  final _discount = TextEditingController();
+  final _discount = MoneyController();
 
   /// The discount typed is a percentage, not an amount.
   bool _percentOff = false;
@@ -117,7 +117,7 @@ class _CounterState extends ConsumerState<_Counter> {
   }
 
   void _setDiscount(String text, bool percent) => setState(() {
-        final off = int.tryParse(text.trim()) ?? 0;
+        final off = parseMoney(text) ?? 0;
         _percentOff = percent;
         _cart = percent ? _cart.withDiscountPercent(off) : _cart.withDiscount(off);
       });
@@ -2461,7 +2461,7 @@ class _CustomLineDialog extends StatefulWidget {
 class _CustomLineDialogState extends State<_CustomLineDialog> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
-  final _price = TextEditingController();
+  final _price = MoneyController();
   final _quantity = TextEditingController(text: '1');
   bool _noGst = false;
 
@@ -2479,7 +2479,7 @@ class _CustomLineDialogState extends State<_CustomLineDialog> {
       context,
       CartLine(
           name: _name.text.trim(),
-          price: int.parse(_price.text.trim()),
+          price: _price.amount!,
           quantity: int.parse(_quantity.text.trim()),
           gstExempt: widget.withGst && _noGst),
     );

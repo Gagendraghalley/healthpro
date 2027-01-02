@@ -44,6 +44,30 @@ const _daysWidth = 110.0;
 const _moneyWidth = 126.0;
 const _statusWidth = 110.0;
 
+/// How much of the month's payslips are paid, sweeping round to [share].
+class _PaidRing extends StatelessWidget {
+  final double share;
+
+  const _PaidRing({required this.share});
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: 30,
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: share),
+              duration: Motion.of(context, Motion.chart),
+              curve: Motion.ease,
+              builder: (context, t, _) => CircularProgressIndicator(
+                  value: t, strokeWidth: 4, strokeCap: StrokeCap.round, color: context.brand.success, backgroundColor: context.brand.glassBorder),
+            ),
+          ),
+        ),
+      );
+}
+
 class _Payroll extends ConsumerStatefulWidget {
   final OfficeScope scope;
 
@@ -211,24 +235,33 @@ class _PayrollState extends ConsumerState<_Payroll> {
                     PosStat(
                         icon: Icons.account_balance_wallet_outlined,
                         value: formatNu(t.gross),
+                        count: t.gross,
+                        format: (v) => formatNu(v.round()),
                         label: 'Gross pay',
                         note: '${t.count} ${t.count == 1 ? 'person' : 'people'}',
                         onTap: () => details(_GrossDetails(slips: slips, month: _month, scope: scope, onOpen: _open))),
                     PosStat(
                         icon: Icons.remove_circle_outline_rounded,
                         value: formatNu(t.deductions),
+                        count: t.deductions,
+                        format: (v) => formatNu(v.round()),
                         label: 'Deductions',
                         note: 'Provident fund, TDS and the rest',
                         onTap: () => details(_DeductionsDetails(slips: slips, month: _month, scope: scope, onOpen: _open))),
                     PosStat(
                         icon: Icons.payments_outlined,
                         value: formatNu(t.net),
+                        count: t.net,
+                        format: (v) => formatNu(v.round()),
                         label: 'Net pay',
                         note: 'To take home',
                         onTap: () => details(_NetDetails(slips: slips, month: _month, scope: scope, onOpen: _open))),
                     PosStat(
                         icon: t.paid == t.count ? Icons.check_circle_rounded : Icons.pending_outlined,
                         value: '${t.paid} of ${t.count}',
+                        count: t.paid,
+                        format: (v) => '${v.round()} of ${t.count}',
+                        trailing: _PaidRing(share: t.paid / t.count),
                         label: 'Paid',
                         note: formatNu(t.netPaid),
                         onTap: () => details(_PaidDetails(slips: slips, month: _month, scope: scope, onOpen: _open, onPay: _pay))),
@@ -703,7 +736,16 @@ class _PayDialogState extends ConsumerState<PayDialog> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (!ok) return;
-    showFeedback(context, count == 1 ? 'Paid, and in Expenses' : '$count payslips paid, and in Expenses');
+    if (count == 0) {
+      showFeedback(context, 'No payslip was left to pay');
+    } else {
+      final slips = widget.payslips;
+      final who = count == 1 && slips.length == 1 ? slips.first.fullName : '$count ${count == 1 ? 'person' : 'people'}';
+      // Someone else may have paid some of them meanwhile: then the sum isn't what was paid now.
+      final sum = count == slips.length ? '${formatNu(widget.netOverride ?? slips.fold<int>(0, (s, p) => s + p.net))} to $who' : 'To $who';
+      showSuccessMoment(context,
+          title: count == 1 ? 'Salary paid' : 'Salaries paid', message: '$sum for ${formatMonth(slips.first.month)}. It is in Expenses.');
+    }
     Navigator.pop(context, true);
   }
 

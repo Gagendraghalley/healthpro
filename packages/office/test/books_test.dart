@@ -115,6 +115,16 @@ final _cash = CashBook(opening: 5000, lines: [
 ]);
 
 void main() {
+  test('the days an amount is compared with', () {
+    (DateTime, DateTime) was(DateTime from, DateTime to) => switch (daysBefore(from, to)) { (:final from, :final to) => (from, to) };
+    expect(was(DateTime(2027, 1), DateTime(2027, 1, 2)), (DateTime(2026, 12), DateTime(2026, 12, 2)));
+    expect(was(DateTime(2027, 3), DateTime(2027, 3, 30)), (DateTime(2027, 2), DateTime(2027, 2, 28)));
+    expect(was(DateTime(2027, 2), DateTime(2027, 2, 28)), (DateTime(2027, 1), DateTime(2027, 1, 31)), reason: 'whole months');
+    expect(was(DateTime(2026), DateTime(2026, 12, 31)), (DateTime(2025), DateTime(2025, 12, 31)));
+    expect(was(DateTime(2028), DateTime(2028, 2, 29)), (DateTime(2027), DateTime(2027, 2, 28)));
+    expect(was(DateTime(2027, 1, 5), DateTime(2027, 1, 14)), (DateTime(2026, 12, 26), DateTime(2027, 1, 4)));
+  });
+
   test('a stock item: what one costs, low and out', () {
     expect((_items[0].cost, _items[0].isLow, _items[0].isOut, _items[0].profit), (15, true, false, 600));
     expect((_items[2].cost, _items[2].isOut), (60, true), reason: 'sold below nothing: at the last cost');
@@ -142,6 +152,32 @@ void main() {
     final t = a.trial;
     expect(t.fold(0, (n, r) => n + r.debit), t.fold(0, (n, r) => n + r.credit), reason: 'debits are credits');
     expect(accountsHtml('Peak <b>', a, 'December'), allOf(contains('Trial balance'), contains('Peak &lt;b&gt;'), contains('Owed and capital')));
+  });
+
+  test('income and expenses through the year come to what the accounts say', () {
+    JournalLine line(DateTime day, String debit, String credit, int amount) =>
+        JournalLine(id: '$day$debit', source: 'payment', day: day, details: '', debit: debit, credit: credit, amount: amount);
+    final from = DateTime(2026), to = DateTime(2026, 12, 31);
+    final spans = _accounts.through([
+      line(DateTime(2026, 1, 1), '1000', '4010', 30000),
+      line(DateTime(2026, 1, 31), '5000', '1200', 15000),
+      line(DateTime(2026, 2, 1), '1000', '4010', 21000),
+      line(DateTime(2026, 2, 3), '4010', '1000', 1000), // Given back.
+      line(DateTime(2026, 2, 4), '1200', '2000', 9000), // Neither earned nor spent.
+      line(DateTime(2026, 12, 31), '5110', '1010:a', 10000),
+    ], from, to);
+    expect(spans.length, 12);
+    expect([for (final i in [0, 1, 2, 11]) (spans[i].income, spans[i].expenses, spans[i].profit)], [(30000, 15000, 15000), (20000, 0, 20000), (0, 0, 0), (0, 10000, -10000)]);
+    expect(spans[1].byAccount, {'4010': 20000});
+    expect((spans.fold(0, (n, s) => n + s.income), spans.fold(0, (n, s) => n + s.expenses)), (_accounts.income, _accounts.expenses));
+  });
+
+  test('a chart is cut by day, week, month or year', () {
+    final a = DateTime(2026, 1, 15);
+    expect([for (final to in [DateTime(2026, 1, 16), DateTime(2026, 2, 14), DateTime(2026, 6, 2), DateTime(2029)]) TimeUnit.of(a, to)], TimeUnit.values);
+    expect(TimeUnit.week.split(a, DateTime(2026, 1, 30)),
+        [(from: a, to: DateTime(2026, 1, 21)), (from: DateTime(2026, 1, 22), to: DateTime(2026, 1, 28)), (from: DateTime(2026, 1, 29), to: DateTime(2026, 1, 30))]);
+    expect(TimeUnit.month.split(a, DateTime(2026, 3, 2)).map((s) => s.from), [a, DateTime(2026, 2), DateTime(2026, 3)]);
   });
 
   Venue venue(String id, String name) => Venue.fromJson({
@@ -444,6 +480,21 @@ void main() {
     expect(find.byType(CashEntryDialog), findsOneWidget, reason: 'an empty form is not saved');
     await press(LogicalKeyboardKey.escape);
     expect(find.byType(CashEntryDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('last year as a chart: every month, all its figures, and one opened', (tester) async {
+    await show(tester, const AccountsScreen(venueId: _venueId));
+    await tap(tester, find.text('Last year'));
+    expect(find.text('by month'), findsOneWidget);
+    expect((find.text('Jan').evaluate().length, find.text('Dec').evaluate().length), (1, 1));
+    final year = BhutanTime.today().year - 1;
+    await tap(tester, find.text('Mar'));
+    expect(inDialog(find.text('March $year')), findsOneWidget);
+    await close(tester);
+    await tap(tester, find.text('All figures'));
+    await tap(tester, inDialog(find.text('October $year')));
+    expect(inDialog(find.text('Expenses')), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

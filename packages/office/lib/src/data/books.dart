@@ -453,6 +453,91 @@ class Accounts {
   }
 
   String nameOf(String code) => all.where((a) => a.code == code).firstOrNull?.name ?? code;
+
+  /// Income and expenses through these days ([lines]: their whole journal), by
+  /// [TimeUnit.of] them. Together they come to [income] and [expenses].
+  List<ProfitSpan> through(List<JournalLine> lines, DateTime from, DateTime to) {
+    final kinds = {for (final a in all) a.code: a.kind};
+    final spans = TimeUnit.of(from, to).split(from, to);
+    final sums = [for (final _ in spans) <String, int>{}];
+    for (final l in lines) {
+      final at = spans.lastIndexWhere((s) => !l.day.isBefore(s.from));
+      if (at < 0) continue;
+      for (final (code, debit) in [(l.debit, true), (l.credit, false)]) {
+        final kind = kinds[code];
+        if (kind != AccountKind.income && kind != AccountKind.expense) continue;
+        final grew = debit == (kind == AccountKind.expense);
+        sums[at].update(code, (n) => n + (grew ? l.amount : -l.amount), ifAbsent: () => grew ? l.amount : -l.amount);
+      }
+    }
+    int of(Map<String, int> sum, AccountKind kind) => sum.entries.fold(0, (n, e) => n + (kinds[e.key] == kind ? e.value : 0));
+    return [
+      for (final (i, s) in spans.indexed)
+        ProfitSpan(
+            from: s.from, to: s.to, byAccount: sums[i], income: of(sums[i], AccountKind.income), expenses: of(sums[i], AccountKind.expense)),
+    ];
+  }
+}
+
+/// What [from] to [to] is compared with: the same days a month or a year
+/// before when they start a month or a year, else as many days just before.
+({DateTime from, DateTime to}) daysBefore(DateTime from, DateTime to) {
+  DateTime at(int year, int month, int day) => DateTime(year, month, math.min(day, DateTime(year, month + 1, 0).day));
+  final wholeMonth = to.day == DateTime(to.year, to.month + 1, 0).day;
+  if (from.day == 1 && from.year == to.year && from.month == to.month) {
+    return (from: DateTime(from.year, from.month - 1), to: wholeMonth ? DateTime(from.year, from.month, 0) : at(from.year, from.month - 1, to.day));
+  }
+  if (from.day == 1 && from.month == 1 && from.year == to.year) {
+    return (from: DateTime(from.year - 1), to: at(to.year - 1, to.month, wholeMonth ? 31 : to.day));
+  }
+  final days = DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(from.year, from.month, from.day)).inDays + 1;
+  return (from: DateTime(from.year, from.month, from.day - days), to: DateTime(from.year, from.month, from.day - 1));
+}
+
+/// A part of the days shown: what each income and expense account came to in it.
+class ProfitSpan {
+  final DateTime from;
+  final DateTime to;
+  final Map<String, int> byAccount;
+  final int income;
+  final int expenses;
+
+  const ProfitSpan({required this.from, required this.to, required this.byAccount, required this.income, required this.expenses});
+
+  int get profit => income - expenses;
+}
+
+/// How a chart of some days is cut up, so it has neither two bars nor a hundred.
+enum TimeUnit {
+  day('by day'),
+  week('by week'),
+  month('by month'),
+  year('by year');
+
+  const TimeUnit(this.label);
+  final String label;
+
+  static TimeUnit of(DateTime from, DateTime to) {
+    final days = DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(from.year, from.month, from.day)).inDays + 1;
+    return days <= 14 ? day : (days <= 62 ? week : (days <= 731 ? month : year));
+  }
+
+  /// [from] to [to] in parts: months and years as on the calendar, weeks from [from].
+  List<({DateTime from, DateTime to})> split(DateTime from, DateTime to) {
+    final parts = <({DateTime from, DateTime to})>[];
+    for (var start = from; !start.isAfter(to);) {
+      final next = switch (this) {
+        day => DateTime(start.year, start.month, start.day + 1),
+        week => DateTime(start.year, start.month, start.day + 7),
+        month => DateTime(start.year, start.month + 1),
+        year => DateTime(start.year + 1),
+      };
+      final end = DateTime(next.year, next.month, next.day - 1);
+      parts.add((from: start, to: end.isAfter(to) ? to : end));
+      start = next;
+    }
+    return parts;
+  }
 }
 
 /// One entry of the journal: [amount] debited to one account and credited to another.

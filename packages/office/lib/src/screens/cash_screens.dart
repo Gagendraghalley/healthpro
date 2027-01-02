@@ -523,7 +523,7 @@ class CashOpeningDialog extends ConsumerStatefulWidget {
 
 class _CashOpeningDialogState extends OfficeFormState<CashOpeningDialog> {
   late DateTime? _on = widget.branch.openingOn ?? BhutanTime.today();
-  late final _cash = TextEditingController(text: widget.branch.openingCash == null ? '' : '${widget.branch.openingCash}');
+  late final _cash = MoneyController(text: widget.branch.openingCash == null ? '' : '${widget.branch.openingCash}');
 
   @override
   void dispose() {
@@ -563,7 +563,7 @@ class CashCountDialog extends ConsumerStatefulWidget {
 
 class _CashCountDialogState extends OfficeFormState<CashCountDialog> {
   late String _branch = widget.branchId;
-  final _cash = TextEditingController();
+  final _cash = MoneyController();
   final _note = TextEditingController();
 
   @override
@@ -628,7 +628,7 @@ class _CashEntryDialogState extends OfficeFormState<CashEntryDialog> {
   late CashEntryKind _kind = _old?.kind ?? CashEntryKind.ownerIn;
   late String? _to = _old?.toVenueId;
   late DateTime? _on = _old?.day ?? BhutanTime.today();
-  late final _amount = TextEditingController(text: _old == null ? '' : '${_old.moneyIn + _old.moneyOut}');
+  late final _amount = MoneyController(text: _old == null ? '' : '${_old.moneyIn + _old.moneyOut}');
   late final _note = TextEditingController(text: _old?.note);
 
   /// From a count: taken out, not changed.

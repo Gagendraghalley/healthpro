@@ -98,8 +98,7 @@ class _ReceivablesScreenState extends ConsumerState<ReceivablesScreen> {
 
   Future<void> _pickDates() async {
     final today = BhutanTime.today();
-    final picked = await showDateRangePicker(
-        context: context, firstDate: DateTime(today.year - 10), lastDate: today, initialDateRange: _range);
+    final picked = await pickDayRange(context, first: DateTime(today.year - 10), last: today, initial: _range);
     if (picked == null) return;
     setState(() {
       _period = null;

@@ -75,6 +75,9 @@ class _OverviewState extends ConsumerState<_Overview> {
       DateTime(today.year, today.month, today.day - (2 * days - 1)),
       DateTime(today.year, today.month, today.day - days),
     ));
+    // With the days before only part of what was read, nothing to compare.
+    final against = _period == SalesPeriod.quarter ? null : 'Against the $days days before';
+    final line = days < 3 ? null : dailyTakings(all, today, days);
     final change = before.total == 0 ? null : (summary.total - before.total) / before.total;
     final shifts = ref.watch(salesShiftsProvider(_id)).valueOrNull ?? const <SalesShift>[];
     final open = shifts.where((s) => s.isOpen).toList();
@@ -95,7 +98,8 @@ class _OverviewState extends ConsumerState<_Overview> {
         note: summary.gst > 0 ? 'Incl. ${formatNu(summary.gst)} GST' : 'Sales ${_period.description}',
         trailing: change == null || _period == SalesPeriod.quarter
             ? null
-            : ConsoleTrend.percent(change, tooltip: 'Against the $days days before'),
+            : ConsoleTrend.percent(change, tooltip: against),
+        spark: line,
         onTap: () => details(
             _TakingsDetails(period: _period, today: today, sales: period, summary: summary, change: change, days: days)),
       ),
@@ -105,6 +109,7 @@ class _OverviewState extends ConsumerState<_Overview> {
         count: summary.count,
         label: 'Sales',
         note: summary.voided == 0 ? 'None voided' : '${summary.voided} voided',
+        trailing: against == null ? null : ConsoleTrend.between(summary.count, before.count, tooltip: against),
         onTap: () => details(_SalesCountDetails(
             period: _period, today: today, sales: period, summary: summary, venueId: _id, onOpen: openSale)),
       ),
@@ -115,6 +120,7 @@ class _OverviewState extends ConsumerState<_Overview> {
         format: (v) => formatNu(v.round()),
         label: 'Average sale',
         note: summary.count == 0 ? 'No sales yet' : 'Per receipt',
+        trailing: against == null || summary.count == 0 ? null : ConsoleTrend.between(summary.average, before.average, tooltip: against),
         onTap: () => details(_AverageDetails(period: _period, today: today, sales: period, summary: summary, onOpen: openSale)),
       ),
       PosStat(

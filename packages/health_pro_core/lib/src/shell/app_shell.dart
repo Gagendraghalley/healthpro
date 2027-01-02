@@ -46,16 +46,19 @@ class AppShellScope extends InheritedWidget {
   /// The page open: which of its menu entry's tabs it is ([PageTabs]).
   final String location;
 
+  /// The menu is in the bar at the bottom ([PhoneMenuBar]): no button for it at the top.
+  final bool menuInBar;
+
   /// Opens the search over the page (the search in the bar).
   final VoidCallback? openSearch;
 
-  const AppShellScope({super.key, required this.openMenu, this.service, this.location = '', this.openSearch, required super.child});
+  const AppShellScope({super.key, required this.openMenu, this.service, this.location = '', this.openSearch, this.menuInBar = false, required super.child});
 
   static AppShellScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppShellScope>();
 
   @override
   bool updateShouldNotify(AppShellScope oldWidget) =>
-      (oldWidget.openMenu == null) != (openMenu == null) || oldWidget.service?.key != service?.key ||
+      oldWidget.menuInBar != menuInBar || (oldWidget.openMenu == null) != (openMenu == null) || oldWidget.service?.key != service?.key ||
       (oldWidget.openSearch == null) != (openSearch == null) ||
       oldWidget.service?.actions.length != service?.actions.length ||
       oldWidget.service?.actionsInBar != service?.actionsInBar ||

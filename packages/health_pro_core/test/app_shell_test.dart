@@ -14,7 +14,10 @@ class _Service extends HealthProModule {
   final String name;
   final bool setUp;
 
-  const _Service(this.key, this.name, {this.setUp = true});
+  /// Whether it has pages for a phone's bottom bar.
+  final bool onPhone;
+
+  const _Service(this.key, this.name, {this.setUp = true, this.onPhone = false});
 
   @override
   String get description => 'The $name service';
@@ -32,6 +35,12 @@ class _Service extends HealthProModule {
         tagline: 'Owner',
         homeRoute: '/$key',
         isSetUp: setUp,
+        phonePages: [
+          if (onPhone) ...[
+            NavDestination(label: name, icon: Icons.home_rounded, route: '/$key', exact: true),
+            NavDestination(label: '$name list', icon: Icons.list_rounded, route: '/$key/orders'),
+          ],
+        ],
         sections: [
           NavSection(items: [NavDestination(label: '$name home', icon: Icons.home_rounded, route: '/$key', exact: true)]),
           NavSection(title: 'Work', items: [NavDestination(label: '$name orders', icon: Icons.list_rounded, route: '/$key/orders')]),
@@ -276,6 +285,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Page /shop/orders'), findsOneWidget);
     expect(find.byType(PlatformSidebar), findsNothing, reason: 'the drawer closed');
+  });
+
+  testWidgets('on a phone the most used pages are at the bottom, and More opens the menu', (tester) async {
+    await showShell(tester, const [_Service('shop', 'Shop', onPhone: true)], at: '/shop', size: const Size(390, 844));
+    Finder inBar(String text) => find.descendant(of: find.byType(PhoneMenuBar), matching: find.text(text));
+    expect(find.descendant(of: find.byType(AppBar), matching: find.byTooltip('Menu')), findsNothing, reason: 'More has it');
+    await tester.tap(inBar('Shop list'));
+    await tester.pumpAndSettle();
+    expect(find.text('Page /shop/orders'), findsOneWidget);
+    await tester.tap(inBar('More'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlatformSidebar), findsOneWidget);
+  });
+
+  testWidgets('a page further in, the keyboard and a computer have no bottom bar', (tester) async {
+    const s = _Service('shop', 'Shop', onPhone: true);
+    await showShell(tester, const [s], at: '/shop/pema', size: const Size(390, 844));
+    expect(find.byType(PhoneMenuBar), findsNothing);
+    expect(find.byTooltip('Menu'), findsOneWidget);
+    await showShell(tester, const [s], at: '/shop');
+    expect(find.byType(PhoneMenuBar), findsNothing);
+    await showShell(tester, const [s], at: '/shop', size: const Size(390, 844));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(find.text('More'), findsNothing);
+  });
+
+  test('the bottom bar: the first service, the first of the others, then what fits', () {
+    ServiceNav nav(String key, int n) => ServiceNav(key: key, name: key, icon: Icons.add, color: Colors.red, sections: const [], phonePages: [
+          for (var i = 1; i <= n; i++) NavDestination(label: '$key$i', icon: Icons.add, route: '/$key/$i'),
+        ]);
+    List<String> bar(List<ServiceNav> all) => [for (final d in phoneBarPages(all)) d.label];
+    expect(bar([nav('g', 3), nav('s', 3), nav('o', 0)]), ['g1', 'g2', 'g3', 's1']);
+    expect(bar([nav('g', 1), nav('s', 4)]), ['g1', 's1', 's2', 's3']);
+    expect(bar([nav('s', 4)]), ['s1', 's2', 's3', 's4']);
+    expect(bar([nav('g', 1)]), isEmpty);
+    expect(bar(const []), isEmpty);
   });
 
   testWidgets("in the phone's drawer, choosing a space keeps the drawer open on its pages", (tester) async {

@@ -74,7 +74,7 @@ class VenueRepository {
     final rows = await everyRow((from, to) {
       var query = _client.from('venues').select().eq('type', type).eq('verification_status', VerificationStatus.verified);
       if (dzongkhag != null) query = query.eq('dzongkhag', dzongkhag);
-      return query.order('name').order('id').range(from, to);
+      return query.order('name', ascending: true).order('id').range(from, to);
     });
     return rows.map(Venue.fromJson).toList();
   }
@@ -85,7 +85,7 @@ class VenueRepository {
         .select()
         .eq('module_key', moduleKey)
         .eq('verification_status', VerificationStatus.verified)
-        .order('name')
+        .order('name', ascending: true)
         .order('id')
         .range(from, to));
     return rows.map(Venue.fromJson).toList();
@@ -93,7 +93,7 @@ class VenueRepository {
 
   /// The organisation types, in the team's order, then by name.
   Future<List<VenueType>> types() async {
-    final rows = await _client.from('venue_types').select().order('sort_order').order('name');
+    final rows = await _client.from('venue_types').select().order('sort_order', ascending: true).order('name', ascending: true);
     return rows.map(VenueType.fromJson).toList();
   }
 

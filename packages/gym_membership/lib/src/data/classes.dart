@@ -571,7 +571,7 @@ class GymClassRepository {
   final SupabaseClient _client;
 
   Future<List<GymClass>> classes(String venueId) async {
-    final rows = await _client.from('gym_classes').select().eq('venue_id', venueId).order('weekday').order('starts_at');
+    final rows = await _client.from('gym_classes').select().eq('venue_id', venueId).order('weekday', ascending: true).order('starts_at', ascending: true);
     return rows.map(GymClass.fromJson).toList();
   }
 

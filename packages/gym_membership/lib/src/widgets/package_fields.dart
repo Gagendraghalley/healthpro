@@ -39,7 +39,7 @@ class PackageFields extends ConsumerStatefulWidget {
 class _PackageFieldsState extends ConsumerState<PackageFields> {
   GymPlan? _plan;
   int _months = 1;
-  final _amount = TextEditingController();
+  final _amount = MoneyController();
   final _reference = TextEditingController();
   PaymentMethod _method = PaymentMethod.cash;
 
@@ -51,7 +51,7 @@ class _PackageFieldsState extends ConsumerState<PackageFields> {
   DateTime? _dueOn;
   final _note = TextEditingController();
 
-  int get _total => int.tryParse(_amount.text.trim()) ?? 0;
+  int get _total => _amount.amount ?? 0;
   bool get _onCredit => _split ? _terms.paid.isNotEmpty && _terms.restOf(_total) > 0 : _method == PaymentMethod.credit;
 
   /// The gym's offer picked, if any, and why they pay less.
@@ -80,7 +80,7 @@ class _PackageFieldsState extends ConsumerState<PackageFields> {
         : PackageSale(
             plan: plan,
             months: _months,
-            amount: int.tryParse(_amount.text.trim()) ?? 0,
+            amount: _amount.amount ?? 0,
             method: _split ? _terms.methodOf(_total) : _method,
             reference: _onCredit ? _note.text : _split ? null : _reference.text,
             credit: _split ? _terms : _onCredit && _dueOn != null ? CreditTerms(dueOn: _dueOn) : null,
@@ -134,7 +134,7 @@ class _PackageFieldsState extends ConsumerState<PackageFields> {
     final plan = _plan;
     final end = packageEnd(widget.start, _months);
     final today = BhutanTime.today();
-    final amount = int.tryParse(_amount.text.trim()) ?? 0;
+    final amount = _amount.amount ?? 0;
     final offers = (ref.watch(gymOffersProvider(widget.venueId)).valueOrNull ??
             const <GymOffer>[])
         .where((o) => o.isActive)

@@ -44,20 +44,28 @@ class ConsoleTrend extends StatelessWidget {
 
   /// Up (good), down, or neither.
   final bool? up;
+
+  /// Up is the bad way: expenses.
+  final bool moreIsWorse;
   final String? tooltip;
 
-  const ConsoleTrend({super.key, required this.text, this.up, this.tooltip});
+  const ConsoleTrend({super.key, required this.text, this.up, this.moreIsWorse = false, this.tooltip});
 
   /// [change] as a share (0.12 is 12% up).
-  factory ConsoleTrend.percent(double change, {String? tooltip}) {
+  factory ConsoleTrend.percent(double change, {bool moreIsWorse = false, String? tooltip}) {
     final pct = (change * 100).round();
-    return ConsoleTrend(text: '${pct.abs()}%', up: pct == 0 ? null : pct > 0, tooltip: tooltip);
+    return ConsoleTrend(
+        text: pct.abs() > 999 ? '999%+' : '${pct.abs()}%', up: pct == 0 ? null : pct > 0, moreIsWorse: moreIsWorse, tooltip: tooltip);
   }
+
+  /// How [now] compares with [before]; null with nothing before to compare to.
+  static ConsoleTrend? between(num now, num before, {bool moreIsWorse = false, String? tooltip}) =>
+      before <= 0 ? null : ConsoleTrend.percent((now - before) / before, moreIsWorse: moreIsWorse, tooltip: tooltip);
 
   @override
   Widget build(BuildContext context) {
     final brand = context.brand;
-    final color = switch (up) { true => brand.success, false => brand.danger, null => brand.muted };
+    final color = up == null ? brand.muted : (up! != moreIsWorse ? brand.success : brand.danger);
     final chip = Container(
       padding: const EdgeInsets.fromLTRB(6, 3, 8, 3),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
@@ -288,11 +296,13 @@ class _SparkPainter extends CustomPainter {
     if (values.length < 2) return;
     // A fold, not reduce(math.max): [values] may really be a List<int>.
     final top = values.fold<double>(0, (m, v) => math.max(m, v.toDouble()));
+    // A loss goes under nothing, still inside.
+    final low = values.fold<double>(0, (m, v) => math.min(m, v.toDouble()));
     const inset = 3.0;
     final h = size.height - inset * 2;
     final dx = size.width / (values.length - 1);
     final at = [
-      for (var i = 0; i < values.length; i++) Offset(dx * i, inset + (top == 0 ? h : h - h * values[i] / top)),
+      for (var i = 0; i < values.length; i++) Offset(dx * i, inset + (top == low ? h : h * (top - values[i]) / (top - low))),
     ];
     final line = _smooth(at);
     final area = Path.from(line)

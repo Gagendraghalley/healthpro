@@ -18,9 +18,9 @@ class _GstPurchaseFormState extends ConsumerState<_GstPurchaseForm> {
   late final _supplier = TextEditingController(text: widget.purchase?.supplier);
   late final _tpn = TextEditingController(text: widget.purchase?.supplierTpn);
   late final _invoice = TextEditingController(text: widget.purchase?.invoiceNo);
-  late final _amount = TextEditingController(text: '${widget.purchase?.amount ?? ''}');
-  late final _gst = TextEditingController(text: '${widget.purchase?.gst ?? ''}');
-  late final _claim = TextEditingController(text: '${widget.purchase?.claim ?? ''}');
+  late final _amount = MoneyController(text: '${widget.purchase?.amount ?? ''}');
+  late final _gst = MoneyController(text: '${widget.purchase?.gst ?? ''}');
+  late final _claim = MoneyController(text: '${widget.purchase?.claim ?? ''}');
   late final _note = TextEditingController(text: widget.purchase?.note);
   late DateTime _day = widget.purchase?.onDay ?? BhutanTime.today();
 
@@ -41,7 +41,7 @@ class _GstPurchaseFormState extends ConsumerState<_GstPurchaseForm> {
 
   /// The GST at Bhutan's rate, to check against the invoice, and all of it claimed.
   void _workOut() => setState(() {
-        final amount = int.tryParse(_amount.text.trim());
+        final amount = _amount.amount;
         if (!_ownGst) _gst.text = amount == null ? '' : '${(amount * bhutanGstRate + 50) ~/ 100}';
         if (!_ownClaim) _claim.text = _gst.text;
       });
@@ -63,9 +63,9 @@ class _GstPurchaseFormState extends ConsumerState<_GstPurchaseForm> {
             'supplier': _supplier.text.trim(),
             'supplier_tpn': _tpn.text.trim(),
             'invoice_no': _invoice.text.trim(),
-            'amount': int.parse(_amount.text.trim()),
-            'gst': int.parse(_gst.text.trim()),
-            'claim': int.parse(_claim.text.trim()),
+            'amount': _amount.amount!,
+            'gst': _gst.amount!,
+            'claim': _claim.amount!,
             'note': _note.text.trim(),
           },
           purchaseId: widget.purchase?.id),
@@ -94,7 +94,7 @@ class _GstPurchaseFormState extends ConsumerState<_GstPurchaseForm> {
         },
         decoration: InputDecoration(labelText: label, helperText: help, helperMaxLines: 3),
         validator: (v) {
-          final n = int.tryParse((v ?? '').trim());
+          final n = parseMoney(v);
           return n == null ? 'Enter a whole number' : check(n);
         },
       );
@@ -155,8 +155,8 @@ class _GstPurchaseFormState extends ConsumerState<_GstPurchaseForm> {
           gap,
           two(
             _number(_gst, 'GST (Nu.) *',
-                onTyped: () => _ownGst = true, check: (n) => n < 1 ? 'More than 0' : n > (int.tryParse(_amount.text.trim()) ?? 0) ? 'More than the amount' : null),
-            _number(_claim, 'You claim (Nu.) *', onTyped: () => _ownClaim = true, check: (n) => n > (int.tryParse(_gst.text.trim()) ?? 0) ? 'At most the GST' : null),
+                onTyped: () => _ownGst = true, check: (n) => n < 1 ? 'More than 0' : n > (_amount.amount ?? 0) ? 'More than the amount' : null),
+            _number(_claim, 'You claim (Nu.) *', onTyped: () => _ownClaim = true, check: (n) => n > (_gst.amount ?? 0) ? 'At most the GST' : null),
           ),
           const SizedBox(height: 6),
           Text('Claim all of it if it was bought for sales with GST, only a part if it was also for sales without GST.',

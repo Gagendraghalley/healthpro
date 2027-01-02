@@ -63,7 +63,7 @@ class ModuleRepository {
   final SupabaseClient _client;
 
   Future<List<AppModuleRow>> list() async {
-    final rows = await _client.from('app_modules').select().order('sort_order');
+    final rows = await _client.from('app_modules').select().order('sort_order', ascending: true);
     return rows.map(AppModuleRow.fromJson).toList();
   }
 }

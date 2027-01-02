@@ -20,7 +20,7 @@ class AdminRepository {
         .from('venues')
         .select()
         .eq('verification_status', VerificationStatus.pending)
-        .order('created_at');
+        .order('created_at', ascending: true);
     return rows.map(Venue.fromJson).toList();
   }
 

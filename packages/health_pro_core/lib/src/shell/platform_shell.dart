@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
@@ -21,6 +22,7 @@ import '../widgets/art3d.dart';
 import '../widgets/motion.dart';
 import 'app_shell.dart';
 import 'menu_frame.dart';
+import 'phone_menu_bar.dart';
 import 'service_nav.dart';
 import 'start_page.dart';
 
@@ -163,7 +165,14 @@ class _PlatformShellState extends ConsumerState<PlatformShell> with SingleTicker
           onFold: inDrawer ? null : () => ref.read(sideMenuCollapsedProvider.notifier).toggle(),
         );
 
+    // A phone: the most used pages at the bottom, on the menu's own pages; one
+    // further in (a member, a form) has the whole screen.
+    final bar = beside || !spaces.any((s) => s.pages.any((d) => d.route == location))
+        ? const <NavDestination>[]
+        : phoneBarPages([for (final s in services) s.nav]);
+
     final page = AppShellScope(
+      menuInBar: bar.isNotEmpty,
       openMenu: beside ? null : () => _scaffold.currentState?.openDrawer(),
       openSearch: _openSearch,
       service: active,
@@ -193,8 +202,25 @@ class _PlatformShellState extends ConsumerState<PlatformShell> with SingleTicker
             child: menu(inDrawer: true),
           ),
         ),
+        extendBody: true,
+        bottomNavigationBar: bar.isEmpty
+            ? null
+            : PhoneMenuBar(
+                pages: bar,
+                location: location,
+                more: spaces.fold(0, (n, s) => n + s.badge) - bar.fold(0, (n, d) => n + d.badge),
+                onOpen: (d) => context.go(d.route!),
+                onMore: () => _scaffold.currentState?.openDrawer(),
+              ),
         // Light or dark at the content's right edge, staying put as pages change.
-        body: WithThemeSwitch(child: page),
+        body: Builder(builder: (context) {
+          // The page's own buttons and bars stand clear of the bar.
+          final media = MediaQuery.of(context);
+          return MediaQuery(
+            data: media.copyWith(viewPadding: media.viewPadding.copyWith(bottom: math.max(media.viewPadding.bottom, media.padding.bottom))),
+            child: WithThemeSwitch(child: page),
+          );
+        }),
       );
     }
 

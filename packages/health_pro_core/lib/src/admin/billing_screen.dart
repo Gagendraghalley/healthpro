@@ -13,6 +13,7 @@ import '../org_plans/subscription_income.dart';
 import '../theme/brand.dart';
 import '../utils/bhutan_time.dart';
 import '../utils/formatters.dart';
+import '../utils/money_input.dart';
 import '../utils/launch.dart';
 import '../utils/validators.dart';
 import '../widgets/app_dialog.dart';
@@ -691,7 +692,7 @@ class _SetOrganisationPlanDialogState extends ConsumerState<SetOrganisationPlanD
   late final OrganisationPlanState _org = widget.organisation;
   late String? _plan = _org.planId;
   late PlanPeriod _period = _org.period ?? PlanPeriod.month;
-  late final _price = TextEditingController(text: _org.price == null ? '' : '${_org.price! ~/ 100}');
+  late final _price = MoneyController(text: _org.price == null ? '' : '${_org.price! ~/ 100}');
   late DateTime _started = _org.startedOn ?? BhutanTime.today();
   late DateTime? _freeUntil = _org.freeUntil;
   bool _saving = false;
@@ -768,7 +769,7 @@ class _SetOrganisationPlanDialogState extends ConsumerState<SetOrganisationPlanD
                         keyboardType: TextInputType.number,
                         inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
                         decoration: const InputDecoration(labelText: 'Price', prefixText: 'Nu. ', helperText: 'Empty: to agree. 0: free'),
-                        validator: (v) => (int.tryParse(v ?? '') ?? 0) > 10000000 ? 'Up to Nu. 10,000,000' : null,
+                        validator: (v) => (parseMoney(v) ?? 0) > 10000000 ? 'Up to Nu. 10,000,000' : null,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -836,7 +837,7 @@ class _SetOrganisationPlanDialogState extends ConsumerState<SetOrganisationPlanD
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
-    final price = int.tryParse(_price.text);
+    final price = _price.amount;
     final ok = await runAction(
       context,
       () => ref.read(organisationBillingRepositoryProvider).setPlan(
@@ -884,7 +885,7 @@ class _InvoiceDialog extends ConsumerStatefulWidget {
 
 class _InvoiceDialogState extends ConsumerState<_InvoiceDialog> {
   final _form = GlobalKey<FormState>();
-  final _amount = TextEditingController();
+  final _amount = MoneyController();
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _phone = TextEditingController();
@@ -1000,7 +1001,7 @@ class _InvoiceDialogState extends ConsumerState<_InvoiceDialog> {
                         inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
                         decoration: const InputDecoration(labelText: 'Amount *', prefixText: 'Nu. '),
                         validator: (v) {
-                          final n = int.tryParse(v ?? '');
+                          final n = parseMoney(v);
                           if (n == null || n <= 0) return 'Enter the amount';
                           if (n > 10000000) return 'Up to Nu. 10,000,000';
                           return null;
@@ -1115,7 +1116,7 @@ class _InvoiceDialogState extends ConsumerState<_InvoiceDialog> {
             planId: _plan,
             period: _period,
             periodStart: _start,
-            amount: int.parse(_amount.text),
+            amount: _amount.amount!,
             issuedOn: _issued,
             dueOn: due,
             billToName: _name.text,

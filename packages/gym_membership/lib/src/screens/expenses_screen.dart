@@ -130,6 +130,18 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     final month = months.firstWhere((m) => m.month == _month, orElse: () => months.last);
     final first = months.first.month;
     final thisMonth = DateTime(today.year, today.month);
+    // The month before, for the trends: only its same days while this month goes on.
+    final last = DateTime(_month.year, _month.month - 1);
+    final goingOn = _month == thisMonth;
+    bool sameDays(DateTime d) => !goingOn || d.day <= today.day;
+    final before = last.isBefore(first)
+        ? null
+        : moneyByMonth([for (final p in payments) if (sameDays(BhutanTime.toBhutan(p.createdAt))) p],
+                [for (final e in expenses) if (sameDays(e.spentOn)) e], today, gst: gst)
+            .firstWhere((m) => m.month == last);
+    final against = 'Against ${goingOn ? 'the same days of ' : ''}${formatMonth(last)}';
+    final shown = [for (final m in months) if (!m.month.isAfter(_month)) m];
+    List<num> line(int Function(MonthMoney) of) => [for (final m in shown.skip(shown.length > 6 ? shown.length - 6 : 0)) of(m)];
     final spent = spentByCategory(expenses, _month);
     final list = expenses.where((e) => e.spentOn.year == _month.year && e.spentOn.month == _month.month).toList();
     // Each card is the summary; a tap shows all that's behind it.
@@ -222,6 +234,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 count: month.income,
                 format: (v) => formatNu(v.round()),
                 label: 'Payments in',
+                trailing: before == null ? null : ConsoleTrend.between(month.income, before.income, tooltip: against),
+                spark: line((m) => m.income),
                 note: tax == null || tax.charged == 0 ? formatMonth(_month) : 'Incl. ${formatNu(tax.charged)} GST',
                 onTap: () => details(_PaymentsDetails(month: month, payments: paymentsIn(payments, _month))),
               ),
@@ -231,6 +245,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 count: month.expenses,
                 format: (v) => formatNu(v.round()),
                 label: 'Expenses',
+                trailing: before == null ? null : ConsoleTrend.between(month.expenses, before.expenses, moreIsWorse: true, tooltip: against),
+                spark: line((m) => m.expenses),
                 note: 'Direct ${formatNu(spentOfKind(spent, ExpenseKind.direct).$2)} · Indirect ${formatNu(spentOfKind(spent, ExpenseKind.indirect).$2)}',
                 onTap: () => details(_ExpensesDetails(
                     month: month, expenses: list, onOpen: _edit, onPayables: () => context.push(GymRoutes.payablesFor(widget.venueId)))),
@@ -239,6 +255,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 icon: month.profit < 0 ? Icons.trending_down_rounded : Icons.trending_up_rounded,
                 value: month.profit < 0 ? '- ${formatNu(-month.profit)}' : formatNu(month.profit),
                 label: month.profit < 0 ? 'Loss' : 'Profit',
+                // A month's GST is only known whole.
+                trailing: before == null || goingOn && (before.gst != 0 || month.gst != 0)
+                    ? null
+                    : ConsoleTrend.between(month.profit, before.profit, tooltip: against),
+                spark: line((m) => m.profit),
                 note: month.income == 0 ? 'No payments in ${formatMonth(_month)}' : month.profit < 0 ? 'More spent than came in' : '${(month.profit * 100 / month.income).round()}% of payments kept${month.gst > 0 ? ', GST left out' : ''}',
                 onTap: () => details(_ProfitDetails(
                   month: month,
@@ -595,7 +616,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
 
   /// On credit and paid since: how much and how it was paid stay.
   bool get _settled => widget.expense?.creditPaidAt != null;
-  late final _amount = TextEditingController(text: _old == null ? '' : '${_old.amount}');
+  late final _amount = MoneyController(text: _old == null ? '' : '${_old.amount}');
   late final _paidTo = TextEditingController(text: _old?.paidTo ?? '');
   late final _note = TextEditingController(text: _old?.note ?? '');
   late String? _account = widget.expense?.creditAccountId;
@@ -629,7 +650,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
     final details = ExpenseDetails(
       spentOn: _on,
       category: _category!,
-      amount: int.parse(_amount.text.trim()),
+      amount: _amount.amount!,
       method: _method,
       paidTo: _paidTo.text,
       note: _note.text,
@@ -743,7 +764,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
                       '${(widget.expense!.creditPaidMethod ?? PaymentMethod.other).label}. The amount and how it was paid stay as they are.')
                 else
                   PaidWithFields(
-                    total: int.tryParse(_amount.text.trim()) ?? 0,
+                    total: _amount.amount ?? 0,
                     method: _method,
                     dueOn: widget.expense?.dueOn,
                     canSplit: !_editing,

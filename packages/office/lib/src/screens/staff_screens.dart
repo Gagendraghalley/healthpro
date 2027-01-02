@@ -339,7 +339,7 @@ class _EmployeeDialogState extends ConsumerState<EmployeeDialog> {
   late final _note = TextEditingController(text: _old?.note ?? '');
   late DateTime? _joined = _old?.joinedOn ?? BhutanTime.today();
   late DateTime? _left = _old?.leftOn;
-  late final _basic = TextEditingController(text: widget.pay == null || widget.pay!.basicPay == 0 ? '' : '${widget.pay!.basicPay}');
+  late final _basic = MoneyController(text: widget.pay == null || widget.pay!.basicPay == 0 ? '' : '${widget.pay!.basicPay}');
   late final _pf = TextEditingController(text: widget.pay == null || widget.pay!.pfPercent == 0 ? '' : _pfText(widget.pay!.pfPercent));
   late final _bank = TextEditingController(text: widget.pay?.bank ?? '');
   late final _account = TextEditingController(text: widget.pay?.bankAccount ?? '');

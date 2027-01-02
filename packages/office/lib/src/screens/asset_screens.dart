@@ -578,7 +578,7 @@ class _AssetFormDialogState extends ConsumerState<AssetFormDialog> {
   late final _code = TextEditingController(text: _old?.assetCode ?? '');
   late final _serial = TextEditingController(text: _old?.serialNo ?? '');
   late final _quantity = TextEditingController(text: '${_old?.quantity ?? 1}');
-  late final _cost = TextEditingController(text: _old == null || _old.unitCost == 0 ? '' : '${_old.unitCost}');
+  late final _cost = MoneyController(text: _old == null || _old.unitCost == 0 ? '' : '${_old.unitCost}');
   late final _rate = TextEditingController(text: _old?.depreciationRate == null ? '' : percentNumber(_old!.depreciationRate!));
   late final _supplier = TextEditingController(text: _old?.supplier ?? '');
   late final _note = TextEditingController(text: _old?.note ?? '');
@@ -825,7 +825,7 @@ class _AssetEventDialogState extends ConsumerState<AssetEventDialog> {
   final _form = GlobalKey<FormState>();
   late DateTime _on = BhutanTime.today();
   late final _quantity = TextEditingController(text: '${widget.asset.quantity}');
-  final _amount = TextEditingController();
+  final _amount = MoneyController();
   late final _rate = TextEditingController(text: widget.asset.depreciationRate == null ? '' : percentNumber(widget.asset.depreciationRate!));
 
   /// The value lost was typed by hand: the rate no longer fills it in.

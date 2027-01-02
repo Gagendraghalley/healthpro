@@ -293,7 +293,7 @@ class _OfferDialog extends ConsumerStatefulWidget {
 class _OfferDialogState extends ConsumerState<_OfferDialog> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.offer?.name ?? '');
-  late final _value = TextEditingController(text: widget.offer == null ? '' : '${widget.offer!.value}');
+  late final _value = MoneyController(text: widget.offer == null ? '' : '${widget.offer!.value}');
   late OfferKind _kind = widget.offer?.kind ?? OfferKind.percent;
   late bool _active = widget.offer?.isActive ?? true;
   bool _saving = false;
@@ -314,7 +314,7 @@ class _OfferDialogState extends ConsumerState<_OfferDialog> {
             offerId: widget.offer?.id,
             name: _name.text,
             kind: _kind,
-            value: int.parse(_value.text.trim()),
+            value: _value.amount!,
             isActive: _active,
           );
     });

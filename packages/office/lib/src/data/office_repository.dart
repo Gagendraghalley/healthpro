@@ -113,7 +113,7 @@ class OfficeRepository {
 
   Future<List<Asset>> assets(String organisationId) async {
     final rows = await everyRow(
-        (from, to) => _client.from('office_assets').select().eq('organisation_id', organisationId).order('name').order('id').range(from, to),
+        (from, to) => _client.from('office_assets').select().eq('organisation_id', organisationId).order('name', ascending: true).order('id').range(from, to),
         most: maxListRows);
     return rows.map(Asset.fromJson).toList();
   }
@@ -248,7 +248,7 @@ class OfficeRepository {
           .from('gym_members')
           .select('id, full_name, phone')
           .inFilter('venue_id', branches)
-          .order('full_name')
+          .order('full_name', ascending: true)
           .order('id')
           .range(from, from + page - 1);
       people.addAll(rows.map(OfficePerson.member));
@@ -260,14 +260,14 @@ class OfficeRepository {
 
   Future<List<Employee>> employees(String organisationId) async {
     final rows = await everyRow((from, to) =>
-        _client.from('office_employees').select().eq('organisation_id', organisationId).order('full_name').order('id').range(from, to));
+        _client.from('office_employees').select().eq('organisation_id', organisationId).order('full_name', ascending: true).order('id').range(from, to));
     return rows.map(Employee.fromJson).toList();
   }
 
   /// Everyone's pay, by employee (empty without payroll).
   Future<Map<String, EmployeePay>> employeePay(String organisationId) async {
     final rows = await everyRow(
-        (from, to) => _client.from('office_employee_pay').select().eq('organisation_id', organisationId).order('employee_id').range(from, to));
+        (from, to) => _client.from('office_employee_pay').select().eq('organisation_id', organisationId).order('employee_id', ascending: true).range(from, to));
     return {for (final r in rows) r['employee_id'] as String: EmployeePay.fromJson(r)};
   }
 
@@ -285,8 +285,8 @@ class OfficeRepository {
         .eq('organisation_id', organisationId)
         .gte('day', isoDay(from))
         .lte('day', isoDay(to))
-        .order('day')
-        .order('employee_id')
+        .order('day', ascending: true)
+        .order('employee_id', ascending: true)
         .range(first, last));
     return rows.map(AttendanceMark.fromJson).toList();
   }
@@ -307,7 +307,7 @@ class OfficeRepository {
         .select()
         .eq('organisation_id', organisationId)
         .eq('month', isoDay(monthOf(month)))
-        .order('full_name')
+        .order('full_name', ascending: true)
         .order('id')
         .range(from, to));
     return rows.map(Payslip.fromJson).toList();

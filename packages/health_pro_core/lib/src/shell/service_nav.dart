@@ -199,6 +199,10 @@ class ServiceNav {
   /// stay on Overview and in search either way.
   final bool actionsInBar;
 
+  /// Its pages for a phone's bottom bar, the most used first, under short names
+  /// ([phoneBarPages] picks from every service's).
+  final List<NavDestination> phonePages;
+
   /// Whether they have something running in it (a gym), rather than only the
   /// way to start.
   final bool isSetUp;
@@ -216,6 +220,7 @@ class ServiceNav {
     this.scope,
     this.actions = const [],
     this.actionsInBar = true,
+    this.phonePages = const [],
     this.isSetUp = true,
   });
 
@@ -244,6 +249,21 @@ class ServiceNav {
   NavDestination? openAt(String location) => destinations.where((d) => d.isOpenAt(location)).firstOrNull;
 
   bool isOpenAt(String location) => openAt(location) != null;
+}
+
+/// What a phone's bottom bar shows before More, [most] at most: the first
+/// service's pages, then the first of each other's, then whatever fits; in
+/// the services' order. None with fewer than two.
+List<NavDestination> phoneBarPages(List<ServiceNav> services, {int most = 4}) {
+  final own = [for (final s in services) if (s.phonePages.isNotEmpty) s.phonePages];
+  if (own.isEmpty) return const [];
+  final others = own.skip(1).map((p) => p.first).take(most - 1).toList();
+  final picked = {...own.first.take(most - others.length), ...others};
+  for (final page in own.expand((p) => p)) {
+    if (picked.length >= most) break;
+    picked.add(page);
+  }
+  return picked.length < 2 ? const [] : [for (final page in own.expand((p) => p)) if (picked.contains(page)) page];
 }
 
 /// Every enabled service's menu for the person signed in, in app_modules'

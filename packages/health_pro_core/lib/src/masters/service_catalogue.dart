@@ -137,8 +137,8 @@ class ServiceCatalogueRepository {
     final rows = await _client
         .from('service_categories')
         .select('*, offerings:service_offerings(*)')
-        .order('sort_order')
-        .order('name');
+        .order('sort_order', ascending: true)
+        .order('name', ascending: true);
     return rows.map(ServiceCategory.fromJson).toList();
   }
 

@@ -626,7 +626,7 @@ class GymMoneyRepository {
         .select()
         .inFilter('venue_id', ids == null || ids.isEmpty ? [venueId] : ids)
         .order('is_active', ascending: false)
-        .order('name');
+        .order('name', ascending: true);
     return rows.map(GymOffer.fromJson).toList();
   }
 

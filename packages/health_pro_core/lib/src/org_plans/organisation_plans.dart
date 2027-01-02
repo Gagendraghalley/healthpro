@@ -263,6 +263,7 @@ class OrganisationPlansPage {
   String? get titleAccent => accent != null && title.endsWith(accent!) ? accent : null;
 }
 
+/// Supabase's order() puts the highest first unless told `ascending: true`.
 class OrganisationPlanRepository {
   final SupabaseClient _client;
 
@@ -270,13 +271,19 @@ class OrganisationPlanRepository {
 
   /// The plans that show on the Welcome page, in order: anyone may read them.
   Future<List<OrganisationPlan>> shown() async {
-    final rows = await _client.from('organisation_plans').select().eq('active', true).order('sort_order').order('name').limit(4);
+    final rows = await _client
+        .from('organisation_plans')
+        .select()
+        .eq('active', true)
+        .order('sort_order', ascending: true)
+        .order('name', ascending: true)
+        .limit(4);
     return rows.map(OrganisationPlan.fromJson).toList();
   }
 
   /// Every plan, hidden ones too, in order ('plans.manage').
   Future<List<OrganisationPlan>> all() async {
-    final rows = await _client.from('organisation_plans').select().order('sort_order').order('name');
+    final rows = await _client.from('organisation_plans').select().order('sort_order', ascending: true).order('name', ascending: true);
     return rows.map(OrganisationPlan.fromJson).toList();
   }
 

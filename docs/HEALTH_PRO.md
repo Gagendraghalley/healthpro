@@ -9,7 +9,7 @@ server functions, and how to run, test and ship it. Every fact here was checked 
 - **Keep it current.** When a feature, route, table, permission or rule changes, update its section here and the
   "Last updated" line below.
 
-Last updated: 1 January 2027
+Last updated: 2 January 2027
 
 ## Contents
 
@@ -1003,7 +1003,8 @@ as a card with its services and how many places offer each; add, rename, describ
 no place ticks) and **Who offers what** (every branch's ticks: service, group, branch, organisation, town, "Being
 verified" until approved; a dzongkhag filter; `service_providers`).
 **Organisation plans** (Master data tab, `plans.manage`): the Welcome page's section for organisations. The section (show it or not,
-eyebrow, heading and the words of it in colour, line, button or none) and the plans in order (up/down arrows), each
+eyebrow, heading and the words of it in colour, line, button or none) and the plans in order (up/down arrows: the
+card glides over its neighbour, which takes its place, the rest stay still, and the order saves behind them; if it can't be saved they go back), each
 with name, who it's for, icon (or by its place), badge, price (amount and how often, Free, or Ask us), a price it was,
 a note, up to 10 points included and 10 not, its button's words and where it goes, stands out (one at most), and on
 the welcome page or hidden. Up to 4 show at once; nothing is billed in the app. It starts with three plans (added only
@@ -1506,7 +1507,8 @@ Check: a disposed asset can't change; maintenance only for one in use or under m
 
 **Purchases** (Assets → Purchases; `office.assets`; migration 20261231000010): a purchase from start to end, on one page:
 1. **Purchase order** (PO-0001 per organisation): supplier (kept in Suppliers), what for (Assets, Supplies, Repairs &
-   services, Other), branch, items with quantity and price. Print, or send on WhatsApp. Changed or cancelled until confirmed.
+   services, Other), branch, items with quantity and price. The form is in three parts (Supplier, Items, Delivery), its total
+   always in sight beside the buttons. Print, or send on WhatsApp. Changed or cancelled until confirmed.
 2. **Supplier's sales order**: how many of each they agree to and at what price (0: can't supply). Changed until the invoice.
 3. **Purchase invoice**: all that was agreed, plus transport and tax, less discount; **on credit** (the default, due date),
    paid, or split. One invoice an order. It goes into Expenses (`source = 'purchase'`, locked there), so into Payables
@@ -1517,6 +1519,7 @@ Check: a disposed asset can't change; maintenance only for one in use or under m
 5. **Purchase returns** (PR-0001): what goes back and why; assets are written off the register. Then the **supplier's
    sales return** (credit note): what they credit comes off what is owed; what was already paid is a refund (cash, bank,
    other; by bank into the bank book as money in), kept on the expense (`gym_expenses.returned`) so it costs less.
+An open purchase shows its steps on a line (Ordered, Confirmed, Invoiced, Received, Paid): those done are filled in, the next one glows.
 A wrong invoice or received voucher can be removed until it is paid (credit), or something went back or happened to its
 assets. Depreciation: only what the invoice's assets with a rate cost is spread (`gym_depreciation` → `purchases`).
 The page looks like Stock: figures (To come, Owed, Returns, Bought this year) that open their details, Open, Completed, Cancelled and All
@@ -1561,6 +1564,8 @@ paying, or later on its line): not more than the drawer holds, and not changed o
 recorded everywhere, never stored, so every entry balances and the accounts can't differ from the pages. Profit & loss,
 balance sheet, trial balance, journal; an account opens its ledger. The organisation's, all branches; the year is the calendar
 year; past days aren't locked (a late change shows in them).
+- **Chart** (on Profit & loss): income beside expenses by day, week, month or year, as long as the days chosen are, added up from the
+  journal (`Accounts.through`), so it comes to what the cards say. A tap opens that time's accounts; All figures lists every one. Not for one day.
 - Income counts the day it was sold (on credit: Owed by customers until paid), without GST (GST to pay). GST claimed on
   purchases comes off GST to pay and off the expenses (GST claimed back on purchases, 5970). Expenses & profit leaves GST out of the profit too (`gym_gst`: counter and fees), but its Payments in has it. Voided and refunded payments are left out.
 - An asset with a depreciation rate is on the balance sheet and wears off; one without is an expense, as in Expenses & profit,
@@ -1878,7 +1883,7 @@ No supplier system is connected (the test one was removed, 8.13).
 - **It worked** (22 Dec 2026): `SuccessBurst` (`widgets/success_burst.dart`) plays once: a disc pops in, its tick draws
   itself, a ring ripples and bits fly off; still with Reduce motion. `showSuccessMoment` shows it on a card in the
   middle of the screen with a title, a line and the success chime for about two seconds, never taking a tap (payment
-  confirmed). Check-in's let-in line and the registered member's photo use the burst; everyday saves keep the bar.
+  confirmed, salaries paid, a month of bank reconciliation finished). Check-in's let-in line and the registered member's photo use the burst; everyday saves keep the bar.
 - **Empty and loading** (22 Dec 2026): a page with nothing to show has `EmptyState` (its 3D `art` popping in inside two
   soft rings); a card or part of a page has `EmptyNote` (a soft panel of the theme's colour, the 3D picture on a tinted
   disc, the words, an optional action), never a bare grey "No ..." line. While data loads, its shape shimmers
@@ -1892,6 +1897,19 @@ No supplier system is connected (the test one was removed, 8.13).
   Built like `AlertDialog` (title, content, actions), as wide as its content or `width`. Every dialog uses it, shown
   with `showAppDialog` (never a plain `AlertDialog`, `SimpleDialog` or `showDialog`); `confirmAction` and `askText`
   take an `icon`; the Counter's `PosDialog` and the tables' `showRowDetails` are built on it.
+- **A phone's bottom bar** (2 Jan 2027, `PhoneMenuBar`, `shell/phone_menu_bar.dart`): under 1100 px, for whoever works in a service: Dashboard,
+  Members, Check-in, Counter and More, which opens the whole menu (the top bar's menu button goes). Each service names its pages in
+  `ServiceNav.phonePages`; `phoneBarPages` picks four: the first service's, the first of each other's, then what fits. So someone without
+  Members or Check-in gets Receipts, Cash drawer or Stock. Only on the menu's own pages: one further in (a member, a form) has the whole
+  screen, and it is away while the keyboard is up. Members and visitors have none.
+  Check: on a phone, open Members; tap Counter, the pill glides to it; tap More, the menu opens.
+- **Money fields** (2 Jan 2027): every one uses `MoneyController` (`utils/money_input.dart`), which puts the commas in as it is typed.
+  Read it with `.amount` or `parseMoney`, never `int.parse`.
+- **Trends on figure cards** (2 Jan 2027): `PosStat(trailing: ConsoleTrend.between(now, before), spark: [...])`: a % against the days before, and
+  a small line (windows 1000 px wide and up). On Accounts (the same days of the month or year before), Sales reports and Expenses & profit; more
+  expenses is red (`moreIsWorse`). Nothing before, no trend.
+- **Choosing days** (2 Jan 2027): from one day to another is asked in a small calendar window (`pickDayRange`, `widgets/day_range_picker.dart`),
+  never Flutter's `showDateRangePicker`, which fills the screen. Used by Accounts, a bank account's book, Receivables and Payments & income.
 - **Status colours** (22 Dec 2026): in the light the dark palette's green, amber and red show as the theme's own
   success, warning and danger, and its blue as the theme's deep colour (`Brand.themed`, `themeTone` in `brand.dart`),
   so figures, chips (`StatusChip`), badges (`ToneBadge`), tiles, charts and the menu read as one family. Pass colours

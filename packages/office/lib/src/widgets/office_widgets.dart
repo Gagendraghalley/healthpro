@@ -99,7 +99,7 @@ class OfficeDateField extends FormField<DateTime> {
 
 /// Whole Ngultrum in a form, 'Nu. ' before it.
 class AmountField extends StatelessWidget {
-  final TextEditingController controller;
+  final MoneyController controller;
   final String label;
   final int min;
   final int max;
@@ -133,7 +133,7 @@ class AmountField extends StatelessWidget {
 }
 
 /// [controller]'s whole number (0 when empty).
-int amountOf(TextEditingController controller) => int.tryParse(controller.text.trim()) ?? 0;
+int amountOf(TextEditingController controller) => parseMoney(controller.text) ?? 0;
 
 /// A depreciation rate, % a year: more than 0, up to 100, two decimals; empty for none.
 class RateField extends StatelessWidget {
@@ -352,11 +352,11 @@ class PayLinesEditor extends StatefulWidget {
 }
 
 class _PayLinesEditorState extends State<PayLinesEditor> {
-  late final List<({TextEditingController name, TextEditingController amount, PayLineKind kind})> _rows = [
+  late final List<({TextEditingController name, MoneyController amount, PayLineKind kind})> _rows = [
     for (final l in widget.lines)
       (
         name: TextEditingController(text: l.name),
-        amount: TextEditingController(text: l.amount == 0 ? '' : '${l.amount}'),
+        amount: MoneyController(text: l.amount == 0 ? '' : '${l.amount}'),
         kind: l.kind ?? PayLineKind.earning,
       ),
   ];
@@ -377,7 +377,7 @@ class _PayLinesEditorState extends State<PayLinesEditor> {
       ]);
 
   void _add([String name = '']) {
-    setState(() => _rows.add((name: TextEditingController(text: name), amount: TextEditingController(), kind: PayLineKind.earning)));
+    setState(() => _rows.add((name: TextEditingController(text: name), amount: MoneyController(), kind: PayLineKind.earning)));
     _changed();
   }
 

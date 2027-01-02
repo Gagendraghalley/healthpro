@@ -929,7 +929,7 @@ class _PayForm extends ConsumerStatefulWidget {
 class _PayFormState extends ConsumerState<_PayForm> {
   final _form = GlobalKey<FormState>();
   final _jrn = TextEditingController();
-  final _amount = TextEditingController();
+  final _amount = MoneyController();
   GymPlan? _plan;
   int _months = 1;
   bool _amountTouched = false;
@@ -962,7 +962,7 @@ class _PayFormState extends ConsumerState<_PayForm> {
             widget.gym.venueId,
             planId: _plan!.id,
             months: _months,
-            amount: int.parse(_amount.text.trim()),
+            amount: _amount.amount!,
             jrn: _jrn.text,
           ),
     );
@@ -989,7 +989,7 @@ class _PayFormState extends ConsumerState<_PayForm> {
         if (mounted && _plan == null) _choose(usual);
       });
     }
-    final amount = int.tryParse(_amount.text.trim());
+    final amount = _amount.amount;
     Widget step(int n, String title, Widget child) => Padding(
           padding: const EdgeInsets.only(bottom: 18),
           child: Row(
@@ -1127,7 +1127,7 @@ class _PayFormState extends ConsumerState<_PayForm> {
                             prefixText: 'Nu. '),
                         onChanged: (_) => setState(() => _amountTouched = true),
                         validator: (v) =>
-                            (int.tryParse((v ?? '').trim()) ?? 0) < 1
+                            (parseMoney(v) ?? 0) < 1
                                 ? 'Enter the amount you paid'
                                 : null,
                       ),

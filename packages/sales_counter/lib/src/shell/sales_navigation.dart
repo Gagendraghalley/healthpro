@@ -118,6 +118,14 @@ ServiceNav? salesNavigation(WidgetRef ref, String location,
     ),
     sections: [for (final s in sections) if (s.items.isNotEmpty) s],
     actionsInBar: false,
+    phonePages: [
+      if (counter) NavDestination(label: 'Counter', icon: Icons.point_of_sale_rounded, route: SalesRoutes.counterFor(id)),
+      if (counter || manage) ...[
+        NavDestination(label: 'Receipts', icon: Icons.receipt_long_outlined, route: SalesRoutes.historyFor(id)),
+        NavDestination(label: 'Cash drawer', icon: Icons.account_balance_wallet_outlined, route: SalesRoutes.shiftsFor(id)),
+      ],
+      if (manage || stock) NavDestination(label: 'Stock', icon: Icons.inventory_2_outlined, route: SalesRoutes.itemsFor(id)),
+    ],
     actions: [
       if (counter)
         ServiceAction(

@@ -139,6 +139,22 @@ void main() {
 
   for (final (name, size) in [('computer', const Size(1440, 1800)), ('phone', const Size(390, 2600))]) {
     for (final dark in [false, true]) {
+  testWidgets('a purchase shows how far it is, and what is next', (tester) async {
+    for (final (order, says) in [
+      (_order(1), '1 of 5 steps done, next: Confirmed'),
+      (_order(1, confirmed: true), '2 of 5 steps done, next: Invoiced'),
+      (_order(1, confirmed: true, received: 8), '3 of 5 steps done, next: Invoiced'),
+      (_order(1, confirmed: true, invoiced: true, received: 3), '3 of 5 steps done, next: Received'),
+      (_order(1, confirmed: true, invoiced: true, received: 8), '4 of 5 steps done, next: Paid'),
+      (_order(1, confirmed: true, invoiced: true, received: 8, paid: true), '5 of 5 steps done'),
+    ]) {
+      await show(tester, const PurchasesScreen(venueId: _venueId), orders: [order]);
+      if (order.status == PurchaseStatus.completed) await tap(tester, find.text('Completed').first);
+      await tap(tester, find.textContaining('PO-0001').first);
+      expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == says), findsOneWidget, reason: says);
+    }
+  });
+
   testWidgets('T records the sales return of the first one waiting', (tester) async {
     final first = _voucher('r1', isReturn: true, quantity: 2);
     for (final size in [const Size(1440, 1800), const Size(1000, 1800)]) {
@@ -295,7 +311,7 @@ void main() {
 
   testWidgets('an order is made: its supplier, items and total', (tester) async {
     final repo = _FakeRepo();
-    await show(tester, Scaffold(body: PurchaseOrderDialog(scope: scope)), repo: repo);
+    await show(tester, Scaffold(body: PurchaseOrderDialog(scope: scope)), size: const Size(1440, 900), repo: repo);
     await tap(tester, find.text('Make order'));
     expect(find.text('Choose the supplier'), findsOneWidget);
     await tap(tester, find.byType(SearchableDropdown<String>));
@@ -304,7 +320,15 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('item-0-quantity')), '2');
     await tester.enterText(find.descendant(of: find.byKey(const ValueKey('item-0-price')), matching: find.byType(TextFormField)), '60000');
     await tester.pumpAndSettle();
-    expect(find.text('Total Nu. 120,000'), findsOneWidget);
+    expect(find.text('Nu. 120,000'), findsOneWidget);
+    for (var i = 0; i < 8; i++) {
+      await tap(tester, find.text('Another item'));
+    }
+    expect(find.text('9 items'), findsOneWidget);
+    expect(find.text('Nu. 120,000').hitTestable(), findsOneWidget, reason: 'the total stays in sight');
+    for (var i = 8; i > 0; i--) {
+      await tap(tester, find.byTooltip('Take item ${i + 1} out'));
+    }
     await tap(tester, find.text('Make order'));
     expect(repo.order?['supplier_id'], 's1');
     expect(repo.order?['lines'], [

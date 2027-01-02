@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../theme/brand.dart';
 import '../utils/bhutan_time.dart';
 import '../utils/formatters.dart';
+import '../utils/money_input.dart';
 import 'payment.dart';
 
 /// One part of a split payment: [amount] by [method].
@@ -86,7 +87,7 @@ class SplitPaymentFields extends StatefulWidget {
 }
 
 class _SplitPaymentFieldsState extends State<SplitPaymentFields> {
-  final _amounts = {for (final m in PaymentMethod.received) m: TextEditingController()};
+  final _amounts = {for (final m in PaymentMethod.received) m: MoneyController()};
   final _references = {for (final m in PaymentMethod.received) m: TextEditingController()};
   DateTime? _dueOn;
 
@@ -98,7 +99,7 @@ class _SplitPaymentFieldsState extends State<SplitPaymentFields> {
     super.dispose();
   }
 
-  int _of(PaymentMethod m) => int.tryParse(_amounts[m]!.text) ?? 0;
+  int _of(PaymentMethod m) => _amounts[m]!.amount ?? 0;
 
   CreditTerms get _terms {
     String? reference(PaymentMethod m) => _references[m]!.text.trim().isEmpty ? null : _references[m]!.text.trim();

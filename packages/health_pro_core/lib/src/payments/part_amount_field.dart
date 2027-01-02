@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/brand.dart';
 import '../utils/formatters.dart';
+import '../utils/money_input.dart';
 import '../widgets/form_fields.dart';
 import 'credit_terms.dart';
 
@@ -23,7 +24,7 @@ class PartAmountField extends StatefulWidget {
 }
 
 class _PartAmountFieldState extends State<PartAmountField> {
-  late final _amount = TextEditingController(text: '${widget.owed}');
+  late final _amount = MoneyController(text: '${widget.owed}');
 
   late DateTime? _dueOn = widget.dueOn;
 
@@ -33,7 +34,7 @@ class _PartAmountFieldState extends State<PartAmountField> {
     super.dispose();
   }
 
-  int get _value => int.tryParse(_amount.text) ?? 0;
+  int get _value => _amount.amount ?? 0;
 
   void _changed() {
     setState(() {});

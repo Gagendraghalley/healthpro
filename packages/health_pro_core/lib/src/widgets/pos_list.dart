@@ -33,6 +33,10 @@ class PosStat extends StatelessWidget {
   final String Function(num value)? format;
   final String note;
   final Widget? trailing;
+
+  /// How it went up to now, oldest first: a small line beside the figure. On a
+  /// wide window only, and from three of them.
+  final List<num>? spark;
   final VoidCallback? onTap;
 
   const PosStat({
@@ -44,6 +48,7 @@ class PosStat extends StatelessWidget {
     this.count,
     this.format,
     this.trailing,
+    this.spark,
     this.onTap,
   });
 
@@ -52,6 +57,7 @@ class PosStat extends StatelessWidget {
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
     final tone = themeTone(context, BrandColors.orange);
+    final line = spark != null && spark!.length >= 3 && spark!.any((v) => v != 0) && MediaQuery.sizeOf(context).width >= 1000 ? spark : null;
     final style = TextStyle(
         fontFamily: displayFont,
         fontSize: 22, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.25, color: ink.heading, fontFeatures: const [FontFeature.tabularFigures()]);
@@ -62,7 +68,8 @@ class PosStat extends StatelessWidget {
       border: Border.all(color: brand.glassBorder),
       boxShadow: brand.isLight ? brand.cardShadow : null,
     );
-    // On a phone the name needs its whole line, so a trend or a ring sits beside the figure.
+    // On a phone the name needs its whole line, so a ring sits beside the figure,
+    // and a trend beside the note: a long amount keeps its size.
     final phone = MediaQuery.sizeOf(context).width < 600;
     Widget aside(double height) =>
         ConstrainedBox(constraints: BoxConstraints(maxWidth: 84, maxHeight: height), child: FittedBox(fit: BoxFit.scaleDown, child: trailing));
@@ -73,6 +80,8 @@ class PosStat extends StatelessWidget {
           ? Text(value, maxLines: 1, style: style)
           : AnimatedCount(value: count!, format: format ?? AnimatedCount.whole, style: style),
     ));
+    final about =
+        HoverReplay(order: 2, child: Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: brand.muted)));
     final body = Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -103,9 +112,14 @@ class PosStat extends StatelessWidget {
           else if (onTap != null) HoverArrow(color: tone),
         ]),
         const SizedBox(height: 8),
-        if (trailing != null && phone) Row(children: [Expanded(child: figure), const SizedBox(width: 6), aside(25)]) else figure,
+        if (trailing != null && phone && trailing is! ConsoleTrend) Row(children: [Expanded(child: figure), const SizedBox(width: 6), aside(25)])
+        else if (line != null) Row(children: [Expanded(child: figure), const SizedBox(width: 10), ConsoleSparkline(values: line, color: BrandColors.orange, height: 25)])
+        else figure,
         const SizedBox(height: 2),
-        HoverReplay(order: 2, child: Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: brand.muted))),
+        if (phone && trailing is ConsoleTrend)
+          Row(children: [Expanded(child: about), const SizedBox(width: 6), aside(18)])
+        else
+          about,
       ]),
     );
     final face = ClipRRect(

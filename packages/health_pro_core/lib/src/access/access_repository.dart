@@ -168,7 +168,7 @@ class AccessRepository {
       PlatformAccess.fromJson(await _client.rpc('my_access') as Map<String, dynamic>);
 
   Future<List<AppPermission>> permissions() async {
-    final rows = await _client.from('permissions').select().order('scope').order('sort_order');
+    final rows = await _client.from('permissions').select().order('scope', ascending: true).order('sort_order', ascending: true);
     return rows.map(AppPermission.fromJson).toList();
   }
 
@@ -177,9 +177,9 @@ class AccessRepository {
         .from('roles')
         .select('id, key, scope, organisation_id, name, description, is_system, is_active, sort_order, '
             'role_permissions(permission_key)')
-        .order('scope')
-        .order('sort_order')
-        .order('name');
+        .order('scope', ascending: true)
+        .order('sort_order', ascending: true)
+        .order('name', ascending: true);
     return rows.map(AppRole.fromJson).toList();
   }
 
@@ -228,12 +228,12 @@ class AccessRepository {
 
   Future<List<Organisation>> organisations() async {
     final rows = await everyRow((from, to) =>
-        _client.from('organisations').select('id, name, description, venue_type, venues(count)').order('name').order('id').range(from, to));
+        _client.from('organisations').select('id, name, description, venue_type, venues(count)').order('name', ascending: true).order('id').range(from, to));
     return rows.map(Organisation.fromJson).toList();
   }
 
   Future<List<Venue>> organisationVenues(String organisationId) async {
-    final rows = await _client.from('venues').select().eq('organisation_id', organisationId).order('name');
+    final rows = await _client.from('venues').select().eq('organisation_id', organisationId).order('name', ascending: true);
     return rows.map(Venue.fromJson).toList();
   }
 
@@ -290,7 +290,7 @@ class AccessRepository {
   }
 
   Future<List<Venue>> allVenues() async {
-    final rows = await everyRow((from, to) => _client.from('venues').select().order('name').order('id').range(from, to));
+    final rows = await everyRow((from, to) => _client.from('venues').select().order('name', ascending: true).order('id').range(from, to));
     return rows.map(Venue.fromJson).toList();
   }
 

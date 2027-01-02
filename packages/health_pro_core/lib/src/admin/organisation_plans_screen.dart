@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,12 +10,15 @@ import '../masters/master_tabs.dart';
 import '../org_plans/organisation_plans.dart';
 import '../router/core_routes.dart';
 import '../theme/brand.dart';
+import '../utils/friendly_error.dart';
+import '../utils/money_input.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_kit.dart';
 import '../widgets/feedback.dart';
 import '../widgets/form_fields.dart';
+import '../widgets/motion.dart';
 import '../widgets/page_actions.dart';
 import '../widgets/shortcuts.dart';
 
@@ -45,15 +50,6 @@ class AdminOrganisationPlansScreen extends ConsumerWidget {
   static Future<void> _editPage(BuildContext context, WidgetRef ref, OrganisationPlansPage page) async {
     final saved = await showAppDialog<bool>(context: context, builder: (_) => OrganisationPlansPageDialog(page: page));
     if (saved == true) _refresh(ref);
-  }
-
-  /// Moves [plan] one place up ([by] -1) or down (1).
-  static Future<void> _move(BuildContext context, WidgetRef ref, List<OrganisationPlan> plans, int at, int by) async {
-    final ids = [for (final p in plans) p.id];
-    final id = ids.removeAt(at);
-    ids.insert(at + by, id);
-    final ok = await runAction(context, () => ref.read(organisationPlanRepositoryProvider).reorder(ids));
-    if (ok) _refresh(ref);
   }
 
   @override
@@ -112,22 +108,225 @@ class AdminOrganisationPlansScreen extends ConsumerWidget {
                         'the section out.',
                   )
                 else
-                  for (final (i, plan) in plans.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _PlanRow(
-                        plan: plan,
-                        place: i,
-                        onTap: () => _edit(context, ref, plan),
-                        onUp: i == 0 ? null : () => _move(context, ref, plans, i, -1),
-                        onDown: i == plans.length - 1 ? null : () => _move(context, ref, plans, i, 1),
-                      ),
-                    ),
+                  _PlanList(plans: plans, onEdit: (plan) => _edit(context, ref, plan)),
               ],
             );
           },
         ),
       ),
+    );
+  }
+}
+
+/// The plans in their order. A move shows at once: the card pressed glides
+/// over the one beside it, which takes its place, and every other card (and
+/// the page) stays still, while the new order is saved behind them. Quick presses each
+/// count, and are saved one after another, the last order last. If it can't
+/// be saved, the cards glide back and a message says why.
+class _PlanList extends ConsumerStatefulWidget {
+  final List<OrganisationPlan> plans;
+  final ValueChanged<OrganisationPlan> onEdit;
+
+  const _PlanList({required this.plans, required this.onEdit});
+
+  @override
+  ConsumerState<_PlanList> createState() => _PlanListState();
+}
+
+class _PlanListState extends ConsumerState<_PlanList> {
+  late List<OrganisationPlan> _plans = widget.plans;
+
+  /// The order the database has.
+  late List<String> _saved;
+  bool _saving = false;
+
+  /// The plan moved last: its card passes over the others.
+  String? _moved;
+  final _glides = <String, GlobalKey<_GlideState>>{};
+
+  List<String> get _ids => [for (final p in _plans) p.id];
+
+  @override
+  void initState() {
+    super.initState();
+    _saved = _ids;
+  }
+
+  @override
+  void didUpdateWidget(_PlanList old) {
+    super.didUpdateWidget(old);
+    if (identical(old.plans, widget.plans)) return;
+    // While a move is being saved, the order on screen is the newer one.
+    _plans = _saving ? _inOrder(widget.plans, _ids) : widget.plans;
+    _saved = [for (final p in widget.plans) p.id];
+    _glides.removeWhere((id, _) => !_saved.contains(id));
+  }
+
+  /// [plans] in the order of [ids]; any not in it go last.
+  static List<OrganisationPlan> _inOrder(List<OrganisationPlan> plans, List<String> ids) => [
+        for (final id in ids) ...plans.where((p) => p.id == id),
+        ...plans.where((p) => !ids.contains(p.id)),
+      ];
+
+  /// How far down each card sits.
+  Map<String, double> _tops() {
+    final tops = <String, double>{};
+    var y = 0.0;
+    for (final id in _ids) {
+      tops[id] = y;
+      y += _glides[id]?.currentContext?.size?.height ?? 0;
+    }
+    return tops;
+  }
+
+  /// Puts the cards in this order, each gliding from where it was.
+  void _place(List<OrganisationPlan> plans) {
+    final before = _tops();
+    setState(() => _plans = plans);
+    if (reduceMotion(context)) return;
+    final after = _tops();
+    for (final id in _ids) {
+      final by = (before[id] ?? 0) - (after[id] ?? 0);
+      if (by != 0) _glides[id]?.currentState?.from(by);
+    }
+  }
+
+  /// Moves the plan at [at] one place up ([by] -1) or down (1).
+  void _move(int at, int by) {
+    final plans = [..._plans];
+    final plan = plans.removeAt(at);
+    plans.insert(at + by, plan);
+    _moved = plan.id;
+    _place(plans);
+    _save();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    // Kept from here, so leaving the page doesn't lose the last move.
+    final repository = ref.read(organisationPlanRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    final danger = context.brand.danger;
+    try {
+      while (!listEquals(_ids, _saved)) {
+        final ids = _ids;
+        await repository.reorder(ids);
+        _saved = ids;
+      }
+    } catch (e) {
+      if (mounted) _place(_inOrder(_plans, _saved));
+      if (messenger.mounted) messenger.showSnackBar(feedbackBar(friendlyError(e), problem: true, color: danger));
+    } finally {
+      _saving = false;
+    }
+    try {
+      container.invalidate(allOrganisationPlansProvider);
+      container.invalidate(shownOrganisationPlansProvider);
+    } on StateError {
+      // The app closed meanwhile: nothing left to refresh.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _CardColumn(
+      onTop: _plans.indexWhere((p) => p.id == _moved),
+      children: [
+        for (final (i, plan) in _plans.indexed)
+          _Glide(
+            key: _glides.putIfAbsent(plan.id, GlobalKey<_GlideState>.new),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _PlanRow(
+                plan: plan,
+                place: i,
+                onTap: () => widget.onEdit(plan),
+                onUp: i == 0 ? null : () => _move(i, -1),
+                onDown: i == _plans.length - 1 ? null : () => _move(i, 1),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A column that draws the child at [onTop] over the others (-1: none).
+class _CardColumn extends Column {
+  final int onTop;
+
+  const _CardColumn({required this.onTop, required super.children}) : super(crossAxisAlignment: CrossAxisAlignment.stretch);
+
+  @override
+  RenderFlex createRenderObject(BuildContext context) => _RenderCardColumn(onTop, textDirection: getEffectiveTextDirection(context));
+
+  @override
+  void updateRenderObject(BuildContext context, covariant _RenderCardColumn renderObject) {
+    super.updateRenderObject(context, renderObject);
+    renderObject.onTop = onTop;
+  }
+}
+
+class _RenderCardColumn extends RenderFlex {
+  int _onTop;
+
+  _RenderCardColumn(this._onTop, {super.textDirection})
+      : super(direction: Axis.vertical, crossAxisAlignment: CrossAxisAlignment.stretch);
+
+  set onTop(int value) {
+    if (value == _onTop) return;
+    _onTop = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final cards = getChildrenAsList();
+    void draw(RenderBox card) => context.paintChild(card, offset + (card.parentData! as FlexParentData).offset);
+    for (final (i, card) in cards.indexed) {
+      if (i != _onTop) draw(card);
+    }
+    if (_onTop >= 0 && _onTop < cards.length) draw(cards[_onTop]);
+  }
+}
+
+/// Glides its child from where it was to its new place. Moved again on the
+/// way, it carries on from where it is.
+class _Glide extends StatefulWidget {
+  final Widget child;
+
+  const _Glide({super.key, required this.child});
+
+  @override
+  State<_Glide> createState() => _GlideState();
+}
+
+class _GlideState extends State<_Glide> with SingleTickerProviderStateMixin {
+  late final _run = AnimationController(vsync: this, duration: Motion.drop, value: 1);
+  double _from = 0;
+
+  double get _offset => _from * (1 - Motion.easeInOut.transform(_run.value));
+
+  /// Starts [by] away from its new place (below it when positive).
+  void from(double by) {
+    _from = _offset + by;
+    _run.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _run.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _run,
+      builder: (context, child) => Transform.translate(offset: Offset(0, _offset), child: child),
+      child: widget.child,
     );
   }
 }
@@ -338,8 +537,8 @@ class _OrganisationPlanDialogState extends ConsumerState<OrganisationPlanDialog>
   late final _name = TextEditingController(text: _plan?.name ?? '');
   late final _tagline = TextEditingController(text: _plan?.tagline ?? '');
   late final _badge = TextEditingController(text: _plan?.badge ?? '');
-  late final _price = TextEditingController(text: (_plan?.price ?? 0) > 0 ? '${_plan!.price!.round()}' : '');
-  late final _was = TextEditingController(text: _plan?.comparePrice == null ? '' : '${_plan!.comparePrice!.round()}');
+  late final _price = MoneyController(text: (_plan?.price ?? 0) > 0 ? '${_plan!.price!.round()}' : '');
+  late final _was = MoneyController(text: _plan?.comparePrice == null ? '' : '${_plan!.comparePrice!.round()}');
   late final _note = TextEditingController(text: _plan?.priceNote ?? '');
   late final _features = TextEditingController(text: (_plan?.features ?? const []).join('\n'));
   late final _excluded = TextEditingController(text: (_plan?.excluded ?? const []).join('\n'));
@@ -460,7 +659,7 @@ class _OrganisationPlanDialogState extends ConsumerState<OrganisationPlanDialog>
                           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                           decoration: const InputDecoration(labelText: 'Price *', prefixText: 'Nu. '),
                           validator: (v) {
-                            final n = int.tryParse(v ?? '');
+                            final n = parseMoney(v);
                             if (n == null || n <= 0) return 'Enter the price';
                             if (n > 10000000) return 'Up to Nu. 10,000,000';
                             return null;
@@ -485,9 +684,9 @@ class _OrganisationPlanDialogState extends ConsumerState<OrganisationPlanDialog>
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(labelText: 'Price it was', prefixText: 'Nu. ', hintText: 'Struck through beside the price'),
                     validator: (v) {
-                      final was = int.tryParse(v ?? '');
+                      final was = parseMoney(v);
                       if (was == null) return null;
-                      final now = int.tryParse(_price.text) ?? 0;
+                      final now = _price.amount ?? 0;
                       return was <= now ? 'More than the price, or empty' : null;
                     },
                   ),
@@ -616,11 +815,11 @@ class _OrganisationPlanDialogState extends ConsumerState<OrganisationPlanDialog>
               icon: _icon,
               badge: _badge.text,
               price: switch (_kind) {
-                _PriceKind.amount => int.parse(_price.text),
+                _PriceKind.amount => _price.amount!,
                 _PriceKind.free => 0,
                 _PriceKind.ask => null,
               },
-              comparePrice: amount ? int.tryParse(_was.text) : null,
+              comparePrice: amount ? _was.amount : null,
               period: amount ? _period : PlanPeriod.month,
               priceNote: _kind == _PriceKind.ask ? '' : _note.text,
               features: _lines(_features.text),

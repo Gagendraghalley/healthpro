@@ -80,20 +80,20 @@ class _SupplierFormDialogState extends OfficeFormState<SupplierFormDialog> {
 class _Item {
   final TextEditingController name;
   final TextEditingController quantity;
-  final TextEditingController price;
+  final MoneyController price;
   final TextEditingController rate;
   AssetCategory category;
-  final TextEditingController sellPrice;
+  final MoneyController sellPrice;
   bool toStock;
   bool toSell;
 
   _Item([PurchaseLine? l])
       : name = TextEditingController(text: l?.name),
         quantity = TextEditingController(text: '${l?.quantity ?? 1}'),
-        price = TextEditingController(text: l == null ? '' : '${l.unitPrice}'),
+        price = MoneyController(text: l == null ? '' : '${l.unitPrice}'),
         rate = TextEditingController(text: l?.depreciationRate == null ? '' : percentNumber(l!.depreciationRate!)),
         category = l?.assetCategory ?? AssetCategory.equipment,
-        sellPrice = TextEditingController(text: l?.sellPrice == null ? '' : '${l!.sellPrice}'),
+        sellPrice = MoneyController(text: l?.sellPrice == null ? '' : '${l!.sellPrice}'),
         toStock = l?.toStock ?? true,
         toSell = l?.toSell ?? false;
 
@@ -103,6 +103,86 @@ class _Item {
     for (final c in [name, quantity, price, rate, sellPrice]) {
       c.dispose();
     }
+  }
+}
+
+/// A part of a longer form: its icon and name over a line, what is in it at
+/// the right ([note]), then its fields.
+class _FormPart extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? note;
+  final bool first;
+  final List<Widget> children;
+
+  const _FormPart({required this.icon, required this.title, this.note, this.first = false, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    return Padding(
+      padding: EdgeInsets.only(top: first ? 0 : 26),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(color: brand.accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(9)),
+            child: Icon(icon, size: 16, color: brand.accent),
+          ),
+          const SizedBox(width: 10),
+          Semantics(
+            header: true,
+            child: Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ConsoleInk.of(context).heading)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Container(height: 1, color: brand.glassBorder)),
+          if (note != null) ...[const SizedBox(width: 12), Text(note!, style: TextStyle(fontSize: 12.5, color: brand.muted))],
+        ]),
+        const SizedBox(height: 14),
+        ...children,
+      ]),
+    );
+  }
+}
+
+/// What the order comes to so far, at the foot of the form beside its
+/// buttons: it stays in sight however many items there are.
+class _LiveTotal extends StatelessWidget {
+  final int total;
+
+  const _LiveTotal(this.total);
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      // A large sum shrinks on a phone, so the buttons keep to one line.
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width < 600 ? 96 : 240),
+        child: MergeSemantics(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text('Total', style: TextStyle(fontSize: 12, color: brand.muted)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: AnimatedCount(
+                value: total,
+                format: (v) => formatNu(v.round()),
+                duration: Motion.card,
+                style: TextStyle(
+                    fontFamily: displayFont,
+                    fontSize: 19,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                    color: ConsoleInk.of(context).heading,
+                    fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }
 
@@ -224,7 +304,6 @@ class _PurchaseOrderDialogState extends OfficeFormState<PurchaseOrderDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final brand = context.brand;
     final suppliers = ref.watch(purchasesProvider(widget.scope.venueId)).valueOrNull?.suppliers ?? const <Supplier>[];
     final branches = widget.scope.branches;
     final stock = (_supplies ? ref.watch(stockProvider(widget.scope.venueId)).valueOrNull : null) ?? const Stock();
@@ -237,128 +316,133 @@ class _PurchaseOrderDialogState extends OfficeFormState<PurchaseOrderDialog> {
       save: _old == null ? 'Make order' : 'Save',
       onSave: _save,
       width: 640,
+      footerStart: _LiveTotal(_items.fold(0, (n, i) => n + i.amount)),
       children: [
-        SearchableDropdown<String>(
-          key: ValueKey('supplier-$_supplier-${suppliers.length}'),
-          options: [for (final s in suppliers) DropdownOption(s.id, s.name)],
-          value: suppliers.any((s) => s.id == _supplier) ? _supplier : null,
-          onChanged: (v) => setState(() => _supplier = v),
-          decoration: const InputDecoration(labelText: 'Supplier *'),
-          hint: suppliers.isEmpty ? 'Add your first supplier below' : 'Choose',
-          searchHint: 'Find a supplier',
-          validator: (v) => v == null ? 'Choose the supplier' : null,
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(onPressed: _newSupplier, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('New supplier')),
-        ),
-        const FieldLabel('What for *'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final c in PurchaseCategory.values)
-            ChoiceChip(label: Text(c.label), selected: _category == c, onSelected: (_) => setState(() => _category = c)),
-        ]),
-        const SizedBox(height: 6),
-        FormHint(_category.hint),
-        if (branches.length > 1) ...[
-          formGap,
-          DropdownButtonFormField<String>(
-            initialValue: _branch,
-            decoration: const InputDecoration(labelText: 'For the branch'),
-            items: [for (final b in branches) DropdownMenuItem(value: b.id, child: Text(b.name))],
-            onChanged: (v) => setState(() => _branch = v ?? _branch),
+        _FormPart(icon: Icons.storefront_outlined, title: 'Supplier', first: true, children: [
+          SearchableDropdown<String>(
+            key: ValueKey('supplier-$_supplier-${suppliers.length}'),
+            options: [for (final s in suppliers) DropdownOption(s.id, s.name)],
+            value: suppliers.any((s) => s.id == _supplier) ? _supplier : null,
+            onChanged: (v) => setState(() => _supplier = v),
+            decoration: const InputDecoration(labelText: 'Supplier *'),
+            hint: suppliers.isEmpty ? 'Add your first supplier below' : 'Choose',
+            searchHint: 'Find a supplier',
+            validator: (v) => v == null ? 'Choose the supplier' : null,
           ),
-        ],
-        const FieldLabel('Items *'),
-        for (final (n, i) in _items.indexed)
-          Padding(
-            key: ObjectKey(i),
-            padding: const EdgeInsets.only(bottom: 12),
-            child: DetailBox([
-              const SizedBox(height: 6),
-              Row(children: [
-                Expanded(
-                  child: TextFormField(
-                    key: ValueKey('item-$n-name'),
-                    controller: i.name,
-                    maxLength: 100,
-                    onChanged: _supplies ? (_) => changed() : null,
-                    decoration: InputDecoration(
-                      labelText: 'Item ${n + 1} *',
-                      counterText: '',
-                      suffixIcon: inStock.isEmpty
-                          ? null
-                          : PopupMenuButton<String>(
-                              tooltip: 'Choose from the stock',
-                              icon: const Icon(Icons.inventory_2_outlined),
-                              onSelected: (name) => setState(() => i.name.text = name),
-                              itemBuilder: (_) => [for (final name in inStock) PopupMenuItem(value: name, child: Text(name))],
-                            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(onPressed: _newSupplier, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('New supplier')),
+          ),
+          const FieldLabel('What for *'),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final c in PurchaseCategory.values)
+              ChoiceChip(label: Text(c.label), selected: _category == c, onSelected: (_) => setState(() => _category = c)),
+          ]),
+          const SizedBox(height: 6),
+          FormHint(_category.hint),
+          if (branches.length > 1) ...[
+            formGap,
+            DropdownButtonFormField<String>(
+              initialValue: _branch,
+              decoration: const InputDecoration(labelText: 'For the branch'),
+              items: [for (final b in branches) DropdownMenuItem(value: b.id, child: Text(b.name))],
+              onChanged: (v) => setState(() => _branch = v ?? _branch),
+            ),
+          ],
+        ]),
+        _FormPart(icon: Icons.inventory_2_outlined, title: 'Items', note: detailCount(_items.length, 'item'), children: [
+          for (final (n, i) in _items.indexed)
+            Padding(
+              key: ObjectKey(i),
+              padding: const EdgeInsets.only(bottom: 12),
+              child: DetailBox([
+                const SizedBox(height: 6),
+                Row(children: [
+                  Expanded(
+                    child: TextFormField(
+                      key: ValueKey('item-$n-name'),
+                      controller: i.name,
+                      maxLength: 100,
+                      onChanged: _supplies ? (_) => changed() : null,
+                      decoration: InputDecoration(
+                        labelText: 'Item ${n + 1} *',
+                        counterText: '',
+                        suffixIcon: inStock.isEmpty
+                            ? null
+                            : PopupMenuButton<String>(
+                                tooltip: 'Choose from the stock',
+                                icon: const Icon(Icons.inventory_2_outlined),
+                                onSelected: (name) => setState(() => i.name.text = name),
+                                itemBuilder: (_) => [for (final name in inStock) PopupMenuItem(value: name, child: Text(name))],
+                              ),
+                      ),
+                      validator: (v) => (v ?? '').trim().length < 2 ? 'Name it' : null,
                     ),
-                    validator: (v) => (v ?? '').trim().length < 2 ? 'Name it' : null,
                   ),
-                ),
-                if (_items.length > 1)
-                  IconButton(
-                    tooltip: 'Take item ${n + 1} out',
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () {
-                      setState(() => _items.remove(i));
-                      WidgetsBinding.instance.addPostFrameCallback((_) => i.dispose());
-                    },
-                  ),
-              ]),
-              const SizedBox(height: 10),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                    flex: 2, child: CountField(key: ValueKey('item-$n-quantity'), controller: i.quantity, label: 'Qty *', min: 1, onChanged: changed)),
-                const SizedBox(width: 10),
-                Expanded(
-                    flex: 3,
-                    child: AmountField(
-                        key: ValueKey('item-$n-price'), controller: i.price, label: 'Price of one', max: 10000000, onChanged: (_) => changed())),
-              ]),
-              if (_assets) ...[
+                  if (_items.length > 1)
+                    IconButton(
+                      tooltip: 'Take item ${n + 1} out',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () {
+                        setState(() => _items.remove(i));
+                        WidgetsBinding.instance.addPostFrameCallback((_) => i.dispose());
+                      },
+                    ),
+                ]),
                 const SizedBox(height: 10),
-                LayoutBuilder(builder: (context, box) {
-                  final kind = DropdownButtonFormField<AssetCategory>(
-                    initialValue: i.category,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Kind of asset'),
-                    items: [for (final c in AssetCategory.values) DropdownMenuItem(value: c, child: Text(c.label, overflow: TextOverflow.ellipsis))],
-                    onChanged: (v) => setState(() => i.category = v ?? i.category),
-                  );
-                  // Side by side, their names don't fit on a phone.
-                  if (box.maxWidth < 400) return Column(children: [kind, const SizedBox(height: 10), RateField(controller: i.rate)]);
-                  return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(child: kind),
-                    const SizedBox(width: 10),
-                    Expanded(child: RateField(controller: i.rate)),
-                  ]);
-                }),
-              ],
-              if (_supplies) ...[
-                const SizedBox(height: 10),
-                Align(alignment: Alignment.centerLeft, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _useOrSell(n, i, stock))),
-              ],
-              const SizedBox(height: 6),
-            ]),
-          ),
-        Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                      flex: 2, child: CountField(key: ValueKey('item-$n-quantity'), controller: i.quantity, label: 'Qty *', min: 1, onChanged: changed)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      flex: 3,
+                      child: AmountField(
+                          key: ValueKey('item-$n-price'), controller: i.price, label: 'Price of one', max: 10000000, onChanged: (_) => changed())),
+                ]),
+                if (_assets) ...[
+                  const SizedBox(height: 10),
+                  LayoutBuilder(builder: (context, box) {
+                    final kind = DropdownButtonFormField<AssetCategory>(
+                      initialValue: i.category,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Kind of asset'),
+                      items: [for (final c in AssetCategory.values) DropdownMenuItem(value: c, child: Text(c.label, overflow: TextOverflow.ellipsis))],
+                      onChanged: (v) => setState(() => i.category = v ?? i.category),
+                    );
+                    // Side by side, their names don't fit on a phone.
+                    if (box.maxWidth < 400) return Column(children: [kind, const SizedBox(height: 10), RateField(controller: i.rate)]);
+                    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: kind),
+                      const SizedBox(width: 10),
+                      Expanded(child: RateField(controller: i.rate)),
+                    ]);
+                  }),
+                ],
+                if (_supplies) ...[
+                  const SizedBox(height: 10),
+                  Align(alignment: Alignment.centerLeft, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _useOrSell(n, i, stock))),
+                ],
+                const SizedBox(height: 6),
+              ]),
+            ),
           if (_items.length < 50)
-            TextButton.icon(
-                onPressed: () => setState(() => _items.add(_Item())), icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Another item')),
-          Text('Total ${formatNu(_items.fold(0, (n, i) => n + i.amount))}', style: TextStyle(fontWeight: FontWeight.w800, color: brand.ink)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                  onPressed: () => setState(() => _items.add(_Item())), icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Another item')),
+            ),
         ]),
-        formGap,
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: day('Ordered on', _ordered, (d) => _ordered = d)),
-          const SizedBox(width: 12),
-          Expanded(
-              child: day('Wanted by', _expected, (d) => _expected = d,
-                  required: false, first: _ordered ?? BhutanTime.today(), last: DateTime(BhutanTime.today().year + 3))),
+        _FormPart(icon: Icons.event_outlined, title: 'Delivery', children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: day('Ordered on', _ordered, (d) => _ordered = d)),
+            const SizedBox(width: 12),
+            Expanded(
+                child: day('Wanted by', _expected, (d) => _expected = d,
+                    required: false, first: _ordered ?? BhutanTime.today(), last: DateTime(BhutanTime.today().year + 3))),
+          ]),
+          formGap,
+          text(_note, 'Note to the supplier', max: 500, maxLines: 3),
         ]),
-        formGap,
-        text(_note, 'Note to the supplier', max: 500, maxLines: 3),
       ],
     );
   }
@@ -382,7 +466,7 @@ class _SalesOrderDialogState extends OfficeFormState<SalesOrderDialog> {
   late DateTime? _expected = _order.expectedOn;
   late final _number = TextEditingController(text: _order.salesOrderNo);
   late final _counts = [for (final l in _order.lines) TextEditingController(text: '${l.count}')];
-  late final _prices = [for (final l in _order.lines) TextEditingController(text: '${l.price}')];
+  late final _prices = [for (final l in _order.lines) MoneyController(text: '${l.price}')];
 
   @override
   void dispose() {
@@ -455,8 +539,8 @@ class PurchaseInvoiceDialog extends ConsumerStatefulWidget {
 
 class _PurchaseInvoiceDialogState extends OfficeFormState<PurchaseInvoiceDialog> {
   final _number = TextEditingController();
-  final _extra = TextEditingController();
-  final _discount = TextEditingController();
+  final _extra = MoneyController();
+  final _discount = MoneyController();
   DateTime? _on = BhutanTime.today();
   PaymentMethod _method = PaymentMethod.credit;
   CreditTerms? _terms;
@@ -637,7 +721,7 @@ class SalesReturnDialog extends ConsumerStatefulWidget {
 
 class _SalesReturnDialogState extends OfficeFormState<SalesReturnDialog> {
   late final int _most = widget.order.payments.fold(0, (n, p) => n + p.amount - p.returned);
-  late final _amount = TextEditingController(text: '${widget.voucher.value < _most ? widget.voucher.value : _most}');
+  late final _amount = MoneyController(text: '${widget.voucher.value < _most ? widget.voucher.value : _most}');
   final _number = TextEditingController();
   final _reference = TextEditingController();
   DateTime? _on = BhutanTime.today();

@@ -655,13 +655,13 @@ class _ItemDialogState extends ConsumerState<_ItemDialog> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.item?.name ?? '');
   late String? _category = (widget.item?.category ?? '').trim().isEmpty ? null : widget.item!.category!.trim();
-  late final _price = TextEditingController(text: widget.item == null ? '' : '${widget.item!.price}');
+  late final _price = MoneyController(text: widget.item == null ? '' : '${widget.item!.price}');
   late bool _active = widget.item?.isActive ?? true;
   late bool _noGst = widget.item?.gstExempt ?? false;
   late final _unit = TextEditingController(text: widget.stock?.unit ?? 'piece');
   late final _low = TextEditingController(text: '${widget.stock?.lowAt ?? ''}');
   final _quantity = TextEditingController();
-  final _cost = TextEditingController();
+  final _cost = MoneyController();
   late bool _track = widget.canStock && (widget.track || (widget.stock?.isActive ?? widget.item == null));
   bool _saving = false;
 
@@ -685,13 +685,13 @@ class _ItemDialogState extends ConsumerState<_ItemDialog> {
             SalesItem.details(
                 name: _name.text,
                 category: _category,
-                price: int.parse(_price.text.trim()),
+                price: _price.amount!,
                 isActive: _active,
                 gstExempt: _noGst,
                 // Off for what was never tracked says nothing.
                 trackStock: !widget.canStock || (!_track && widget.stock == null) ? null : _track,
                 quantity: int.tryParse(_quantity.text.trim()) ?? 0,
-                unitCost: int.tryParse(_cost.text.trim()) ?? 0,
+                unitCost: _cost.amount ?? 0,
                 unit: _unit.text,
                 lowAt: int.tryParse(_low.text.trim())),
             itemId: widget.item?.id,

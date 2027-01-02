@@ -75,7 +75,7 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
 
   OfficeRepository get _repo => ref.read(officeRepositoryProvider);
 
-  Future<bool> _run(Future<void> Function() action, String done) async {
+  Future<bool> _run(Future<void> Function() action, String? done) async {
     if (_busy) return false;
     setState(() => _busy = true);
     final ok = await runAction(context, action, success: done);
@@ -362,7 +362,12 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
               title: 'Finish ${formatMonth(_month)}?',
               message: 'Its statement, matches and bank entries are locked. The last finished month can be reopened.',
               confirmLabel: 'Finish');
-          if (sure && mounted) await _run(() => _repo.finishMonth(account.id, _month), '${formatMonth(_month)} is reconciled');
+          if (!sure || !mounted) return;
+          final month = formatMonth(_month);
+          final ok = await _run(() => _repo.finishMonth(account.id, _month), null);
+          if (ok && context.mounted) {
+            showSuccessMoment(context, title: '$month is reconciled', message: 'Nothing is left to sort out, and the month is locked.');
+          }
         },
         onReopen: r.finished && r.locked == monthEnd(_month)
             ? () async {

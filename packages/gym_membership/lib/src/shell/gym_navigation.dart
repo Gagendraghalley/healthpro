@@ -227,6 +227,23 @@ ServiceNav gymNavigation(WidgetRef ref, String location,
     // Never in the top bar: Members and Check-in show the New menu under it
     // (ServiceActionsButton.onPage); Overview and search keep the shortcuts.
     actionsInBar: false,
+    phonePages: [
+      NavDestination(
+          label: 'Dashboard',
+          icon: Icons.space_dashboard_outlined,
+          route: GymRoutes.dashboardFor(id),
+          exact: true,
+          alsoUnder: [if (a.can(GymPermission.members)) GymRoutes.reportsFor(id)]),
+      if (a.can(GymPermission.members))
+        NavDestination(
+            label: 'Members',
+            icon: Icons.groups_outlined,
+            route: GymRoutes.membersFor(id),
+            alsoUnder: [GymRoutes.requestsFor(id), GymRoutes.enquiriesFor(id)],
+            badge: waiting + followUps),
+      if (a.can(GymPermission.checkIn))
+        NavDestination(label: 'Check-in', icon: Icons.qr_code_scanner_rounded, route: GymRoutes.checkInFor(id)),
+    ],
     actions: [
       if (a.can(GymPermission.checkIn))
         ServiceAction(

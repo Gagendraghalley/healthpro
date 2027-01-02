@@ -174,6 +174,7 @@ class PurchaseDialog extends ConsumerWidget {
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Align(alignment: Alignment.centerLeft, child: StatusChip(label: o.status.label, color: _statusColor(context, o.status))),
         const SizedBox(height: 12),
+        if (open) ...[_Track(order: o), const SizedBox(height: 16)],
         DetailFacts([
           (formatNu(o.total), invoiced ? 'Invoice' : 'Order'),
           (formatNu(o.owed), 'Owed'),
@@ -406,6 +407,88 @@ class _Paper extends StatelessWidget {
           ]),
         ),
       ]),
+    );
+  }
+}
+
+/// How far a purchase is: its steps on a line, those done filled in, the next
+/// one glowing. They fill in turn as it opens, and as each is recorded.
+class _Track extends StatelessWidget {
+  final PurchaseOrder order;
+
+  const _Track({required this.order});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final confirmed = order.confirmedOn != null;
+    final invoiced = order.invoicedOn != null;
+    // In the order of the papers below; goods may come before the invoice.
+    final steps = [
+      ('Ordered', true),
+      ('Confirmed', confirmed),
+      ('Invoiced', invoiced),
+      ('Received', confirmed && order.toCome == 0),
+      ('Paid', invoiced && order.owed == 0),
+    ];
+    final next = steps.indexWhere((s) => !s.$2);
+    final done = steps.where((s) => s.$2).length;
+
+    Widget line(double filled, {required bool shown}) => Expanded(
+          child: Container(
+            height: 3,
+            color: shown ? Color.lerp(brand.glassBorder, brand.success, filled) : null,
+          ),
+        );
+
+    Widget step(int i) {
+      final (label, isDone) = steps[i];
+      final isNext = i == next;
+      return Expanded(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: isDone ? 1 : 0),
+          duration: Motion.of(context, Motion.card + Motion.stagger * (3 * i)),
+          curve: Interval(i * 0.12, 1, curve: Motion.ease),
+          builder: (context, t, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              line(i > 0 && steps[i - 1].$2 ? t : 0, shown: i > 0),
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color.lerp(brand.accent.withValues(alpha: isNext ? 0.12 : 0), brand.success, t),
+                  border: Border.all(color: Color.lerp(isNext ? brand.accent : brand.glassBorder, brand.success, t)!, width: 2),
+                  boxShadow: [if (isNext) BoxShadow(color: brand.accent.withValues(alpha: 0.35), blurRadius: 12, spreadRadius: 1)],
+                ),
+                child: isDone
+                    ? Transform.scale(scale: t, child: const Icon(Icons.check_rounded, size: 16, color: Colors.white))
+                    : isNext
+                        ? Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: brand.accent))
+                        : null,
+              ),
+              line(t, shown: i < steps.length - 1),
+            ]),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label,
+                    maxLines: 1,
+                    style: TextStyle(fontSize: 12, fontWeight: isNext ? FontWeight.w700 : FontWeight.w600, color: isDone || isNext ? brand.ink : brand.muted)),
+              ),
+            ),
+          ]),
+        ),
+      );
+    }
+
+    return Semantics(
+      label: '$done of ${steps.length} steps done${next < 0 ? '' : ', next: ${steps[next].$1}'}',
+      excludeSemantics: true,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (var i = 0; i < steps.length; i++) step(i)]),
     );
   }
 }

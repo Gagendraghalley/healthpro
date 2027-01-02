@@ -11,7 +11,7 @@ import 'pos_kit.dart';
 /// An amount in whole Ngultrum; [large] with the figures big, as a till's
 /// display (counting the cash in a drawer, a price).
 class MoneyField extends StatelessWidget {
-  final TextEditingController controller;
+  final MoneyController controller;
   final String label;
   final String? hint;
   final int min;
@@ -144,7 +144,7 @@ class _OpenShiftDialog extends ConsumerStatefulWidget {
 
 class _OpenShiftDialogState extends ConsumerState<_OpenShiftDialog> {
   final _form = GlobalKey<FormState>();
-  final _cash = TextEditingController(text: '0');
+  final _cash = MoneyController(text: '0');
   final _pin = TextEditingController();
   bool _saving = false;
 
@@ -166,7 +166,7 @@ class _OpenShiftDialogState extends ConsumerState<_OpenShiftDialog> {
     });
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(salesRepositoryProvider).openShift(widget.venueId, int.parse(_cash.text.trim()), _pin.text);
+      await ref.read(salesRepositoryProvider).openShift(widget.venueId, _cash.amount!, _pin.text);
     } catch (e) {
       if (!mounted) return;
       _pin.clear();
@@ -581,7 +581,7 @@ class _CloseShiftDialog extends ConsumerStatefulWidget {
 
 class _CloseShiftDialogState extends ConsumerState<_CloseShiftDialog> {
   final _form = GlobalKey<FormState>();
-  final _counted = TextEditingController();
+  final _counted = MoneyController();
   final _note = TextEditingController();
   final _pin = TextEditingController();
   bool _saving = false;
@@ -607,7 +607,7 @@ class _CloseShiftDialogState extends ConsumerState<_CloseShiftDialog> {
     });
     final int d;
     try {
-      d = await ref.read(salesRepositoryProvider).closeShift(widget.shift.id, int.parse(_counted.text.trim()), _pin.text,
+      d = await ref.read(salesRepositoryProvider).closeShift(widget.shift.id, _counted.amount!, _pin.text,
           note: _note.text.trim().isEmpty ? null : _note.text.trim());
     } catch (e) {
       if (!mounted) return;
@@ -632,7 +632,7 @@ class _CloseShiftDialogState extends ConsumerState<_CloseShiftDialog> {
     final ink = ConsoleInk.of(context);
     final summary = summarizeSales(widget.sales.where((s) => s.shiftId == widget.shift.id));
     final cashSales = summary.byMethod[PaymentMethod.cash] ?? 0;
-    final counted = int.tryParse(_counted.text.trim());
+    final counted = _counted.amount;
     const figures = [FontFeature.tabularFigures()];
     Widget line(String label, String value, {bool quiet = false}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),

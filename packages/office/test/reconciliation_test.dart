@@ -350,6 +350,9 @@ void main() {
       await tester.tap(finish());
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Finish'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('${formatMonth(_day(1))} is reconciled'), findsOneWidget);
       await tester.pumpAndSettle();
       expect(repo.done, ['finish ${isoDay(_day(1))}']);
     });

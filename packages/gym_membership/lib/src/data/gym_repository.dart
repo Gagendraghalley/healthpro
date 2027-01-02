@@ -338,7 +338,7 @@ class GymRepository {
       {bool includeInactive = false}) async {
     var query = _client.from('gym_plans').select().inFilter('venue_id', await organisationBranches(venueId));
     if (!includeInactive) query = query.eq('is_active', true);
-    final rows = await query.order('sort_order').order('price');
+    final rows = await query.order('sort_order', ascending: true).order('price', ascending: true);
     return rows.map(GymPlan.fromJson).toList();
   }
 
@@ -444,7 +444,7 @@ class GymRepository {
         .from('gym_members')
         .select(_gymMemberColumns)
         .inFilter('venue_id', branches)
-        .order('full_name')
+        .order('full_name', ascending: true)
         .order('id')
         .range(from, to));
     return rows.map(GymMember.fromJson).toList();
@@ -465,7 +465,7 @@ class GymRepository {
         .inFilter('venue_id', venueIds)
         .or('full_name.ilike.%$pattern%,phone.ilike.%$pattern%,'
             'code.ilike.%$pattern%,email.ilike.%$pattern%')
-        .order('full_name')
+        .order('full_name', ascending: true)
         .limit(limit);
     return rows.map(GymMember.fromJson).toList();
   }
@@ -1094,7 +1094,7 @@ class GymRepository {
         .select()
         .inFilter('venue_id', branches)
         .gte('end_date', isoDate(BhutanTime.today()))
-        .order('start_date')
+        .order('start_date', ascending: true)
         .order('id')
         .range(from, to));
     return rows.map(GymPause.fromJson).toList();
@@ -1141,7 +1141,7 @@ class GymRepository {
             .from('gym_members')
             .select(_gymMemberColumns)
             .inFilter('venue_id', ids)
-            .order('full_name')
+            .order('full_name', ascending: true)
             .order('id')
             .range(from, to),
         GymMember.fromJson);
@@ -1176,7 +1176,7 @@ class GymRepository {
               .inFilter('module_key', modules)
               .gte('created_at', from.toUtc().toIso8601String())
               .lt('created_at', to.toUtc().toIso8601String())
-              .order('created_at')
+              .order('created_at', ascending: true)
               .order('id')
               .range(start, end),
           ExportedPayment.fromJson);
@@ -1193,7 +1193,7 @@ class GymRepository {
               .eq('venue_id', venueId)
               .gte('checked_in_at', from.toUtc().toIso8601String())
               .lt('checked_in_at', to.toUtc().toIso8601String())
-              .order('checked_in_at')
+              .order('checked_in_at', ascending: true)
               .order('id')
               .range(start, end),
           ExportedVisit.fromJson);

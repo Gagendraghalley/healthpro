@@ -20,7 +20,7 @@ class SalesRepository {
       'closer:profiles!sales_shifts_closed_by_fkey(full_name)';
 
   Future<List<SalesItem>> items(String venueId) async {
-    final rows = await everyRow((from, to) => _client.from('sales_items').select().eq('venue_id', venueId).order('name').order('id').range(from, to));
+    final rows = await everyRow((from, to) => _client.from('sales_items').select().eq('venue_id', venueId).order('name', ascending: true).order('id').range(from, to));
     return rows.map(SalesItem.fromJson).toList();
   }
 
@@ -36,7 +36,7 @@ class SalesRepository {
 
   /// [venueId]'s categories, A to Z (20270101000004_sales_categories.sql).
   Future<List<SalesCategory>> categories(String venueId) async {
-    final rows = await everyRow((from, to) => _client.from('sales_categories').select('id, name').eq('venue_id', venueId).order('name').order('id').range(from, to));
+    final rows = await everyRow((from, to) => _client.from('sales_categories').select('id, name').eq('venue_id', venueId).order('name', ascending: true).order('id').range(from, to));
     return [for (final r in rows) SalesCategory(id: r['id'] as String, name: r['name'] as String)];
   }
 

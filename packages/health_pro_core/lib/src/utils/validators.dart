@@ -1,3 +1,6 @@
+import 'money_input.dart';
+
+
 /// Form field checks. Each returns the message to show, or null when fine.
 abstract final class Validators {
   static String? required(String? value, [String what = 'This']) =>
@@ -32,7 +35,7 @@ abstract final class Validators {
 
   /// A whole number from [min] up to [max].
   static String? wholeNumber(String? value, {int min = 0, int max = 1000000, String what = 'Amount'}) {
-    final n = int.tryParse((value ?? '').trim());
+    final n = parseMoney(value);
     if (n == null) return '$what must be a whole number';
     if (n < min || n > max) return '$what must be from $min to $max';
     return null;

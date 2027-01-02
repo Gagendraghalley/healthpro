@@ -68,7 +68,7 @@ class AppPage extends StatelessWidget {
     final service = scope?.service;
     final canGoBack = ModalRoute.of(context)?.canPop ?? false;
     final lead = leading ??
-        (openMenu != null && !canGoBack
+        (openMenu != null && !scope!.menuInBar && !canGoBack
             ? IconButton(tooltip: 'Menu', icon: const Icon(Icons.menu_rounded), onPressed: openMenu)
             : null);
     // A service's page: its name over the title, and its shortcuts.

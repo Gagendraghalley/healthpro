@@ -12,6 +12,7 @@ import '../payments/payment.dart';
 import '../theme/brand.dart';
 import '../utils/bhutan_time.dart';
 import '../utils/formatters.dart';
+import '../utils/money_input.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/app_page.dart';
 import '../widgets/art3d.dart';
@@ -847,7 +848,7 @@ class RecordSubscriptionPaymentDialog extends ConsumerStatefulWidget {
 
 class _RecordSubscriptionPaymentDialogState extends ConsumerState<RecordSubscriptionPaymentDialog> {
   final _form = GlobalKey<FormState>();
-  final _amount = TextEditingController();
+  final _amount = MoneyController();
   final _reference = TextEditingController();
   final _note = TextEditingController();
   late String? _org = widget.invoice?.organisationId ??
@@ -891,7 +892,7 @@ class _RecordSubscriptionPaymentDialogState extends ConsumerState<RecordSubscrip
     return until;
   }
 
-  int? get _whole => int.tryParse(_amount.text);
+  int? get _whole => _amount.amount;
 
   Future<DateTime?> _pick(DateTime initial, DateTime first, DateTime last) =>
       showDatePicker(context: context, initialDate: initial, firstDate: first, lastDate: last);
@@ -975,7 +976,7 @@ class _RecordSubscriptionPaymentDialogState extends ConsumerState<RecordSubscrip
                         decoration: const InputDecoration(labelText: 'Amount paid *', prefixText: 'Nu. '),
                         onChanged: (_) => setState(() {}),
                         validator: (v) {
-                          final n = int.tryParse(v ?? '');
+                          final n = parseMoney(v);
                           if (n == null || n <= 0) return 'Enter the amount';
                           if (n > 10000000) return 'Up to Nu. 10,000,000';
                           if (widget.invoice != null && n * 100 < widget.invoice!.amount) {

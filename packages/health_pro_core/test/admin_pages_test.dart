@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -129,6 +131,22 @@ Future<void> centre(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Keeps each order it is asked to save; each waits until the test answers it.
+class SlowPlans implements OrganisationPlanRepository {
+  final asked = <List<String>>[];
+  final answers = <Completer<void>>[];
+
+  @override
+  Future<void> reorder(List<String> ids) {
+    asked.add(ids);
+    answers.add(Completer<void>());
+    return answers.last.future;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 const phone = Size(360, 780);
 const laptop = Size(1280, 800);
 
@@ -145,6 +163,126 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyN, character: 'n');
     await tester.pumpAndSettle();
     expect(find.byType(AppDialog), findsOneWidget);
+  });
+
+  group('moving a plan', () {
+    const a = OrganisationPlan(id: 'a', name: 'Starter', tagline: 'One place');
+    const b = OrganisationPlan(id: 'b', name: 'Growth', price: 1500, features: ['Trainers']);
+    const c = OrganisationPlan(id: 'c', name: 'Multi-branch');
+    late SlowPlans repository;
+    late List<OrganisationPlan> stored;
+
+    Future<void> open(WidgetTester tester) async {
+      repository = SlowPlans();
+      stored = [a, b, c];
+      await show(tester, const AdminOrganisationPlansScreen(), const Size(1280, 1400), extra: [
+        organisationPlanRepositoryProvider.overrideWithValue(repository),
+        allOrganisationPlansProvider.overrideWith((ref) async => stored),
+        shownOrganisationPlansProvider.overrideWith((ref) async => stored),
+        organisationPlansPageProvider.overrideWith((ref) async => const OrganisationPlansPage()),
+      ]);
+    }
+
+    double top(WidgetTester tester, String name) => tester.getTopLeft(find.text(name)).dy;
+    List<String> order(WidgetTester tester) =>
+        ['Starter', 'Growth', 'Multi-branch']..sort((x, y) => top(tester, x).compareTo(top(tester, y)));
+
+    testWidgets('glides at once, before it is saved, and quick presses are saved in turn', (tester) async {
+      await open(tester);
+      final start = top(tester, 'Starter');
+      await tester.tap(find.byTooltip('Move down').first);
+      await tester.pump();
+      expect(top(tester, 'Starter'), closeTo(start, 1), reason: 'it leaves from where it was');
+      await tester.pump(const Duration(milliseconds: 190));
+      final midway = top(tester, 'Starter');
+      expect(midway, greaterThan(start + 10));
+      await tester.pumpAndSettle();
+      expect(top(tester, 'Starter'), greaterThan(midway + 10));
+      expect(order(tester), ['Growth', 'Starter', 'Multi-branch']);
+
+      await tester.tap(find.byTooltip('Move down').at(1));
+      await tester.pumpAndSettle();
+      expect(order(tester), ['Growth', 'Multi-branch', 'Starter']);
+      expect(repository.asked, [['b', 'a', 'c']], reason: 'the second waits for the first');
+      repository.answers[0].complete();
+      await tester.pumpAndSettle();
+      expect(repository.asked.last, ['b', 'c', 'a']);
+      stored = [b, c, a];
+      repository.answers[1].complete();
+      await tester.pumpAndSettle();
+      expect(repository.asked, hasLength(2));
+      expect(order(tester), ['Growth', 'Multi-branch', 'Starter']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('second to first: the first comes down to second, the third and the page stay still', (tester) async {
+      await open(tester);
+      // Short enough that the cards run off the foot of the page.
+      tester.view.physicalSize = const Size(1280, 760);
+      await tester.pumpAndSettle();
+      final first = top(tester, 'Starter');
+      final third = top(tester, 'Multi-branch');
+      final section = top(tester, 'THE SECTION');
+      await tester.tap(find.byTooltip('Move up').at(1));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        expect(top(tester, 'Multi-branch'), closeTo(third, 0.01));
+        expect(top(tester, 'THE SECTION'), closeTo(section, 0.01));
+      }
+      expect(top(tester, 'Growth'), closeTo(first, 0.01));
+      expect(order(tester), ['Growth', 'Starter', 'Multi-branch']);
+      expect(repository.asked, [['b', 'a', 'c']]);
+      repository.answers.single.complete();
+      stored = [b, a, c];
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('third to second: the second goes down to third, the first stays still', (tester) async {
+      await open(tester);
+      final first = top(tester, 'Starter');
+      final second = top(tester, 'Growth');
+      await tester.tap(find.byTooltip('Move up').at(2));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        expect(top(tester, 'Starter'), closeTo(first, 0.01));
+      }
+      expect(top(tester, 'Multi-branch'), closeTo(second, 0.01));
+      expect(order(tester), ['Starter', 'Multi-branch', 'Growth']);
+      expect(repository.asked, [['a', 'c', 'b']]);
+      stored = [a, c, b];
+      repository.answers.single.complete();
+      await tester.pumpAndSettle();
+      expect(top(tester, 'Starter'), closeTo(first, 0.01));
+      expect(order(tester), ['Starter', 'Multi-branch', 'Growth']);
+    });
+
+    testWidgets('goes back and says so when it can\'t be saved', (tester) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('Move up').last);
+      await tester.pumpAndSettle();
+      expect(order(tester), ['Starter', 'Multi-branch', 'Growth']);
+      repository.answers.single.completeError(Exception('offline'));
+      await tester.pumpAndSettle();
+      expect(order(tester), ['Starter', 'Growth', 'Multi-branch']);
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
+
+    testWidgets('leaving the page still saves the last move', (tester) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('Move down').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Move down').at(1));
+      await tester.pumpAndSettle();
+      tester.state<NavigatorState>(find.byType(Navigator).first)
+          .pushReplacement(MaterialPageRoute<void>(builder: (_) => const SizedBox()));
+      await tester.pumpAndSettle();
+      repository.answers[0].complete();
+      await tester.pumpAndSettle();
+      expect(repository.asked.last, ['b', 'c', 'a']);
+      repository.answers[1].complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('beside a long list of permissions the role stays in sight, and its switch still works', (tester) async {

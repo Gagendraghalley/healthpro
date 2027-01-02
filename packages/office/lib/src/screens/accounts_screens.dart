@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:health_pro_core/health_pro_core.dart';
@@ -9,6 +11,8 @@ import '../office_permissions.dart';
 import '../shell/office_navigation.dart';
 import '../widgets/office_form.dart';
 import '../widgets/office_widgets.dart';
+
+part 'accounts_chart.dart';
 
 enum _Tab { profit, balance, trial, journal }
 
@@ -79,8 +83,8 @@ class _AccountsPageState extends ConsumerState<_AccountsPage> {
   }
 
   Future<void> _pickDays() async {
-    final picked = await showDateRangePicker(
-        context: context, firstDate: DateTime(2020), lastDate: BhutanTime.today(), initialDateRange: DateTimeRange(start: _range.from, end: _range.to));
+    final picked = await pickDayRange(context,
+        first: DateTime(2020), last: BhutanTime.today(), initial: DateTimeRange(start: _range.from, end: _range.to));
     if (picked == null) return;
     setState(() {
       _days = (from: BhutanTime.dateOnly(picked.start), to: BhutanTime.dateOnly(picked.end));
@@ -125,6 +129,12 @@ class _AccountsPageState extends ConsumerState<_AccountsPage> {
           }
 
           final cost = [if (a.goodsCost != 0) (code: Accounts.costOfGoods, name: 'Cost of goods sold and used', amount: a.goodsCost)];
+          // How the days before went, and the way through these: each card's trend and line.
+          final was = daysBefore(range.from, range.to);
+          final before = ref.watch(accountsProvider((venueId: _scope.venueId, from: was.from, to: was.to))).valueOrNull;
+          final against = 'Against ${formatDate(was.from)} to ${formatDate(was.to)}';
+          final journal = wide ? ref.watch(ledgerProvider((venueId: _scope.venueId, code: null, from: range.from, to: range.to))).valueOrNull : null;
+          final spans = journal == null ? const <ProfitSpan>[] : a.through(journal, range.from, range.to);
           final page = RefreshIndicator(
             onRefresh: () async => refreshBooks(ref),
             child: ListView(padding: pagePadding(context, top: 16, bottom: 40), children: [
@@ -178,21 +188,33 @@ class _AccountsPageState extends ConsumerState<_AccountsPage> {
                 PosStat(
                     icon: Icons.south_west_rounded,
                     value: formatBalance(a.income),
+                    count: a.income,
+                    format: (v) => formatBalance(v.round()),
                     label: 'Income',
                     note: 'GST left out',
+                    trailing: before == null ? null : ConsoleTrend.between(a.income, before.income, tooltip: against),
+                    spark: [for (final s in spans) s.income],
                     onTap: () => lines(Icons.south_west_rounded, brand.success, 'Income', words, a.income, a.profitLines(AccountKind.income))),
                 PosStat(
                     icon: Icons.north_east_rounded,
                     value: formatBalance(a.expenses),
+                    count: a.expenses,
+                    format: (v) => formatBalance(v.round()),
                     label: 'Expenses',
                     note: 'With the cost of goods',
+                    trailing: before == null ? null : ConsoleTrend.between(a.expenses, before.expenses, moreIsWorse: true, tooltip: against),
+                    spark: [for (final s in spans) s.expenses],
                     onTap: () =>
                         lines(Icons.north_east_rounded, brand.danger, 'Expenses', words, a.expenses, [...cost, ...a.profitLines(AccountKind.expense)])),
                 PosStat(
                     icon: a.profit < 0 ? Icons.trending_down_rounded : Icons.trending_up_rounded,
                     value: formatBalance(a.profit),
+                    count: a.profit,
+                    format: (v) => formatBalance(v.round()),
                     label: a.profit < 0 ? 'Loss' : 'Profit',
                     note: 'Income less expenses',
+                    trailing: before == null ? null : ConsoleTrend.between(a.profit, before.profit, tooltip: against),
+                    spark: [for (final s in spans) s.profit],
                     onTap: () => showAppDialog<void>(
                           context: context,
                           builder: (_) => DetailsDialog(icon: Icons.trending_up_rounded, color: brand.success, title: 'Profit', subtitle: words, children: [
@@ -208,6 +230,8 @@ class _AccountsPageState extends ConsumerState<_AccountsPage> {
                 PosStat(
                     icon: Icons.balance_outlined,
                     value: formatBalance(a.totalOwns - a.totalOwes),
+                    count: a.totalOwns - a.totalOwes,
+                    format: (v) => formatBalance(v.round()),
                     label: 'Net worth',
                     note: 'On ${formatDate(range.to)}',
                     onTap: () => showAppDialog<void>(
@@ -235,7 +259,10 @@ class _AccountsPageState extends ConsumerState<_AccountsPage> {
               ),
               const SizedBox(height: 14),
               ...switch (_tab) {
-                _Tab.profit => [_profit(a, cost)],
+                _Tab.profit => [
+                    _ProfitChart(scope: _scope, accounts: a, from: range.from, to: range.to, onOpen: (code) => _ledger(a, code)),
+                    _profit(a, cost),
+                  ],
                 _Tab.balance => _balance(a, range.to),
                 _Tab.trial => [_trial(a)],
                 _Tab.journal => [_Journal(scope: _scope, accounts: a, from: range.from, to: range.to, searchFocus: _searchFocus)],
@@ -752,7 +779,7 @@ class _JournalEntryDialogState extends OfficeFormState<JournalEntryDialog> {
   String? _debit;
   String? _credit;
   DateTime? _on = BhutanTime.today();
-  final _amount = TextEditingController();
+  final _amount = MoneyController();
   final _note = TextEditingController();
 
   @override

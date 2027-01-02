@@ -539,8 +539,8 @@ class _StockItemDialogState extends OfficeFormState<StockItemDialog> {
   late final _unit = TextEditingController(text: _old?.unit ?? 'piece');
   late final _low = TextEditingController(text: _old?.lowAt == null ? '' : '${_old!.lowAt}');
   final _count = TextEditingController();
-  final _cost = TextEditingController();
-  final _price = TextEditingController();
+  final _cost = MoneyController();
+  final _price = MoneyController();
   late _Sells _sells = widget.goods ? _Sells.listed : _Sells.no;
   late String? _salesItem = _old?.salesItemId ?? widget.track?.id;
   late bool _active = _old?.isActive ?? true;
@@ -670,7 +670,7 @@ class _StockRecordDialogState extends OfficeFormState<StockRecordDialog> {
   late final StockItem _item = widget.item;
   late final StockMoveKind _kind = widget.kind;
   final _count = TextEditingController();
-  final _amount = TextEditingController();
+  final _amount = MoneyController();
   final _from = TextEditingController();
   final _note = TextEditingController();
   DateTime? _on = BhutanTime.today();
