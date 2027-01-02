@@ -543,6 +543,12 @@ class PosTable<T> extends StatefulWidget {
   final String Function(List<T> rows)? bandTotal;
   final Widget Function(T row, bool wide, bool full) row;
 
+  /// The row open beside the list ([SidePanelLayout]): lit, with a bar at its start.
+  final bool Function(T row)? selected;
+
+  /// A row's own key, for it to be found again ([SidePanelLayout.keepInPlace]).
+  final Key Function(T row)? rowKey;
+
   const PosTable({
     super.key,
     required this.noun,
@@ -551,6 +557,8 @@ class PosTable<T> extends StatefulWidget {
     this.band,
     this.bandTotal,
     required this.row,
+    this.selected,
+    this.rowKey,
   });
 
   @override
@@ -593,6 +601,21 @@ class _PosTableState<T> extends State<PosTable<T>> {
       });
     return [for (final k in keyed) k.$3];
   }
+
+  /// [on] null where no row is ever lit.
+  Widget _lit(Brand brand, {Key? key, required bool? on, required Widget child}) => on == null
+      ? KeyedSubtree(key: key, child: child)
+      : Semantics(
+          key: key,
+          selected: on,
+          child: Ink(
+            color: on ? brand.accent.withValues(alpha: brand.isLight ? 0.08 : 0.14) : null,
+            child: Stack(children: [
+              child,
+              if (on) Positioned(left: 0, top: 0, bottom: 0, width: 3, child: ColoredBox(color: brand.accent)),
+            ]),
+          ),
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -647,7 +670,12 @@ class _PosTableState<T> extends State<PosTable<T>> {
               if (n > 0) line,
               if (bandOf != null && (n == 0 || bandOf(shown[n - 1]) != bandOf(r))) ...[band(bandOf(r)), line],
               // Counts on across pages, in the order shown.
-              SerialRow(serial: _page * _size + n + 1, inTable: wide, child: widget.row(r, wide, full)),
+              _lit(
+                brand,
+                key: widget.rowKey?.call(r),
+                on: widget.selected?.call(r),
+                child: SerialRow(serial: _page * _size + n + 1, inTable: wide, child: widget.row(r, wide, full)),
+              ),
             ],
             if (rows.length > listPageSizes.first) ...[
               line,

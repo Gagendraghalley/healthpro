@@ -20,10 +20,12 @@ import '../theme/theme_mode.dart';
 import '../utils/launch.dart';
 import '../widgets/art3d.dart';
 import '../widgets/motion.dart';
+import '../widgets/shortcuts.dart';
 import 'app_shell.dart';
 import 'menu_frame.dart';
 import 'phone_menu_bar.dart';
 import 'service_nav.dart';
+import 'side_menu_fold.dart';
 import 'start_page.dart';
 
 /// Widths at which the menu shows beside the page; under it, a drawer.
@@ -154,7 +156,8 @@ class _PlatformShellState extends ConsumerState<PlatformShell> with SingleTicker
 
     final ink = SideInk.of(context);
     final beside = MediaQuery.sizeOf(context).width >= sideMenuFrom;
-    final folded = beside && ref.watch(sideMenuCollapsedProvider);
+    final folded = beside && ref.watch(sideMenuFoldProvider);
+    void fold() => ref.read(sideMenuFoldProvider.notifier).toggle();
     Widget menu({required bool inDrawer}) => PlatformSidebar(
           location: location,
           spaces: spaces,
@@ -162,7 +165,7 @@ class _PlatformShellState extends ConsumerState<PlatformShell> with SingleTicker
           inDrawer: inDrawer,
           knob: _knob,
           entrance: inDrawer ? null : _entrance,
-          onFold: inDrawer ? null : () => ref.read(sideMenuCollapsedProvider.notifier).toggle(),
+          onFold: inDrawer ? null : fold,
         );
 
     // A phone: the most used pages at the bottom, on the menu's own pages; one
@@ -232,45 +235,49 @@ class _PlatformShellState extends ConsumerState<PlatformShell> with SingleTicker
     return Scaffold(
       key: _scaffold,
       backgroundColor: ink.ground.last,
-      body: CustomPaint(
-        painter: MenuGroundPainter(
-          ink: ink,
-          knob: _knob,
-          entrance: _entrance,
-          sheet: EdgeInsets.fromLTRB(MenuFrame.column, pad.top + m, pad.right + m, pad.bottom + m),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AnimatedContainer(
-              duration: Motion.of(context, const Duration(milliseconds: 280)),
-              curve: Motion.easeInOut,
-              width: folded ? sideMenuFoldedWidth : sideMenuWidth,
-              child: menu(inDrawer: false),
-            ),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(0, pad.top + m, pad.right + m, pad.bottom + m),
-                child: FadeTransition(
-                  opacity: pageIn,
-                  child: SlideTransition(
-                    position: Tween(begin: const Offset(0.012, 0), end: Offset.zero).animate(pageIn),
-                    // Light or dark at the sheet's right edge, staying put as pages change.
-                    child: WithThemeSwitch(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.horizontal(
-                          left: Radius.circular(folded ? 18 : 0),
-                          right: const Radius.circular(MenuFrame.sheetRadius),
+      body: PageShortcuts(
+        group: 'Menu',
+        shortcuts: [PageShortcut(sideMenuKey, folded ? 'Expand menu' : 'Collapse menu', fold)],
+        child: CustomPaint(
+          painter: MenuGroundPainter(
+            ink: ink,
+            knob: _knob,
+            entrance: _entrance,
+            sheet: EdgeInsets.fromLTRB(MenuFrame.column, pad.top + m, pad.right + m, pad.bottom + m),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AnimatedContainer(
+                duration: Motion.of(context, const Duration(milliseconds: 280)),
+                curve: Motion.easeInOut,
+                width: folded ? sideMenuFoldedWidth : sideMenuWidth,
+                child: menu(inDrawer: false),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(0, pad.top + m, pad.right + m, pad.bottom + m),
+                  child: FadeTransition(
+                    opacity: pageIn,
+                    child: SlideTransition(
+                      position: Tween(begin: const Offset(0.012, 0), end: Offset.zero).animate(pageIn),
+                      // Light or dark at the sheet's right edge, staying put as pages change.
+                      child: WithThemeSwitch(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.horizontal(
+                            left: Radius.circular(folded ? 18 : 0),
+                            right: const Radius.circular(MenuFrame.sheetRadius),
+                          ),
+                          child: MediaQuery.removePadding(
+                              context: context, removeTop: true, removeRight: true, removeBottom: true, child: page),
                         ),
-                        child: MediaQuery.removePadding(
-                            context: context, removeTop: true, removeRight: true, removeBottom: true, child: page),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -791,7 +798,7 @@ class _Folded extends InheritedWidget {
 }
 
 /// The round button under the rail that folds the menu to it, or opens
-/// it out: raised like the rail.
+/// it out: raised like the rail, its key beside it.
 class _FoldButton extends StatefulWidget {
   final bool folded;
   final VoidCallback onPressed;
@@ -808,7 +815,7 @@ class _FoldButtonState extends State<_FoldButton> {
   @override
   Widget build(BuildContext context) {
     final ink = SideInk.of(context);
-    return Tooltip(
+    final button = Tooltip(
       message: widget.folded ? 'Expand menu' : 'Collapse menu',
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
@@ -839,6 +846,7 @@ class _FoldButtonState extends State<_FoldButton> {
         ),
       ),
     );
+    return Row(mainAxisSize: MainAxisSize.min, children: [button, const SizedBox(width: 6), Keycaps(sideMenuKey.label)]);
   }
 }
 

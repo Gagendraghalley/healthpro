@@ -902,7 +902,9 @@ Short and plain. Each "Check" line is what a tester should confirm. Gym roles sh
 - **Members**: figure cards (Active, Ending in the next 7 days, Ended, Joined this month) that open the Dashboard's details, counted the same way;
   search, status filters with counts, sort, table or cards, Export to Excel; "Ending in 7 days" and
   "Ended" lists with WhatsApp reminders ("Reminded yesterday" for a week). Each row with a paid package has its
-  invoice (the receipt opens, Send invoice on WhatsApp).
+  invoice (the receipt opens, Send invoice on WhatsApp). On a page 960 px wide or more a member opens in a panel beside the list (2 Jan 2027): standing and
+  what they owe, days left, paid until, visits, package, medical issues, Call `C`, WhatsApp `W`, Pause `P`, Receivable report `B`, Edit details `E`, Renew `R`,
+  packages (each opens its receipt) and details; Full page `O` opens the member's page, which has the rest (card, trainer, progress, plans, history, Delete).
 - **A member's page** (its top `MemberHero`, 22 Dec 2026): their photo in a ring of their standing's colour, name, member
   code and standing chips, Call / WhatsApp / Edit details / Delete member, a ring of the days their package has left
   (its share of the paid stretch; or paused, starts soon, ended, no package), and visits in the last 30 days, the last
@@ -1283,11 +1285,11 @@ the desk's phone, and are noted (`gym_note_message`, `gym_member_messages`).
   - Figures (with the right to stock, `sales.stock` or `office.assets`): Stock value, Low stock, Sales and Gross profit of tracked items; each opens its items.
   - Tabs: All, Low stock, Not tracked (services, and goods not counted), Not on sale; beside them the search and a category filter. One plain table, A to Z: category, status, on hand (its
     reorder level under it), selling price (with GST under it), stock value, and **Stock in** (more came in) on what is tracked; **Start tracking** shows on the Not tracked tab.
-    Unit cost and gross profit are in the item's window, the figures and Excel. A column name sorts; ten at a time. `sales.manage` alone sees no costs.
+    Unit cost and gross profit are in the item's details, the figures and Excel. A column name sorts; ten at a time. `sales.manage` alone sees no costs.
   - **Add item is the one place to add what is sold** (the counter's Add an item opens it too). **Track stock** (on for a new item, off for a service) keeps its stock:
     quantity now and unit cost the first time, unit and reorder level (`sales_save_item`: `track_stock`, `opening_quantity`, `opening_cost`, `unit`, `low_at`; migrations
     20270101000001 to 3). Turned off, it isn't counted and its movements are kept. Refused when the name is in Supplies stock.
-  - A tracked item opens its window: on hand, costs, price, movements, and what to record (8.15 Stock); Change item is the same form; Move to supplies (`office.assets`).
+  - A tracked item opens in a panel beside the list (960 px wide or more, else a window; 2 Jan 2027): on hand, costs, price, movements, and what to record (8.15 Stock); Change item is the same form; Move to supplies (`office.assets`).
   - With `sales.stock` only: no prices or categories to change; an untracked item opens a form to start tracking it.
   - Import: one template (price, on sale, Track stock, quantity, cost, unit, reorder level). An item that is there and isn't tracked starts being when its row has a Quantity.
   - Removing an item keeps its sales (lines copy the name and price); what is left of it goes to Supplies stock. The counter shows how many are left
@@ -1520,6 +1522,8 @@ Check: a disposed asset can't change; maintenance only for one in use or under m
    sales return** (credit note): what they credit comes off what is owed; what was already paid is a refund (cash, bank,
    other; by bank into the bank book as money in), kept on the expense (`gym_expenses.returned`) so it costs less.
 An open purchase shows its steps on a line (Ordered, Confirmed, Invoiced, Received, Paid): those done are filled in, the next one glows.
+A purchase opens in a panel beside the list where the page is 960 px wide or more, else in a window (2 Jan 2027). Another row takes its place;
+Close or Esc closes it. Its forms are still windows.
 A wrong invoice or received voucher can be removed until it is paid (credit), or something went back or happened to its
 assets. Depreciation: only what the invoice's assets with a rate cost is spread (`gym_depreciation` → `purchases`).
 The page looks like Stock: figures (To come, Owed, Returns, Bought this year) that open their details, Open, Completed, Cancelled and All
@@ -1908,6 +1912,14 @@ No supplier system is connected (the test one was removed, 8.13).
 - **Trends on figure cards** (2 Jan 2027): `PosStat(trailing: ConsoleTrend.between(now, before), spark: [...])`: a % against the days before, and
   a small line (windows 1000 px wide and up). On Accounts (the same days of the month or year before), Sales reports and Expenses & profit; more
   expenses is red (`moreIsWorse`). Nothing before, no trend.
+- **Side panel** (2 Jan 2027, `SidePanelLayout`, `widgets/side_panel.dart`; Purchases, Supplies stock, Items & stock, Members): a row's details beside its list, in place of a
+  window over it, from 960 px. The panel is an ordinary `AppDialog`, which fills it by itself; its Close is `SidePanel.close`. The list lays
+  itself out for the width left, the open row is lit (`PosTable.selected`) and stays where it was on the screen (`keepInPlace`). While it is
+  open its keys go before the page's, and only they are shown. A row tapped in a figure's window closes that window first.
+  Its deep green header (navy in the dark), outline and shadow get it noticed (`SidePanel.header`, `outline`); its cards are raised on a near-white ground.
+  The side menu is folded to its rail while a panel is open and opens again when it closes (`sideMenuFoldProvider`); `[`, shown by its fold button,
+  folds it or opens it out on any page. Its one Close is at the top with its key, its figures are one card (`DetailFacts`), what can be done is an even grid (`DetailActions`, in windows too), and
+  it stands clear of the light and dark button.
 - **Choosing days** (2 Jan 2027): from one day to another is asked in a small calendar window (`pickDayRange`, `widgets/day_range_picker.dart`),
   never Flutter's `showDateRangePicker`, which fills the screen. Used by Accounts, a bank account's book, Receivables and Payments & income.
 - **Status colours** (22 Dec 2026): in the light the dark palette's green, amber and red show as the theme's own
@@ -1953,10 +1965,10 @@ No supplier system is connected (the test one was removed, 8.13).
   the heart, a lap every 3s at a steady pace, never stopping: a white head, a tail fading over a third of the way
   round, a close and a wide glow; it fades out where the tube goes behind the cross and is hidden there for about a
   quarter of each lap. Mint and green on the light logo, orange on the dark one. On the splash (web and Flutter)
-  and the Welcome page's top bar; the footer's logo stays still; gone (not frozen) with less motion. The web's is
+  the Welcome page's top bar and the side menu's heart (2 Jan 2027, `markOnly`); the footer's logo stays still; gone (not frozen) with less motion. The web's is
   pure CSS (`.logo-beam`: a conic gradient turning behind a mask of the heart's tube). The heart's curve, the turn's
   centre (203, 151) and the end fades are in both `LogoBeam` and `web/index.html`; keep them in step. Widget tests
-  that `pumpAndSettle` a page showing it set `debugLogoBeamStill`. Every splash runs on one clock
+  that `pumpAndSettle` a page showing it need `debugLogoBeamStill` (each package's `test/flutter_test_config.dart` sets it). Every splash runs on one clock
   (`HealthProSplash.phaseOf`; the web page tells it how long its own has run, `healthProSplashTime`), so the web's
   handing over to Flutter's carries on rather than starting again, and the Welcome page's splash is never swept in
   by `PageReveal` (only the page is): on a reload it looked like loading twice. Images are WebP made from

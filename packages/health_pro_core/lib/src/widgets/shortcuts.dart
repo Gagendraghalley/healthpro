@@ -7,6 +7,7 @@ import '../theme/brand.dart';
 import 'app_dialog.dart';
 import 'feedback.dart';
 import 'pos_list.dart';
+import 'side_panel.dart';
 
 /// Whether the keyboard is Apple's: ⌘ and ⌥ for Ctrl and Alt.
 bool get _apple => defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.iOS;
@@ -39,6 +40,13 @@ class ShortcutKeys {
   /// A key of its own: F2, Esc.
   factory ShortcutKeys.key(LogicalKeyboardKey key, String label) =>
       ShortcutKeys._(label, (e) => !_modified && !HardwareKeyboard.instance.isShiftPressed && e.logicalKey == key);
+
+  /// Esc: close.
+  factory ShortcutKeys.escape({bool whileTyping = true}) => ShortcutKeys._(
+        'Esc',
+        (e) => !_modified && !HardwareKeyboard.instance.isShiftPressed && e.logicalKey == LogicalKeyboardKey.escape,
+        whileTyping: whileTyping,
+      );
 
   /// Ctrl (or ⌘) with Enter: save, complete.
   factory ShortcutKeys.submit() => ShortcutKeys._(
@@ -139,11 +147,15 @@ class PageShortcuts extends StatefulWidget {
 
 class _PageShortcutsState extends State<PageShortcuts> {
   static final _help = ShortcutKeys.character('?');
-  static final _leave = ShortcutKeys.key(LogicalKeyboardKey.escape, 'Esc');
+  static final _leave = ShortcutKeys.escape();
 
   /// The ones round this one and inside it: a page's list has them all.
   _PageShortcutsState? _parent;
   final _inside = <_PageShortcutsState>[];
+
+  /// In a [SidePanel]: a key both it and the page have is the panel's.
+  late final bool _inPanel;
+  static final _panels = <_PageShortcutsState>{};
 
   Iterable<_PageShortcutsState> get _all => [this, for (final s in _inside) ...s._all];
 
@@ -155,12 +167,15 @@ class _PageShortcutsState extends State<PageShortcuts> {
     super.initState();
     _parent = context.findAncestorStateOfType<_PageShortcutsState>();
     _parent?._inside.add(this);
+    _inPanel = context.getInheritedWidgetOfExactType<SidePanel>() != null;
+    if (_inPanel) _panels.add(this);
     HardwareKeyboard.instance.addHandler(_onKey);
   }
 
   @override
   void dispose() {
     _parent?._inside.remove(this);
+    _panels.remove(this);
     HardwareKeyboard.instance.removeHandler(_onKey);
     super.dispose();
   }
@@ -201,6 +216,7 @@ class _PageShortcutsState extends State<PageShortcuts> {
       action = widget.shortcuts.where((s) => s.onPressed != null && pressed(s.keys)).firstOrNull?.onPressed;
     }
     if (action == null || !_onTop) return false;
+    if (!_inPanel && _panels.any((p) => p._onTop && p.widget.shortcuts.any((s) => s.onPressed != null && pressed(s.keys)))) return false;
     _answered = event;
     action();
     return true;

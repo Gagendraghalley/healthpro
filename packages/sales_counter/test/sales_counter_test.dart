@@ -71,14 +71,16 @@ class _FakeBook extends GoodsStockBook {
   void refresh(WidgetRef ref) {}
 
   @override
-  Future<void> open(BuildContext context,
-      {required String venueId, required String stockId, List<(String, String)> Function(WidgetRef ref)? facts, Future<bool> Function()? onChange}) async {
-    opened.add(stockId);
+  Widget details({Key? key, required String venueId, required String stockId, List<(String, String)> Function(WidgetRef ref)? facts, Future<bool> Function()? onChange}) {
+    if (!opened.contains(stockId)) opened.add(stockId);
     this.onChange = onChange;
-    await showDialog<void>(context: context, builder: (_) => Consumer(builder: (_, ref, __) {
-      this.facts = facts!(ref);
-      return const SizedBox();
-    }));
+    return Consumer(
+      key: key,
+      builder: (_, ref, __) {
+        this.facts = facts!(ref);
+        return AppDialog(title: Text('Stock of $stockId'));
+      },
+    );
   }
 
   @override
@@ -1659,6 +1661,34 @@ void main() {
         expect(html, contains(text));
       }
       expect(gstReturnSheet(gstSample, period).rows.last, ['GST to pay for the period', 30]);
+    });
+
+    testWidgets('a tracked item opens beside the list on a wide window, from a figure too; else in a window', (tester) async {
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      await show(tester, const ItemsScreen(venueId: _venueId), const Size(1280, 900), repo: _FakeRepo(), book: _FakeBook());
+      await tap(find.text('Bottled water'));
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.text('Stock of s1'), findsOneWidget);
+      await tap(find.text('Swim cap'));
+      expect((find.text('Stock of s1').evaluate().length, find.text('Stock of s3').evaluate().length), (0, 1), reason: 'another takes its place');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Stock of s3'), findsNothing);
+      await tap(find.descendant(of: find.byType(PosStat), matching: find.text('Stock value')));
+      await tap(find.descendant(of: find.byType(DetailsDialog), matching: find.text('Bottled water')));
+      expect(find.byType(DetailsDialog), findsNothing, reason: 'it would hide the panel');
+      expect(find.text('Stock of s1'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await show(tester, const ItemsScreen(venueId: _venueId), const Size(900, 900), repo: _FakeRepo(), book: _FakeBook());
+      await tap(find.text('Bottled water'));
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a category opens its own items; stock alone has no categories', (tester) async {

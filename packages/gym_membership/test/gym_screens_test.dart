@@ -9,6 +9,8 @@ import 'package:gym_membership/src/screens/check_in_screen.dart';
 import 'package:gym_membership/src/screens/members_screens.dart';
 import 'package:gym_membership/src/screens/reports_screen.dart';
 import 'package:gym_membership/src/screens/staff_screens.dart';
+import 'package:gym_membership/src/data/follow_ups.dart';
+import 'package:gym_membership/src/data/receivables.dart';
 import 'package:health_pro_core/health_pro_core.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
@@ -367,6 +369,61 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('a member opens beside the list on a wide window, and another takes their place', (tester) async {
+    GymMember member(String id, String who) => GymMember.fromJson({
+          'id': id, 'venue_id': 'g1', 'code': 'ABC23$id', 'qr_token': 't$id', 'full_name': who, 'phone': '+97517500001',
+          'joined_on': isoDate(day(-90)), 'created_at': '2026-01-01T00:00:00Z',
+        });
+    for (final (size, dark) in [(const Size(1280, 900), false), (const Size(980, 800), true)]) {
+      await show(tester, const MembersScreen(venueId: 'g1'), size: size, dark: dark, with_: [
+        ...overrides(),
+        gymMembersProvider.overrideWith((ref, id) async => [
+              for (var i = 0; i < 6; i++) member('x$i', 'Chimi $i'),
+              member('a', 'Dorji Wangdi'), member('b', 'Pema Lhamo'), member('c', 'Sonam Tobgay'),
+            ]),
+        gymSubscriptionsProvider.overrideWith((ref, id) async => [sub('a', 'Gym', -20, 10), sub('b', 'Gym + Aerobics', -28, 3)]),
+        gymOpenPausesProvider.overrideWith((ref, id) async => const <GymPause>[]),
+        gymMemberPausesProvider.overrideWith((ref, id) async => const <GymPause>[]),
+        gymMemberCheckInsProvider.overrideWith((ref, id) async => const <GymCheckIn>[]),
+        gymReceivablesProvider.overrideWith((ref, id) async => const []),
+        gymMemberMessagesProvider.overrideWith((ref, id) async => const <MemberMessage>[]),
+        gymMemberClaimsProvider.overrideWith((ref, id) async => const []),
+      ]);
+      await tester.pumpAndSettle();
+      Finder row(String who) => find.descendant(of: find.byType(DataGrid<({GymMember member, GymPause? pause, List<GymSubscription> subs})>), matching: find.text(who));
+      Finder inPanel(Finder f) => find.descendant(of: find.byType(AppDialog), matching: f);
+      await tester.ensureVisible(row('Pema Lhamo'));
+      await tester.pumpAndSettle();
+      final at = tester.getTopLeft(row('Pema Lhamo')).dy;
+      await tester.tap(row('Pema Lhamo'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      expect(inPanel(find.text('Pema Lhamo')), findsOneWidget);
+      expect(inPanel(find.text('Gym + Aerobics')), findsWidgets);
+      expect(inPanel(find.text('Full page')), findsOneWidget);
+      expect(inPanel(find.text('Renew')), findsOneWidget);
+      expect(tester.getTopLeft(row('Pema Lhamo')).dy, closeTo(at, 40), reason: 'the row stays by the mouse');
+      expect(tester.takeException(), isNull, reason: '$size');
+      await tester.ensureVisible(row('Sonam Tobgay'));
+      await tester.pumpAndSettle();
+      await tester.tap(row('Sonam Tobgay'));
+      await tester.pumpAndSettle();
+      expect(inPanel(find.text('Sell a package')), findsOneWidget, reason: 'with no package yet');
+      // The list changes under it: the same member stays open.
+      Scrollable.of(tester.element(row('Sonam Tobgay')), axis: Axis.vertical).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'dorji');
+      await tester.pumpAndSettle();
+      expect(inPanel(find.text('Sonam Tobgay')), findsOneWidget);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppDialog), findsNothing);
+      expect(tester.takeException(), isNull, reason: '$size');
+    }
+  });
 
   testWidgets('Income: twelve months as bars; tapping a month opens it', (tester) async {
     await show(tester, const IncomeScreen(venueId: 'g1'), size: const Size(1440, 1400));

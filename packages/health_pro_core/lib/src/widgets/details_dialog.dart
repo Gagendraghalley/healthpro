@@ -6,6 +6,8 @@ import 'dashboard_kit.dart';
 import 'motion.dart';
 import 'paging.dart';
 import 'serial_row.dart';
+import 'shortcuts.dart';
+import 'side_panel.dart';
 
 /// What's behind a summary card, in a dialog: the card shows the figure, a
 /// tap opens all of it. These are its parts: the frame ([DetailsDialog]), a
@@ -60,6 +62,8 @@ class DetailsDialog extends StatelessWidget {
 }
 
 /// A few figures side by side, each on a soft tile: (the figure, what it is).
+/// In a [SidePanelLayout] they are one card, three to a line, with hairlines
+/// between; those after the first line are smaller.
 class DetailFacts extends StatelessWidget {
   final List<(String, String)> facts;
 
@@ -69,39 +73,122 @@ class DetailFacts extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = context.brand;
     final ink = ConsoleInk.of(context);
+    Widget figure((String, String) fact, {double size = 18}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(fact.$1,
+                  style: TextStyle(
+                      fontFamily: displayFont,
+                      fontSize: size,
+                      fontWeight: FontWeight.w700,
+                      color: ink.heading,
+                      fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+            const SizedBox(height: 2),
+            Text(fact.$2, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.25, color: brand.muted)),
+          ],
+        );
+    final inPanel = SidePanel.maybeOf(context) != null;
+    final tile = BoxDecoration(
+        color: inPanel ? ink.card : ink.tint,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: brand.glassBorder),
+        boxShadow: inPanel ? SidePanel.cardShadow(context) : null);
+    if (inPanel) {
+      const perLine = 3;
+      final line = BorderSide(color: brand.glassBorder);
+      return DecoratedBox(
+        decoration: tile,
+        child: Column(children: [
+          for (var from = 0; from < facts.length; from += perLine)
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final (i, fact) in facts.skip(from).take(perLine).indexed)
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(16, 13, 12, 13),
+                      decoration: BoxDecoration(border: Border(left: i > 0 ? line : BorderSide.none, top: from > 0 ? line : BorderSide.none)),
+                      child: figure(fact, size: from == 0 ? 20 : 15),
+                    ),
+                  ),
+              ]),
+            ),
+        ]),
+      );
+    }
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < facts.length; i++) ...[
             if (i > 0) const SizedBox(width: 10),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                decoration: BoxDecoration(color: ink.tint, borderRadius: BorderRadius.circular(14), border: Border.all(color: brand.glassBorder)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(facts[i].$1,
-                          style: TextStyle(
-                              fontFamily: displayFont,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: ink.heading,
-                              fontFeatures: const [FontFeature.tabularFigures()])),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(facts[i].$2, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.25, color: brand.muted)),
-                  ],
-                ),
-              ),
-            ),
+            Expanded(child: Container(padding: const EdgeInsets.fromLTRB(12, 10, 12, 10), decoration: tile, child: figure(facts[i]))),
           ],
         ],
       ),
+    );
+  }
+}
+
+/// What can be done with a thing, two to a line, all of one size ([DetailAction]);
+/// an odd last one is as wide as both.
+class DetailActions extends StatelessWidget {
+  final List<Widget> actions;
+
+  const DetailActions(this.actions, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var i = 0; i < actions.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 8),
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: actions[i]),
+              if (i + 1 < actions.length) ...[const SizedBox(width: 8), Expanded(child: actions[i + 1])],
+            ]),
+          ),
+        ],
+      ]);
+}
+
+/// One of [DetailActions]: its icon, what it does, and its [keys] at the right.
+class DetailAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String keys;
+  final VoidCallback? onPressed;
+
+  const DetailAction({super.key, required this.icon, required this.label, required this.keys, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = context.brand;
+    final ink = ConsoleInk.of(context);
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        backgroundColor: ink.card,
+        foregroundColor: ink.heading,
+        side: BorderSide(color: brand.glassBorder),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: Row(children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(color: brand.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(9)),
+          child: Icon(icon, size: 17, color: brand.readable(brand.accent)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+            child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.15, fontWeight: FontWeight.w600))),
+        ShortcutHint(keys),
+      ]),
     );
   }
 }
@@ -433,7 +520,11 @@ class _DetailRowsState extends State<DetailRows> {
     final rows = all.skip(_page * _size).take(_size).toList();
     final numbered = !all.any((r) => r is DetailLine || r is DetailShare);
     return Container(
-      decoration: BoxDecoration(borderRadius: radius, border: Border.all(color: context.brand.glassBorder)),
+      decoration: BoxDecoration(
+          color: SidePanel.maybeOf(context) == null ? null : ConsoleInk.of(context).card,
+          borderRadius: radius,
+          border: Border.all(color: context.brand.glassBorder),
+          boxShadow: SidePanel.maybeOf(context) == null ? null : SidePanel.cardShadow(context)),
       child: ClipRRect(
         borderRadius: radius,
         child: Material(

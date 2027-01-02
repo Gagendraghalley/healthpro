@@ -235,6 +235,50 @@ void main() {
     expect(tester.getSize(find.byType(PlatformSidebar)).width, sideMenuWidth);
   });
 
+  testWidgets("the menu's heart has the logo's moving light; none with less motion", (tester) async {
+    final light = find.descendant(of: find.descendant(of: find.byType(PlatformSidebar), matching: find.byType(LogoBeam)), matching: find.byType(CustomPaint));
+    await showShell(tester, const [shop], at: '/shop');
+    expect(light, findsNothing);
+    debugLogoBeamStill = false;
+    addTearDown(() => debugLogoBeamStill = true);
+    tester.element(find.byType(LogoBeam)).markNeedsBuild();
+    await tester.pump();
+    expect(light, findsOneWidget);
+    expect(tester.getSize(find.byType(LogoBeam)), const Size(40, 40));
+  });
+
+  testWidgets('[ folds the menu; a panel beside a list folds it too, until it closes', (tester) async {
+    await showShell(tester, const [shop], at: '/shop');
+    double width() => tester.getSize(find.byType(PlatformSidebar)).width;
+    Future<void> bracket() async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.bracketLeft, character: '[');
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.descendant(of: find.byType(PlatformSidebar), matching: find.text('[')), findsOneWidget);
+    await bracket();
+    expect(width(), sideMenuFoldedWidth);
+    await bracket();
+    expect(width(), sideMenuWidth);
+
+    final container = ProviderScope.containerOf(tester.element(find.byType(PlatformSidebar)));
+    final menu = container.read(sideMenuFoldProvider.notifier);
+    final panel = Object();
+    menu.panelOpened(panel);
+    await tester.pumpAndSettle();
+    expect(width(), sideMenuFoldedWidth);
+    expect(container.read(sideMenuCollapsedProvider), isFalse, reason: 'how it was left is kept');
+    await bracket();
+    expect(width(), sideMenuWidth, reason: 'opened out beside the panel');
+    await bracket();
+    menu.panelClosed(Object());
+    await tester.pumpAndSettle();
+    expect(width(), sideMenuFoldedWidth, reason: "another page's panel");
+    menu.panelClosed(panel);
+    await tester.pumpAndSettle();
+    expect(width(), sideMenuWidth, reason: 'as it was');
+  });
+
   testWidgets("the Health Pro team get Administration, as a section like a service's", (tester) async {
     await showShell(tester, const [shop], at: '/admin', team: true);
     expect(inRail('Health Pro admin'), findsOneWidget);

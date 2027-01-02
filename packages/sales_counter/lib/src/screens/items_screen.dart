@@ -101,6 +101,15 @@ class _ItemsState extends ConsumerState<_Items> {
   /// The stock as last read; null without the right to it.
   GoodsStockView? _stock;
 
+  /// The item open beside the list, and how many it had: what is recorded there
+  /// shows at the counter too.
+  String? _opened;
+  int? _openedHad;
+  final _rowKeys = RowKeys();
+
+  /// There is room for one beside the list.
+  bool _roomy = false;
+
   GoodsStockBook? get _book => SalesPermission.canStock(widget.access) ? ref.read(goodsStockBookProvider) : null;
 
   @override
@@ -137,24 +146,33 @@ class _ItemsState extends ConsumerState<_Items> {
     return done == _Done.removed;
   }
 
-  /// Its stock's window for who may see it, or else its form.
+  Widget _details(GoodsStockBook book, _Line line) => book.details(
+      key: ValueKey(line.item.id),
+      venueId: _id,
+      stockId: line.stock!.id,
+      facts: (ref) {
+        final gst = ref.watch(salesGstProvider(_id)).valueOrNull;
+        final item = ref.watch(salesItemsProvider(_id)).valueOrNull?.where((i) => i.id == line.item.id).firstOrNull ?? line.item;
+        return [
+          (formatNu(item.price), !(gst?.charged ?? false) ? 'Price' : gst!.included ? 'Price with GST' : 'Price before GST'),
+          if (_canPrice) (_Line(item, null).category, 'Category'),
+          if (_canPrice) (item.isActive ? 'On sale' : 'Not on sale', 'Counter'),
+        ];
+      },
+      onChange: _canPrice ? () => _edit(line.item.id) : null);
+
+  /// Its stock for who may see it (beside the list, or a window), or else its form.
   Future<void> _open(_Line line) async {
     final book = _book;
     final stock = line.stock;
     if (book != null && stock != null) {
-      final gst = ref.read(salesGstProvider(_id)).valueOrNull;
-      await book.open(context,
-          venueId: _id,
-          stockId: stock.id,
-          facts: (ref) {
-            final item = ref.watch(salesItemsProvider(_id)).valueOrNull?.where((i) => i.id == line.item.id).firstOrNull ?? line.item;
-            return [
-              (formatNu(item.price), !(gst?.charged ?? false) ? 'Price' : gst!.included ? 'Price with GST' : 'Price before GST'),
-              if (_canPrice) (_Line(item, null).category, 'Category'),
-              if (_canPrice) (item.isActive ? 'On sale' : 'Not on sale', 'Counter'),
-            ];
-          },
-          onChange: _canPrice ? () => _edit(line.item.id) : null);
+      if (_roomy) {
+        return SidePanelLayout.keepInPlace(_rowKeys.of(line.item.id), () => setState(() {
+              _opened = line.item.id;
+              _openedHad = null;
+            }));
+      }
+      await showAppDialog<void>(context: context, builder: (_) => _details(book, line));
     } else if (_canPrice) {
       await _edit(line.item.id);
       return;
@@ -224,7 +242,6 @@ class _ItemsState extends ConsumerState<_Items> {
 
   Widget _page(BuildContext context, List<SalesItem> items, GoodsStockView? view, SalesGst? gst) {
     _stock = view;
-    final width = MediaQuery.sizeOf(context).width;
     final lines = _lines(items, view);
     final gstRate = (gst?.charged ?? false) ? gst!.rate : 0;
     final included = gst?.included ?? false;
@@ -242,101 +259,125 @@ class _ItemsState extends ConsumerState<_Items> {
       for (final l in lines)
         if (has(_show, l) && (category == null || l.category == category) && (q.isEmpty || l.item.name.toLowerCase().contains(q) || (_canPrice && l.category.toLowerCase().contains(q)))) l,
     ];
-    final page = ListView(
-      padding: pagePadding(context, top: 16, bottom: 40),
-      children: [
-        PageActions(
-          text: 'What ${widget.access.venue.name} sells, the prices and how many are left.'
-              '${gstRate == 0 ? '' : included ? ' These prices have $gstRate% GST in them.' : ' The counter adds $gstRate% GST to these prices.'}',
-          children: [
-            ExportButton(
-                compact: width < 1200,
-                fileName: '${widget.access.venue.name} items and stock ${BhutanTime.formatIsoDate(BhutanTime.today())}',
-                load: () async => _sheet(lines, gstRate, included: included, withStock: view != null)),
-            ImportButton(compact: width < 1000, onPressed: () => _import(items)),
-            if (_canPrice)
-              FilledButton.icon(
-                onPressed: () => _edit(),
-                style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: ShortcutLabel(width >= 700 ? 'Add item' : 'Add', _addKey.label),
-              ),
-          ],
-        ),
-        if (lines.isEmpty)
-          EmptyState(
-            icon: Icons.inventory_2_outlined,
-            art: Art3D.package,
-            title: 'No items yet',
-            message: _canPrice
-                ? 'Add what you sell at the counter: drinks, towels, a day pass, a physio session...'
-                : 'Someone with Sales management adds what is sold here, with its price.',
-            actionLabel: _canPrice ? 'Add item' : null,
-            onAction: _canPrice ? () => _edit() : null,
-          )
-        else ...[
-          if (view != null && view.items.isNotEmpty) ...[_StockFigures(lines: lines, onTap: _open), const SizedBox(height: 20)],
-          PosFinder(
-            search: _search,
-            hint: 'Find an item',
-            focus: _searchFocus,
-            shortcut: _findKey.label,
-            searchWidth: categories.length > 1 ? 230 : null,
-            trailing: [
-              if (categories.length > 1)
-                SizedBox(
-                  width: 168,
-                  child: SearchableDropdown<String>(
-                    options: [const DropdownOption('', 'All categories'), for (final c in categories) DropdownOption(c, c)],
-                    value: category ?? '',
-                    onChanged: (c) => setState(() => _category = c == null || c.isEmpty ? null : c),
-                    decoration: const InputDecoration(
-                        isDense: true,
-                        contentPadding: EdgeInsets.fromLTRB(14, 12, 0, 12),
-                        suffixIconConstraints: BoxConstraints(minWidth: 34, minHeight: 40)),
-                    searchHint: 'Find a category',
-                  ),
+    // One moved to supplies, or removed, has nothing more to show.
+    final opened = lines.where((l) => l.item.id == _opened && l.stock != null).firstOrNull;
+    final quantity = opened?.stock?.quantity;
+    if (_openedHad != null && _openedHad != quantity) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.invalidate(salesItemsProvider(_id));
+      });
+    }
+    _openedHad = quantity;
+    final book = _book;
+
+    Widget content(BuildContext context, bool roomy) {
+      _roomy = roomy;
+      final width = MediaQuery.sizeOf(context).width;
+      return ListView(
+        padding: pagePadding(context, top: 16, bottom: 40),
+        children: [
+          PageActions(
+            text: 'What ${widget.access.venue.name} sells, the prices and how many are left.'
+                '${gstRate == 0 ? '' : included ? ' These prices have $gstRate% GST in them.' : ' The counter adds $gstRate% GST to these prices.'}',
+            children: [
+              ExportButton(
+                  compact: width < 1200,
+                  fileName: '${widget.access.venue.name} items and stock ${BhutanTime.formatIsoDate(BhutanTime.today())}',
+                  load: () async => _sheet(lines, gstRate, included: included, withStock: view != null)),
+              ImportButton(compact: width < 1000, onPressed: () => _import(items)),
+              if (_canPrice)
+                FilledButton.icon(
+                  onPressed: () => _edit(),
+                  style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: ShortcutLabel(width >= 700 ? 'Add item' : 'Add', _addKey.label),
                 ),
-              if (ShortcutHint.shows(context)) const ShortcutsButton(),
-            ],
-            onSearch: () => setState(() {}),
-            tabs: [
-              for (final s in _Show.values)
-                if (s != _Show.offSale || _canPrice)
-                  PosCategoryTab(label: s.label, count: lines.where((l) => has(s, l)).length, selected: _show == s, onTap: () => setState(() => _show = s)),
             ],
           ),
-          const SizedBox(height: 14),
-          if (shown.isEmpty && q.isNotEmpty)
+          if (lines.isEmpty)
             EmptyState(
-              icon: Icons.search_off_rounded,
-              title: 'No item found',
-              message: 'Nothing here matches "${_search.text.trim()}".',
-              actionLabel: 'Clear the search',
-              onAction: () => setState(_search.clear),
+              icon: Icons.inventory_2_outlined,
+              art: Art3D.package,
+              title: 'No items yet',
+              message: _canPrice
+                  ? 'Add what you sell at the counter: drinks, towels, a day pass, a physio session...'
+                  : 'Someone with Sales management adds what is sold here, with its price.',
+              actionLabel: _canPrice ? 'Add item' : null,
+              onAction: _canPrice ? () => _edit() : null,
             )
-          else if (shown.isEmpty)
-            EmptyNote(
-                icon: Icons.inventory_2_outlined,
-                message: switch (_show) {
-                  _Show.low => 'Nothing is low on stock.',
-                  _Show.untracked => 'Every item here is tracked.',
-                  _Show.offSale => 'Everything here is on sale.',
-                  _Show.all => 'Nothing here.',
-                })
-          else
-            _ItemsTable(
-                key: ValueKey('${_show.name}-$category-$q'), lines: shown, gstRate: gstRate, gstIncluded: included, withStock: view != null, byCategory: categories.length > 1, onTap: _open, onTrack: _show == _Show.untracked ? _track : null, onStockIn: _stockIn),
+          else ...[
+            if (view != null && view.items.isNotEmpty) ...[_StockFigures(lines: lines, onTap: _open, roomy: roomy), const SizedBox(height: 20)],
+            PosFinder(
+              search: _search,
+              hint: 'Find an item',
+              focus: _searchFocus,
+              shortcut: _findKey.label,
+              searchWidth: categories.length > 1 ? 230 : null,
+              trailing: [
+                if (categories.length > 1)
+                  SizedBox(
+                    width: 168,
+                    child: SearchableDropdown<String>(
+                      options: [const DropdownOption('', 'All categories'), for (final c in categories) DropdownOption(c, c)],
+                      value: category ?? '',
+                      onChanged: (c) => setState(() => _category = c == null || c.isEmpty ? null : c),
+                      decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.fromLTRB(14, 12, 0, 12),
+                          suffixIconConstraints: BoxConstraints(minWidth: 34, minHeight: 40)),
+                      searchHint: 'Find a category',
+                    ),
+                  ),
+                if (ShortcutHint.shows(context)) const ShortcutsButton(),
+              ],
+              onSearch: () => setState(() {}),
+              tabs: [
+                for (final s in _Show.values)
+                  if (s != _Show.offSale || _canPrice)
+                    PosCategoryTab(label: s.label, count: lines.where((l) => has(s, l)).length, selected: _show == s, onTap: () => setState(() => _show = s)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (shown.isEmpty && q.isNotEmpty)
+              EmptyState(
+                icon: Icons.search_off_rounded,
+                title: 'No item found',
+                message: 'Nothing here matches "${_search.text.trim()}".',
+                actionLabel: 'Clear the search',
+                onAction: () => setState(_search.clear),
+              )
+            else if (shown.isEmpty)
+              EmptyNote(
+                  icon: Icons.inventory_2_outlined,
+                  message: switch (_show) {
+                    _Show.low => 'Nothing is low on stock.',
+                    _Show.untracked => 'Every item here is tracked.',
+                    _Show.offSale => 'Everything here is on sale.',
+                    _Show.all => 'Nothing here.',
+                  })
+            else
+              _ItemsTable(
+                  key: ValueKey('${_show.name}-$category-$q'), lines: shown, gstRate: gstRate, gstIncluded: included, withStock: view != null, byCategory: categories.length > 1, onTap: _open, onTrack: _show == _Show.untracked ? _track : null, onStockIn: _stockIn,
+                  opened: roomy ? opened?.item.id : null, rowKey: (l) => _rowKeys.of(l.item.id)),
+          ],
         ],
-      ],
-    );
+      );
+    }
+
     return PageShortcuts(
       title: 'Items & stock',
       shortcuts: [
         PageShortcut(_findKey, 'Find an item', lines.isEmpty ? null : _searchFocus.requestFocus),
         if (_canPrice) PageShortcut(_addKey, 'Add item', () => _edit()),
       ],
-      child: page,
+      child: SidePanelLayout(
+        builder: content,
+        panel: opened == null || book == null ? null : _details(book, opened),
+        onClose: () => SidePanelLayout.keepInPlace(_opened == null ? null : _rowKeys.of(_opened!), () => setState(() {
+              _opened = null;
+              _openedHad = null;
+            })),
+      ),
     );
   }
 
@@ -375,7 +416,10 @@ class _StockFigures extends StatelessWidget {
   final List<_Line> lines;
   final ValueChanged<_Line> onTap;
 
-  const _StockFigures({required this.lines, required this.onTap});
+  /// An item opens beside the list, not in a window.
+  final bool roomy;
+
+  const _StockFigures({required this.lines, required this.onTap, required this.roomy});
 
   @override
   Widget build(BuildContext context) {
@@ -395,10 +439,17 @@ class _StockFigures extends StatelessWidget {
             DetailFacts(facts),
             if (list.isEmpty) DetailEmpty(empty) else const DetailHeading('Items'),
             if (list.isNotEmpty)
-              DetailRows([for (final l in list) DetailRow(title: l.item.name, subtitle: note(l.stock!), value: value(l.stock!), onTap: () => onTap(l))]),
+              DetailRows([
+                for (final l in list)
+                  DetailRow(title: l.item.name, subtitle: note(l.stock!), value: value(l.stock!), onTap: () {
+                    // Beside the list it would open behind this window.
+                    if (roomy) Navigator.pop(context);
+                    onTap(l);
+                  }),
+              ]),
           ]),
         );
-    return ConsoleCells(columns: MediaQuery.sizeOf(context).width >= 1000 ? 4 : 2, spacing: 12, children: [
+    return ConsoleCells(columns: MediaQuery.sizeOf(context).width >= 900 ? 4 : 2, spacing: 12, children: [
       PosStat(
         icon: Icons.inventory_2_outlined,
         value: formatNu(sum(kept, (s) => s.value)),
@@ -473,13 +524,19 @@ class _ItemsTable extends StatelessWidget {
   final ValueChanged<_Line>? onTrack;
   final ValueChanged<_Line> onStockIn;
 
+  /// The one open beside them.
+  final String? opened;
+  final Key Function(_Line) rowKey;
+
   const _ItemsTable(
-      {super.key, required this.lines, required this.gstRate, required this.gstIncluded, required this.withStock, required this.byCategory, required this.onTap, required this.onTrack, required this.onStockIn});
+      {super.key, required this.lines, required this.gstRate, required this.gstIncluded, required this.withStock, required this.byCategory, required this.onTap, required this.onTrack, required this.onStockIn, this.opened, required this.rowKey});
 
   @override
   Widget build(BuildContext context) => PosTable<_Line>(
         noun: 'item',
         rows: lines,
+        selected: (l) => l.item.id == opened,
+        rowKey: rowKey,
         columns: [
           PosColumn('Item', sortBy: (l) => l.item.name.toLowerCase()),
           if (byCategory) PosColumn('Category', width: _categoryWidth, fullOnly: true, sortBy: (l) => l.category.toLowerCase()),

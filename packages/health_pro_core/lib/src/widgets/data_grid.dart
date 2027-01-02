@@ -95,6 +95,13 @@ class DataGrid<T> extends StatefulWidget {
   final List<T> rows;
   final ValueChanged<T>? onRowTap;
 
+  /// In place of [onRowTap], with where the row is built, to keep it in place
+  /// as its details open beside the list ([SidePanelLayout.keepRowInPlace]).
+  final void Function(T row, BuildContext at)? onRowOpen;
+
+  /// The row open beside the list: lit, with a bar at its start.
+  final bool Function(T row)? selected;
+
   /// Read out for a row that opens.
   final String Function(T row)? rowLabel;
 
@@ -112,6 +119,8 @@ class DataGrid<T> extends StatefulWidget {
     required this.columns,
     required this.rows,
     this.onRowTap,
+    this.onRowOpen,
+    this.selected,
     this.rowLabel,
     this.pageSizes = listPageSizes,
     this.noun = 'rows',
@@ -213,7 +222,12 @@ class _DataGridState<T> extends State<DataGrid<T>> {
                             row: row,
                             label: widget.rowLabel?.call(row),
                             dimmed: widget.dimmed?.call(row) ?? false,
-                            onTap: widget.onRowTap == null ? null : () => widget.onRowTap!(row),
+                            selected: widget.selected?.call(row) ?? false,
+                            onTap: widget.onRowOpen != null
+                                ? (at) => widget.onRowOpen!(row, at)
+                                : widget.onRowTap == null
+                                    ? null
+                                    : (_) => widget.onRowTap!(row),
                           ),
                         ],
                       ],
@@ -328,9 +342,11 @@ class _Row<T> extends StatefulWidget {
   final T row;
   final String? label;
   final bool dimmed;
-  final VoidCallback? onTap;
+  final bool selected;
+  final ValueChanged<BuildContext>? onTap;
 
-  const _Row({required this.columns, required this.serial, required this.wide, required this.row, this.label, this.dimmed = false, this.onTap});
+  const _Row(
+      {required this.columns, required this.serial, required this.wide, required this.row, this.label, this.dimmed = false, this.selected = false, this.onTap});
 
   @override
   State<_Row<T>> createState() => _RowState<T>();
@@ -348,9 +364,16 @@ class _RowState<T> extends State<_Row<T>> {
     final row = AnimatedContainer(
       duration: Motion.hover,
       curve: Motion.ease,
-      color: brand.accent.withValues(alpha: _hover && widget.onTap != null ? (brand.isLight ? 0.04 : 0.08) : 0),
+      // The bar is drawn over the row, so that nothing in it moves.
+      foregroundDecoration: BoxDecoration(border: Border(left: BorderSide(color: brand.accent.withValues(alpha: widget.selected ? 1 : 0), width: 3))),
+      color: brand.accent.withValues(
+          alpha: widget.selected
+              ? (brand.isLight ? 0.08 : 0.14)
+              : _hover && widget.onTap != null
+                  ? (brand.isLight ? 0.04 : 0.08)
+                  : 0),
       child: InkWell(
-        onTap: widget.onTap,
+        onTap: widget.onTap == null ? null : () => widget.onTap!(this.context),
         child: Container(
           padding: _rowPadding,
           constraints: const BoxConstraints(minHeight: 58),
@@ -377,6 +400,7 @@ class _RowState<T> extends State<_Row<T>> {
         : row;
     return Semantics(
       button: widget.onTap != null,
+      selected: widget.selected ? true : null,
       label: widget.label,
       child: MouseRegion(
         onEnter: (_) => setState(() => _hover = true),

@@ -18,6 +18,10 @@ List<String> shownImages(WidgetTester tester) =>
     [for (final image in tester.widgetList<Image>(find.byType(Image))) (image.image as AssetImage).assetName];
 
 void main() {
+  // These are about the logo's light too.
+  setUp(() => debugLogoBeamStill = false);
+  tearDown(() => debugLogoBeamStill = true);
+
   group('the logo', () {
     testWidgets('as it is in light, white lettering in dark, no tile', (tester) async {
       await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: const HealthProLogo()));

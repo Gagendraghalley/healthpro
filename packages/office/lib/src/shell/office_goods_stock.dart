@@ -46,14 +46,14 @@ class OfficeGoodsStock extends GoodsStockBook {
   void refresh(WidgetRef ref) => refreshBooks(ref);
 
   @override
-  Future<void> open(BuildContext context,
-          {required String venueId, required String stockId, List<(String, String)> Function(WidgetRef ref)? facts, Future<bool> Function()? onChange}) =>
-      showAppDialog<void>(
-        context: context,
-        builder: (_) => Consumer(builder: (context, ref, _) {
+  Widget details(
+          {Key? key, required String venueId, required String stockId, List<(String, String)> Function(WidgetRef ref)? facts, Future<bool> Function()? onChange}) =>
+      Consumer(
+        key: key,
+        builder: (context, ref, _) {
           final scope = _scopeIn(ref.watch(myVenuesProvider).valueOrNull, venueId);
           return scope == null ? const SizedBox.shrink() : StockDialog(scope: scope, itemId: stockId, facts: facts, onChange: onChange);
-        }),
+        },
       );
 
   @override

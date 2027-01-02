@@ -47,6 +47,10 @@ class _StockPageState extends ConsumerState<_StockPage> {
   String? _picked;
   String get _branch => _picked ?? _scope.venueId;
   _Show _show = _Show.all;
+
+  /// The item open beside the list.
+  String? _opened;
+  final _rowKeys = RowKeys();
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
 
@@ -76,12 +80,13 @@ class _StockPageState extends ConsumerState<_StockPage> {
     if (saved && mounted) refreshBooks(ref);
   }
 
-  void _open(StockItem i) => showAppDialog<void>(context: context, builder: (_) => StockDialog(scope: _scope, itemId: i.id));
+  void _open(StockItem i, {required bool roomy}) => roomy
+      ? SidePanelLayout.keepInPlace(_rowKeys.of(i.id), () => setState(() => _opened = i.id))
+      : showAppDialog<void>(context: context, builder: (_) => StockDialog(scope: _scope, itemId: i.id));
 
   @override
   Widget build(BuildContext context) {
     final provider = stockProvider(_scope.venueId);
-    final wide = MediaQuery.sizeOf(context).width >= 700;
     return AppPage(
       title: 'Supplies stock',
       body: AsyncValueView<Stock>(
@@ -98,119 +103,131 @@ class _StockPageState extends ConsumerState<_StockPage> {
               if (q.isEmpty || i.name.toLowerCase().contains(q)) i,
           ];
           int sum(Iterable<StockItem> list, int Function(StockItem) of) => list.fold(0, (n, i) => n + of(i));
-          void details(IconData icon, Color color, String title, String subtitle, List<StockItem> list, String Function(StockItem) value,
-                  String Function(StockItem) note, List<(String, String)> facts, String empty) =>
-              showAppDialog<void>(
-                context: context,
-                builder: (context) => DetailsDialog(icon: icon, color: color, title: title, subtitle: subtitle, children: [
-                  DetailFacts(facts),
-                  if (list.isEmpty) DetailEmpty(empty) else const DetailHeading('Items'),
-                  if (list.isNotEmpty)
-                    DetailRows([for (final i in list) DetailRow(title: i.name, subtitle: note(i), value: value(i), onTap: () => _open(i))]),
-                ]),
-              );
           void toGoods() => context.go(OfficeRoutes.goodsFor(_branch));
-          final page = RefreshIndicator(
-            onRefresh: () async => refreshBooks(ref),
-            child: ListView(padding: pagePadding(context, top: 16, bottom: 40), children: [
-              PageActions(
-                text: 'Supplies on hand at the branch. Goods sold at the counter are in Sales & counter → Items & stock.',
-                children: [
-                  if (!wide)
-                    IconButton(
-                      tooltip: 'Goods to sell',
-                      onPressed: toGoods,
-                      icon: const Icon(Icons.point_of_sale_rounded),
-                    )
-                  else
-                    OutlinedButton.icon(
-                      onPressed: toGoods,
-                      style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                      icon: const Icon(Icons.point_of_sale_rounded, size: 18),
-                      label: ShortcutLabel('Goods to sell', OfficeKeys.goods.label),
+          Widget content(BuildContext context, bool roomy) {
+            final wide = MediaQuery.sizeOf(context).width >= 700;
+            void open(StockItem i) => _open(i, roomy: roomy);
+            void details(IconData icon, Color color, String title, String subtitle, List<StockItem> list, String Function(StockItem) value,
+                    String Function(StockItem) note, List<(String, String)> facts, String empty) =>
+                showAppDialog<void>(
+                  context: context,
+                  builder: (context) => DetailsDialog(icon: icon, color: color, title: title, subtitle: subtitle, children: [
+                    DetailFacts(facts),
+                    if (list.isEmpty) DetailEmpty(empty) else const DetailHeading('Items'),
+                    if (list.isNotEmpty)
+                      DetailRows([
+                        for (final i in list)
+                          DetailRow(title: i.name, subtitle: note(i), value: value(i), onTap: () {
+                            // Beside the list it would open behind this window.
+                            if (roomy) Navigator.pop(context);
+                            open(i);
+                          }),
+                      ]),
+                  ]),
+                );
+            return RefreshIndicator(
+              onRefresh: () async => refreshBooks(ref),
+              child: ListView(padding: pagePadding(context, top: 16, bottom: 40), children: [
+                PageActions(
+                  text: 'Supplies on hand at the branch. Goods sold at the counter are in Sales & counter → Items & stock.',
+                  children: [
+                    if (!wide)
+                      IconButton(
+                        tooltip: 'Goods to sell',
+                        onPressed: toGoods,
+                        icon: const Icon(Icons.point_of_sale_rounded),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: toGoods,
+                        style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                        icon: const Icon(Icons.point_of_sale_rounded, size: 18),
+                        label: ShortcutLabel('Goods to sell', OfficeKeys.goods.label),
+                      ),
+                    ExportButton(
+                        compact: MediaQuery.sizeOf(context).width < officeExportNamed, fileName: '${_scope.branchName(_branch)} supplies ${isoDay(BhutanTime.today())}', load: () async => _sheet(items)),
+                    ImportButton(compact: MediaQuery.sizeOf(context).width < 1100, onPressed: () => _import(stock)),
+                    FilledButton.icon(
+                      onPressed: _edit,
+                      style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: ShortcutLabel(wide ? 'Add item' : 'Add', OfficeKeys.add.label),
                     ),
-                  ExportButton(
-                      compact: MediaQuery.sizeOf(context).width < officeExportNamed, fileName: '${_scope.branchName(_branch)} supplies ${isoDay(BhutanTime.today())}', load: () async => _sheet(items)),
-                  ImportButton(compact: MediaQuery.sizeOf(context).width < 1100, onPressed: () => _import(stock)),
-                  FilledButton.icon(
-                    onPressed: _edit,
-                    style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: ShortcutLabel(wide ? 'Add item' : 'Add', OfficeKeys.add.label),
-                  ),
-                ],
-              ),
-              if (_scope.manyBranches) ...[
-                BranchField(branches: _scope.branches, value: _branch, onChanged: (v) => setState(() => _picked = v ?? _picked)),
-                const SizedBox(height: 16),
-              ],
-              if (items.isEmpty)
-                EmptyState(
-                  icon: Icons.inventory_outlined,
-                  art: Art3D.package,
-                  title: 'No supplies yet',
-                  message: 'Add what this branch uses up, like towels or cleaning supplies, with how many there are now.',
-                  actionLabel: 'Add an item',
-                  onAction: _edit,
-                )
-              else ...[
-                ConsoleCells(columns: 2, spacing: 12, children: [
-                  PosStat(
-                    icon: Icons.inventory_2_outlined,
-                    value: formatNu(sum(kept, (i) => i.value)),
-                    label: 'Stock value',
-                    note: detailCount(kept.length, 'item'),
-                    onTap: () => details(
-                        Icons.inventory_2_outlined, brand.accent, 'Stock value', 'What everything on hand cost to buy',
-                        [...kept]..sort((a, b) => b.value.compareTo(a.value)),
-                        (i) => formatBalance(i.value), (i) => '${i.amount} at ${formatNu(i.cost)} on average',
-                        [(formatNu(sum(kept, (i) => i.value)), 'Cost')],
-                        'Nothing in stock.'),
-                  ),
-                  PosStat(
-                    icon: Icons.warning_amber_rounded,
-                    value: '${low.length}',
-                    label: 'Low stock',
-                    note: low.isEmpty ? 'Nothing to reorder' : '${low.where((i) => i.isOut).length} out of stock',
-                    onTap: () => details(Icons.warning_amber_rounded, brand.warning, 'Low stock', 'At or under the reorder level, or out of stock', low,
-                        (i) => '${i.quantity} on hand', (i) => i.lowAt == null ? 'Out of stock' : 'Reorder level ${i.lowAt}',
-                        [('${low.length}', 'Low stock'), ('${low.where((i) => i.isOut).length}', 'Out of stock')], 'Nothing is low on stock.'),
-                  ),
-                ]),
-                const SizedBox(height: 20),
-                PosFinder(
-                  search: _search,
-                  hint: 'Find an item',
-                  focus: _searchFocus,
-                  shortcut: OfficeKeys.find.label,
-                  trailing: [if (ShortcutHint.shows(context)) const ShortcutsButton()],
-                  onSearch: () => setState(() {}),
-                  tabs: [
-                    for (final (show, label, count) in [
-                      (_Show.all, 'All', kept.length),
-                      (_Show.low, 'Low stock', low.length),
-                      (_Show.off, 'Inactive', items.length - kept.length),
-                    ])
-                      PosCategoryTab(label: label, count: count, selected: _show == show, onTap: () => setState(() => _show = show)),
                   ],
                 ),
-                const SizedBox(height: 14),
-                if (rows.isEmpty && q.isNotEmpty)
+                if (_scope.manyBranches) ...[
+                  BranchField(branches: _scope.branches, value: _branch, onChanged: (v) => setState(() => _picked = v ?? _picked)),
+                  const SizedBox(height: 16),
+                ],
+                if (items.isEmpty)
                   EmptyState(
-                    icon: Icons.search_off_rounded,
-                    title: 'No item found',
-                    message: 'Nothing here matches "${_search.text.trim()}".',
-                    actionLabel: 'Clear the search',
-                    onAction: () => setState(_search.clear),
+                    icon: Icons.inventory_outlined,
+                    art: Art3D.package,
+                    title: 'No supplies yet',
+                    message: 'Add what this branch uses up, like towels or cleaning supplies, with how many there are now.',
+                    actionLabel: 'Add an item',
+                    onAction: _edit,
                   )
-                else if (rows.isEmpty)
-                  EmptyNote(icon: Icons.inventory_outlined, message: _show == _Show.low ? 'Nothing is low on stock.' : 'Nothing here.')
-                else
-                  // A fresh list, from its first items, for another tab, branch or search.
-                  _StockTable(key: ValueKey('$_branch-$_show-$q'), items: rows, onTap: _open),
-              ],
-            ]),
-          );
+                else ...[
+                  ConsoleCells(columns: 2, spacing: 12, children: [
+                    PosStat(
+                      icon: Icons.inventory_2_outlined,
+                      value: formatNu(sum(kept, (i) => i.value)),
+                      label: 'Stock value',
+                      note: detailCount(kept.length, 'item'),
+                      onTap: () => details(
+                          Icons.inventory_2_outlined, brand.accent, 'Stock value', 'What everything on hand cost to buy',
+                          [...kept]..sort((a, b) => b.value.compareTo(a.value)),
+                          (i) => formatBalance(i.value), (i) => '${i.amount} at ${formatNu(i.cost)} on average',
+                          [(formatNu(sum(kept, (i) => i.value)), 'Cost')],
+                          'Nothing in stock.'),
+                    ),
+                    PosStat(
+                      icon: Icons.warning_amber_rounded,
+                      value: '${low.length}',
+                      label: 'Low stock',
+                      note: low.isEmpty ? 'Nothing to reorder' : '${low.where((i) => i.isOut).length} out of stock',
+                      onTap: () => details(Icons.warning_amber_rounded, brand.warning, 'Low stock', 'At or under the reorder level, or out of stock', low,
+                          (i) => '${i.quantity} on hand', (i) => i.lowAt == null ? 'Out of stock' : 'Reorder level ${i.lowAt}',
+                          [('${low.length}', 'Low stock'), ('${low.where((i) => i.isOut).length}', 'Out of stock')], 'Nothing is low on stock.'),
+                    ),
+                  ]),
+                  const SizedBox(height: 20),
+                  PosFinder(
+                    search: _search,
+                    hint: 'Find an item',
+                    focus: _searchFocus,
+                    shortcut: OfficeKeys.find.label,
+                    trailing: [if (ShortcutHint.shows(context)) const ShortcutsButton()],
+                    onSearch: () => setState(() {}),
+                    tabs: [
+                      for (final (show, label, count) in [
+                        (_Show.all, 'All', kept.length),
+                        (_Show.low, 'Low stock', low.length),
+                        (_Show.off, 'Inactive', items.length - kept.length),
+                      ])
+                        PosCategoryTab(label: label, count: count, selected: _show == show, onTap: () => setState(() => _show = show)),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  if (rows.isEmpty && q.isNotEmpty)
+                    EmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'No item found',
+                      message: 'Nothing here matches "${_search.text.trim()}".',
+                      actionLabel: 'Clear the search',
+                      onAction: () => setState(_search.clear),
+                    )
+                  else if (rows.isEmpty)
+                    EmptyNote(icon: Icons.inventory_outlined, message: _show == _Show.low ? 'Nothing is low on stock.' : 'Nothing here.')
+                  else
+                    // A fresh list, from its first items, for another tab, branch or search.
+                    _StockTable(key: ValueKey('$_branch-$_show-$q'), items: rows, opened: roomy ? _opened : null, rowKey: (i) => _rowKeys.of(i.id), onTap: open),
+                ],
+              ]),
+            );
+          }
+
           return PageShortcuts(
             title: 'Supplies stock',
             shortcuts: [
@@ -219,7 +236,12 @@ class _StockPageState extends ConsumerState<_StockPage> {
               PageShortcut(OfficeKeys.goods, 'Goods to sell', toGoods),
             ],
             guides: [officeWindowGuide('With an item or a form open', change: 'Change item')],
-            child: page,
+            child: SidePanelLayout(
+              builder: content,
+              // Of this branch, and still a supply.
+              panel: items.any((i) => i.id == _opened) ? StockDialog(key: ValueKey(_opened), scope: _scope, itemId: _opened!) : null,
+              onClose: () => SidePanelLayout.keepInPlace(_opened == null ? null : _rowKeys.of(_opened!), () => setState(() => _opened = null)),
+            ),
           );
         },
       ),
@@ -263,11 +285,17 @@ class _StockTable extends StatelessWidget {
   final List<StockItem> items;
   final ValueChanged<StockItem> onTap;
 
-  const _StockTable({super.key, required this.items, required this.onTap});
+  /// The one open beside them.
+  final String? opened;
+  final Key Function(StockItem) rowKey;
+
+  const _StockTable({super.key, required this.items, this.opened, required this.rowKey, required this.onTap});
 
   @override
   Widget build(BuildContext context) => PosTable<StockItem>(
         noun: 'item',
+        selected: (i) => i.id == opened,
+        rowKey: rowKey,
         rows: [for (final level in _Level.values) for (final i in items) if (_Level.of(i) == level) i],
         band: (i) => _Level.of(i).label,
         bandTotal: (list) => formatBalance(list.fold(0, (n, i) => n + i.value)),
@@ -368,12 +396,13 @@ class _StockRow extends StatelessWidget {
 }
 
 /// One item: how many, what they cost, everything that happened to it, and
-/// what to record next.
+/// what to record next. Beside its list on a wide window ([SidePanelLayout]),
+/// else a window over it.
 class StockDialog extends ConsumerWidget {
   final OfficeScope scope;
   final String itemId;
 
-  /// For what is sold ([GoodsStockBook.open]): what its seller says of it, and
+  /// For what is sold ([GoodsStockBook.details]): what its seller says of it, and
   /// its form there.
   final List<(String, String)> Function(WidgetRef ref)? facts;
   final Future<bool> Function()? onChange;
@@ -409,7 +438,7 @@ class StockDialog extends ConsumerWidget {
     Future<void> change() async {
       if (onChange == null) return form(StockItemDialog(scope: scope, branchId: item.venueId, item: item, goods: item.isGoods));
       final removed = await onChange!();
-      if (removed && context.mounted) Navigator.pop(context);
+      if (removed && context.mounted) SidePanel.close(context);
     }
 
     Future<void> toSupplies() async {
@@ -426,26 +455,32 @@ class StockDialog extends ConsumerWidget {
           success: 'Moved to supplies');
       if (!ok || !context.mounted) return;
       refreshBooks(ref);
-      Navigator.pop(context);
+      SidePanel.close(context);
     }
 
     final about = facts?.call(ref) ?? const <(String, String)>[];
+    final movable = onChange != null && item.isGoods && scope.can(OfficePermission.assets);
+    final inPanel = SidePanel.maybeOf(context) != null;
     final window = DetailsDialog(
       icon: Icons.inventory_outlined,
       color: brand.accent,
       title: item.name,
       subtitle: [scope.branchName(item.venueId), if (item.price != null && about.isEmpty) 'sells for ${formatNu(item.price!)}', if (!item.isActive) item.isGoods ? 'not tracked' : 'inactive'].join(' · '),
       actions: [
-        TextButton(onPressed: change, child: ShortcutLabel('Change item', OfficeKeys.change.label)),
-        FilledButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close)),
+        if (inPanel)
+          FilledButton.icon(onPressed: change, icon: const Icon(Icons.edit_outlined, size: 18), label: ShortcutLabel('Change item', OfficeKeys.change.label))
+        else
+          TextButton(onPressed: change, child: ShortcutLabel('Change item', OfficeKeys.change.label)),
+        if (!inPanel) FilledButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close)),
       ],
       children: [
         DetailFacts([
           (item.amount, 'On hand'),
           (formatNu(item.cost), 'Average cost'),
           (formatBalance(item.value), 'Stock value'),
+          if (inPanel) ...about,
         ]),
-        if (about.isNotEmpty) ...[const SizedBox(height: 10), DetailFacts(about)],
+        if (about.isNotEmpty && !inPanel) ...[const SizedBox(height: 10), DetailFacts(about)],
         if (item.quantity < 0)
           const DetailNote(
               icon: Icons.info_outline_rounded, text: 'More were sold than the book had. Record what was bought, or count what is on the shelf.'),
@@ -455,20 +490,10 @@ class StockDialog extends ConsumerWidget {
               color: brand.success,
               text: 'This month ${item.sold} sold for ${formatNu(item.takings)}, cost ${formatNu(item.costSold)}: ${formatBalance(item.profit)} profit${item.takings > 0 ? ' (${(item.profit * 100 / item.takings).round()}% margin)' : ''}.'),
         const SizedBox(height: 14),
-        Wrap(spacing: 8, runSpacing: 8, children: [
+        DetailActions([
           for (final (i, k) in StockMoveKind.recorded.indexed)
-            OutlinedButton.icon(
-              onPressed: () => record(k),
-              icon: Icon(_moveIcon(k), size: 18),
-              label: ShortcutLabel(k.label, TabKeys.keysAt(i)!.label),
-            ),
-          if (onChange != null && item.isGoods && scope.can(OfficePermission.assets))
-            ButtonShortcut(
-              'M',
-              label: 'Move to supplies',
-              child: OutlinedButton.icon(
-                  onPressed: toSupplies, icon: const Icon(Icons.drive_file_move_outlined, size: 18), label: ShortcutLabel('Move to supplies', 'M')),
-            ),
+            DetailAction(icon: _moveIcon(k), label: k.label, keys: TabKeys.keysAt(i)!.label, onPressed: () => record(k)),
+          if (movable) DetailAction(icon: Icons.drive_file_move_outlined, label: 'Move to supplies', keys: 'M', onPressed: toSupplies),
         ]),
         const DetailHeading('Stock movements'),
         moves.when(
@@ -496,6 +521,7 @@ class StockDialog extends ConsumerWidget {
     return PageShortcuts(shortcuts: [
       PageShortcut(OfficeKeys.change, 'Change item', change),
       for (final (i, k) in StockMoveKind.recorded.indexed) PageShortcut(TabKeys.keysAt(i)!, k.label, () => record(k)),
+      if (movable) PageShortcut(ShortcutKeys.character('M'), 'Move to supplies', toSupplies),
     ], child: window);
   }
 }

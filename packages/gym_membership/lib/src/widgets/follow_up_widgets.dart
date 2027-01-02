@@ -40,6 +40,9 @@ class WhatsAppFollowUpButton extends ConsumerWidget {
   /// The key that presses it: only where it is the page's one, never in a list.
   final ShortcutKeys? keys;
 
+  /// One of a panel's [DetailActions]; it has [keys].
+  final bool inPanel;
+
   const WhatsAppFollowUpButton({
     super.key,
     required this.venueId,
@@ -49,6 +52,7 @@ class WhatsAppFollowUpButton extends ConsumerWidget {
     required this.kind,
     this.compact = false,
     this.keys,
+    this.inPanel = false,
   });
 
   @override
@@ -73,11 +77,13 @@ class WhatsAppFollowUpButton extends ConsumerWidget {
       );
     }
     final keys = this.keys;
-    final button = OutlinedButton.icon(
-      onPressed: send,
-      icon: Icon(icon, color: lately ? brand.success : null),
-      label: keys == null ? Text(label) : ShortcutLabel(label, keys.label),
-    );
+    final button = inPanel
+        ? DetailAction(icon: icon, label: label, keys: keys?.label ?? '', onPressed: send)
+        : OutlinedButton.icon(
+            onPressed: send,
+            icon: Icon(icon, color: lately ? brand.success : null),
+            label: keys == null ? Text(label) : ShortcutLabel(label, keys.label),
+          );
     if (keys == null) return button;
     return PageShortcuts(group: PageShortcuts.ownPage, shortcuts: [PageShortcut(keys, label, send)], child: button);
   }

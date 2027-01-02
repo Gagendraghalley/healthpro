@@ -67,6 +67,10 @@ class _PurchasesPageState extends ConsumerState<_PurchasesPage> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
 
+  /// The purchase open beside the list.
+  String? _opened;
+  final _rowKeys = RowKeys();
+
   OfficeScope get _scope => widget.scope;
 
   @override
@@ -90,8 +94,9 @@ class _PurchasesPageState extends ConsumerState<_PurchasesPage> {
 
   void _suppliers() => showAppDialog<void>(context: context, builder: (_) => SuppliersDialog(scope: _scope));
 
-  void _open(PurchaseOrder o) =>
-      showAppDialog<void>(context: context, builder: (_) => PurchaseDialog(scope: _scope, orderId: o.id));
+  void _open(PurchaseOrder o, {required bool roomy}) => roomy
+      ? SidePanelLayout.keepInPlace(_rowKeys.of(o.id), () => setState(() => _opened = o.id))
+      : showAppDialog<void>(context: context, builder: (_) => PurchaseDialog(scope: _scope, orderId: o.id));
 
   bool _shows(PurchaseOrder o) => switch (_show) {
         _Show.open => o.status.isOpen,
@@ -103,7 +108,6 @@ class _PurchasesPageState extends ConsumerState<_PurchasesPage> {
   @override
   Widget build(BuildContext context) {
     final provider = purchasesProvider(_scope.venueId);
-    final wide = MediaQuery.sizeOf(context).width >= 700;
     return AppPage(
       title: 'Purchases',
       body: AsyncValueView<Purchases>(
@@ -128,125 +132,130 @@ class _PurchasesPageState extends ConsumerState<_PurchasesPage> {
                 o,
           ];
           int count(bool Function(PurchaseOrder) test) => orders.where(test).length;
-          void details(IconData icon, String title, String subtitle, List<PurchaseOrder> list, int Function(PurchaseOrder) amount,
-                  String Function(PurchaseOrder) note, {bool money = true}) =>
-              showAppDialog<void>(
-                context: context,
-                builder: (_) => _OrdersDetails(
-                    icon: icon, title: title, subtitle: subtitle, all: all, orders: list, amount: amount, note: note, money: money, onOpen: _open),
-              );
-          final page = RefreshIndicator(
-            onRefresh: () async => _refreshPurchases(ref, _scope),
-            child: ListView(
-              padding: pagePadding(context, top: 16, bottom: 40),
-              children: [
-                PageActions(
-                  text: 'What ${_scope.organisationName} buys from its suppliers: ordered, invoiced, received, paid and sent back.',
-                  children: [
-                    if (wide)
-                      OutlinedButton.icon(
-                        onPressed: _suppliers,
-                        style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
-                        icon: const Icon(Icons.storefront_outlined, size: 18),
-                        label: ShortcutLabel('Suppliers', OfficeKeys.suppliers.label),
-                      )
-                    else
-                      IconButton(tooltip: 'Suppliers', onPressed: _suppliers, icon: const Icon(Icons.storefront_outlined)),
-                    ExportButton(
-                      compact: MediaQuery.sizeOf(context).width < officeExportNamed,
-                      fileName: '${_scope.organisationName} purchases ${isoDay(today)}',
-                      load: () async => _sheet(all),
-                    ),
-                    FilledButton.icon(
-                      onPressed: _new,
-                      style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: ShortcutLabel(wide ? 'New order' : 'New', OfficeKeys.add.label),
-                    ),
-                  ],
-                ),
-                if (orders.isEmpty)
-                  EmptyState(
-                    icon: Icons.local_shipping_outlined,
-                    art: Art3D.truck,
-                    title: 'No purchases yet',
-                    message: 'Order from a supplier, then record their sales order and invoice, what you receive, and anything you send back. '
-                        'Assets go into the register, supplies into the branch\'s stock, and what you owe into Payables, by themselves.',
-                    actionLabel: 'New purchase order',
-                    onAction: _new,
-                  )
-                else ...[
-                  ConsoleCells(columns: MediaQuery.sizeOf(context).width >= 1000 ? 4 : 2, spacing: 12, children: [
-                    PosStat(
-                      icon: Icons.local_shipping_outlined,
-                      value: '${coming.length}',
-                      label: 'To come',
-                      note: late > 0 ? '$late later than expected' : 'Orders not all received',
-                      onTap: () => details(Icons.local_shipping_outlined, 'Still to come', 'Ordered, and not all received', coming, (o) => o.toCome,
-                          (o) => o.expectedOn == null ? 'to come' : 'by ${formatShortDate(o.expectedOn!)}',
-                          money: false),
-                    ),
-                    PosStat(
-                      icon: Icons.account_balance_wallet_outlined,
-                      value: formatNu(owing.fold(0, (n, o) => n + o.owed)),
-                      label: 'Owed',
-                      note: detailCount(owing.length, 'supplier invoice'),
-                      onTap: () => details(Icons.account_balance_wallet_outlined, 'Owed to suppliers', 'Invoices on credit, not paid yet', owing,
-                          (o) => o.owed, (o) => creditDueText(o.toPay?.dueOn)),
-                    ),
-                    PosStat(
-                      icon: Icons.assignment_return_outlined,
-                      value: '${returning.length}',
-                      label: 'Returns',
-                      note: 'Not credited yet',
-                      onTap: () => details(Icons.assignment_return_outlined, 'Returns waiting', 'Sent back; the supplier\'s sales return is to come',
-                          returning, (o) => o.returns.where((r) => r.waiting).fold(0, (n, r) => n + r.value), (o) => 'to be credited'),
-                    ),
-                    PosStat(
-                      icon: Icons.shopping_bag_outlined,
-                      value: formatNu(year.fold(0, (n, o) => n + o.cost)),
-                      label: 'Bought',
-                      note: 'This year, ${detailCount(year.length, 'order')}',
-                      onTap: () => details(Icons.shopping_bag_outlined, 'Bought this year', 'Every order of ${today.year}, less what was credited', year,
-                          (o) => o.cost, (o) => o.status.label),
-                    ),
-                  ]),
-                  const SizedBox(height: 20),
-                  PosFinder(
-                    search: _search,
-                    hint: 'Supplier, item or number',
-                    focus: _searchFocus,
-                    shortcut: OfficeKeys.find.label,
-                    trailing: [if (ShortcutHint.shows(context)) const ShortcutsButton()],
-                    onSearch: () => setState(() {}),
-                    tabs: [
-                      for (final (show, label, n) in [
-                        (_Show.open, 'Open', count((o) => o.status.isOpen)),
-                        (_Show.completed, 'Completed', count((o) => o.status == PurchaseStatus.completed)),
-                        (_Show.cancelled, 'Cancelled', count((o) => o.cancelled)),
-                        (_Show.all, 'All', orders.length),
-                      ])
-                        PosCategoryTab(label: label, count: n, selected: _show == show, onTap: () => setState(() => _show = show)),
+          Widget content(BuildContext context, bool roomy) {
+            final wide = MediaQuery.sizeOf(context).width >= 700;
+            void open(PurchaseOrder o) => _open(o, roomy: roomy);
+            void details(IconData icon, String title, String subtitle, List<PurchaseOrder> list, int Function(PurchaseOrder) amount,
+                    String Function(PurchaseOrder) note, {bool money = true}) =>
+                showAppDialog<void>(
+                  context: context,
+                  builder: (_) => _OrdersDetails(
+                      icon: icon, title: title, subtitle: subtitle, all: all, orders: list, amount: amount, note: note, money: money, onOpen: open),
+                );
+            return RefreshIndicator(
+              onRefresh: () async => _refreshPurchases(ref, _scope),
+              child: ListView(
+                padding: pagePadding(context, top: 16, bottom: 40),
+                children: [
+                  PageActions(
+                    text: 'What ${_scope.organisationName} buys from its suppliers: ordered, invoiced, received, paid and sent back.',
+                    children: [
+                      if (wide)
+                        OutlinedButton.icon(
+                          onPressed: _suppliers,
+                          style: OutlinedButton.styleFrom(minimumSize: PageActions.buttonSize),
+                          icon: const Icon(Icons.storefront_outlined, size: 18),
+                          label: ShortcutLabel('Suppliers', OfficeKeys.suppliers.label),
+                        )
+                      else
+                        IconButton(tooltip: 'Suppliers', onPressed: _suppliers, icon: const Icon(Icons.storefront_outlined)),
+                      ExportButton(
+                        compact: MediaQuery.sizeOf(context).width < officeExportNamed,
+                        fileName: '${_scope.organisationName} purchases ${isoDay(today)}',
+                        load: () async => _sheet(all),
+                      ),
+                      FilledButton.icon(
+                        onPressed: _new,
+                        style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: ShortcutLabel(wide ? 'New order' : 'New', OfficeKeys.add.label),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  if (rows.isEmpty && q.isNotEmpty)
+                  if (orders.isEmpty)
                     EmptyState(
-                      icon: Icons.search_off_rounded,
-                      title: 'No purchase found',
-                      message: 'Nothing here matches "${_search.text.trim()}".',
-                      actionLabel: 'Clear the search',
-                      onAction: () => setState(_search.clear),
+                      icon: Icons.local_shipping_outlined,
+                      art: Art3D.truck,
+                      title: 'No purchases yet',
+                      message: 'Order from a supplier, then record their sales order and invoice, what you receive, and anything you send back. '
+                          'Assets go into the register, supplies into the branch\'s stock, and what you owe into Payables, by themselves.',
+                      actionLabel: 'New purchase order',
+                      onAction: _new,
                     )
-                  else if (rows.isEmpty)
-                    EmptyNote(icon: Icons.local_shipping_outlined, message: _show == _Show.open ? 'No open orders.' : 'Nothing here.')
-                  else
-                    // A fresh list, from its first orders, for another tab or search.
-                    _PurchaseTable(key: ValueKey('$_show-$q'), scope: _scope, all: all, orders: rows, onTap: _open),
+                  else ...[
+                    ConsoleCells(columns: MediaQuery.sizeOf(context).width >= 900 ? 4 : 2, spacing: 12, children: [
+                      PosStat(
+                        icon: Icons.local_shipping_outlined,
+                        value: '${coming.length}',
+                        label: 'To come',
+                        note: late > 0 ? '$late later than expected' : 'Orders not all received',
+                        onTap: () => details(Icons.local_shipping_outlined, 'Still to come', 'Ordered, and not all received', coming, (o) => o.toCome,
+                            (o) => o.expectedOn == null ? 'to come' : 'by ${formatShortDate(o.expectedOn!)}',
+                            money: false),
+                      ),
+                      PosStat(
+                        icon: Icons.account_balance_wallet_outlined,
+                        value: formatNu(owing.fold(0, (n, o) => n + o.owed)),
+                        label: 'Owed',
+                        note: detailCount(owing.length, 'supplier invoice'),
+                        onTap: () => details(Icons.account_balance_wallet_outlined, 'Owed to suppliers', 'Invoices on credit, not paid yet', owing,
+                            (o) => o.owed, (o) => creditDueText(o.toPay?.dueOn)),
+                      ),
+                      PosStat(
+                        icon: Icons.assignment_return_outlined,
+                        value: '${returning.length}',
+                        label: 'Returns',
+                        note: 'Not credited yet',
+                        onTap: () => details(Icons.assignment_return_outlined, 'Returns waiting', 'Sent back; the supplier\'s sales return is to come',
+                            returning, (o) => o.returns.where((r) => r.waiting).fold(0, (n, r) => n + r.value), (o) => 'to be credited'),
+                      ),
+                      PosStat(
+                        icon: Icons.shopping_bag_outlined,
+                        value: formatNu(year.fold(0, (n, o) => n + o.cost)),
+                        label: 'Bought',
+                        note: 'This year, ${detailCount(year.length, 'order')}',
+                        onTap: () => details(Icons.shopping_bag_outlined, 'Bought this year', 'Every order of ${today.year}, less what was credited', year,
+                            (o) => o.cost, (o) => o.status.label),
+                      ),
+                    ]),
+                    const SizedBox(height: 20),
+                    PosFinder(
+                      search: _search,
+                      hint: 'Supplier, item or number',
+                      focus: _searchFocus,
+                      shortcut: OfficeKeys.find.label,
+                      trailing: [if (ShortcutHint.shows(context)) const ShortcutsButton()],
+                      onSearch: () => setState(() {}),
+                      tabs: [
+                        for (final (show, label, n) in [
+                          (_Show.open, 'Open', count((o) => o.status.isOpen)),
+                          (_Show.completed, 'Completed', count((o) => o.status == PurchaseStatus.completed)),
+                          (_Show.cancelled, 'Cancelled', count((o) => o.cancelled)),
+                          (_Show.all, 'All', orders.length),
+                        ])
+                          PosCategoryTab(label: label, count: n, selected: _show == show, onTap: () => setState(() => _show = show)),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    if (rows.isEmpty && q.isNotEmpty)
+                      EmptyState(
+                        icon: Icons.search_off_rounded,
+                        title: 'No purchase found',
+                        message: 'Nothing here matches "${_search.text.trim()}".',
+                        actionLabel: 'Clear the search',
+                        onAction: () => setState(_search.clear),
+                      )
+                    else if (rows.isEmpty)
+                      EmptyNote(icon: Icons.local_shipping_outlined, message: _show == _Show.open ? 'No open orders.' : 'Nothing here.')
+                    else
+                      // A fresh list, from its first orders, for another tab or search.
+                      _PurchaseTable(key: ValueKey('$_show-$q'), scope: _scope, all: all, orders: rows, opened: roomy ? _opened : null, rowKey: (o) => _rowKeys.of(o.id), onTap: open),
+                  ],
                 ],
-              ],
-            ),
-          );
+              ),
+            );
+          }
+
           return PageShortcuts(
             title: 'Purchases',
             shortcuts: [
@@ -258,7 +267,11 @@ class _PurchasesPageState extends ConsumerState<_PurchasesPage> {
               (title: 'With the suppliers open', keys: [(OfficeKeys.add.label, 'Add supplier')]),
               officeWindowGuide('With an order or a form open', change: 'Change the order, until it is invoiced', remove: 'Cancel the order, or remove its invoice'),
             ],
-            child: page,
+            child: SidePanelLayout(
+              builder: content,
+              panel: _opened == null ? null : PurchaseDialog(key: ValueKey(_opened), scope: _scope, orderId: _opened!),
+              onClose: () => SidePanelLayout.keepInPlace(_opened == null ? null : _rowKeys.of(_opened!), () => setState(() => _opened = null)),
+            ),
           );
         },
       ),
@@ -292,11 +305,17 @@ class _PurchaseTable extends StatelessWidget {
   final List<PurchaseOrder> orders;
   final ValueChanged<PurchaseOrder> onTap;
 
-  const _PurchaseTable({super.key, required this.scope, required this.all, required this.orders, required this.onTap});
+  /// The one open beside them.
+  final String? opened;
+  final Key Function(PurchaseOrder) rowKey;
+
+  const _PurchaseTable({super.key, required this.scope, required this.all, required this.orders, this.opened, required this.rowKey, required this.onTap});
 
   @override
   Widget build(BuildContext context) => PosTable<PurchaseOrder>(
         noun: 'order',
+        selected: (o) => o.id == opened,
+        rowKey: rowKey,
         rows: [...orders]..sort((a, b) {
             final day = b.orderedOn.compareTo(a.orderedOn);
             return day != 0 ? day : b.number.compareTo(a.number);

@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import '../theme/brand.dart';
 import '../widgets/art3d.dart';
 import '../widgets/logo.dart';
+import '../widgets/logo_beam.dart';
 import '../widgets/motion.dart';
 import 'platform_shell.dart';
 import 'service_nav.dart';
@@ -676,7 +677,7 @@ class _MenuRailState extends State<MenuRail> with SingleTickerProviderStateMixin
                 right: 0,
                 child: Opacity(
                   opacity: _step(t, 0.1, 0.5),
-                  child: Center(child: HealthProLogo(height: 40, markOnly: true, onDark: ink.dark)),
+                  child: Center(child: LogoBeam(markOnly: true, onDark: ink.dark, child: HealthProLogo(height: 40, markOnly: true, onDark: ink.dark))),
                 ),
               ),
               for (final (i, space) in shown.indexed)

@@ -75,7 +75,8 @@ final _backKey = ShortcutKeys.character('B');
 final _salesReturnKey = ShortcutKeys.character('T');
 
 /// One purchase from its order to the end: each paper with what it says,
-/// what comes next, and printing the organisation's own vouchers.
+/// what comes next, and printing the organisation's own vouchers. Beside the
+/// list on a wide window ([SidePanelLayout]), else a window over it.
 class PurchaseDialog extends ConsumerWidget {
   final OfficeScope scope;
   final String orderId;
@@ -92,7 +93,7 @@ class PurchaseDialog extends ConsumerWidget {
         icon: Icons.local_shipping_outlined,
         title: const Text('Purchase'),
         content: const Text('This purchase isn\'t there any more.'),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close))],
+        actions: [if (SidePanel.maybeOf(context) == null) TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close))],
       );
     }
     final brand = context.brand;
@@ -352,7 +353,7 @@ class PurchaseDialog extends ConsumerWidget {
             ],
           ),
       ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close))],
+      actions: [if (SidePanel.maybeOf(context) == null) TextButton(onPressed: () => Navigator.pop(context), child: const ShortcutLabel('Close', WindowKeys.close))],
     );
     return PageShortcuts(shortcuts: [
       PageShortcut(OfficeKeys.change, 'Change', change),

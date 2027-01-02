@@ -245,6 +245,19 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
   /// Cards even where a table fits.
   bool _cards = false;
 
+  /// The member open beside the list, and where their row is.
+  String? _opened;
+  BuildContext? _openedAt;
+
+  /// A member beside the list where there is room, else their page.
+  void _open(GymMember m, BuildContext at, {required bool roomy}) {
+    if (!roomy) return context.go(GymRoutes.memberFor(widget.venueId, m.id));
+    SidePanelLayout.keepRowInPlace(at, () => setState(() {
+          _opened = m.id;
+          _openedAt = at;
+        }));
+  }
+
   @override
   void dispose() {
     _find.dispose();
@@ -306,167 +319,179 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                     builder: (_) => GymOverviewDetails(
                         venueId: id, gymName: access.venue.name, figure: figure, checkInsToday: 0, canCheckIn: false, remind: true, onRegister: true),
                   );
-              final compact = MediaQuery.sizeOf(context).width < 600;
-              return RefreshIndicator(
-                onRefresh: () async => refreshGym(ref, id),
-                child: ListView(
-                  padding: pagePadding(context),
-                  children: [
-                    // A work page: a line and its buttons, not the dashboard's
-                    // deep band (the bar already names the page and the gym).
-                    // Registering is the main button, on a phone too: a
-                    // floating one covered the last member's status.
-                    PageActions(
-                      text: all.isEmpty ? 'No members yet.' : '${all.length} registered',
-                      stretch: false,
-                      children: [
-                        if (newMenu != null) newMenu,
-                        if (all.isNotEmpty)
-                          ExportButton(
-                            compact: compact,
-                            label: 'Export members',
-                            fileName: '${access.venue.name} members ${isoDate(today)}',
-                            load: () async => membersSheet(await ref.read(gymRepositoryProvider).membersExport(id), BhutanTime.today()),
-                          ),
-                        if (canRegister)
-                          PageShortcuts(
-                            group: PageShortcuts.ownPage,
-                            shortcuts: [PageShortcut(gymAddKey, 'Register member', () => context.go(GymRoutes.registerMemberFor(id)))],
-                            child: FilledButton.icon(
-                              onPressed: () => context.go(GymRoutes.registerMemberFor(id)),
-                              style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
-                              icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
-                              label: ShortcutLabel('Register member', gymAddKey.label),
+              Widget content(BuildContext context, bool roomy) {
+                final compact = MediaQuery.sizeOf(context).width < 600;
+                return RefreshIndicator(
+                  onRefresh: () async => refreshGym(ref, id),
+                  child: ListView(
+                    padding: pagePadding(context),
+                    children: [
+                      // A work page: a line and its buttons, not the dashboard's
+                      // deep band (the bar already names the page and the gym).
+                      // Registering is the main button, on a phone too: a
+                      // floating one covered the last member's status.
+                      PageActions(
+                        text: all.isEmpty ? 'No members yet.' : '${all.length} registered',
+                        stretch: false,
+                        children: [
+                          if (newMenu != null) newMenu,
+                          if (all.isNotEmpty)
+                            ExportButton(
+                              compact: compact,
+                              label: 'Export members',
+                              fileName: '${access.venue.name} members ${isoDate(today)}',
+                              load: () async => membersSheet(await ref.read(gymRepositoryProvider).membersExport(id), BhutanTime.today()),
                             ),
-                          ),
-                      ],
-                    ),
-                    if (all.isEmpty)
-                      EmptyState(
-                        icon: Icons.groups_rounded,
-                        title: 'Register your first member',
-                        message: 'Register members at the front desk: their details, photo and package. '
-                            'They get a QR card to show when they come in.',
-                        actionLabel: canRegister ? 'Register a member' : null,
-                        onAction: () => context.go(GymRoutes.registerMemberFor(id)),
-                      )
-                    else ...[
-                      LayoutBuilder(
-                        builder: (context, c) => ConsoleCells(
-                          columns: c.maxWidth >= 1000 ? 4 : 2,
-                          children: staggered([
-                            PosStat(
-                              icon: Icons.groups_rounded,
-                              label: 'Active',
-                              value: '${health.active}',
-                              count: health.active,
-                              note: 'Of ${health.total} registered',
-                              onTap: () => details(GymOverviewFigure.active),
+                          if (canRegister)
+                            PageShortcuts(
+                              group: PageShortcuts.ownPage,
+                              shortcuts: [PageShortcut(gymAddKey, 'Register member', () => context.go(GymRoutes.registerMemberFor(id)))],
+                              child: FilledButton.icon(
+                                onPressed: () => context.go(GymRoutes.registerMemberFor(id)),
+                                style: FilledButton.styleFrom(minimumSize: PageActions.buttonSize),
+                                icon: const Icon(Icons.person_add_alt_1_rounded, size: 20),
+                                label: ShortcutLabel('Register member', gymAddKey.label),
+                              ),
                             ),
-                            PosStat(
-                              icon: Icons.alarm_rounded,
-                              label: 'Ending',
-                              value: '${health.endingThisWeek}',
-                              count: health.endingThisWeek,
-                              note: 'In the next 7 days',
-                              onTap: () => details(GymOverviewFigure.ending),
-                            ),
-                            PosStat(
-                              icon: Icons.history_rounded,
-                              label: 'Ended',
-                              value: '${ended.length}',
-                              count: ended.length,
-                              note: '$lately in the last 30 days',
-                              onTap: () => details(GymOverviewFigure.ended),
-                            ),
-                            PosStat(
-                              icon: Icons.person_add_alt_1_rounded,
-                              label: 'Joined',
-                              value: '$joined',
-                              count: joined,
-                              note: formatMonth(today),
-                              onTap: () => details(GymOverviewFigure.joined),
-                            ),
-                          ]),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      PosFinder(
-                        search: _find,
-                        hint: 'Name, phone or code',
-                        onSearch: () => setState(() {}),
-                        tabs: [
-                          for (final f in _Filter.values)
-                            PosCategoryTab(label: f.label, count: counts[f], selected: _filter == f, onTap: () => setState(() => _filter = f)),
-                        ],
-                        trailing: [
-                          _sortButton(context, compact: compact),
-                          if (MediaQuery.sizeOf(context).width >= 1300) _viewSwitch(),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      // A new filter or view cross-fades in; typing in the
-                      // search just narrows the list, without a flicker.
-                      AnimatedSwitcher(
-                        duration: Motion.of(context, Motion.dropdown),
-                        switchInCurve: Motion.ease,
-                        switchOutCurve: Motion.easeIn,
-                        layoutBuilder: (current, previous) =>
-                            Stack(alignment: Alignment.topCenter, children: [...previous, if (current != null) current]),
-                        transitionBuilder: (child, a) => FadeTransition(
-                          opacity: a,
-                          child: SlideTransition(
-                            position: Tween(begin: const Offset(0, 0.01), end: Offset.zero).animate(a),
-                            child: child,
+                      if (all.isEmpty)
+                        EmptyState(
+                          icon: Icons.groups_rounded,
+                          title: 'Register your first member',
+                          message: 'Register members at the front desk: their details, photo and package. '
+                              'They get a QR card to show when they come in.',
+                          actionLabel: canRegister ? 'Register a member' : null,
+                          onAction: () => context.go(GymRoutes.registerMemberFor(id)),
+                        )
+                      else ...[
+                        LayoutBuilder(
+                          builder: (context, c) => ConsoleCells(
+                            columns: c.maxWidth >= 1000 ? 4 : 2,
+                            children: staggered([
+                              PosStat(
+                                icon: Icons.groups_rounded,
+                                label: 'Active',
+                                value: '${health.active}',
+                                count: health.active,
+                                note: 'Of ${health.total} registered',
+                                onTap: () => details(GymOverviewFigure.active),
+                              ),
+                              PosStat(
+                                icon: Icons.alarm_rounded,
+                                label: 'Ending',
+                                value: '${health.endingThisWeek}',
+                                count: health.endingThisWeek,
+                                note: 'In the next 7 days',
+                                onTap: () => details(GymOverviewFigure.ending),
+                              ),
+                              PosStat(
+                                icon: Icons.history_rounded,
+                                label: 'Ended',
+                                value: '${ended.length}',
+                                count: ended.length,
+                                note: '$lately in the last 30 days',
+                                onTap: () => details(GymOverviewFigure.ended),
+                              ),
+                              PosStat(
+                                icon: Icons.person_add_alt_1_rounded,
+                                label: 'Joined',
+                                value: '$joined',
+                                count: joined,
+                                note: formatMonth(today),
+                                onTap: () => details(GymOverviewFigure.joined),
+                              ),
+                            ]),
                           ),
                         ),
-                        child: KeyedSubtree(
-                          key: ValueKey('$_filter-$_cards-${rows.isEmpty}'),
-                          child: rows.isEmpty
-                              ? Padding(
-                                  padding: const EdgeInsets.all(32),
-                                  child: Column(children: [
-                                    Text(
-                                      _search.isEmpty ? 'Nobody here.' : 'Nobody matches "${_find.text.trim()}".',
-                                      style: TextStyle(color: context.brand.muted),
-                                    ),
-                                    if (_search.isNotEmpty)
-                                      TextButton(onPressed: () => setState(_find.clear), child: const Text('Clear the search')),
-                                  ]),
-                                )
-                              // A table at every width (its columns step
-                              // aside on a phone); cards when they ask.
-                              : !_cards
-                                  ? _MembersTable(
-                                      rows: rows,
-                                      today: today,
-                                      onOpen: (m) => context.go(GymRoutes.memberFor(id, m.id)),
-                                      venueId: id,
-                                      gymName: access.venue.name,
-                                      remind: _filter == _Filter.ending || _filter == _Filter.ended,
-                                    )
-                                  : PagedList(
-                                      items: rows,
-                                      builder: (context, page) => ResponsiveGrid(
-                                        minItemWidth: 360,
-                                        maxColumns: 3,
-                                        children: staggered([
-                                          for (final r in page)
-                                            _MemberTile(
-                                              member: r.member,
-                                              subs: r.subs,
-                                              pause: r.pause,
-                                              today: today,
-                                              onTap: () => context.go(GymRoutes.memberFor(id, r.member.id)),
-                                            ),
-                                        ], step: const Duration(milliseconds: 30)),
+                        const SizedBox(height: 20),
+                        PosFinder(
+                          search: _find,
+                          hint: 'Name, phone or code',
+                          onSearch: () => setState(() {}),
+                          tabs: [
+                            for (final f in _Filter.values)
+                              PosCategoryTab(label: f.label, count: counts[f], selected: _filter == f, onTap: () => setState(() => _filter = f)),
+                          ],
+                          trailing: [
+                            _sortButton(context, compact: compact),
+                            if (MediaQuery.sizeOf(context).width >= 1300) _viewSwitch(),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        // A new filter or view cross-fades in; typing in the
+                        // search just narrows the list, without a flicker.
+                        AnimatedSwitcher(
+                          duration: Motion.of(context, Motion.dropdown),
+                          switchInCurve: Motion.ease,
+                          switchOutCurve: Motion.easeIn,
+                          layoutBuilder: (current, previous) =>
+                              Stack(alignment: Alignment.topCenter, children: [...previous, if (current != null) current]),
+                          transitionBuilder: (child, a) => FadeTransition(
+                            opacity: a,
+                            child: SlideTransition(
+                              position: Tween(begin: const Offset(0, 0.01), end: Offset.zero).animate(a),
+                              child: child,
+                            ),
+                          ),
+                          child: KeyedSubtree(
+                            key: ValueKey('$_filter-$_cards-${rows.isEmpty}'),
+                            child: rows.isEmpty
+                                ? Padding(
+                                    padding: const EdgeInsets.all(32),
+                                    child: Column(children: [
+                                      Text(
+                                        _search.isEmpty ? 'Nobody here.' : 'Nobody matches "${_find.text.trim()}".',
+                                        style: TextStyle(color: context.brand.muted),
                                       ),
-                                    ),
+                                      if (_search.isNotEmpty)
+                                        TextButton(onPressed: () => setState(_find.clear), child: const Text('Clear the search')),
+                                    ]),
+                                  )
+                                // A table at every width (its columns step
+                                // aside on a phone); cards when they ask.
+                                : !_cards
+                                    ? _MembersTable(
+                                        rows: rows,
+                                        today: today,
+                                        onOpen: (m, at) => _open(m, at, roomy: roomy),
+                                        opened: roomy ? _opened : null,
+                                        venueId: id,
+                                        gymName: access.venue.name,
+                                        remind: _filter == _Filter.ending || _filter == _Filter.ended,
+                                      )
+                                    : PagedList(
+                                        items: rows,
+                                        builder: (context, page) => ResponsiveGrid(
+                                          minItemWidth: 360,
+                                          maxColumns: 3,
+                                          children: staggered([
+                                            for (final r in page)
+                                              Builder(
+                                                builder: (at) => _MemberTile(
+                                                  member: r.member,
+                                                  subs: r.subs,
+                                                  pause: r.pause,
+                                                  today: today,
+                                                  onTap: () => _open(r.member, at, roomy: roomy),
+                                                ),
+                                              ),
+                                          ], step: const Duration(milliseconds: 30)),
+                                        ),
+                                      ),
+                          ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
-                ),
+                  ),
+                );
+              }
+
+              final opened = all.where((m) => m.id == _opened).firstOrNull;
+              return SidePanelLayout(
+                builder: content,
+                panel: opened == null ? null : _MemberPage(key: ValueKey(opened.id), member: opened, access: access),
+                onClose: () => SidePanelLayout.keepRowInPlace(_openedAt, () => setState(() => _opened = null)),
               );
             },
           ),
@@ -528,7 +553,10 @@ typedef _MemberRow = ({GymMember member, List<GymSubscription> subs, GymPause? p
 class _MembersTable extends StatelessWidget {
   final List<_MemberRow> rows;
   final DateTime today;
-  final ValueChanged<GymMember> onOpen;
+  final void Function(GymMember member, BuildContext at) onOpen;
+
+  /// The one open beside the list.
+  final String? opened;
   final String venueId;
   final String gymName;
 
@@ -539,6 +567,7 @@ class _MembersTable extends StatelessWidget {
     required this.rows,
     required this.today,
     required this.onOpen,
+    this.opened,
     required this.venueId,
     required this.gymName,
     this.remind = false,
@@ -571,7 +600,8 @@ class _MembersTable extends StatelessWidget {
       rows: rows,
       noun: 'members',
       rowLabel: (r) => 'Open ${r.member.fullName}',
-      onRowTap: (r) => onOpen(r.member),
+      onRowOpen: (r, at) => onOpen(r.member, at),
+      selected: (r) => r.member.id == opened,
       columns: [
         GridColumn(
           key: 'member',
@@ -689,7 +719,7 @@ class _MembersTable extends StatelessWidget {
             );
           },
         ),
-        GridColumn.actions(cell: (context, r) => GridOpenButton(onPressed: () => onOpen(r.member))),
+        GridColumn.actions(cell: (context, r) => GridOpenButton(onPressed: () => onOpen(r.member, context))),
       ],
     );
   }
@@ -1539,15 +1569,20 @@ class GymMemberScreen extends ConsumerWidget {
   }
 }
 
+/// Their whole page, or in a [SidePanelLayout] (Members) what the desk needs
+/// most of it, with the way to the rest.
 class _MemberPage extends ConsumerStatefulWidget {
   final GymMember member;
   final VenueAccess access;
 
-  const _MemberPage({required this.member, required this.access});
+  const _MemberPage({super.key, required this.member, required this.access});
 
   @override
   ConsumerState<_MemberPage> createState() => _MemberPageState();
 }
+
+/// From the panel beside the list to the whole page.
+final _fullPageKey = ShortcutKeys.character('O');
 
 class _MemberPageState extends ConsumerState<_MemberPage> {
   GymMember get m => widget.member;
@@ -1577,6 +1612,99 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
     final owes = !a.can(VenuePermission.income)
         ? null
         : clientCredits((ref.watch(gymReceivablesProvider(_venueId)).valueOrNull ?? const []).where((e) => e.clientKey == m.id)).firstOrNull;
+    final renewLabel = standing == MemberStanding.none ? 'Sell a package' : 'Renew';
+    if (SidePanel.maybeOf(context) != null) {
+      final last = visits.firstOrNull;
+      final recent = visits.where((v) => BhutanTime.daysBetween(_visitDay(v), today) < 30).length;
+      final plan = (runningOn(subs, today) ?? latestPackage(subs))?.planName;
+      void fullPage() => context.go(GymRoutes.memberFor(_venueId, m.id));
+      void edit() => context.go(GymRoutes.editMemberFor(_venueId, m.id));
+      void report() => showClientReport(context, venueId: _venueId, clientKey: m.id);
+      void call() => callPhone(context, m.phone);
+      return PageShortcuts(
+        shortcuts: [
+          PageShortcut(gymCallKey, 'Call', call),
+          if (a.can(VenuePermission.income)) PageShortcut(gymBalanceKey, 'Receivable report', report),
+          if (a.can(GymPermission.register)) PageShortcut(gymEditKey, 'Edit details', edit),
+          if (canPause) PageShortcut(gymPauseKey, 'Pause', () => _pause(context)),
+          if (a.can(GymPermission.payments)) PageShortcut(gymRenewKey, renewLabel, () => _renew(context)),
+          PageShortcut(_fullPageKey, 'Full page', fullPage),
+        ],
+        child: AppDialog(
+          // On a card of its own: initials don't read on the header.
+          leading: Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(color: ConsoleInk.of(context).card, borderRadius: BorderRadius.circular(14)),
+            child: MemberPhoto(path: m.photoPath, photoUrl: m.avatarUrl, name: m.fullName, size: 42),
+          ),
+          title: Text(m.fullName),
+          subtitle: '${m.code} · ${formatPhone(m.phone)}',
+          scrollable: true,
+          actions: [
+            OutlinedButton.icon(
+                onPressed: fullPage, icon: const Icon(Icons.open_in_full_rounded, size: 17), label: ShortcutLabel('Full page', _fullPageKey.label)),
+            if (a.can(GymPermission.payments))
+              FilledButton.icon(
+                  onPressed: () => _renew(context), icon: const Icon(Icons.autorenew_rounded, size: 18), label: ShortcutLabel(renewLabel, gymRenewKey.label)),
+          ],
+          content: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              StandingChip(standing: standing, daysLeft: daysLeft, pausedUntil: pause?.endDate),
+              if (owes != null && owes.owed > 0)
+                StatusChip(
+                  label: 'Owes ${formatNu(owes.owed)}, ${creditDueText(owes.nextDue)}',
+                  color: owes.overdueOn(today) > 0 ? context.brand.danger : context.brand.warning,
+                  icon: Icons.schedule_rounded,
+                ),
+            ]),
+            const SizedBox(height: 14),
+            DetailFacts([
+              (daysLeft == null ? '—' : '$daysLeft', daysLeft == 1 ? 'Day left' : 'Days left'),
+              (until == null ? '—' : formatDate(until), 'Paid until'),
+              ('$recent', 'Visits in 30 days'),
+              (plan ?? 'None yet', 'Package'),
+              (formatDate(m.joinedOn), 'Joined'),
+              (last == null ? 'None yet' : formatShortDate(_visitDay(last)), 'Last visit'),
+            ]),
+            if (m.medicalNotes != null) ...[const SizedBox(height: 14), MedicalNotice(m.medicalNotes!)],
+            MemberPaymentsWaiting(gymMemberId: m.id, canConfirm: a.can(GymPermission.payments)),
+            const SizedBox(height: 14),
+            DetailActions([
+              DetailAction(icon: Icons.call_outlined, label: 'Call', keys: gymCallKey.label, onPressed: call),
+              _whatsApp(today, subs, standing, until, inPanel: true),
+              if (canPause)
+                DetailAction(icon: Icons.pause_circle_outline_rounded, label: 'Pause', keys: gymPauseKey.label, onPressed: () => _pause(context)),
+              if (a.can(VenuePermission.income))
+                DetailAction(icon: Icons.account_balance_wallet_outlined, label: 'Receivable report', keys: gymBalanceKey.label, onPressed: report),
+              if (a.can(GymPermission.register)) DetailAction(icon: Icons.edit_outlined, label: 'Edit details', keys: gymEditKey.label, onPressed: edit),
+            ]),
+            if (pause != null) ...[
+              const SizedBox(height: 14),
+              SectionCard(
+                child: MemberPauses(venueId: _venueId, gymMemberId: m.id, memberName: m.fullName, canChange: a.can(GymPermission.payments)),
+              ),
+            ],
+            const DetailHeading('Packages'),
+            if (subs.isEmpty)
+              const DetailEmpty('No package yet.')
+            else
+              DetailRows([
+                for (final s in subs)
+                  DetailRow(
+                    title: s.planName,
+                    subtitle: s.startDate == null ? 'Not started' : '${formatDate(s.startDate!)} to ${formatDate(s.endDate!)}',
+                    value: s.price == 0 ? 'Free' : formatNu(s.price),
+                    valueNote: _statusText(s, today),
+                    onTap: s.paymentId == null ? null : () => showReceipt(context, s.paymentId!),
+                  ),
+              ]),
+            const DetailHeading('Details'),
+            MemberDetailsCard(member: m),
+          ]),
+        ),
+      );
+    }
+
     final header = MemberHero(
       member: m,
       standing: standing,
@@ -1659,7 +1787,6 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
       ),
     );
 
-    final renewLabel = standing == MemberStanding.none ? 'Sell a package' : 'Renew';
     final package = SectionCard(
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -1801,7 +1928,7 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
 
   /// WhatsApp: a birthday wish on their birthday; a renewal reminder when
   /// their package ends within 7 days or has ended; a plain chat otherwise.
-  Widget _whatsApp(DateTime today, List<GymSubscription> subs, MemberStanding standing, DateTime? until) {
+  Widget _whatsApp(DateTime today, List<GymSubscription> subs, MemberStanding standing, DateTime? until, {bool inPanel = false}) {
     final gym = widget.access.venue.name;
     final dob = m.dateOfBirth;
     if (dob != null && birthdayIn(dob, today.year) == today) {
@@ -1812,6 +1939,7 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
         message: birthdayMessage(name: m.fullName, gym: gym),
         kind: MessageKind.birthday,
         keys: WindowKeys.whatsApp,
+        inPanel: inPanel,
       );
     }
     final last = latestPackage(subs);
@@ -1827,17 +1955,20 @@ class _MemberPageState extends ConsumerState<_MemberPage> {
         message: renewalMessage(name: m.fullName, gym: gym, plan: last.planName, end: end, today: today),
         kind: MessageKind.renewal,
         keys: WindowKeys.whatsApp,
+        inPanel: inPanel,
       );
     }
     void chat() => openWhatsApp(context, m.phone);
     return PageShortcuts(
       group: PageShortcuts.ownPage,
       shortcuts: [PageShortcut(WindowKeys.whatsApp, 'WhatsApp', chat)],
-      child: OutlinedButton.icon(
-        onPressed: chat,
-        icon: const Icon(Icons.chat_outlined),
-        label: ShortcutLabel('WhatsApp', WindowKeys.whatsApp.label),
-      ),
+      child: inPanel
+          ? DetailAction(icon: Icons.chat_outlined, label: 'WhatsApp', keys: WindowKeys.whatsApp.label, onPressed: chat)
+          : OutlinedButton.icon(
+              onPressed: chat,
+              icon: const Icon(Icons.chat_outlined),
+              label: ShortcutLabel('WhatsApp', WindowKeys.whatsApp.label),
+            ),
     );
   }
 

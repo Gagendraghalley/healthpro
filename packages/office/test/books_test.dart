@@ -262,11 +262,11 @@ void main() {
     testWidgets('an item sold, in its window on a $name: its stock, its price, its seller\'s form, or moved to supplies', (tester) async {
       final repo = _FakeRepo();
       var changed = 0;
-      await show(tester, _Book((context, ref) => const OfficeGoodsStock().open(context,
+      await show(tester, _Book((context, ref) => showAppDialog<void>(context: context, builder: (_) => const OfficeGoodsStock().details(
           venueId: _venueId, stockId: 'w', facts: (_) => const [('Nu. 30', 'Price'), ('Drinks', 'Category')], onChange: () async {
             changed++;
             return false;
-          })), size: size, dark: dark, repo: repo);
+          }))), size: size, dark: dark, repo: repo);
       await tap(tester, find.text('go'));
       expect(inDialog(find.textContaining('Nu. 600 profit')), findsOneWidget);
       expect(inDialog(find.text('Drinks')), findsOneWidget);
@@ -342,12 +342,31 @@ void main() {
     });
   }
 
+  testWidgets('a supply opens beside the list on a wide window, from a figure too; else in a window', (tester) async {
+    await show(tester, const StockScreen(venueId: _venueId), size: const Size(1280, 900));
+    await tap(tester, find.text('Hand towels'));
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.byType(StockDialog), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(StockDialog), findsNothing);
+    await tap(tester, find.descendant(of: find.byType(PosStat), matching: find.text('Stock value')));
+    await tap(tester, find.descendant(of: find.byType(DetailsDialog), matching: find.text('Hand towels')));
+    expect(find.byType(Dialog), findsNothing, reason: 'it would hide the panel');
+    expect(find.byType(StockDialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await show(tester, const StockScreen(venueId: _venueId), size: const Size(900, 900));
+    await tap(tester, find.text('Hand towels'));
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a manager with goods stock: not the supplies, and an item stays sold', (tester) async {
     const rights = {OfficePermission.goodsStock};
     await show(tester, const StockScreen(venueId: _venueId), rights: rights);
     expect(find.text('Hand towels'), findsNothing);
     expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
-    await show(tester, _Book((context, ref) => const OfficeGoodsStock().open(context, venueId: _venueId, stockId: 'w')), rights: rights);
+    await show(tester, _Book((context, ref) => showAppDialog<void>(context: context, builder: (_) => const OfficeGoodsStock().details(venueId: _venueId, stockId: 'w'))), rights: rights);
     await tap(tester, find.text('go'));
     expect(find.text('Move to supplies'), findsNothing);
     await tap(tester, inDialog(find.text('Change item')));

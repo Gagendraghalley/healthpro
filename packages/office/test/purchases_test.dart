@@ -155,6 +155,69 @@ void main() {
     }
   });
 
+  testWidgets('on a wide window a purchase opens beside the list, and another takes its place', (tester) async {
+    await show(tester, const PurchasesScreen(venueId: _venueId), size: const Size(1280, 700));
+    Finder row(String code) => find.descendant(of: find.byType(PosTable<PurchaseOrder>), matching: find.textContaining(code));
+    String opened() => tester.widget<PurchaseDialog>(find.byType(PurchaseDialog)).orderId;
+    await tester.ensureVisible(row('PO-0002'));
+    await tester.pumpAndSettle();
+    final at = tester.getTopLeft(row('PO-0002')).dy;
+    await tester.tap(row('PO-0002'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(opened(), 'o2');
+    final menu = ProviderScope.containerOf(tester.element(find.byType(PurchasesScreen)));
+    expect(menu.read(sideMenuFoldProvider), isTrue, reason: 'the side menu gives its room');
+    expect(tester.getTopLeft(row('PO-0002')).dy, closeTo(at, 12), reason: 'the row stays under the mouse');
+    await tap(tester, row('PO-0003'));
+    expect(opened(), 'o3');
+    expect(tester.takeException(), isNull);
+
+    // Esc first leaves the search, then closes the panel.
+    await tap(tester, find.byType(TextField));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(PurchaseDialog), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(PurchaseDialog), findsNothing);
+    expect(find.text('Purchases'), findsWidgets, reason: 'only the panel went');
+    expect(menu.read(sideMenuFoldProvider), isFalse);
+
+    await tap(tester, row('PO-0001'));
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PurchaseDialog), findsNothing);
+  });
+
+  testWidgets("with a purchase beside the list, its keys go before the page's; the form they open is a window", (tester) async {
+    await show(tester, const PurchasesScreen(venueId: _venueId), orders: [_order(1)]);
+    await tester.tap(find.textContaining('PO-0001').first);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS, character: 's');
+    await tester.pumpAndSettle();
+    expect(find.byType(SalesOrderDialog), findsOneWidget);
+    expect(find.byType(SuppliersDialog), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(SalesOrderDialog), findsNothing);
+    expect(find.byType(PurchaseDialog), findsOneWidget, reason: 'the form only');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS, character: 's');
+    await tester.pumpAndSettle();
+    expect(find.byType(SuppliersDialog), findsOneWidget, reason: "the page's own again");
+  });
+
+  testWidgets('with no room beside the list, it is a window over it', (tester) async {
+    for (final size in [const Size(900, 900), const Size(390, 844)]) {
+      await show(tester, const PurchasesScreen(venueId: _venueId), size: size);
+      await tap(tester, find.textContaining('PO-0003').first);
+      expect(find.byType(Dialog), findsOneWidget, reason: '$size');
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('T records the sales return of the first one waiting', (tester) async {
     final first = _voucher('r1', isReturn: true, quantity: 2);
     for (final size in [const Size(1440, 1800), const Size(1000, 1800)]) {

@@ -14,14 +14,15 @@ import 'splash.dart';
 /// hidden side) for about a quarter of each lap. Green on the light logo, the
 /// app's orange on the dark one.
 ///
-/// On the splash's logo and the Welcome page's top bar; the footer's logo stays
-/// still. Gone, not frozen, when the device asks for less motion.
+/// On the splash's logo, the Welcome page's top bar and, signed in, the side
+/// menu's heart (2 Jan 2027, [markOnly]); the footer's logo stays still. Gone, not frozen, when the device asks for less motion.
 /// web/index.html (.logo-beam) draws the same light from the same moment
 /// ([HealthProSplash.phaseOf]), so the handover doesn't jump: change one,
 /// change the other.
 ///
 /// [child] is the whole logo picture ([HealthProLogo] or [HealthProBarLogo],
-/// 1169 × 375); it keeps its size, and the light lies on its heart.
+/// 1169 × 375), or the heart alone ([markOnly]); it keeps its size, and the
+/// light lies on its heart.
 class LogoBeam extends StatefulWidget {
   final Widget child;
 
@@ -29,7 +30,10 @@ class LogoBeam extends StatefulWidget {
   /// Null follows the theme, as [HealthProLogo] does.
   final bool? onDark;
 
-  const LogoBeam({super.key, required this.child, this.onDark});
+  /// [child] is the heart alone ([HealthProLogo.markOnly]).
+  final bool markOnly;
+
+  const LogoBeam({super.key, required this.child, this.onDark, this.markOnly = false});
 
   /// One lap round the heart.
   static const lap = Duration(seconds: 3);
@@ -83,7 +87,7 @@ class _LogoBeamState extends State<LogoBeam> with SingleTickerProviderStateMixin
         widget.child,
         Positioned.fill(
           child: RepaintBoundary(
-            child: CustomPaint(painter: _BeamPainter(lap: _lap, look: dark ? _BeamLook.dark : _BeamLook.light)),
+            child: CustomPaint(painter: _BeamPainter(lap: _lap, look: dark ? _BeamLook.dark : _BeamLook.light, markOnly: widget.markOnly)),
           ),
         ),
       ],
@@ -108,14 +112,19 @@ class _BeamLook {
 class _BeamPainter extends CustomPainter {
   final Animation<double> lap;
   final _BeamLook look;
+  final bool markOnly;
 
-  _BeamPainter({required this.lap, required this.look}) : super(repaint: lap);
+  _BeamPainter({required this.lap, required this.look, required this.markOnly}) : super(repaint: lap);
 
   /// The middle of the heart's tube in the logo picture (1169 × 375 pixels,
   /// HealthProLogo.aspectRatio), where it shows: from its end on the left,
   /// over both bumps, down to the point behind the cross. web/index.html's
   /// path is the same curve.
   static const _source = 1169.0;
+
+  /// The heart's own picture, as a square of the logo's (tool/brand_images.dart:
+  /// 1.06 of the heart's width, round its middle).
+  static const _mark = Rect.fromLTWH(10.4, -0.6, 375.2, 375.2);
   static const _points = [
     Offset(68, 156), Offset(66, 118), Offset(72, 88), Offset(86, 64), Offset(106, 48), Offset(135, 40),
     Offset(164, 46), Offset(188, 60), Offset(206, 80), Offset(228, 58), Offset(255, 44), Offset(285, 40),
@@ -158,7 +167,9 @@ class _BeamPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = size.width / _source;
+    final scale = size.width / (markOnly ? _mark.width : _source);
+    canvas.save();
+    if (markOnly) canvas.translate(-_mark.left * scale, -_mark.top * scale);
     final heart = _heart.transform(Matrix4.diagonal3Values(scale, scale, 1).storage);
     final box = Rect.fromCircle(center: _centre * scale, radius: _reach * scale);
     // A sweep gradient starts at the right; the web's conic one at the top.
@@ -191,9 +202,11 @@ class _BeamPainter extends CustomPainter {
           ..shader = ui.Gradient.linear(from * scale, to * scale, const [Color(0x00000000), Color(0xFF000000)]),
       );
     }
-    canvas.restore();
+    canvas
+      ..restore()
+      ..restore();
   }
 
   @override
-  bool shouldRepaint(_BeamPainter old) => old.lap != lap || old.look != look;
+  bool shouldRepaint(_BeamPainter old) => old.lap != lap || old.look != look || old.markOnly != markOnly;
 }

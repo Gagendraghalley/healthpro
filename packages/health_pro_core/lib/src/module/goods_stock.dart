@@ -67,11 +67,12 @@ abstract class GoodsStockBook {
   /// Reads it again, after something changed it.
   void refresh(WidgetRef ref);
 
-  /// An item's window: its stock, its movements and what to record. [facts]
+  /// An item's details, an [AppDialog] for a window or a [SidePanelLayout]:
+  /// its stock, its movements and what to record. [facts]
   /// are its seller's (price, category), kept up to date. [onChange] changes
   /// the item, and says whether it was removed; null for the stock's own form.
-  Future<void> open(BuildContext context,
-      {required String venueId, required String stockId, List<(String, String)> Function(WidgetRef ref)? facts, Future<bool> Function()? onChange});
+  Widget details(
+      {Key? key, required String venueId, required String stockId, List<(String, String)> Function(WidgetRef ref)? facts, Future<bool> Function()? onChange});
 
   /// More of one came in: how many, what they cost and how they were paid.
   Future<void> stockIn(BuildContext context, WidgetRef ref, {required String venueId, required String stockId});
